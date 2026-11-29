@@ -94,7 +94,7 @@ export function attachOfflineFourRace(scene,config){
     results.replaceChildren();
     const panel=document.createElement('div');panel.className='cr4-result-panel';dressResultPanel(panel);
     const body=element('div','tdr-result-body');panel.append(body);
-    const title=element('h2','',config.capacity===2?tr('DUELO IA · RESULTADOS','AI DUEL · RESULTS'):full?tr('PLANTILLA COMPLETA · RESULTADOS','FULL GRID · RESULTS'):tr('CARRERA IA · RESULTADOS','AI RACE · RESULTS'));body.append(title);
+    const title=element('h2','',config.capacity===2?tr('DUELO IA · RESULTADOS','AI DUEL · RESULTS'):full?tr('PARRILLA COMPLETA · RESULTADOS','FULL GRID · RESULTS'):tr('CARRERA IA · RESULTADOS','AI RACE · RESULTS'));body.append(title);
     const status=element('p','',allFinished?tr('CLASIFICACIÓN FINAL · LOCAL','FINAL CLASSIFICATION · LOCAL'):tr('ESPERANDO A LOS RIVALES…','WAITING FOR RIVALS…'));body.append(status);
     if(contacts)body.append(element('p','tdr-offline-hud-foot',contactLabel+' · '+contacts.playerImpacts+' '+tr('contactos del jugador','player contacts')));
     if(allFinished){

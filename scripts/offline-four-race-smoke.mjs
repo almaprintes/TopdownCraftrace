@@ -262,3 +262,9 @@ assert.match(bridge,/competitionRewardPreview\(config,rows,route.metrics.total\)
 assert.doesNotMatch(read('src/game/ai/offlineCompetitionRewards.js'),/localStorage|saveGarage|grantRace|showRewardedAd|fetch\(/);
 assert.match(menu,/shortLaps=laps.value;laps.value='5'/);
 console.log('PASS: competition prize preview across capacities, laps, positions and difficulty; no wallet or ads');
+
+assert.match(menu,/17 · Parrilla completa · EXP/);
+assert.match(menu,/17 · Full Grid · EXP/);
+assert.match(bridge,/PARRILLA COMPLETA · RESULTADOS/);
+assert.match(bridge,/FULL GRID · RESULTS/);
+console.log('PASS: consistent Full Grid terminology in Spanish and English');
