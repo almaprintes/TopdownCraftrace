@@ -59,7 +59,31 @@ for(const fragment of [
 ])assert.ok(scene.includes(fragment),'Missing importer integration: '+fragment);
 for(const fragment of [
   '_editorWorldW=w','_editorWorldH=h','ctx.drawImage(img,x,y,tw,th,0,0,tw,th)',
-  'setOrigin(0,0)','saveCanvasImage','_getProjectData','_saveProject',
+  'setOrigin(0,0)','saveCanvasImage','_getProjectData',
   'normalizeCanvasImageBlob(row.blob,meta)','readCanvasImage(meta.imageId)'
 ])assert.ok(mode.includes(fragment),'Missing image / repair invariant: '+fragment);
 console.log('TrackStudio Image Mode: valid image, nested legacy recovery, header sniff, preserve outer geometry, reject bad files, editor integration: OK');
+
+// All project types now use the scene's common save routine.
+assert.ok(!mode.includes('s._saveProject='),'No separate image-mode save override');
+const saveMethod=scene.slice(scene.indexOf('  _saveProject() {'),scene.indexOf('  _openProjectSourceMenu()'));
+assert.match(saveMethod,/writeTrackStudioWorkingCopy\('trackstudio_project'/);
+assert.ok(!saveMethod.includes('a.click()'),'Save never downloads');
+const writes=[],messages=[];
+let location='local',recovery=true;
+const save=new Function('writeTrackStudioWorkingCopy',
+ 'return ({'+saveMethod+'})._saveProject')((key,raw)=>{
+   if(!location)throw Error('Quota exceeded');
+   writes.push({key,data:JSON.parse(raw)});return location;
+ });
+const fake={_getProjectData:()=>track.editor,_exportToGameTrack:()=>({...track.gameTrack,raceType:'stage'}),
+ _isClosed:false,_autosaveRecovery:()=>recovery,_flashMessage:message=>messages.push(message)};
+assert.equal(save.call(fake),true);
+assert.deepEqual(writes[0].data.editor.imageCanvas,meta);
+assert.equal(writes[0].key,'trackstudio_project');
+assert.match(messages.at(-1),/Guardado en este dispositivo/);
+location='session';assert.equal(save.call(fake),true);assert.match(messages.at(-1),/esta pestaña/);
+recovery=false;assert.equal(save.call(fake),true);assert.match(messages.at(-1),/recuperación no disponible/);
+location=null;assert.equal(save.call(fake),false);assert.match(messages.at(-1),/No se pudo guardar/);
+
+console.log('PASS: shared image/local save, image metadata preserved, no download, session fallback and honest quota errors');
