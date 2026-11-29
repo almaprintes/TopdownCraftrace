@@ -68,7 +68,8 @@ function fmtLap(ms){
 export class RaceScene extends CurrentRaceScene {
   create(data={}){
     const requested=String(data?.gameMode||(()=>{try{return localStorage.getItem('tdr2:gameMode')||'timeattack';}catch{return'timeattack';}})());
-    this._duelStandalone=requested==='duel';
+    // The new AI competition owns its roster and HUD, including capacity 2.
+    this._duelStandalone=requested==='duel'&&!data?.offlineFourRace;
     this._duelLapTarget=this._duelStandalone?readDuelLaps():0;
     this._duelBot=null;
     this._duelProfile=null;

@@ -14,7 +14,7 @@ const BASE=import.meta.env.BASE_URL||'/';
 const MODES=[
   {key:'timeattack',asset:'contrarreloj.webp'},
   {key:'ghost',asset:'fantasma.webp'},
-  {key:'duel',asset:'duelo.webp'},
+  ...(IS_PROD_BUILD?[{key:'duel',asset:'duelo.webp'}]:[]),
   ...(!IS_PROD_BUILD?[{key:'offline-ai',asset:'race-ai-race.webp'}]:[])
 ];
 
@@ -38,7 +38,9 @@ export class MenuScene extends CurrentMenuScene {
 
   _selectedModeKey(){
     try{
-      const key=localStorage.getItem(MODE_KEY)||'timeattack';
+      let key=localStorage.getItem(MODE_KEY)||'timeattack';
+      // Migrate the old dev Duel selection into the unified AI menu.
+      if(!IS_PROD_BUILD&&key==='duel'){key='offline-ai';localStorage.setItem(MODE_KEY,key);}
       return MODES.some(m=>m.key===key)?key:'timeattack';
     }catch{return'timeattack';}
   }
@@ -86,7 +88,7 @@ export class MenuScene extends CurrentMenuScene {
       if(launching)return;
       launching=true;
       const key=MODES[index]?.key||'timeattack';
-      if(!IS_PROD_BUILD&&(key==='offline-ai'||key==='duel')){this._closeGameModeModal();this._openOfflineFourSetup(key==='duel'?2:4);return;}
+      if(!IS_PROD_BUILD&&key==='offline-ai'){this._closeGameModeModal();this._openOfflineFourSetup(4);return;}
       try{localStorage.setItem(MODE_KEY,key);}catch{}
       this._closeGameModeModal();
       try{this._startSelectedMode?.(key);}catch(err){launching=false;console.error('[game-mode-dom] start failed',err);}
@@ -119,6 +121,14 @@ export class MenuScene extends CurrentMenuScene {
     this._gameModeDom=root;
     this._gameModeModal=root;
     requestAnimationFrame(()=>requestAnimationFrame(()=>update(index,{scroll:true,instant:true})));
+  }
+
+  _startSelectedMode(mode){
+    // Any remaining legacy menu callback in DEV must open the new setup, never CPU1.
+    if(!IS_PROD_BUILD&&(mode==='duel'||mode==='offline-ai')){
+      this._closeGameModeModal();this._openOfflineFourSetup(mode==='duel'?2:4);return;
+    }
+    return super._startSelectedMode(mode);
   }
 
   _openOfflineFourSetup(initialCapacity=4){
@@ -198,7 +208,7 @@ export class MenuScene extends CurrentMenuScene {
           return typeof module.attachOfflineFourRace==='function';
         });
         if(!root.isConnected||this._gameModeDom!==root||this.sys?.isActive?.()===false)return;
-        try{localStorage.setItem(MODE_KEY,capacity.value==='2'?'duel':'offline-ai');}catch{}
+        try{localStorage.setItem(MODE_KEY,'offline-ai');}catch{}
         // Keep configuration visible until Phaser actually shuts down the lobby.
         this.scene.start('race',data);
       }catch(error){
