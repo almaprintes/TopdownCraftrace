@@ -7,7 +7,7 @@ const finite=v=>typeof v==='number'&&Number.isFinite(v);
 export const live4CompactGridTrack=id=>id==='karting-tenerife'||id==='karting-tenerife-horario';
 export function makeLive4StartingGrid({
  start,trackWidth,carScale=1,capacity=4,centerline=null,finishLine=null,
- compact=false,trackShape=null,vehicleVisualScale=1,offlineFullGrid=false,offlineAtlanticGrid=false
+ compact=false,trackShape=null,vehicleVisualScale=1,offlineFullGrid=false,offlineAtlanticGrid=false,offlineSafeGrid=false
 }={}){
  if(!start||![start.x,start.y,start.r].every(finite)||
     !Number.isInteger(capacity)||capacity<2||(capacity>4&&!(offlineFullGrid===true&&capacity===17)))throw Error('Invalid start grid');
@@ -64,6 +64,10 @@ export function makeLive4StartingGrid({
  if(offlineFullGrid&&capacity===17&&offlineAtlanticGrid){
    if(!trackAligned||road?.source!=='bezier'||!road.closed)throw Error('Atlántico: falta geometría oficial de parrilla');
    return makeAtlanticFullGrid({metrics,sampleRow,road,carWidth,carLength});
+ }
+ if(offlineFullGrid&&capacity===17&&offlineSafeGrid&&road?.source==='bezier'&&road.closed){
+   if(!trackAligned)throw Error('La parrilla completa requiere una META alineada');
+   return makeAtlanticFullGrid({metrics,sampleRow,road,carWidth,carLength,allowSingle:true});
  }
  if(offlineFullGrid&&capacity===17){
    if(!trackAligned)throw Error('La parrilla completa requiere una META alineada');
@@ -141,7 +145,7 @@ function boxOnRoad(b,road){
  }
  return true;
 }
-export function makeAtlanticFullGrid({metrics,sampleRow,road,carWidth,carLength}){
+export function makeAtlanticFullGrid({metrics,sampleRow,road,carWidth,carLength,allowSingle=false}){
  const boxes=[];let along=90,last=0;
  while(boxes.length<17&&along+carLength<=metrics.total*.30){
   const p=sampleRow(along);let chosen=null;
@@ -152,9 +156,17 @@ export function makeAtlanticFullGrid({metrics,sampleRow,road,carWidth,carLength}
    if(candidates.length===2&&boxOverlap(candidates[0],candidates[1]))continue;
    chosen=candidates;break;
   }
+  // On narrow new circuits a single safe position is preferable to two
+  // overlapping cars or a car parked outside the road.
+  if(!chosen&&allowSingle){
+   for(const mid of [0,-10,10,-20,20,-30,30]){
+    const candidate=boxAt(p,mid,carLength/2+2,carWidth/2+2);
+    if(boxOnRoad(candidate,road)&&!boxes.some(a=>boxOverlap(a,candidate))){chosen=[candidate];break;}
+   }
+  }
   if(chosen){boxes.push(...chosen);last=along;along+=carLength+10;}else along+=5;
  }
- if(boxes.length!==17)throw Error('Atlántico: este coche no cabe en una parrilla segura de 17. Elige un coche más compacto.');
+ if(boxes.length!==17)throw Error((allowSingle?'':'Atlántico: ')+'Este coche no cabe en una parrilla segura de 17. Elige un coche más compacto.');
  return Object.freeze({parallel:true,trackAligned:true,gridBackDistance:last,
   positions:Object.freeze(boxes.map(({x,y,r},seat)=>Object.freeze({x,y,r,seat})))});
 }

@@ -1,9 +1,16 @@
 import {AI_ELO_PILOTS} from './craftraceAiEloLeague.js';
 // Local-only four-car race setup. No account, server ID, room, or network transport.
-export const OFFLINE_FOUR_TRACKS=Object.freeze(['santa-cruz','karting-canarias-4096','karting-tenerife-horario','circuito-atlantico']);
+// Official closed circuits, including independent reverse timing identities.
+// The menu intersects this list with the installed published track registry.
+export const OFFLINE_FOUR_TRACKS=Object.freeze([
+ 'santa-cruz','santa-cruz-inverso','karting-canarias-4096','karting-canarias-4096-inverso',
+ 'karting-canarias','karting-canarias-inverso','karting-tenerife-horario','karting-tenerife',
+ 'karting-americas','karting-americas-inverso','circuito-atlantico','circuito-atlantico-inverso',
+ 'siete-picos','siete-picos-inverso'
+]);
 export const OFFLINE_FOUR_LAPS=Object.freeze([1,3,5,10,20]);
 export const OFFLINE_RACE_CAPACITIES=Object.freeze([2,4,17]);
-export const OFFLINE_FULL_TRACKS=Object.freeze(['santa-cruz','circuito-atlantico']);
+export const OFFLINE_FULL_TRACKS=OFFLINE_FOUR_TRACKS;
 export const OFFLINE_CONTACT_MODES=Object.freeze(['ghost','soft','full']);
 export const OFFLINE_DEFAULT_CONTACT='soft';
 export function makeOfflineFourRace({trackKey,carId,laps=3,difficulty=2,capacity=4,contact=OFFLINE_DEFAULT_CONTACT,humanSeat=Math.floor(Math.random()*capacity),seed='local-'+Date.now()+'-'+Math.random()}={}){

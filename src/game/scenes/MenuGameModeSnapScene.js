@@ -1,7 +1,8 @@
 import '../ui/offlineAiSetup.css';
-import {createTrack} from '../tracks/trackRegistry.js';
+import {createTrack,hasTrack} from '../tracks/trackRegistry.js';
+import {PUBLISHED_TRACK_IDS} from '../tracks/trackUnlocks.js';
 import {CAR_SPECS} from '../cars/carSpecs.js';
-import {makeLive4StartingGrid} from '../online/craftraceLiveV2GridGeometry.js';
+import {makeLive4StartingGrid,live4CompactGridTrack} from '../online/craftraceLiveV2GridGeometry.js';
 import { MenuScene as CurrentMenuScene } from './MenuSeasonScene.js';
 import { t, getLanguage } from '../i18n/index.js';
 import {IS_PROD_BUILD} from '../buildTarget.js';
@@ -156,9 +157,17 @@ export class MenuScene extends CurrentMenuScene {
     const settings=node('div','tdr-ai-settings');panel.append(settings);
     const field=(label,cls='')=>{const wrap=node('div','tdr-ai-field '+cls);wrap.append(node('div','tdr-ai-label',label));settings.append(wrap);return wrap;};
     const trackField=field(tr('Circuito','Circuit'));
-    const tracks=makeSelect(OFFLINE_FOUR_TRACKS.map(id=>[id,({'santa-cruz':'Santa Cruz','karting-canarias-4096':'Karting Canarias','karting-tenerife-horario':'Karting Tenerife','circuito-atlantico':tr('Circuito Atlántico','Atlantic Circuit')})[id]]));
+    const trackNames={'santa-cruz':'Santa Cruz','santa-cruz-inverso':tr('Santa Cruz · Inverso','Santa Cruz · Reverse'),
+      'karting-canarias-4096':'Karting Canarias','karting-canarias-4096-inverso':tr('Karting Canarias · Inverso','Karting Canarias · Reverse'),
+      'karting-canarias':'Karting Canarias','karting-canarias-inverso':tr('Karting Canarias · Inverso','Karting Canarias · Reverse'),
+      'karting-tenerife-horario':'Karting Tenerife','karting-tenerife':tr('Karting Tenerife · Inverso','Karting Tenerife · Reverse'),
+      'karting-americas':'Karting Américas','karting-americas-inverso':tr('Karting Américas · Inverso','Karting Américas · Reverse'),
+      'circuito-atlantico':tr('Circuito Atlántico','Atlantic Circuit'),'circuito-atlantico-inverso':tr('Circuito Atlántico · Inverso','Atlantic Circuit · Reverse'),
+      'siete-picos':tr('7 Picos','7 Picos'),'siete-picos-inverso':tr('7 Picos · Inverso','7 Picos · Reverse')};
+    const installed=OFFLINE_FOUR_TRACKS.filter(id=>PUBLISHED_TRACK_IDS.includes(id)&&hasTrack(id)&&createTrack(id).closed!==false);
+    const tracks=makeSelect(installed.map(id=>[id,trackNames[id]||id]));
     tracks.setAttribute('aria-label',tr('Circuito','Circuit'));trackField.append(tracks);
-    try{const chosen=selectedCircuitRaceId(this.selectedTrackKey,localStorage);if(OFFLINE_FOUR_TRACKS.includes(chosen))tracks.value=chosen;}catch{}
+    try{const chosen=selectedCircuitRaceId(this.selectedTrackKey,localStorage);if(installed.includes(chosen))tracks.value=chosen;}catch{}
     let carId=this.selectedCarId;if(!carId)try{carId=localStorage.getItem('tdr2:carId');}catch{}
     const carField=field(tr('Tu coche','Your car'));carField.append(node('div','tdr-ai-car',CAR_SPECS[carId]?.name||carId||tr('Selecciona un coche en el garaje','Choose a car in the garage')));
     const pills=(label,options,cls)=>{const wrap=field(label,cls),select=makeSelect(options),group=node('div','tdr-ai-pills');select.hidden=true;wrap.append(select,group);const buttons=options.map(([value,name])=>{const b=node('button','',name);b.type='button';b.dataset.value=String(value);b.onclick=()=>{select.value=String(value);select.dispatchEvent(new Event('change'));};group.append(b);return b;});const sync=()=>buttons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.value===select.value)));select.addEventListener('change',sync);return {select,sync,buttons};};
@@ -177,7 +186,7 @@ export class MenuScene extends CurrentMenuScene {
       if(full){if(!OFFLINE_FULL_TRACKS.includes(tracks.value))tracks.value='santa-cruz';difficulty.value='3';}
       modeButtons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.capacity===capacity.value)));
       lapPills.sync();diffPills.sync();
-      note.textContent=full?tr('17 pilotos · Santa Cruz o Atlántico · Premios simulados','17 drivers · Santa Cruz or Atlantic · Simulated prizes'):tr('Sin conexión · Premios simulados, sin abono','Offline · Simulated prizes, no credit');
+      note.textContent=full?tr('17 pilotos · Premios simulados','17 drivers · Simulated prizes'):tr('Sin conexión · Premios simulados, sin abono','Offline · Simulated prizes, no credit');
     };
     tracks.onchange=()=>{if(capacity.value!=='17')note.textContent=tr('Sin conexión · Premios simulados, sin abono','Offline · Simulated prizes, no credit');};
     capacity.onchange=syncCapacity;syncCapacity();
@@ -193,14 +202,16 @@ export class MenuScene extends CurrentMenuScene {
       try{
         // Use the same selected garage car shown above; no locked-car bypass.
         const config=makeOfflineFourRace({trackKey:tracks.value,carId,laps:Number(laps.value),difficulty:Number(difficulty.value),capacity:Number(capacity.value),contact:contact.value});
-        if(config.capacity===17&&config.trackKey==='circuito-atlantico'){
-          const track=createTrack(config.trackKey);
-          if(track.meta?.imageNative?.worldScale!==.7)throw Error('Atlántico: geometría oficial no disponible');
-          makeLive4StartingGrid({start:track.start,trackWidth:track.trackWidth,carScale:track.carScale,
-            capacity:17,centerline:track.raceCenterline||track.centerline,finishLine:track.finishLine,
-            compact:true,trackShape:track.trackShape,vehicleVisualScale:CAR_SPECS[carId]?.visualScale??1,
-            offlineFullGrid:true,offlineAtlanticGrid:true});
-        }
+        // Validate actual geometry while the setup is still visible, for every circuit.
+        const track=createTrack(config.trackKey),full=config.capacity===17;
+        if(track.closed===false)throw Error(tr('La IA por vueltas requiere un circuito cerrado','AI lap racing requires a closed circuit'));
+        const atlantic=full&&config.trackKey==='circuito-atlantico';
+        if(atlantic&&track.meta?.imageNative?.worldScale!==.7)throw Error('Atlántico: geometría oficial no disponible');
+        makeLive4StartingGrid({start:track.start,trackWidth:track.trackWidth,carScale:track.carScale,
+          capacity:config.capacity,centerline:track.raceCenterline||track.centerline,finishLine:track.finishLine,
+          compact:full||live4CompactGridTrack(config.trackKey),trackShape:track.trackShape,
+          vehicleVisualScale:CAR_SPECS[carId]?.visualScale??1,offlineFullGrid:full,
+          offlineAtlanticGrid:atlantic,offlineSafeGrid:full&&!atlantic&&config.trackKey!=='santa-cruz'});
         const data=await prepareOfflineFourLaunch(config,async()=>{
           if(typeof globalThis.__tdrWarmRaceScene!=='function')return false;
           if(await globalThis.__tdrWarmRaceScene()!==true)return false;

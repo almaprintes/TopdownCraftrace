@@ -82,7 +82,11 @@ for(const capacity of [2,17])for(let humanSeat=0;humanSeat<capacity;humanSeat++)
   assert.equal(roster.find(x=>x.kind==='human').seat,humanSeat);
   if(capacity===17){const ids=offlineFullPilotIds(roster,cfg.seed);assert.deepEqual(Object.values(ids).sort(),AI_ELO_PILOTS.map(p=>p.id).sort());assert.deepEqual(offlineFullPilotIds(roster,cfg.seed),ids);}
 }
-assert.throws(()=>makeOfflineFourRace({trackKey:'karting-tenerife-horario',carId:'stock',capacity:17}));
+for(const trackKey of OFFLINE_FOUR_TRACKS)for(const capacity of [2,4,17]){
+  assert.equal(makeOfflineFourRace({trackKey,carId:'stock',capacity,humanSeat:0}).trackKey,trackKey);
+}
+for(const id of ['karting-americas','karting-tenerife','karting-canarias-4096-inverso','siete-picos','circuito-atlantico-inverso'])assert.ok(OFFLINE_FOUR_TRACKS.includes(id));
+assert.throws(()=>makeOfflineFourRace({trackKey:'rally-arafo-los-loros',carId:'stock',capacity:17}));
 assert.throws(()=>makeOfflineFourRace({trackKey:'santa-cruz',carId:'stock',capacity:8}));
 const longLine=[{x:0,y:0},{x:4000,y:0},{x:4000,y:4000},{x:0,y:4000}];
 const gridInput={start:{x:2500,y:0,r:0},trackWidth:250,centerline:longLine,finishLine:{a:{x:2500,y:-130},b:{x:2500,y:130},normal:{x:1,y:0}},capacity:17};
@@ -222,7 +226,10 @@ if(atlantic.meta?.imageNative?.worldScale===.7){
  for(let seat=0;seat<17;seat++)assert.equal(makeOfflineFourRace({...launchConfig,trackKey:'circuito-atlantico',capacity:17,humanSeat:seat}).humanSeat,seat);
  console.log('PASS: official Atlantic 17-car oriented grid, deterministic positions and safe rejection',fullGrid.gridBackDistance);
 }
-assert.match(menu,/offlineAtlanticGrid:true/);
+assert.match(menu,/offlineAtlanticGrid:atlantic/);
+assert.match(menu,/offlineSafeGrid:full/);
+assert.match(menu,/PUBLISHED_TRACK_IDS\.includes\(id\)&&hasTrack\(id\)/);
+assert.match(scene,/offlineSafeGrid:this\._offlineFourRace/);
 assert.match(scene,/offlineAtlanticGrid:this\._offlineFourRace/);
 
 import {competitionRewardPreview} from '../src/game/ai/offlineCompetitionRewards.js';
