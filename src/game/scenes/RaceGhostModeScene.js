@@ -6,6 +6,9 @@ const GHOST_PREFIX='tdr2:ghost:';
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 
 function readMode(data){
+  let track=data?.trackKey;
+  try{track=track||localStorage.getItem('tdr2:trackKey');}catch{}
+  if(track==='rally-arafo-los-loros')return 'timeattack';
   if(data?.gameMode==='offline-ai'||data?.gameMode==='ghost'||data?.gameMode==='timeattack')return data.gameMode;
   try{return localStorage.getItem(MODE_KEY)||'timeattack';}catch{return 'timeattack';}
 }

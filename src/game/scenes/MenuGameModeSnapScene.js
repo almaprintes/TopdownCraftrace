@@ -37,7 +37,14 @@ export class MenuScene extends CurrentMenuScene {
     this.events?.once?.('destroy',()=>this._closeGameModeModal());
   }
 
+  _isRallySelected(){
+    let track=this.selectedTrackKey;
+    try{track=localStorage.getItem('tdr2:trackKey')||track;}catch{}
+    return track==='rally-arafo-los-loros';
+  }
+
   _selectedModeKey(){
+    if(this._isRallySelected())return 'timeattack';
     try{
       let key=localStorage.getItem(MODE_KEY)||'timeattack';
       // Migrate the old dev Duel selection into the unified AI menu.
@@ -48,8 +55,9 @@ export class MenuScene extends CurrentMenuScene {
 
   _openGameModeModal(){
     if(typeof document==='undefined'||this._gameModeDom?.isConnected)return;
+    const modes=this._isRallySelected()?MODES.filter(m=>m.key==='timeattack'):MODES;
     const selected=this._selectedModeKey();
-    let index=Math.max(0,MODES.findIndex(m=>m.key===selected));
+    let index=Math.max(0,modes.findIndex(m=>m.key===selected));
     let launching=false;
 
     const root=document.createElement('div');
@@ -66,7 +74,7 @@ export class MenuScene extends CurrentMenuScene {
 .tdr-mode-arrow{position:absolute;top:50%;transform:translateY(-35%);width:48px;height:48px;border-radius:50%;border:1px solid #ffb04c;background:#102435;color:#fff;font:800 34px/1 system-ui;z-index:4}.tdr-mode-arrow.prev{left:10px}.tdr-mode-arrow.next{right:10px}.tdr-mode-arrow:disabled{opacity:.3;border-color:#425261}
 .tdr-mode-dots{height:18px;display:flex;justify-content:center;align-items:center;gap:12px}.tdr-mode-dot{width:8px;height:8px;border-radius:50%;background:#51606d;opacity:.7}.tdr-mode-dot.active{width:10px;height:10px;background:#ff9f43;opacity:1}
 @media(max-height:430px){.tdr-mode-panel{height:94vh;min-height:280px;padding-top:9px;padding-bottom:7px}.tdr-mode-title{font-size:19px}.tdr-mode-help{margin-top:2px}.tdr-mode-card{height:230px;min-height:190px;flex-basis:174px}.tdr-mode-carousel{padding-left:calc(50% - 87px);padding-right:calc(50% - 87px)}}
-</style><div class="tdr-mode-panel" role="dialog" aria-modal="true" aria-label="${t('modes.title')}"><button class="tdr-mode-close" type="button" aria-label="Cerrar">×</button><div class="tdr-mode-title">${t('modes.title')}</div><div class="tdr-mode-help">${t('modes.swipe')}</div><button class="tdr-mode-arrow prev" type="button" aria-label="Anterior">‹</button><div class="tdr-mode-carousel">${MODES.map((m,i)=>`<button class="tdr-mode-card${i===index?' active':''}" type="button" data-index="${i}" data-key="${m.key}">${m.key==='offline-ai'?`<span class="tdr-mode-ai-tile"><img src="${BASE}assets/ui/game-modes/${m.asset}" alt="" draggable="false"><strong>${getLanguage()==='en'?'AI RACE':'CARRERAS IA'}</strong><small>${getLanguage()==='en'?'Race offline':'Compite sin conexión'}</small></span>`:m.asset?`<img src="${BASE}assets/ui/game-modes/${m.asset}" alt="${m.key}" draggable="false" loading="eager" decoding="async">`:`<span class="tdr-mode-ai-art"><b>🏁</b>${getLanguage()==='en'?'AI RACE':'CARRERA IA'}<small>${getLanguage()==='en'?'1 player · 3 AI · Offline':'1 jugador · 3 IA · Sin conexión'}</small></span>`}</button>`).join('')}</div><button class="tdr-mode-arrow next" type="button" aria-label="Siguiente">›</button><div class="tdr-mode-dots">${MODES.map((_,i)=>`<span class="tdr-mode-dot${i===index?' active':''}" data-dot="${i}"></span>`).join('')}</div></div>`;
+</style><div class="tdr-mode-panel" role="dialog" aria-modal="true" aria-label="${t('modes.title')}"><button class="tdr-mode-close" type="button" aria-label="Cerrar">×</button><div class="tdr-mode-title">${t('modes.title')}</div><div class="tdr-mode-help">${t('modes.swipe')}</div><button class="tdr-mode-arrow prev" type="button" aria-label="Anterior">‹</button><div class="tdr-mode-carousel">${modes.map((m,i)=>`<button class="tdr-mode-card${i===index?' active':''}" type="button" data-index="${i}" data-key="${m.key}">${m.key==='offline-ai'?`<span class="tdr-mode-ai-tile"><img src="${BASE}assets/ui/game-modes/${m.asset}" alt="" draggable="false"><strong>${getLanguage()==='en'?'AI RACE':'CARRERAS IA'}</strong><small>${getLanguage()==='en'?'Race offline':'Compite sin conexión'}</small></span>`:m.asset?`<img src="${BASE}assets/ui/game-modes/${m.asset}" alt="${m.key}" draggable="false" loading="eager" decoding="async">`:`<span class="tdr-mode-ai-art"><b>🏁</b>${getLanguage()==='en'?'AI RACE':'CARRERA IA'}<small>${getLanguage()==='en'?'1 player · 3 AI · Offline':'1 jugador · 3 IA · Sin conexión'}</small></span>`}</button>`).join('')}</div><button class="tdr-mode-arrow next" type="button" aria-label="Siguiente">›</button><div class="tdr-mode-dots">${modes.map((_,i)=>`<span class="tdr-mode-dot${i===index?' active':''}" data-dot="${i}"></span>`).join('')}</div></div>`;
 
     const carousel=root.querySelector('.tdr-mode-carousel');
     const cards=[...root.querySelectorAll('.tdr-mode-card')];
@@ -76,10 +84,10 @@ export class MenuScene extends CurrentMenuScene {
     const close=root.querySelector('.tdr-mode-close');
 
     const update=(nextIndex,{scroll=false,instant=false}={})=>{
-      index=clamp(Number(nextIndex)||0,0,MODES.length-1);
+      index=clamp(Number(nextIndex)||0,0,modes.length-1);
       cards.forEach((card,i)=>card.classList.toggle('active',i===index));
       dots.forEach((dot,i)=>dot.classList.toggle('active',i===index));
-      if(prev)prev.disabled=index===0;if(next)next.disabled=index===MODES.length-1;
+      if(prev)prev.disabled=index===0;if(next)next.disabled=index===modes.length-1;
       if(scroll){
         try{cards[index]?.scrollIntoView?.({behavior:instant?'auto':'smooth',block:'nearest',inline:'center'});}catch{}
       }
@@ -88,7 +96,7 @@ export class MenuScene extends CurrentMenuScene {
     const startCurrent=()=>{
       if(launching)return;
       launching=true;
-      const key=MODES[index]?.key||'timeattack';
+      const key=modes[index]?.key||'timeattack';
       if(!IS_PROD_BUILD&&key==='offline-ai'){this._closeGameModeModal();this._openOfflineFourSetup(4);return;}
       try{localStorage.setItem(MODE_KEY,key);}catch{}
       this._closeGameModeModal();
@@ -125,6 +133,7 @@ export class MenuScene extends CurrentMenuScene {
   }
 
   _startSelectedMode(mode){
+    if(this._isRallySelected())return super._startSelectedMode('timeattack');
     // Any remaining legacy menu callback in DEV must open the new setup, never CPU1.
     if(!IS_PROD_BUILD&&(mode==='duel'||mode==='offline-ai')){
       this._closeGameModeModal();this._openOfflineFourSetup(mode==='duel'?2:4);return;

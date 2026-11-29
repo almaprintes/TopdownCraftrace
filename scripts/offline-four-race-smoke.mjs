@@ -289,3 +289,10 @@ assert.equal((await prepareOfflineFourLaunch(duelConfig,async()=>true)).gameMode
 assert.equal(offlineFourRoster(duelConfig.difficulty,0,2).filter(p=>p.kind==='ai').length,1);
 console.log('PASS: one DEV AI menu entry and no legacy CPU1 route for AI duels');
 console.log('PASS: illustrated AI menu, all three modes, dynamic selections and local WebP artwork');
+
+// Arafo is a solo stage, never an AI or online grid.
+const {liveConfig:validateRallyOnline}=await import('../src/game/online/craftraceLiveProtocol.js');
+assert.equal(validateRallyOnline({trackId:'rally-arafo-los-loros',carId:'stock',laps:1,physicsVersion:1,direction:'forward'}),null);
+assert.match(menu,/_isRallySelected\(\)\?MODES\.filter\(m=>m.key==='timeattack'\)/);
+assert.match(scene,/MAX_GRID_CARS = this\._offlineFourRace\?0:\(isStage\|\|onlineGrid/);
+console.log('PASS: Arafo solo time trial, no AI or online grids');

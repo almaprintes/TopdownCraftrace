@@ -1376,7 +1376,7 @@ const aiSkinPool = Object.values(CAR_SPECS).filter((s) =>
   s.id !== specFinal.id && hasPublishedCarArt(s.id)
 );
   this.gridCars = [];
-const MAX_GRID_CARS = this._offlineFourRace?0:(onlineGrid||this._crafRaceDirectorPreview)?0:gridSpawns.length;
+const MAX_GRID_CARS = this._offlineFourRace?0:(isStage||onlineGrid||this._crafRaceDirectorPreview)?0:gridSpawns.length;
 
 for (let i = 1; i < MAX_GRID_CARS; i++) {
   const aiSpawn0 = gridSpawns[i];

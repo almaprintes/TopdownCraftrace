@@ -32,7 +32,7 @@ export function openCrafRaceLiveV2Lobby(scene,{carId=null,trackId=null,onOpenCla
       !t.meta?.hiddenFromTrackSelect)
     .map(t=>[t.id,{id:t.id,name:getTrackPublicName(t)}])).values()]
     .sort((a,b)=>a.name.localeCompare(b.name,'es'));
-  if(TRACK_REGISTRY[initialTrack]&&!trackChoices.some(t=>t.id===initialTrack))
+  if(TRACK_REGISTRY[initialTrack]&&TRACK_REGISTRY[initialTrack].closed!==false&&TRACK_REGISTRY[initialTrack].raceType!=='stage'&&!trackChoices.some(t=>t.id===initialTrack))
     trackChoices.unshift({id:initialTrack,name:getTrackPublicName(initialTrack)});
   const carChoices=[...new Set([...unlockedCarIds(),initialCar])]
     .filter(id=>Object.hasOwn(CAR_SPECS,id))
@@ -363,6 +363,7 @@ export function openCrafRaceLiveV2Lobby(scene,{carId=null,trackId=null,onOpenCla
       :(carChoices.some(c=>c.id===selected)?selected:car);
   };
   const launch=(s)=>{
+    if(s?.track_id==='rally-arafo-los-loros'){say('Arafo – Los Loros: solo contrarreloj individual.');return;}
     if(closed||launching||!race4Enabled||
        !['countdown','racing'].includes(s?.state)||
        !Array.isArray(s.locked_roster))return;
@@ -389,6 +390,7 @@ export function openCrafRaceLiveV2Lobby(scene,{carId=null,trackId=null,onOpenCla
     });
   };
   const enter=async result=>{
+    if(result?.track_id==='rally-arafo-los-loros')throw Error('Arafo – Los Loros: solo contrarreloj individual.');
     room=result;identity=await liveIdentity();
     if(closed)return;
     if(!result?.members?.some(m=>m.player_id===identity.id))throw Error('No perteneces a esta pista');

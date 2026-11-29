@@ -54,6 +54,7 @@ export function openCrafRaceLiveLobby(scene,{carId=null,trackId=null,classic=fal
  };
  const launch=()=>{
   if(closed||launching||!room||!readySent)return;
+  if(room.track_id==='rally-arafo-los-loros'){say('Arafo – Los Loros: solo contrarreloj individual.');return;}
   launching=true;
   const liveRoomId=room.id,carId=localCarId||room.car_id,trackKey=room.track_id;
   handoffLiveSession(room,transport,{id:localId});transport=null;dispose();
@@ -69,6 +70,7 @@ export function openCrafRaceLiveLobby(scene,{carId=null,trackId=null,classic=fal
    const watchdog=new Promise((_,reject)=>setTimeout(()=>reject(Error('La conexión tarda demasiado. Revisa la sesión de CraftRace Studio y vuelve a intentarlo.')),12000));
    room=await Promise.race([fn(),watchdog]);if(closed)return;
    if(!room?.id||!room?.code)throw Error('Respuesta incompleta.');
+   if(room.track_id==='rally-arafo-los-loros'){room=null;throw Error('Arafo – Los Loros: solo contrarreloj individual.');}
    $('[data-actions]').hidden=true;$('[data-settings]').hidden=true;$('[data-room]').hidden=false;
    $('[data-roomcode]').textContent='CÓDIGO · '+room.code;
    const identity=await liveIdentity();if(closed)return;
@@ -104,11 +106,13 @@ export function openCrafRaceLiveLobby(scene,{carId=null,trackId=null,classic=fal
    console.warn('[CrafRace LIVE] join/create failed',message);
   }finally{busy=false;if(!closed)$('[data-create]').disabled=$('[data-join]').disabled=false;}
  }
- $('[data-create]').addEventListener('click',()=>void connect(()=>createLiveRoom({
+ $('[data-create]').addEventListener('click',()=>{
+ if(localTrackId==='rally-arafo-los-loros'){say('Arafo – Los Loros: solo contrarreloj individual. Selecciona otro circuito.');return;}
+ void connect(()=>createLiveRoom({
   trackId:localTrackId,
   carId:localCarId,
   laps:Number($('[data-laps]').value)||3,physicsVersion:1,direction:'forward'
- })));
+ }));});
  $('[data-copy]').addEventListener('click',async()=>{
   if(!room?.code)return;
   try{await navigator.clipboard.writeText(String(room.code));say('Código '+room.code+' copiado. Compártelo por mensaje.');}
