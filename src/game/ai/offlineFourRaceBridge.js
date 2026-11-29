@@ -1,3 +1,4 @@
+import {competitionRewardPreview} from './offlineCompetitionRewards.js';
 import {matchesAtlanticoAuthorWorld} from '../online/craftraceAtlanticoAuthorBezier.js';
 // Reuse the physical LIVE4 bot director, never the network race bridge.
 import '../ui/craftraceLiveV2Lobby.css';
@@ -98,6 +99,14 @@ export function attachOfflineFourRace(scene,config){
     if(contacts)body.append(element('p','tdr-offline-hud-foot',contactLabel+' · '+contacts.playerImpacts+' '+tr('contactos del jugador','player contacts')));
     if(allFinished){
       body.append(resultHero(rows.map(r=>({...r,time:fmt(r.elapsedMs)}))));
+      const preview=competitionRewardPreview(config,rows,route.metrics.total);
+      if(preview){
+        const reward=element('section','tdr-offline-reward-preview');
+        reward.append(element('strong','',tr('PREMIO SIMULADO','SIMULATED PRIZE')+' · '+preview.total+' '+tr('monedas','coins')),
+          element('small','',tr('Finalización','Completion')+' +'+preview.base+' · '+tr('Competición','Competition')+' +'+preview.bonus+' · '+preview.position+'/'+preview.capacity),
+          element('small','',tr('DEV · No se abona al garaje','DEV · Not credited to garage')));
+        body.append(reward);
+      }
     }
     const list=element('ol','cr4-result-list');
     for(const [i,row] of rows.entries()){

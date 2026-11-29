@@ -224,3 +224,41 @@ if(atlantic.meta?.imageNative?.worldScale===.7){
 }
 assert.match(menu,/offlineAtlanticGrid:true/);
 assert.match(scene,/offlineAtlanticGrid:this\._offlineFourRace/);
+
+import {competitionRewardPreview} from '../src/game/ai/offlineCompetitionRewards.js';
+{
+const check=(ok,message)=>{if(!ok)throw Error(message)};
+const cfg={capacity:17,laps:3,difficulty:3,humanSeat:0};
+const rowsFor=(c,position)=>Array.from({length:c.capacity},(_,seat)=>{
+ const rank=seat===c.humanSeat?position:seat<c.humanSeat?seat+1+(seat+1>=position?1:0):seat+(seat>=position?1:0);
+ const ms=10000+rank*100;
+ return {seat,elapsedMs:ms*c.laps,lapTimes:Array(c.laps).fill(ms)};
+});
+const preview=(c,p,d=4000)=>competitionRewardPreview(c,rowsFor(c,p),d);
+check(preview(cfg,1).total===7,'full expert winner reference');
+check(preview(cfg,4).total===6,'fourth place reference');
+check(preview(cfg,17).total===2,'completion only');
+for(const capacity of [2,4,17])for(const laps of [1,3,5,10,20])for(const difficulty of [1,2,3]){
+ const c={capacity,laps,difficulty,humanSeat:capacity-1};
+ let last=Infinity;
+ for(let p=1;p<=capacity;p++){
+  const r=preview(c,p);
+  check(r.position===p&&r.total<=last&&r.total===r.base+r.bonus&&r.base>=1,'ranking and breakdown');
+  last=r.total;
+ }
+ check(preview(c,1,8000).total>=preview(c,1).total,'distance');
+ check(preview({...c,difficulty:3},1).total>=preview({...c,difficulty:1},1).total,'difficulty');
+}
+const rows=rowsFor(cfg,4),slow=rows.map(r=>({...r,elapsedMs:r.elapsedMs*2,lapTimes:r.lapTimes.map(t=>t*2)}));
+check(competitionRewardPreview(cfg,slow,4000).total===preview(cfg,4).total,'no reward for driving slowly');
+check(competitionRewardPreview(cfg,[...rows].reverse(),4000).position===4,'independent of array order');
+check(competitionRewardPreview(cfg,rows.slice(0,-1),4000)===null,'incomplete grid');
+check(competitionRewardPreview(cfg,rows.map((r,i)=>i===0?{...r,lapTimes:[100]}:r),4000)===null,'unfinished human');
+check(competitionRewardPreview(cfg,rows.map((r,i)=>i===1?{...r,seat:0}:r),4000)===null,'duplicate seat');
+check(competitionRewardPreview(cfg,rows,NaN)===null,'invalid distance');
+check(preview({...cfg,capacity:2},1).total<=preview({...cfg,capacity:4},1).total&&preview({...cfg,capacity:4},1).total<=preview(cfg,1).total,'field factor');
+}
+assert.match(bridge,/competitionRewardPreview\(config,rows,route.metrics.total\)/);
+assert.doesNotMatch(read('src/game/ai/offlineCompetitionRewards.js'),/localStorage|saveGarage|grantRace|showRewardedAd|fetch\(/);
+assert.match(menu,/shortLaps=laps.value;laps.value='5'/);
+console.log('PASS: competition prize preview across capacities, laps, positions and difficulty; no wallet or ads');

@@ -134,17 +134,21 @@ export class MenuScene extends CurrentMenuScene {
     capacity.value=String(initialCapacity);
     const tracks=makeSelect(tr('Circuito','Circuit'),OFFLINE_FOUR_TRACKS.map(id=>[id,({'santa-cruz':'Santa Cruz','karting-canarias-4096':'Karting Canarias','karting-tenerife-horario':'Karting Tenerife · Normal','circuito-atlantico':tr('Circuito Atlántico · EXP','Atlantic Circuit · EXP')})[id]]));
     try{const chosen=selectedCircuitRaceId(this.selectedTrackKey,localStorage);if(OFFLINE_FOUR_TRACKS.includes(chosen))tracks.value=chosen;}catch{}
-    const laps=makeSelect(tr('Vueltas','Laps'),OFFLINE_FOUR_LAPS.map(n=>[n,String(n)]));laps.value='3';
+    const laps=makeSelect(tr('Vueltas','Laps'),OFFLINE_FOUR_LAPS.map(n=>[n,String(n)+(n===3?tr(' · Sprint',' · Sprint'):n===5?tr(' · Estándar',' · Standard'):n>=10?tr(' · Larga',' · Long'):'')]));laps.value='3';
     const difficulty=makeSelect(tr('Dificultad','Difficulty'),[[1,tr('Principiante','Rookie')],[2,tr('Competitivo','Competitive')],[3,tr('Experto','Expert')]]);difficulty.value='2';
     const contact=makeSelect(tr('Colisiones','Collisions'),[['ghost',tr('Fantasma · Sin contacto','Ghost · No contact')],['soft',tr('Contacto suave','Soft contact')],['full',tr('Contacto completo · EXP','Full contact · EXP')]]);contact.value=OFFLINE_DEFAULT_CONTACT;
-    const note=document.createElement('small');note.textContent=tr('Prueba DEV · Sin clasificación online ni recompensas.','DEV test · No online ranking or rewards.');panel.append(note);
+    const note=document.createElement('small');note.textContent=tr('Prueba DEV · Sin clasificación online · Premios simulados sin abono.','DEV test · No online ranking · Simulated prizes only.');panel.append(note);
+    let previousCapacity=initialCapacity,shortLaps='3';
     const syncCapacity=()=>{
       const full=capacity.value==='17';
+      if(full&&previousCapacity!==17){shortLaps=laps.value;laps.value='5';}
+      else if(!full&&previousCapacity===17)laps.value=shortLaps;
+      previousCapacity=Number(capacity.value);
       for(const option of tracks.options)option.disabled=full&&!OFFLINE_FULL_TRACKS.includes(option.value);
       if(full){if(!OFFLINE_FULL_TRACKS.includes(tracks.value))tracks.value='santa-cruz';difficulty.value='3';}
-      note.textContent=full?tr('EXPERIMENTAL · 16 IA únicas · Santa Cruz / Atlántico · Sin premios','EXPERIMENTAL · 16 unique AI · Santa Cruz / Atlantic · No rewards'):tr('Prueba DEV · Sin clasificación online ni recompensas.','DEV test · No online ranking or rewards.');
+      note.textContent=full?tr('EXPERIMENTAL · 16 IA únicas · Santa Cruz / Atlántico · Premios simulados','EXPERIMENTAL · 16 unique AI · Santa Cruz / Atlantic · Simulated prizes'):tr('Prueba DEV · Sin clasificación online · Premios simulados sin abono.','DEV test · No online ranking · Simulated prizes only.');
     };
-    const syncTrackNote=()=>{if(capacity.value!=='17')note.textContent=tracks.value==='circuito-atlantico'?tr('Atlántico · Bézier probada en Experto · Sin premios','Atlantic · Expert Bézier tested · No rewards'):tr('Prueba DEV · Sin clasificación online ni recompensas.','DEV test · No online ranking or rewards.');};
+    const syncTrackNote=()=>{if(capacity.value!=='17')note.textContent=tracks.value==='circuito-atlantico'?tr('Atlántico · Bézier probada en Experto · Premios simulados','Atlantic · Expert Bézier tested · Simulated prizes'):tr('Prueba DEV · Sin clasificación online · Premios simulados sin abono.','DEV test · No online ranking · Simulated prizes only.');};
     tracks.onchange=syncTrackNote;capacity.onchange=()=>{syncCapacity();syncTrackNote();};syncCapacity();syncTrackNote();
     const actions=document.createElement('div');actions.style.cssText='display:flex;gap:10px';
     const button=(text,primary)=>{const b=document.createElement('button');b.type='button';b.textContent=text;b.style.cssText='flex:1;min-height:40px;border:1px solid #ff9f43;border-radius:8px;background:'+(primary?'#ff9f43;color:#111':'#14283a;color:#fff')+';font:800 13px system-ui';actions.append(b);return b;};
