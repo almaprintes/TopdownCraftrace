@@ -1,7 +1,10 @@
+import {createTrack} from '../tracks/trackRegistry.js';
+import {CAR_SPECS} from '../cars/carSpecs.js';
+import {makeLive4StartingGrid} from '../online/craftraceLiveV2GridGeometry.js';
 import { MenuScene as CurrentMenuScene } from './MenuSeasonScene.js';
 import { t, getLanguage } from '../i18n/index.js';
 import {IS_PROD_BUILD} from '../buildTarget.js';
-import {makeOfflineFourRace,prepareOfflineFourLaunch,OFFLINE_FOUR_TRACKS,OFFLINE_FOUR_LAPS,OFFLINE_DEFAULT_CONTACT} from '../ai/offlineFourRace.js';
+import {makeOfflineFourRace,prepareOfflineFourLaunch,OFFLINE_FOUR_TRACKS,OFFLINE_FOUR_LAPS,OFFLINE_DEFAULT_CONTACT,OFFLINE_FULL_TRACKS} from '../ai/offlineFourRace.js';
 import {selectedCircuitRaceId} from '../tracks/trackReverseVariant.js';
 
 const MODE_KEY='tdr2:gameMode';
@@ -137,11 +140,11 @@ export class MenuScene extends CurrentMenuScene {
     const note=document.createElement('small');note.textContent=tr('Prueba DEV · Sin clasificación online ni recompensas.','DEV test · No online ranking or rewards.');panel.append(note);
     const syncCapacity=()=>{
       const full=capacity.value==='17';
-      for(const option of tracks.options)option.disabled=full&&option.value!=='santa-cruz';
-      if(full){tracks.value='santa-cruz';difficulty.value='3';}
-      note.textContent=full?tr('EXPERIMENTAL · 16 IA únicas · Santa Cruz · Sin premios','EXPERIMENTAL · 16 unique AI · Santa Cruz · No rewards'):tr('Prueba DEV · Sin clasificación online ni recompensas.','DEV test · No online ranking or rewards.');
+      for(const option of tracks.options)option.disabled=full&&!OFFLINE_FULL_TRACKS.includes(option.value);
+      if(full){if(!OFFLINE_FULL_TRACKS.includes(tracks.value))tracks.value='santa-cruz';difficulty.value='3';}
+      note.textContent=full?tr('EXPERIMENTAL · 16 IA únicas · Santa Cruz / Atlántico · Sin premios','EXPERIMENTAL · 16 unique AI · Santa Cruz / Atlantic · No rewards'):tr('Prueba DEV · Sin clasificación online ni recompensas.','DEV test · No online ranking or rewards.');
     };
-    const syncTrackNote=()=>{if(capacity.value!=='17')note.textContent=tracks.value==='circuito-atlantico'?tr('Atlántico experimental · IA pendiente de calibración · Sin premios','Experimental Atlantic · AI calibration pending · No rewards'):tr('Prueba DEV · Sin clasificación online ni recompensas.','DEV test · No online ranking or rewards.');};
+    const syncTrackNote=()=>{if(capacity.value!=='17')note.textContent=tracks.value==='circuito-atlantico'?tr('Atlántico · Bézier probada en Experto · Sin premios','Atlantic · Expert Bézier tested · No rewards'):tr('Prueba DEV · Sin clasificación online ni recompensas.','DEV test · No online ranking or rewards.');};
     tracks.onchange=syncTrackNote;capacity.onchange=()=>{syncCapacity();syncTrackNote();};syncCapacity();syncTrackNote();
     const actions=document.createElement('div');actions.style.cssText='display:flex;gap:10px';
     const button=(text,primary)=>{const b=document.createElement('button');b.type='button';b.textContent=text;b.style.cssText='flex:1;min-height:40px;border:1px solid #ff9f43;border-radius:8px;background:'+(primary?'#ff9f43;color:#111':'#14283a;color:#fff')+';font:800 13px system-ui';actions.append(b);return b;};
@@ -155,6 +158,14 @@ export class MenuScene extends CurrentMenuScene {
         let carId=this.selectedCarId;
         if(!carId)try{carId=localStorage.getItem('tdr2:carId');}catch{}
         const config=makeOfflineFourRace({trackKey:tracks.value,carId,laps:Number(laps.value),difficulty:Number(difficulty.value),capacity:Number(capacity.value),contact:contact.value});
+        if(config.capacity===17&&config.trackKey==='circuito-atlantico'){
+          const track=createTrack(config.trackKey);
+          if(track.meta?.imageNative?.worldScale!==.7)throw Error('Atlántico: geometría oficial no disponible');
+          makeLive4StartingGrid({start:track.start,trackWidth:track.trackWidth,carScale:track.carScale,
+            capacity:17,centerline:track.raceCenterline||track.centerline,finishLine:track.finishLine,
+            compact:true,trackShape:track.trackShape,vehicleVisualScale:CAR_SPECS[carId]?.visualScale??1,
+            offlineFullGrid:true,offlineAtlanticGrid:true});
+        }
         const data=await prepareOfflineFourLaunch(config,async()=>{
           if(typeof globalThis.__tdrWarmRaceScene!=='function')return false;
           if(await globalThis.__tdrWarmRaceScene()!==true)return false;

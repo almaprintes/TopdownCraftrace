@@ -7,7 +7,7 @@ const finite=v=>typeof v==='number'&&Number.isFinite(v);
 export const live4CompactGridTrack=id=>id==='karting-tenerife'||id==='karting-tenerife-horario';
 export function makeLive4StartingGrid({
  start,trackWidth,carScale=1,capacity=4,centerline=null,finishLine=null,
- compact=false,trackShape=null,vehicleVisualScale=1,offlineFullGrid=false
+ compact=false,trackShape=null,vehicleVisualScale=1,offlineFullGrid=false,offlineAtlanticGrid=false
 }={}){
  if(!start||![start.x,start.y,start.r].every(finite)||
     !Number.isInteger(capacity)||capacity<2||(capacity>4&&!(offlineFullGrid===true&&capacity===17)))throw Error('Invalid start grid');
@@ -61,6 +61,10 @@ export function makeLive4StartingGrid({
    if(!Number.isFinite(gap)||gap<2*scale)return null;
    return {first:left+gap+carWidth/2,second:right-gap-carWidth/2};
  }
+ if(offlineFullGrid&&capacity===17&&offlineAtlanticGrid){
+   if(!trackAligned||road?.source!=='bezier'||!road.closed)throw Error('Atlántico: falta geometría oficial de parrilla');
+   return makeAtlanticFullGrid({metrics,sampleRow,road,carWidth,carLength});
+ }
  if(offlineFullGrid&&capacity===17){
    if(!trackAligned)throw Error('La parrilla completa requiere una META alineada');
    const positions=[];
@@ -91,4 +95,66 @@ export function makeLive4StartingGrid({
    positions.push(Object.freeze({x:p.x+nx*lateral,y:p.y+ny*lateral,r,seat}));
  }
  return Object.freeze({parallel,trackAligned,positions:Object.freeze(positions)});
+}
+
+// Atlantic experimental only. Conservative oriented envelope, including
+// clearance. Existing Santa Cruz and online grids remain unchanged.
+function insideLoop(p,loop){
+ let inside=false;
+ for(let i=0,j=loop.length-1;i<loop.length;j=i++){
+  const a=loop[i],b=loop[j];
+  if((a.y>p.y)!==(b.y>p.y)&&p.x<(b.x-a.x)*(p.y-a.y)/(b.y-a.y)+a.x)inside=!inside;
+ }
+ return inside;
+}
+function boxAt(p,lateral,halfLength,halfWidth){
+ const fx=Math.cos(p.r),fy=Math.sin(p.r),nx=-fy,ny=fx;
+ return {x:p.x+nx*lateral,y:p.y+ny*lateral,r:p.r,fx,fy,nx,ny,halfLength,halfWidth};
+}
+function boxOverlap(a,b){
+ const dx=b.x-a.x,dy=b.y-a.y;
+ for(const [x,y] of [[a.fx,a.fy],[a.nx,a.ny],[b.fx,b.fy],[b.nx,b.ny]]){
+  const radius=c=>c.halfLength*Math.abs(c.fx*x+c.fy*y)+c.halfWidth*Math.abs(c.nx*x+c.ny*y);
+  if(Math.abs(dx*x+dy*y)>radius(a)+radius(b))return false;
+ }
+ return true;
+}
+function boxOnRoad(b,road){
+ const onRoad=p=>insideLoop(p,road.left)!==insideLoop(p,road.right);
+ for(const u of [-1,0,1])for(const v of [-1,0,1]){
+  const x=b.x+b.fx*u*b.halfLength+b.nx*v*b.halfWidth,
+    y=b.y+b.fy*u*b.halfLength+b.ny*v*b.halfWidth;
+  if(!onRoad({x,y}))return false;
+ }
+ // Reject any road-edge segment that enters the rectangle, not just corners.
+ for(const loop of [road.left,road.right])for(let i=0;i<loop.length;i++){
+  const a=loop[i],c=loop[(i+1)%loop.length];
+  const x0=(a.x-b.x)*b.fx+(a.y-b.y)*b.fy,y0=(a.x-b.x)*b.nx+(a.y-b.y)*b.ny;
+  const dx=(c.x-a.x)*b.fx+(c.y-a.y)*b.fy,dy=(c.x-a.x)*b.nx+(c.y-a.y)*b.ny;
+  let lo=0,hi=1;
+  for(const [x,d,h] of [[x0,dx,b.halfLength],[y0,dy,b.halfWidth]]){
+   if(Math.abs(d)<1e-9){if(Math.abs(x)>h){lo=1;hi=0;break;}}
+   else{const t1=(-h-x)/d,t2=(h-x)/d;lo=Math.max(lo,Math.min(t1,t2));hi=Math.min(hi,Math.max(t1,t2));}
+   if(lo>hi)break;
+  }
+  if(lo<=hi)return false;
+ }
+ return true;
+}
+export function makeAtlanticFullGrid({metrics,sampleRow,road,carWidth,carLength}){
+ const boxes=[];let along=90,last=0;
+ while(boxes.length<17&&along+carLength<=metrics.total*.30){
+  const p=sampleRow(along);let chosen=null;
+  for(const mid of [0,-10,10,-20,20,-30,30]){
+   const offsets=boxes.length<16?[mid-(carWidth+8)/2,mid+(carWidth+8)/2]:[mid];
+   const candidates=offsets.map(offset=>boxAt(p,offset,carLength/2+2,carWidth/2+2));
+   if(candidates.some(b=>!boxOnRoad(b,road)||boxes.some(a=>boxOverlap(a,b))))continue;
+   if(candidates.length===2&&boxOverlap(candidates[0],candidates[1]))continue;
+   chosen=candidates;break;
+  }
+  if(chosen){boxes.push(...chosen);last=along;along+=carLength+10;}else along+=5;
+ }
+ if(boxes.length!==17)throw Error('Atlántico: este coche no cabe en una parrilla segura de 17. Elige un coche más compacto.');
+ return Object.freeze({parallel:true,trackAligned:true,gridBackDistance:last,
+  positions:Object.freeze(boxes.map(({x,y,r},seat)=>Object.freeze({x,y,r,seat})))});
 }

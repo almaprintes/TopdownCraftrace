@@ -188,7 +188,7 @@ for(const capacity of [2,4,17]){
  assert.equal(c.contact,'soft');assert.equal(makeOfflineFourRace({...c,contact:'ghost'}).contact,'ghost');
 }
 for(const capacity of [2,4])assert.equal(makeOfflineFourRace({...launchConfig,trackKey:'circuito-atlantico',capacity,humanSeat:0}).trackKey,'circuito-atlantico');
-assert.throws(()=>makeOfflineFourRace({...launchConfig,trackKey:'circuito-atlantico',capacity:17}));
+assert.equal(makeOfflineFourRace({...launchConfig,trackKey:'circuito-atlantico',capacity:17}).capacity,17);
 // The CI installer stages the official Atlantic source; check its actual gate/grid.
 // The repository fallback is older, so only enforce authored-geometry checks when installed.
 const atlantic=JSON.parse(read('src/game/tracks/library/track01/track.json'));
@@ -202,4 +202,25 @@ if(atlantic.meta?.trackId==='circuito-atlantico'&&atlantic.closed===true&&atlant
  const tracker=makeLive4LapGates({centerline:cl,trackWidth:atlantic.trackWidth,finishLine:atlantic.finishLine,checkpoints:atlantic.checkpoints});
  assert.equal(tracker.gates.length,3);assert.equal(tracker.usedAuthoredFinish,true);
 }
-console.log('PASS: soft contact default, explicit ghost retained, Atlantic limited to 2/4 drivers');
+console.log('PASS: soft contact default, explicit ghost retained, Atlantic 2/4/17 drivers');
+
+// CI installs the official Atlantic source before this smoke test.
+// Validate on the same smoothed registry route used by RaceScene.
+import {buildTrackRibbon} from '../src/game/tracks/TrackBuilder.js';
+import {widenAllRaceGates} from '../src/game/tracks/raceGateWidth.js';
+if(atlantic.meta?.imageNative?.worldScale===.7){
+ const ribbon=buildTrackRibbon({centerline:atlantic.centerline,trackWidth:atlantic.trackWidth,grassMargin:atlantic.grassMargin,sampleStepPx:atlantic.sampleStepPx,cellSize:atlantic.cellSize,closed:true});
+ const runtime=widenAllRaceGates(atlantic,ribbon);
+ const gridArgs={start:runtime.start,trackWidth:runtime.trackWidth,carScale:runtime.carScale,
+ centerline:ribbon.center,finishLine:runtime.finishLine,capacity:17,compact:true,trackShape:runtime.trackShape,vehicleVisualScale:1.02,offlineFullGrid:true,offlineAtlanticGrid:true};
+ const fullGrid=makeLive4StartingGrid(gridArgs);
+ assert.equal(fullGrid.positions.length,17);
+ assert.equal(new Set(fullGrid.positions.map(p=>p.seat)).size,17);
+ assert.deepEqual(makeLive4StartingGrid(gridArgs),fullGrid);
+ assert.throws(()=>makeLive4StartingGrid({...gridArgs,trackShape:null}),/geometría oficial/);
+ assert.throws(()=>makeLive4StartingGrid({...gridArgs,offlineFullGrid:false}));
+ for(let seat=0;seat<17;seat++)assert.equal(makeOfflineFourRace({...launchConfig,trackKey:'circuito-atlantico',capacity:17,humanSeat:seat}).humanSeat,seat);
+ console.log('PASS: official Atlantic 17-car oriented grid, deterministic positions and safe rejection',fullGrid.gridBackDistance);
+}
+assert.match(menu,/offlineAtlanticGrid:true/);
+assert.match(scene,/offlineAtlanticGrid:this\._offlineFourRace/);
