@@ -263,8 +263,14 @@ assert.doesNotMatch(read('src/game/ai/offlineCompetitionRewards.js'),/localStora
 assert.match(menu,/shortLaps=laps.value;laps.value='5'/);
 console.log('PASS: competition prize preview across capacities, laps, positions and difficulty; no wallet or ads');
 
-assert.match(menu,/17 · Parrilla completa · EXP/);
-assert.match(menu,/17 · Full Grid · EXP/);
+assert.match(menu,/tr\('Parrilla completa','Full Grid'\)/);
+assert.match(menu,/race-ai-frame\.webp/);
 assert.match(bridge,/PARRILLA COMPLETA · RESULTADOS/);
 assert.match(bridge,/FULL GRID · RESULTS/);
 console.log('PASS: consistent Full Grid terminology in Spanish and English');
+
+for(const art of ['frame','duel','race','full'])assert.equal(read('public/assets/ui/game-modes/race-ai-'+art+'.webp').slice(0,4),'RIFF');
+assert.match(menu,/capacity\.dispatchEvent\(new Event\('change'\)\)/);
+assert.match(menu,/lapPills\.sync\(\);diffPills\.sync\(\)/);
+assert.match(menu,/capacity\.value==='2'\?'duel':'offline-ai'/);
+console.log('PASS: illustrated AI menu, all three modes, dynamic selections and local WebP artwork');

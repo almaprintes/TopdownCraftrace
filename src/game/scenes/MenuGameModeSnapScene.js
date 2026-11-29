@@ -1,3 +1,4 @@
+import '../ui/offlineAiSetup.css';
 import {createTrack} from '../tracks/trackRegistry.js';
 import {CAR_SPECS} from '../cars/carSpecs.js';
 import {makeLive4StartingGrid} from '../online/craftraceLiveV2GridGeometry.js';
@@ -14,7 +15,7 @@ const MODES=[
   {key:'timeattack',asset:'contrarreloj.webp'},
   {key:'ghost',asset:'fantasma.webp'},
   {key:'duel',asset:'duelo.webp'},
-  ...(!IS_PROD_BUILD?[{key:'offline-ai',asset:null}]:[])
+  ...(!IS_PROD_BUILD?[{key:'offline-ai',asset:'race-ai-race.webp'}]:[])
 ];
 
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
@@ -62,7 +63,7 @@ export class MenuScene extends CurrentMenuScene {
 .tdr-mode-arrow{position:absolute;top:50%;transform:translateY(-35%);width:48px;height:48px;border-radius:50%;border:1px solid #ffb04c;background:#102435;color:#fff;font:800 34px/1 system-ui;z-index:4}.tdr-mode-arrow.prev{left:10px}.tdr-mode-arrow.next{right:10px}.tdr-mode-arrow:disabled{opacity:.3;border-color:#425261}
 .tdr-mode-dots{height:18px;display:flex;justify-content:center;align-items:center;gap:12px}.tdr-mode-dot{width:8px;height:8px;border-radius:50%;background:#51606d;opacity:.7}.tdr-mode-dot.active{width:10px;height:10px;background:#ff9f43;opacity:1}
 @media(max-height:430px){.tdr-mode-panel{height:94vh;min-height:280px;padding-top:9px;padding-bottom:7px}.tdr-mode-title{font-size:19px}.tdr-mode-help{margin-top:2px}.tdr-mode-card{height:230px;min-height:190px;flex-basis:174px}.tdr-mode-carousel{padding-left:calc(50% - 87px);padding-right:calc(50% - 87px)}}
-</style><div class="tdr-mode-panel" role="dialog" aria-modal="true" aria-label="${t('modes.title')}"><button class="tdr-mode-close" type="button" aria-label="Cerrar">×</button><div class="tdr-mode-title">${t('modes.title')}</div><div class="tdr-mode-help">${t('modes.swipe')}</div><button class="tdr-mode-arrow prev" type="button" aria-label="Anterior">‹</button><div class="tdr-mode-carousel">${MODES.map((m,i)=>`<button class="tdr-mode-card${i===index?' active':''}" type="button" data-index="${i}" data-key="${m.key}">${m.asset?`<img src="${BASE}assets/ui/game-modes/${m.asset}" alt="${m.key}" draggable="false" loading="eager" decoding="async">`:`<span class="tdr-mode-ai-art"><b>🏁</b>${getLanguage()==='en'?'AI RACE':'CARRERA IA'}<small>${getLanguage()==='en'?'1 player · 3 AI · Offline':'1 jugador · 3 IA · Sin conexión'}</small></span>`}</button>`).join('')}</div><button class="tdr-mode-arrow next" type="button" aria-label="Siguiente">›</button><div class="tdr-mode-dots">${MODES.map((_,i)=>`<span class="tdr-mode-dot${i===index?' active':''}" data-dot="${i}"></span>`).join('')}</div></div>`;
+</style><div class="tdr-mode-panel" role="dialog" aria-modal="true" aria-label="${t('modes.title')}"><button class="tdr-mode-close" type="button" aria-label="Cerrar">×</button><div class="tdr-mode-title">${t('modes.title')}</div><div class="tdr-mode-help">${t('modes.swipe')}</div><button class="tdr-mode-arrow prev" type="button" aria-label="Anterior">‹</button><div class="tdr-mode-carousel">${MODES.map((m,i)=>`<button class="tdr-mode-card${i===index?' active':''}" type="button" data-index="${i}" data-key="${m.key}">${m.key==='offline-ai'?`<span class="tdr-mode-ai-tile"><img src="${BASE}assets/ui/game-modes/${m.asset}" alt="" draggable="false"><strong>${getLanguage()==='en'?'AI RACE':'CARRERAS IA'}</strong><small>${getLanguage()==='en'?'Race offline':'Compite sin conexión'}</small></span>`:m.asset?`<img src="${BASE}assets/ui/game-modes/${m.asset}" alt="${m.key}" draggable="false" loading="eager" decoding="async">`:`<span class="tdr-mode-ai-art"><b>🏁</b>${getLanguage()==='en'?'AI RACE':'CARRERA IA'}<small>${getLanguage()==='en'?'1 player · 3 AI · Offline':'1 jugador · 3 IA · Sin conexión'}</small></span>`}</button>`).join('')}</div><button class="tdr-mode-arrow next" type="button" aria-label="Siguiente">›</button><div class="tdr-mode-dots">${MODES.map((_,i)=>`<span class="tdr-mode-dot${i===index?' active':''}" data-dot="${i}"></span>`).join('')}</div></div>`;
 
     const carousel=root.querySelector('.tdr-mode-carousel');
     const cards=[...root.querySelectorAll('.tdr-mode-card')];
@@ -125,19 +126,37 @@ export class MenuScene extends CurrentMenuScene {
     const english=getLanguage()==='en';
     const tr=(es,en)=>english?en:es;
     const root=document.createElement('div');root.className='tdr-mode-dom-root';root.dataset.tdrMenuUi='1';
-    root.style.cssText='position:fixed;inset:0;z-index:2147482000;background:rgba(2,7,13,.9);display:grid;place-items:center;font-family:system-ui;color:#fff;padding:12px';
-    const panel=document.createElement('section');panel.setAttribute('role','dialog');panel.setAttribute('aria-label',tr('Carrera IA','AI Race'));
-    panel.style.cssText='box-sizing:border-box;width:min(92vw,720px);max-height:94vh;overflow:auto;background:#0b1c29;border:1px solid #ff9f43;border-radius:14px;padding:12px;display:grid;gap:8px';
-    const title=document.createElement('h2');title.style.cssText='margin:0;text-align:center;font-size:19px';title.textContent=initialCapacity===2?tr('DUELO IA · 2 COCHES','AI DUEL · 2 CARS'):tr('CARRERA IA','AI RACE');panel.append(title);
-    const makeSelect=(label,options)=>{const wrap=document.createElement('label');wrap.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:700';wrap.textContent=label;const select=document.createElement('select');select.style.cssText='width:60%;min-height:36px;background:#152e40;color:white;border:1px solid #678;border-radius:6px;font:inherit';for(const [value,text] of options){const option=document.createElement('option');option.value=value;option.textContent=text;select.append(option);}wrap.append(select);panel.append(wrap);return select;};
-    const capacity=makeSelect(tr('Participantes','Drivers'),initialCapacity===2?[[2,tr('2 · Tú + 1 IA','2 · You + 1 AI')]]:[[4,tr('4 · Tú + 3 IA','4 · You + 3 AI')],[17,tr('17 · Parrilla completa · EXP','17 · Full Grid · EXP')]]);
-    capacity.value=String(initialCapacity);
-    const tracks=makeSelect(tr('Circuito','Circuit'),OFFLINE_FOUR_TRACKS.map(id=>[id,({'santa-cruz':'Santa Cruz','karting-canarias-4096':'Karting Canarias','karting-tenerife-horario':'Karting Tenerife · Normal','circuito-atlantico':tr('Circuito Atlántico · EXP','Atlantic Circuit · EXP')})[id]]));
+    root.classList.add('tdr-ai-setup-root');
+    const panel=document.createElement('section');panel.className='tdr-ai-setup';
+    panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-label',tr('Elige tu carrera','Choose your race'));
+    panel.style.setProperty('--ai-frame','url("'+BASE+'assets/ui/game-modes/race-ai-frame.webp")');
+    const node=(tag,cls,text)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(text!=null)el.textContent=text;return el;};
+    const header=node('header','tdr-ai-header');header.append(node('span','tdr-ai-brand','TOP DOWN RACE'),node('h2','',tr('ELIGE TU CARRERA','CHOOSE YOUR RACE')),node('p','',tr('Compite contra pilotos IA a tu manera','Race against AI drivers your way')));panel.append(header);
+    const modes=node('div','tdr-ai-modes');panel.append(modes);
+    const makeSelect=(options)=>{const select=node('select','');for(const [value,text] of options){const option=node('option','',text);option.value=value;select.append(option);}return select;};
+    const capacity=makeSelect([[2,'2'],[4,'4'],[17,'17']]);capacity.hidden=true;capacity.value=String(initialCapacity);panel.append(capacity);
+    const modeButtons=[];
+    for(const [n,art,title,description] of [[2,'duel',tr('Duelo IA','AI Duel'),tr('Tú contra 1 rival','You against 1 rival')],[4,'race',tr('Carrera IA','AI Race'),tr('4 pilotos · rápido y directo','4 drivers · quick racing')],[17,'full',tr('Parrilla completa','Full Grid'),tr('16 IA + tú · caos controlado','16 AI + you · controlled chaos')]]){
+      const b=node('button','tdr-ai-mode');b.type='button';b.dataset.capacity=String(n);
+      const img=node('img','');img.src=BASE+'assets/ui/game-modes/race-ai-'+art+'.webp';img.alt='';img.draggable=false;
+      const copy=node('span','tdr-ai-mode-copy');copy.append(node('strong','',title),node('small','',description));
+      b.append(img,copy);modes.append(b);modeButtons.push(b);
+      b.onclick=()=>{capacity.value=String(n);capacity.dispatchEvent(new Event('change'));};
+    }
+    const settings=node('div','tdr-ai-settings');panel.append(settings);
+    const field=(label,cls='')=>{const wrap=node('div','tdr-ai-field '+cls);wrap.append(node('div','tdr-ai-label',label));settings.append(wrap);return wrap;};
+    const trackField=field(tr('Circuito','Circuit'));
+    const tracks=makeSelect(OFFLINE_FOUR_TRACKS.map(id=>[id,({'santa-cruz':'Santa Cruz','karting-canarias-4096':'Karting Canarias','karting-tenerife-horario':'Karting Tenerife','circuito-atlantico':tr('Circuito Atlántico','Atlantic Circuit')})[id]]));
+    tracks.setAttribute('aria-label',tr('Circuito','Circuit'));trackField.append(tracks);
     try{const chosen=selectedCircuitRaceId(this.selectedTrackKey,localStorage);if(OFFLINE_FOUR_TRACKS.includes(chosen))tracks.value=chosen;}catch{}
-    const laps=makeSelect(tr('Vueltas','Laps'),OFFLINE_FOUR_LAPS.map(n=>[n,String(n)+(n===3?tr(' · Sprint',' · Sprint'):n===5?tr(' · Estándar',' · Standard'):n>=10?tr(' · Larga',' · Long'):'')]));laps.value='3';
-    const difficulty=makeSelect(tr('Dificultad','Difficulty'),[[1,tr('Principiante','Rookie')],[2,tr('Competitivo','Competitive')],[3,tr('Experto','Expert')]]);difficulty.value='2';
-    const contact=makeSelect(tr('Colisiones','Collisions'),[['ghost',tr('Fantasma · Sin contacto','Ghost · No contact')],['soft',tr('Contacto suave','Soft contact')],['full',tr('Contacto completo · EXP','Full contact · EXP')]]);contact.value=OFFLINE_DEFAULT_CONTACT;
-    const note=document.createElement('small');note.textContent=tr('Prueba DEV · Sin clasificación online · Premios simulados sin abono.','DEV test · No online ranking · Simulated prizes only.');panel.append(note);
+    let carId=this.selectedCarId;if(!carId)try{carId=localStorage.getItem('tdr2:carId');}catch{}
+    const carField=field(tr('Tu coche','Your car'));carField.append(node('div','tdr-ai-car',CAR_SPECS[carId]?.name||carId||tr('Selecciona un coche en el garaje','Choose a car in the garage')));
+    const pills=(label,options,cls)=>{const wrap=field(label,cls),select=makeSelect(options),group=node('div','tdr-ai-pills');select.hidden=true;wrap.append(select,group);const buttons=options.map(([value,name])=>{const b=node('button','',name);b.type='button';b.dataset.value=String(value);b.onclick=()=>{select.value=String(value);select.dispatchEvent(new Event('change'));};group.append(b);return b;});const sync=()=>buttons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.value===select.value)));select.addEventListener('change',sync);return {select,sync,buttons};};
+    const lapPills=pills(tr('Vueltas','Laps'),OFFLINE_FOUR_LAPS.map(n=>[n,String(n)]),'tdr-ai-laps');const laps=lapPills.select;laps.value=initialCapacity===17?'5':'3';
+    const diffPills=pills(tr('Dificultad','Difficulty'),[[1,tr('Principiante','Rookie')],[2,tr('Competitivo','Competitive')],[3,tr('Experto','Expert')]],'tdr-ai-difficulty');const difficulty=diffPills.select;difficulty.value=initialCapacity===17?'3':'2';
+    const contactField=field(tr('Contacto','Contact'),'tdr-ai-contact');
+    const contact=makeSelect([['ghost',tr('Fantasma · Sin contacto','Ghost · No contact')],['soft',tr('Contacto suave','Soft contact')],['full',tr('Contacto completo · EXP','Full contact · EXP')]]);contact.setAttribute('aria-label',tr('Contacto','Contact'));contact.value=OFFLINE_DEFAULT_CONTACT;contactField.append(contact);
+    const note=node('small','tdr-ai-note');note.setAttribute('role','status');panel.append(note);
     let previousCapacity=initialCapacity,shortLaps='3';
     const syncCapacity=()=>{
       const full=capacity.value==='17';
@@ -146,21 +165,23 @@ export class MenuScene extends CurrentMenuScene {
       previousCapacity=Number(capacity.value);
       for(const option of tracks.options)option.disabled=full&&!OFFLINE_FULL_TRACKS.includes(option.value);
       if(full){if(!OFFLINE_FULL_TRACKS.includes(tracks.value))tracks.value='santa-cruz';difficulty.value='3';}
-      note.textContent=full?tr('EXPERIMENTAL · 16 IA únicas · Santa Cruz / Atlántico · Premios simulados','EXPERIMENTAL · 16 unique AI · Santa Cruz / Atlantic · Simulated prizes'):tr('Prueba DEV · Sin clasificación online · Premios simulados sin abono.','DEV test · No online ranking · Simulated prizes only.');
+      modeButtons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.capacity===capacity.value)));
+      lapPills.sync();diffPills.sync();
+      note.textContent=full?tr('17 pilotos · Santa Cruz o Atlántico · Premios simulados','17 drivers · Santa Cruz or Atlantic · Simulated prizes'):tr('Sin conexión · Premios simulados, sin abono','Offline · Simulated prizes, no credit');
     };
-    const syncTrackNote=()=>{if(capacity.value!=='17')note.textContent=tracks.value==='circuito-atlantico'?tr('Atlántico · Bézier probada en Experto · Premios simulados','Atlantic · Expert Bézier tested · Simulated prizes'):tr('Prueba DEV · Sin clasificación online · Premios simulados sin abono.','DEV test · No online ranking · Simulated prizes only.');};
-    tracks.onchange=syncTrackNote;capacity.onchange=()=>{syncCapacity();syncTrackNote();};syncCapacity();syncTrackNote();
-    const actions=document.createElement('div');actions.style.cssText='display:flex;gap:10px';
-    const button=(text,primary)=>{const b=document.createElement('button');b.type='button';b.textContent=text;b.style.cssText='flex:1;min-height:40px;border:1px solid #ff9f43;border-radius:8px;background:'+(primary?'#ff9f43;color:#111':'#14283a;color:#fff')+';font:800 13px system-ui';actions.append(b);return b;};
+    tracks.onchange=()=>{if(capacity.value!=='17')note.textContent=tr('Sin conexión · Premios simulados, sin abono','Offline · Simulated prizes, no credit');};
+    capacity.onchange=syncCapacity;syncCapacity();
+    const actions=node('div','tdr-ai-actions');
+    const button=(text,primary)=>{const b=node('button',primary?'tdr-ai-start':'tdr-ai-back',text);b.type='button';actions.append(b);return b;};
     const back=button(tr('VOLVER','BACK'),false);back.onclick=()=>{this._closeGameModeModal();this._openGameModeModal();};
     const start=button(tr('COMENZAR CARRERA','START RACE'),true);
     start.onclick=async()=>{
       if(start.disabled)return;
       start.disabled=true;back.disabled=true;
+      const controls=[...panel.querySelectorAll('button,select')].filter(el=>el!==start&&el!==back);const oldDisabled=controls.map(el=>el.disabled);controls.forEach(el=>el.disabled=true);
       note.textContent=tr('Preparando circuito y rivales…','Preparing circuit and rivals…');
       try{
-        let carId=this.selectedCarId;
-        if(!carId)try{carId=localStorage.getItem('tdr2:carId');}catch{}
+        // Use the same selected garage car shown above; no locked-car bypass.
         const config=makeOfflineFourRace({trackKey:tracks.value,carId,laps:Number(laps.value),difficulty:Number(difficulty.value),capacity:Number(capacity.value),contact:contact.value});
         if(config.capacity===17&&config.trackKey==='circuito-atlantico'){
           const track=createTrack(config.trackKey);
@@ -177,12 +198,12 @@ export class MenuScene extends CurrentMenuScene {
           return typeof module.attachOfflineFourRace==='function';
         });
         if(!root.isConnected||this._gameModeDom!==root||this.sys?.isActive?.()===false)return;
-        try{localStorage.setItem(MODE_KEY,initialCapacity===2?'duel':'offline-ai');}catch{}
+        try{localStorage.setItem(MODE_KEY,capacity.value==='2'?'duel':'offline-ai');}catch{}
         // Keep configuration visible until Phaser actually shuts down the lobby.
         this.scene.start('race',data);
       }catch(error){
         console.error('[Offline IA] Launch failed',error);
-        if(root.isConnected){note.textContent=tr('No se pudo iniciar: ','Could not start: ')+String(error?.message||error);start.disabled=false;back.disabled=false;}
+        if(root.isConnected){note.textContent=tr('No se pudo iniciar: ','Could not start: ')+String(error?.message||error);start.disabled=false;back.disabled=false;controls.forEach((el,i)=>el.disabled=oldDisabled[i]);}
       }
     };
     panel.append(actions);root.append(panel);document.body.append(root);this._gameModeDom=root;this._gameModeModal=root;
