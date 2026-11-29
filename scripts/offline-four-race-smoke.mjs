@@ -294,5 +294,5 @@ console.log('PASS: illustrated AI menu, all three modes, dynamic selections and 
 const {liveConfig:validateRallyOnline}=await import('../src/game/online/craftraceLiveProtocol.js');
 assert.equal(validateRallyOnline({trackId:'rally-arafo-los-loros',carId:'stock',laps:1,physicsVersion:1,direction:'forward'}),null);
 assert.match(menu,/_isRallySelected\(\)\?MODES\.filter\(m=>m.key==='timeattack'\)/);
-assert.match(scene,/MAX_GRID_CARS = this\._offlineFourRace\?0:\(isStage\|\|onlineGrid/);
+assert.match(scene,/MAX_GRID_CARS = this\._offlineFourRace\?0:\(onlineGrid\|\|this\._crafRaceDirectorPreview\)\?0:isStage\?0:gridSpawns\.length/);
 console.log('PASS: Arafo solo time trial, no AI or online grids');
