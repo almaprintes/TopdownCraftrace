@@ -43,12 +43,12 @@ export function openCrafRaceLiveV2Lobby(scene,{carId=null,trackId=null,onOpenCla
   const track=trackChoices.some(t=>t.id===initialTrack)?initialTrack:trackChoices[0]?.id||initialTrack;
   const root=document.createElement('section');root.id='cr-live4';
   root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');
-  root.setAttribute('aria-label','CraftRace LIVE cuatro pilotos en pruebas');
+  root.setAttribute('aria-label','CraftRace LIVE 4 · Beta en pruebas');
   root.innerHTML=`
     <div class="cr4-panel">
       <header class="cr4-header">
         <div><small>TOP DOWN RACE · MULTIJUGADOR EXPERIMENTAL</small>
-          <h2>CRAFT RACE <em>LIVE 4</em></h2>
+          <div class="cr4-title"><h2>CRAFT RACE <em>LIVE 4</em></h2><strong class="cr4-beta">BETA · EN PRUEBAS</strong></div>
           <p>2–4 PILOTOS · HUMANOS E IA · PRUEBA DE PARRILLA</p>
         </div><div class="cr4-header-buttons">
           <button type="button" data-classic>LIVE 2 · CLÁSICO</button>
@@ -56,7 +56,7 @@ export function openCrafRaceLiveV2Lobby(scene,{carId=null,trackId=null,onOpenCla
         </div>
       </header>
       <p class="cr4-status" data-status role="status" aria-live="polite">
-        LIVE 4 · Prueba experimental de 2–4 pilotos, sin premios ni récords.</p>
+        Salas privadas de 2–4 pilotos. Las carreras beta no dan premios ni guardan récords.</p>
       <div class="cr4-entry" data-entry>
         <section class="cr4-card">
           <h3>CREAR UNA PISTA</h3>

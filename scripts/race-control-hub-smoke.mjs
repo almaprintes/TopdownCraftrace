@@ -33,14 +33,13 @@ for(const action of ['rankings','ghosts','multiplayer','events','pilots','circui
   assert.match(hub,new RegExp('(?:action:|data-rc2-action=)[\\x27\\x22]?'+action),'Missing '+action+' action');
 for(const file of [
   'public/assets/logo.webp',
-  'public/assets/tracks/karting-tenerife/beauty/karting-tenerife-beauty-preview.webp',
-  'public/assets/tracks/karting-canarias/beauty/karting-canarias-beauty-preview.webp',
-  'public/assets/tracks/santa-cruz/beauty/santa-cruz-beauty-preview.webp',
-  'public/assets/tracks/track01/beauty/track01-beauty-preview.webp',
-  'public/assets/cars/lobby/veloce_photon.webp',
-  'public/assets/cars/lobby/avenir_gripline.webp',
-  'public/assets/cars/lobby/helix_vortex.webp',
-  'public/assets/cars/lobby/crown_axis.webp'
+  'public/assets/ui/race-control/live-grid.webp',
+  'public/assets/ui/race-control/on-track.webp',
+  'public/assets/ui/race-control/race-pack.webp',
+  'public/assets/ui/race-control/rankings.webp',
+  'public/assets/ui/race-control/pilots.webp',
+  'public/assets/ui/race-control/circuits.webp',
+  'public/assets/ui/race-control/seasons.webp'
 ])assert.ok(exists(file),'Missing real game asset: '+file);
 assert.match(css,/\.rc2-board\s*\{[^}]*grid-template-columns:/s,'Hub must retain asymmetric columns');
 assert.match(css,/env\(safe-area-inset-/,'Hub must respect screen cutouts');
@@ -54,7 +53,11 @@ assert.doesNotMatch(lobbyCss,/tdr-lobby-live-entry/,'Remove unused lobby header 
 assert.match(lobby,/liveCarId:scene.selectedCarId/,'Selected car carried into hub');
 assert.match(lobby,/liveTrackId:selectedCircuitRaceId/,'Exact normal or inverse variant carried into hub');
 assert.doesNotMatch(hub,/disabled:true,action:'multiplayer'/,'Enable the existing multiplayer panel');
-assert.match(hub,/rc2-status--live/,'Show working DEV status');
+assert.match(hub,/BETA · EN PRUEBAS/,'Disclose the beta before opening the lobby');
+assert.match(hub,/descriptionId:'rc2-live-beta'/,'Include beta status in the accessible description');
+assert.match(hub,/BETA TEST/,'Keep the English disclosure');
+assert.doesNotMatch(hub,/beauty-preview|rc2-multi-cars|rc2-ghost-cars|rc2-side-car/,'Use only the selected in-game art');
+assert.match(css,/\.rc2-beta\{[^}]*#a51222/s,'Use a visible dark red beta label');
 assert.match(scene,/if\(action==='multiplayer'\)/,'Route live from Race Control');
 assert.match(scene,/import\('\.\.\/ui\/craftraceLiveLobby\.js'\)/,'Reuse LIVE dialog');
 assert.match(scene,/openCrafRaceLiveLobby\(this,\{/,'Open LIVE with hub scene');

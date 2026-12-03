@@ -35,6 +35,8 @@ assert.ok(next.includes('stageLive4RaceSession(s,identity,resolvedLive4AiPilotId
 assert.ok(next.includes("['countdown','racing'].includes(s?.state)"),'Race reconnection requires server-owned seat');
 assert.ok(!next.includes('Date.now()-30000'),'30-second rejoin trap removed');
 assert.ok(next.includes('sin monedas ni récords'),'Experimental results must remain unofficial');
+assert.ok(next.includes('BETA · EN PRUEBAS'),'Make beta status persistent in the LIVE 4 header');
+assert.match(css,/\.cr4-beta\{[^}]*#a51222/s,'Use a visible dark red beta label');
 assert.ok(css.includes('safe-area-inset-top'));
 assert.ok(css.includes('@media(max-height:460px)'));
 assert.ok(css.includes('prefers-reduced-motion'));

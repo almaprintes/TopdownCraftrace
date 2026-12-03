@@ -22,7 +22,7 @@
 .rc2-col-mid{grid-template-rows:1.4fr .82fr}
 .rc2-col-right{grid-template-rows:1fr 1fr 1fr}
 .rc2-panel{position:relative;isolation:isolate;min-height:0;min-width:0;overflow:hidden;border:2px solid rgba(192,239,255,.85);background:linear-gradient(135deg,#10334e,#03101b);box-shadow:inset 0 0 0 1px #127ca69c,0 0 9px #00a9ed29}
-.rc2-panel:before{content:"";position:absolute;inset:0;background-image:linear-gradient(180deg,rgba(0,8,17,.94) 0%,rgba(1,12,25,.43) 33%,rgba(2,13,24,.06) 65%,rgba(1,11,22,.48) 100%),var(--rc2-photo);background-size:cover;background-position:center;opacity:1;transform:scale(1.005);transition:transform .23s ease,filter .23s ease}
+.rc2-panel:before{content:"";position:absolute;inset:0;background-image:linear-gradient(180deg,rgba(0,8,17,.91) 0%,rgba(1,12,25,.56) 24%,rgba(2,13,24,.04) 58%,rgba(1,11,22,.22) 100%),var(--rc2-photo);background-size:cover;background-position:center;opacity:1;transform:scale(1.005);transition:transform .23s ease,filter .23s ease}
 .rc2-panel:after{content:"";position:absolute;inset:0;z-index:0;background:linear-gradient(135deg,rgba(9,103,147,.18) 0,transparent 55%);pointer-events:none}
 .rc2-panel:hover:before{filter:saturate(1.2);transform:scale(1.04)}
 .rc2-corner{position:absolute;z-index:5;width:15px;height:15px;pointer-events:none}
@@ -50,23 +50,13 @@
 .rc2-panel-hit[aria-disabled=true]{cursor:default}
 .rc2-chevron{position:absolute;bottom:0;right:0;z-index:5;pointer-events:none;display:grid;place-items:center;width:clamp(34px,5.6vw,65px);height:clamp(30px,6.5vh,59px);clip-path:polygon(20% 0,100% 0,100% 100%,0 100%);background:linear-gradient(130deg,#0376ac,#003e63);color:#29dfff;font:1000 clamp(23px,3.5vw,50px)/1 system-ui,sans-serif;text-shadow:0 0 12px #00d4ff}
 .rc2-panel-hit:hover~.rc2-chevron{color:#fff;background:#007fb5}
-.rc2-multi-cars{position:absolute;inset:36% 7% 13% 7%;display:grid;grid-template-columns:1fr 1fr;align-items:center;justify-items:center;gap:0;transform:rotate(-7deg);opacity:.93;filter:drop-shadow(0 8px 5px #000)}
-.rc2-multi-cars img{height:100%;max-height:105px;width:95%;object-fit:contain}
-.rc2-multi-cars img:nth-child(2){transform:translateY(12%) rotate(9deg)}
-.rc2-multi-cars img:nth-child(3){transform:translateY(-16%) rotate(9deg)}
-.rc2-multi-cars img:nth-child(4){transform:translateY(9%) rotate(-8deg)}
-.rc2-ghost-cars{position:absolute;inset:28% 5% 27%;display:flex;align-items:center;justify-content:center;gap:0}
-.rc2-ghost-cars img{width:52%;height:90%;object-fit:contain;filter:drop-shadow(0 10px 10px #000)}
-.rc2-ghost-cars img:last-child{opacity:.57;filter:drop-shadow(0 0 10px #14d9ff) sepia(.25) hue-rotate(150deg) saturate(2)}
 .rc2-rival-actions{position:absolute;z-index:6;bottom:6px;left:6px;right:6px;display:grid;grid-template-rows:repeat(2,minmax(26px,1fr));gap:5px;pointer-events:auto}
 .rc2-rival-actions button{width:100%;min-height:30px;max-height:49px;display:flex;align-items:center;justify-content:space-between;padding:4px 14px;border:0;font-family:Impact,'Arial Narrow',system-ui,sans-serif;font-size:clamp(13px,2.0vw,29px);font-weight:1000;letter-spacing:.02em;color:#071521;transform:skew(-6deg)}
 .rc2-rival-actions button strong{font-size:1.35em}
 .rc2-rival-cyan{background:linear-gradient(90deg,#00baff,#63e3ff)}
 .rc2-rival-gold{background:linear-gradient(90deg,#ffaf00,#ffdb26)}
 .rc2-rival-actions button:active{filter:brightness(1.22)}
-.rc2-side-car{position:absolute;bottom:-19%;right:-15%;height:98%;width:102%;object-fit:contain;object-position:right center;filter:drop-shadow(0 10px 7px #000);transform:rotate(-13deg)}
 .rc2-circuits:before{background-position:center center}
-.rc2-seasons .rc2-side-car{bottom:-33%;right:-26%;height:121%;transform:rotate(-11deg)}
 .rc2-footer{flex:0 0 clamp(28px,5.8vh,46px);display:flex;align-items:center;justify-content:space-between;gap:14px;padding:2px max(17px,env(safe-area-inset-right)) 2px max(17px,env(safe-area-inset-left));border-top:1px solid #0aa7dd;background:linear-gradient(90deg,#03192c,#03243b,#02101e);font:800 clamp(8px,.95vw,13px)/1.2 system-ui,sans-serif}
 .rc2-footer-id{color:#6fe7ff;white-space:nowrap;letter-spacing:.04em}
 .rc2-footer-note{font-size:clamp(7px,.78vw,11px);color:#accbdc;max-width:53%;text-align:center}
@@ -76,8 +66,21 @@
 @media(max-width:700px){.rc2-head{grid-template-columns:22% 1fr 16%;gap:3px}.rc2-headline h1{font-size:clamp(20px,6vw,45px)}.rc2-headline p{font-size:7px;letter-spacing:.16em}.rc2-test-label{font-size:7px}.rc2-back{min-height:28px;padding:4px 6px;font-size:9px}.rc2-board{gap:4px;padding-left:6px;padding-right:6px}.rc2-col{gap:4px}.rc2-heading h2{font-size:clamp(11px,2.25vw,20px)}.rc2-heading p{font-size:6px;letter-spacing:0}.rc2-col-mid .rc2-heading h2,.rc2-col-right .rc2-heading h2{font-size:clamp(10px,1.9vw,17px)}.rc2-symbol{height:24px;width:24px;flex-basis:24px}.rc2-symbol:after{font-size:15px}.rc2-footer-note{display:none}.rc2-rival-actions button{font-size:clamp(12px,2.0vw,20px)}}
 @media(prefers-reduced-motion:reduce){.tdr-rc2 *{transition:none!important;animation:none!important}}
 
-/* LIVE is a real playable DEV destination; its label never blocks the panel hit area. */
-.rc2-multiplayer .rc2-status--live{background:linear-gradient(110deg,#20bee5,#69eaff);color:#002333;border:1px solid #90f8ff;pointer-events:none;box-shadow:0 0 14px #1fd1ee55}
+/* Decorative art and callout never intercept taps on the playable tile. */
+.rc2-live-callout{position:absolute;left:8px;right:clamp(36px,6vw,74px);bottom:7px;display:grid;justify-items:start;gap:4px}
+.rc2-beta{display:inline-block;padding:4px 8px;border:1px solid #ff9a9d;border-radius:4px;
+ background:#a51222;color:#fff4f4;font:950 clamp(16px,2.4vw,36px)/1.07 system-ui,sans-serif;
+ letter-spacing:.025em;box-shadow:0 2px 8px #000b}
+.rc2-live-cta{padding:3px 6px;background:#062238ed;color:#d9f9ff;
+ font:900 clamp(9px,1vw,13px)/1.12 system-ui,sans-serif;letter-spacing:.045em}
+@media(max-height:360px) and (orientation:landscape){
+ .rc2-live-callout{bottom:4px;gap:3px}
+ .rc2-beta{font-size:clamp(13px,1.9vw,20px)}
+}
+@media(max-width:700px) and (orientation:portrait){
+ .rc2-live-callout{bottom:6px;right:35px}
+ .rc2-beta{font-size:14px}
+}
 .rc2-multiplayer:focus-within{outline:2px solid #ffce58;outline-offset:-4px}
 
 /* RACE CONTROL DEV: real circuit archive, not a fake fixed car per AI. */

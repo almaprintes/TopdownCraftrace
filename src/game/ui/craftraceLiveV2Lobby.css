@@ -16,6 +16,9 @@
 #cr-live4 .cr4-header-buttons{display:flex;align-items:center;gap:7px;flex-shrink:0}
 #cr-live4 [data-classic]{min-height:36px;padding:6px 9px;font-size:10px;white-space:nowrap;border-color:#6a9eae}
 #cr-live4 .cr4-header small,#cr-live4 .cr4-code small{font-size:9px;letter-spacing:.17em;color:var(--cr4-cyan);font-weight:900}
+#cr-live4 .cr4-title{display:flex;align-items:center;flex-wrap:wrap;gap:3px 10px;margin-bottom:3px}
+#cr-live4 .cr4-beta{padding:4px 8px;border:1px solid #ff9a9d;border-radius:4px;background:#a51222;color:#fff4f4;
+ font:950 clamp(14px,2.1vw,23px)/1.12 system-ui,sans-serif;letter-spacing:.025em}
 #cr-live4 h2{font-size:clamp(21px,4vw,31px);line-height:1;margin:4px 0 3px;font-style:italic;letter-spacing:.04em}
 #cr-live4 h2 em{color:var(--cr4-gold)}
 #cr-live4 .cr4-header p{font-size:10px;font-weight:850;letter-spacing:.1em;color:var(--cr4-muted);margin:0}
