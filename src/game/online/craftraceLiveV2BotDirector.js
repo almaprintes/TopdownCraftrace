@@ -19,6 +19,7 @@ import {rollGuidedDie,GUIDED_DIE_TOLERANCE_PX,measureGuidedPass,closeGuidedLap} 
 import {live4AiPilotForSeat} from './craftraceLive4AiIdentity.js';
 import {live4AiPilotById} from './craftraceLive4AiSelection.js';
 import {rollEloAiDie} from '../ai/craftraceAiEloLeague.js';
+import {makeAiLabLayout,newAiLabLap,observeAiLabLap,closeAiLabLap} from './craftraceAiLab.js';
 import {live4GDriverSkill} from '../ai/craftraceLive4GDriverSkill.js';
 
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
@@ -227,6 +228,7 @@ export class CrafRaceLive4BotDirector{
     minCornerSpeed:80,maxYawRate:yawAtSpeed,curvatureSmoothWindow:21,
     driveAccel,brakeDecel
   };
+  this.aiLabLayout=this.live4GuidedGTrial?makeAiLabLayout(this.previewGuidedProfile?.samples):null;
   this.profile=this.profiles.get(3);this.spacing=Number(line.spacing||10);
   const sprite=scene.carRig?.list?.find?.(item=>item?.texture?.key);
   if(!sprite)throw Error('Player car visuals unavailable');
@@ -265,6 +267,7 @@ export class CrafRaceLive4BotDirector{
      lastPoseAt:0,lastPose:null,
      guidedRoll:null,guidedTolerancePx:null,guidedLapHistory:[],bezierDieHistory:[],
      bezierLapTelemetry:[],_bezierLapTelemetry:newLive4GPhysicalLap(),
+     _aiLabLap:newAiLabLap(this.aiLabLayout),
      _guidedNearestPx:{},_guidedPrevPosition:{x,y},
      cornerDiagnostics:{samples:0,sumError:0,maxError:0,overWide:0,lastAimSteps:null,
        lateralCount:0,lateralSum:0,lateralMax:0,lateralNearEdge:0,
@@ -389,7 +392,10 @@ export class CrafRaceLive4BotDirector{
    const body=bot.plannerBody;
    bot.rig.setPosition(body.x,body.y).setRotation(body.rotation+(scene._carVisualRotOffset||0));
    if(!control.valid)continue;
-   if(bezierActive)measureLive4GPhysicalLap(bot._bezierLapTelemetry,control);
+   if(bezierActive){
+    measureLive4GPhysicalLap(bot._bezierLapTelemetry,control);
+    if(this.aiLabLayout)observeAiLabLap(bot._aiLabLap,control,dt,profile.samples.length);
+   }
    if(guidedActive){
      measureGuidedPass(bot,this.previewGuideTargets,bot._guidedPrevPosition,
        {x:body.x,y:body.y},control.nearestIndex,profile.samples.length);
@@ -433,8 +439,11 @@ export class CrafRaceLive4BotDirector{
    const lapPassed=advanceLive4PhysicalLap(bot,this.lapGates,now,this.laps);
    if((guidedActive||bezierActive)&&lapPassed){
      if(bezierActive){
-       bot.bezierLapTelemetry.push(summarizeLive4GPhysicalLap(
-         bot._bezierLapTelemetry,bot.completedLaps));
+       const lapMeasure=summarizeLive4GPhysicalLap(bot._bezierLapTelemetry,bot.completedLaps);
+       const zones=closeAiLabLap(bot._aiLabLap);
+       if(zones)lapMeasure.zonasIA=zones;
+       bot.bezierLapTelemetry.push(lapMeasure);
+       bot._aiLabLap=newAiLabLap(this.aiLabLayout);
        bot._bezierLapTelemetry=newLive4GPhysicalLap();
      }
      if(guidedActive)closeGuidedLap(bot,this.previewGuideTargets);

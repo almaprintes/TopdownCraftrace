@@ -109,6 +109,17 @@ export class AdminHubScene extends BaseScene {
           this._showToast('CATÁLOGO DE AVATARES NO DISPONIBLE');
         }
       },
+      aiLab:async()=>{
+        try{
+          const {mountAdminAiLab}=await import('../ui/adminAiLab.js');
+          if(!this._adminDomRoot?.isConnected)return;
+          this._aiLabDispose?.();
+          this._aiLabDispose=mountAdminAiLab(this._adminDomRoot);
+        }catch(error){
+          console.warn('[paddock AI Lab] unavailable',error);
+          this._showToast('AI LAB NO DISPONIBLE');
+        }
+      },
       diagnostics:()=>this._showLastRuntimeError(),
       garage:()=>this._navigate('GarageScene'),
       isFullCars:()=>devFullCarAccessEnabled(),
@@ -214,6 +225,8 @@ export class AdminHubScene extends BaseScene {
 
   _removeAdminDom(){
     clearTimeout(this._adminToastTimer);
+    try{this._aiLabDispose?.();}catch{}
+    this._aiLabDispose=null;
     // Revoke any generated object URLs on navigation/shutdown.
     try{this._avatarDispose?.();}catch{}
     this._avatarDispose=null;

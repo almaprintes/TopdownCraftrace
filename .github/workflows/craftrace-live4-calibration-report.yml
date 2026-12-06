@@ -3,6 +3,11 @@ on:
   pull_request:
     paths:
       - 'src/game/online/craftraceLive4CalibrationReport.js'
+      - 'src/game/online/craftraceAiLab.js'
+      - 'src/game/ui/adminAiLab.js'
+      - 'src/game/ui/adminPaddockView.js'
+      - 'src/game/scenes/AdminHubScene.js'
+      - 'scripts/craftrace-ai-lab-smoke.mjs'
       - 'src/game/online/craftraceLiveV2RaceBridge.js'
       - 'src/game/online/craftraceLiveV2BotDirector.js'
       - 'scripts/craftrace-live4-calibration-report-smoke.mjs'
@@ -23,5 +28,8 @@ jobs:
           node --check src/game/online/craftraceLive4CalibrationReport.js
           node --check src/game/online/craftraceLiveV2RaceBridge.js
           node --check src/game/online/craftraceLiveV2BotDirector.js
+          node --check src/game/ui/adminAiLab.js
+          node scripts/craftrace-ai-lab-smoke.mjs
+          node scripts/admin-paddock-smoke.mjs
           node scripts/craftrace-live4-calibration-report-smoke.mjs
           node scripts/craftrace-live4-g-seat-telemetry-smoke.mjs
