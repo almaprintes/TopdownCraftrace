@@ -58,6 +58,7 @@ export function buildLive4CalibrationReport({
          ?{faseEntradaCurvaPct:round(measure.meanEntryPhasePct,2)}:{}),
        ...(num(measure.meanExitPhasePct)!==null
          ?{faseSalidaCurvaPct:round(measure.meanExitPhasePct,2)}:{}),
+       ...(measure.zonasIA?.mapa&&Array.isArray(measure.zonasIA.zonas)?{zonasIA:measure.zonasIA}:{}),
        giroMedio:round(measure.meanAbsSteer,3),
        muestras:integer(measure.samples)
      }:{})

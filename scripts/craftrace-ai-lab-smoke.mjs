@@ -1,0 +1,32 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {makeAiLabLayout,newAiLabLap,observeAiLabLap,closeAiLabLap,aiLabReports,aiLabGroupKey,aiLabAnalyze} from '../src/game/online/craftraceAiLab.js';
+import {buildLive4CalibrationReport} from '../src/game/online/craftraceLive4CalibrationReport.js';
+const samples=Array.from({length:120},(_,i)=>({x:i*3,y:i%20,curvature:i>=30&&i<70?.08:0}));
+const layout=makeAiLabLayout(samples);assert.ok(layout.zonas.some(z=>z.tipo==='curva'));
+assert.ok(layout.zonas.some(z=>z.tipo==='recta'));assert.equal(layout.id,makeAiLabLayout(samples).id);
+assert.equal(layout.index.length,120);assert.ok(layout.zonas.length<=24);
+const lap=newAiLabLap(layout);
+for(let i=0;i<120;i++)observeAiLabLap(lap,{valid:true,nearestIndex:i,speed:300,distanceToLine:10,throttle:.75,brake:.002},.02,120);
+observeAiLabLap(lap,{valid:true,nearestIndex:1,speed:300,distanceToLine:10},.02,121);
+const zones=closeAiLabLap(lap);
+assert.equal(zones.zonas.reduce((a,z)=>a+z.muestras,0),120);
+assert.equal(zones.zonas.reduce((a,z)=>a+z.msIntegrados,0),2400);
+assert.ok(zones.zonas.every(z=>z.gasPct===75&&z.frenoPct===.2&&z.errorMedioPx===10));
+assert.equal(closeAiLabLap(null),null);
+const report=buildLive4CalibrationReport({trackId:'tenerife',carId:'avenir',direction:'forward',physicsVersion:1,aiDifficulty:3,
+ entries:[{seat:1,kind:'ai',name:'Test',lapTimes:[34000,31000]},{seat:0,kind:'human',name:'Human',lapTimes:[35000,30000]}],
+ bots:[{seat:1,aiPilotElo:1500,bezierDieHistory:[{lap:1,face:2},{lap:2,face:5}],bezierLapTelemetry:[{lap:2,zonasIA:zones}]}]});
+assert.deepEqual(report.pilotoDatos[0].vueltas[1].zonasIA,zones);
+assert.equal(aiLabReports({tipo:'CRAFT_RACE_CALIBRACION',carreras:[report]}).length,1);
+assert.notEqual(aiLabGroupKey(report),aiLabGroupKey({...report,coche:'other'}));
+const a=aiLabAnalyze([report]);assert.equal(a.total,4);assert.equal(a.rolling,2);
+assert.equal(a.pilotos[0].media,30000);assert.equal(a.pilotos[1].media,31000);
+assert.equal(a.pilotos[1].dados[4].media,31000);assert.equal(a.zonas.length,zones.zonas.length);
+assert.equal(aiLabAnalyze([{...report,pilotoDatos:[{piloto:'Old',tipo:'IA',vueltas:[{n:2,ms:1000}]}]}]).zonas.length,0);
+const src=readFileSync('src/game/online/craftraceLiveV2BotDirector.js','utf8');
+assert.ok(src.includes('this.live4GuidedGTrial?makeAiLabLayout'));
+assert.ok(src.includes('observeAiLabLap(bot._aiLabLap,control,dt,profile.samples.length)'));
+assert.ok(src.includes('const zones=closeAiLabLap(bot._aiLabLap)'));
+assert.ok(src.includes('bot._aiLabLap=newAiLabLap(this.aiLabLayout)'));
+console.log('PASS AI Lab: bounded canonical curve zones, measured telemetry, legacy notebook, rolling pace, per-pilot dice and no controller changes');

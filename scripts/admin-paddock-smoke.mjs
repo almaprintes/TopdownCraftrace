@@ -47,6 +47,7 @@ const mount=new Function('document',executable+'\nreturn mountAdminPaddock;')(do
 const events=[];
 let allCars=false;
 const callbacks={
+  aiLab:()=>events.push('ai-lab'),
   track:()=>events.push('track'),environment:()=>events.push('environment'),
   cars:()=>events.push('cars'),images:()=>events.push('images'),avatars:()=>events.push('avatars'),
   diagnostics:()=>events.push('diagnostics'),communications:()=>events.push('communications'),
@@ -108,4 +109,7 @@ for(const action of ['avatars','track','environment','cars','images','emergency'
 assert.ok(!viewSource.includes('fetch('),'Dashboard must not issue network requests');
 assert.match(sceneSource,/mountAdminStudioAvatars\(\)/);
 assert.match(sceneSource,/adminStudioAvatars\.js/);
+const aiLab=walk(root,e=>e.dataset.kind==='ai-lab')[0];
+assert.ok(aiLab);aiLab.click();assert.ok(events.includes('ai-lab'));
+assert.match(sceneSource,/mountAdminAiLab\(this\._adminDomRoot\)/);
 console.log('PADDOCK: 3x3 dashboard, 4 primary cards, 6 auxiliary actions, QA confirmation and accessible navigation OK.');

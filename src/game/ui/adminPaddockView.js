@@ -57,6 +57,14 @@ export function mountAdminPaddock(host,handlers){
   avatarShortcut.innerHTML=ICONS.image+'<span><strong>AVATARES · STUDIO</strong><small>Crear, recortar, publicar por lotes y gestionar el catálogo de pilotos</small></span><span aria-hidden="true">›</span>';
   avatarShortcut.addEventListener('click',handlers.avatars);
   shell.appendChild(avatarShortcut);
+  const aiLabShortcut=make('button','tdr-paddock__studio-quick');
+  aiLabShortcut.type='button';aiLabShortcut.dataset.kind='ai-lab';
+  aiLabShortcut.setAttribute('aria-label','Abrir CraftRace AI Lab');
+  aiLabShortcut.innerHTML=ICONS.diagnostic+'<span><strong>CRAFT RACE · AI LAB</strong><small>Telemetría G · Elo, dados y análisis por curvas</small></span><span aria-hidden="true">›</span>';
+  aiLabShortcut.style.background='linear-gradient(104deg,#10433f,#142b43)';
+  aiLabShortcut.style.borderColor='#55cdb7';
+  aiLabShortcut.addEventListener('click',handlers.aiLab);
+  shell.appendChild(aiLabShortcut);
 
   const main=make('main','tdr-paddock__pane');
   main.append(make('div','tdr-paddock__section-caption','HERRAMIENTAS DE TRABAJO'));
