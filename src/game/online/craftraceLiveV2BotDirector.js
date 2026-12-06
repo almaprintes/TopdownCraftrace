@@ -392,10 +392,8 @@ export class CrafRaceLive4BotDirector{
    const body=bot.plannerBody;
    bot.rig.setPosition(body.x,body.y).setRotation(body.rotation+(scene._carVisualRotOffset||0));
    if(!control.valid)continue;
-   if(bezierActive){
-    measureLive4GPhysicalLap(bot._bezierLapTelemetry,control);
-    if(this.aiLabLayout)observeAiLabLap(bot._aiLabLap,control,dt,profile.samples.length);
-   }
+   if(bezierActive)measureLive4GPhysicalLap(bot._bezierLapTelemetry,control);
+   if(bezierActive&&this.aiLabLayout)observeAiLabLap(bot._aiLabLap,control,dt,profile.samples.length);
    if(guidedActive){
      measureGuidedPass(bot,this.previewGuideTargets,bot._guidedPrevPosition,
        {x:body.x,y:body.y},control.nearestIndex,profile.samples.length);
