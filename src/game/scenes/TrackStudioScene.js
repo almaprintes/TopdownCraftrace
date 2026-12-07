@@ -22,6 +22,8 @@ import {mountTrackStudioLabChrome} from '../studio/trackStudioLabChrome.js';
 import {writeTrackStudioWorkingCopy,readTrackStudioWorkingCopy}
  from '../studio/trackStudioPreviewStorage.js';
 
+import { isIsoraReferenceMeta, simplifyIsoraEditorPoints, syncIsoraStudioReference } from '../studio/isoraTrackStudioReference.js';
+
 export class TrackStudioScene extends BaseScene {
   constructor() {
     super('TrackStudioScene');
@@ -2447,6 +2449,7 @@ const targetS = finishS - correctedOffset;
     return slots;
   }
   _redrawEditor() {
+    const isoraReference=syncIsoraStudioReference(this);
     this._trackGfx.clear();
     this._curveGfx.clear();
     this._guideGfx.clear();
@@ -2462,7 +2465,7 @@ const targetS = finishS - correctedOffset;
       const strip = this._buildTrackStrip(bezier, this._trackWidth);
 
       if (strip.left.length >= 2 && strip.right.length >= 2) {
-        this._trackGfx.fillStyle(0x2f343a, this._imageCanvas ? 0.16 : 0.95);
+        this._trackGfx.fillStyle(0x2f343a, (this._imageCanvas || isoraReference) ? 0.16 : 0.95);
         this._trackGfx.beginPath();
         this._trackGfx.moveTo(strip.left[0].x, strip.left[0].y);
 
@@ -2654,6 +2657,8 @@ const targetS = finishS - correctedOffset;
       catalogSourceSignature: this._catalogSourceSignature || null,
       catalogRaceDirection: this._catalogRaceDirection || null,
       nodes: this._nodes,
+      worldW: this._editorWorldW,
+      worldH: this._editorWorldH,
       trackWidth: this._trackWidth,
       isClosed: this._isClosed,
       startLine: this._startLine,
@@ -2830,6 +2835,11 @@ _loadTrack() {
     const data = JSON.parse(raw);
 
     this._nodes = data.nodes || [];
+    if (Number(data.worldW)>0 && Number(data.worldH)>0) {
+      this._editorWorldW=Number(data.worldW);
+      this._editorWorldH=Number(data.worldH);
+      this._editCam?.setBounds(0,0,this._editorWorldW,this._editorWorldH);
+    }
     this._trackWidth = data.trackWidth || 140;
     this._isClosed = data.isClosed || false;
 
@@ -3016,6 +3026,17 @@ const data = {
     }
   }
 
+  _focusIsoraReference(track) {
+    if(!isIsoraReferenceMeta(track?.meta)||!this._editCam)return false;
+    this._guideVisible=true;
+    const start=track.start||this._nodes[0];
+    if(!start)return false;
+    this._editCam.setZoom(.34);
+    this._editCam.centerOn(start.x,start.y);
+    this._redrawEditor();
+    return true;
+  }
+
   _openGameTrackSourceMenu() {
     openTrackStudioGameTrackCatalog(this,getTrackKeys(),id=>TRACK_REGISTRY[id],createTrack);
   }
@@ -3106,7 +3127,9 @@ const data = {
     if (!Array.isArray(data?.centerline) || data.centerline.length < 2) {
       throw new Error('El JSON no contiene nodes ni centerline');
     }
-    this._nodes = this._nodesFromCenterline(data.centerline);
+    this._nodes = this._nodesFromCenterline(isIsoraReferenceMeta(data.meta)
+      ? simplifyIsoraEditorPoints(data.centerline)
+      : data.centerline);
     this._trackWidth = Number(data.trackWidth) || Number(data.centerline[0]?.width) || 140;
     this._isClosed = data.closed !== false;
     this._raceType = this._isClosed ? (data.raceType || 'circuit') : 'stage';

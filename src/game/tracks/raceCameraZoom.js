@@ -22,13 +22,15 @@ export function raceCameraZoomTarget(trackKey, baseTargetZoom, devPhotoWide=fals
 export const ARAFO_CAMERA_SCALE = 0.35;
 const ARAFO_CAMERA_SPEED_KMH = 32;
 const ARAFO_FAST_ZOOM = 0.62;
+const ISORA_CLOSE_ZOOM = 0.82;
+const ISORA_FAST_ZOOM = 0.58;
 export function arafoRaceCameraZoom(trackKey,raceTrack,speedKmh,dev) {
   if(!dev||raceTrack?.closed!==false||raceTrack.raceType!=='stage')return null;
   if(trackKey===ISORA_RALLY_TRACK_ID){
     const t=Math.max(0,Math.min(1,(Number(speedKmh)||0)/105));
     // Aripe is an actual two-lane road. Keep its camera independent of
     // vehicle scale so a wider car does not magnify the orthophoto or ribbon.
-    return DEV_PHOTO_CAMERA_MAX_ZOOM-(DEV_PHOTO_CAMERA_MAX_ZOOM-ARAFO_FAST_ZOOM)*t;
+    return ISORA_CLOSE_ZOOM-(ISORA_CLOSE_ZOOM-ISORA_FAST_ZOOM)*t;
   }
   if(trackKey!=='rally-arafo-los-loros')return null;
   const speed01=Math.max(0,Math.min(1,(Number(speedKmh)||0)/ARAFO_CAMERA_SPEED_KMH));

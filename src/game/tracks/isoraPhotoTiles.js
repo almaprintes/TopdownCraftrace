@@ -1,0 +1,77 @@
+import photos from './library/rally-isora-aripe-chio/photos.json';
+
+const assetRoot=import.meta.env.BASE_URL+'assets/tracks/rally-isora-aripe-chio/';
+let sequence=0;
+export const ISORA_PHOTO_TILE_LIMIT=6;
+
+// Shared by the actual stage and the locked Track Studio reference. The
+// viewport controls what downloads; never create a full-size map texture.
+export function mountIsoraPhotoTiles(scene,{offset,view,ignoreCamera,depth=-100,onReady}){
+  const id=++sequence, tiles=new Map();
+  let active=true,last=-Infinity,lastLook=null;
+  function dispose(t){
+    t.aborted=true;
+    if(t.image){t.image.onload=null;t.image.onerror=null;t.image.src='';}
+    t.sprite?.destroy();
+    if(scene.textures.exists(t.key))scene.textures.remove(t.key);
+  }
+  function load(ix,iy,path){
+    const key=`isora-${id}-${ix}-${iy}`;
+    const t={key,image:new Image(),sprite:null,aborted:false};
+    t.image.onload=()=>{
+      if(!active||t.aborted)return;
+      if(!scene.textures.exists(key))scene.textures.addImage(key,t.image);
+      scene.textures.get(key).setFilter(0); // LINEAR for the aerial image.
+      t.sprite=scene.add.image(ix*photos.size+offset-.30,iy*photos.size+offset-.30,key)
+        .setOrigin(0,0).setDisplaySize(photos.size+.60,photos.size+.60).setDepth(depth);
+      ignoreCamera?.ignore(t.sprite);
+      onReady?.(ix,iy,photos.size);
+      t.image=null;
+    };
+    t.image.onerror=()=>{t.image=null;t.failedAt=performance.now();};
+    t.image.src=assetRoot+path;
+    return t;
+  }
+  function step(now){
+    if(!active||now-last<90)return;
+    last=now;
+    const p=view();
+    if(!p){
+      for(const t of tiles.values())dispose(t);
+      tiles.clear(); lastLook=null; return;
+    }
+    const {x,y,halfW,halfH}=p;
+    if(![x,y,halfW,halfH].every(Number.isFinite))return;
+    if(lastLook&&Math.abs(lastLook.x-x)<3&&Math.abs(lastLook.y-y)<3&&
+      Math.abs(lastLook.halfW-halfW)<3&&Math.abs(lastLook.halfH-halfH)<3&&
+      ![...tiles.values()].some(t=>t.failedAt))return;
+    lastLook=p;
+    const minX=x-halfW,minY=y-halfH,maxX=x+halfW,maxY=y+halfH;
+    const wanted=photos.tiles.map(row=>{
+      const tx=row[0]*photos.size+offset,ty=row[1]*photos.size+offset;
+      const ex=tx+photos.size,ey=ty+photos.size;
+      const visible=ex>=minX&&tx<=maxX&&ey>=minY&&ty<=maxY;
+      const dist=(Math.max(tx,Math.min(x,ex))-x)**2+(Math.max(ty,Math.min(y,ey))-y)**2;
+      return {row,visible,dist};
+    }).filter(e=>e.visible||e.dist<2000**2).sort((a,b)=>Number(b.visible)-Number(a.visible)||a.dist-b.dist).slice(0,ISORA_PHOTO_TILE_LIMIT);
+    const goal=new Set(wanted.map(e=>e.row[2]));
+    for(const [key,t] of tiles){
+      if(!goal.has(key)||(t.failedAt&&performance.now()-t.failedAt>2500)){
+        dispose(t);tiles.delete(key);
+      }
+    }
+    for(const {row:[ix,iy,path]} of wanted)if(!tiles.has(path))tiles.set(path,load(ix,iy,path));
+  }
+  function stop(){
+    if(!active)return;
+    active=false;
+    scene.events.off('postupdate',step);
+    scene.events.off('shutdown',stop);
+    for(const t of tiles.values())dispose(t);
+    tiles.clear();
+  }
+  scene.events.on('postupdate',step);
+  scene.events.once('shutdown',stop);
+  step(0);
+  return stop;
+}

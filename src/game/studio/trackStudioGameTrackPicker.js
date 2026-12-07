@@ -124,9 +124,11 @@ export function openTrackStudioGameTrackCatalog(scene,keys,readTrack,cloneTrack=
    scene._catalogTrackId=entry.id;
    scene._catalogSourceSignature=entry.signature;
    scene._catalogRaceDirection=selected.raceDirection||'forward';
+   const isoraEditor=scene._focusIsoraReference?.(track);
    scene._autosaveRecovery?.();
-   scene._frameTrackView?.();
-   scene._flashMessage?.('Circuito '+entry.displayName+' · guías IA separadas · '+entry.id);
+   if(!isoraEditor)scene._frameTrackView?.();
+   scene._flashMessage?.(isoraEditor?'Aripe–Chío · ajusta el eje sobre la ortofoto · copia local':
+     'Circuito '+entry.displayName+' · guías IA separadas · '+entry.id);
    close();
   }catch(error){
    console.error('[TrackStudio] No se pudo abrir el circuito',entry.id,error);
