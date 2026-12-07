@@ -47,7 +47,6 @@ function buildRegistry(){
     const m=path.match(/\/library\/([^/]+)\/track\.json$/);if(!m)continue;
     const sourceSlug=m[1],slug=CANONICAL_SLUGS[sourceSlug]||sourceSlug;
     if(IS_PROD_BUILD && (slug==='karting-canarias-narrow70'||slug===ISORA_RALLY_TRACK_ID))continue;
-    if(slug===ISORA_RALLY_TRACK_ID&&(typeof location==='undefined'||new URLSearchParams(location.search).get('rally')!=='aripe'))continue;
     const fallbackWidth=Number(json.trackWidth)||80,isClosed=json.closed!==false;
     const direction=normalizeDirection(json.raceDirection),directionSign=direction==='reverse'?-1:1;
     const widthMultiplier=1; // Los proyectos .tdrtrack exportan su anchura definitiva.

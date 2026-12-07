@@ -1059,10 +1059,14 @@ if (
         const project=saved?.editor||saved;
         if(!Array.isArray(project?.nodes)||project.nodes.length<3||
           (!project?.imageCanvas?.imageId&&
+           !isIsoraReferenceMeta(project?.importedTrackMeta?.meta)&&
            !project?.aiBezierLine?.nodes?.length&&
            !project?.aiLineGuides?.points?.length))
           throw Error('No hay una copia completa del circuito');
         this._applyProjectData(project);
+        if(isIsoraReferenceMeta(project?.importedTrackMeta?.meta))
+          this._focusIsoraReference({meta:project.importedTrackMeta.meta,
+            start:project.nodes[0]});
       } catch(err) {
         console.error('[TrackStudio] No se pudo restaurar después de PROBAR',err);
         this._previewRecoveryError=true;

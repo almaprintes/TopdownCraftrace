@@ -1,4 +1,5 @@
 import { mountIsoraBackdrop } from '../tracks/isoraBackdrop.js';
+import { widenAllRaceGates } from '../tracks/raceGateWidth.js';
 import {attachCrafRaceLivePilot} from '../online/craftraceLiveRaceBridge.js';
 import {makeLive4StartingGrid,live4CompactGridTrack} from '../online/craftraceLiveV2GridGeometry.js';
 import {makeOfflineFourRace} from '../ai/offlineFourRace.js';
@@ -543,8 +544,10 @@ init(data) {
     this._physicsABPractice=this._physicsABMode==='B';
     // Track Studio preview is a DEV-only test even when launched by an older
     // editor that did not pass testMode. Never return a local track to the lobby.
+  this._isoraStudioTrack=!IS_PROD_BUILD&&data?.trackKey===ISORA_RALLY_TRACK_ID&&
+    data?.isoraStudioTrack?.meta?.trackId===ISORA_RALLY_TRACK_ID?data.isoraStudioTrack:null;
   const isTrackStudioPreview = !IS_PROD_BUILD && (data?.trackKey === LOCAL_KARTING_PREVIEW_KEY ||
-    data?.trackKey === LOCAL_STUDIO_VECTOR_PREVIEW_KEY);
+    data?.trackKey === LOCAL_STUDIO_VECTOR_PREVIEW_KEY || !!this._isoraStudioTrack);
   this._testMode = !!data?.testMode || isTrackStudioPreview || Boolean(this._crafRaceLiveV2RoomId) || this._crafRaceDirectorPreview || Boolean(this._offlineFourRace);
   if (isTrackStudioPreview) {
     this._returnSceneKey = ['Track','Studio','Scene'].join('');
@@ -598,7 +601,7 @@ this.trackKey =
   pick(savedTrack) ||
   'track02';
 this._arafoBrakePilot=useArafoBrakePilot(this.trackKey,IS_PROD_BUILD,window.location.search) &&
-  !this._useFactorySpec && !this._testMode && (!data?.gameMode || data.gameMode==='timeattack');
+  !this._useFactorySpec && (!this._testMode || !!this._isoraStudioTrack) && (!data?.gameMode || data.gameMode==='timeattack');
 
 // Preserve the existing player-facing circuit card after a variant race;
 // the variant's own trackKey still keys all lap, ghost and leaderboard data.
@@ -1088,7 +1091,7 @@ if (typeof this.trackKey === 'string' && this.trackKey.startsWith('import:')) {
   }
 }
 // 1) Track meta primero (define world real)
-let meta = null;
+let meta = this._isoraStudioTrack;
 
 try {
   const allowStudioOverride = !this.trackKey || this.trackKey === 'trackstudio' || this.trackKey === 'studio';
@@ -1137,6 +1140,12 @@ const geom = buildTrackRibbon({
   cellSize: t01.cellSize ?? 400,
   closed: t01.closed !== false
 });
+if(this._isoraStudioTrack) {
+  const widened=widenAllRaceGates(t01,geom);
+  t01.startLine=widened.startLine;
+  t01.finishLine=widened.finishLine;
+  t01.checkpoints=widened.checkpoints;
+}
 this.track = {
   meta: t01,
   closed: !isStage,

@@ -1,3 +1,5 @@
+import {ISORA_RALLY_TRACK_ID} from '../tracks/rallyDrivingProfile.js';
+
 // Track Studio DEV: authoring catalog metadata and per-circuit LOCAL drafts.
 // No writes to official tracks, historical records or LIVE 4 runtime.
 const PREFIX='tdr2:trackstudio:ai-catalog:v1:';
@@ -25,7 +27,7 @@ export function circuitSignature(track){
 export function buildAiTrackCatalog(keys,createTrack){
  const entries=keys.map(key=>{
   const track=createTrack(key);
-  const hidden=track.meta?.hiddenFromTrackSelect===true;
+  const hidden=track.meta?.hiddenFromTrackSelect===true&&key!==ISORA_RALLY_TRACK_ID;
   const inverse=Boolean(track.meta?.reverseOf);
   const direction=track.meta?.variant==='clockwise'?'Horario':
    inverse?'Inverso':key==='karting-tenerife'?'Antihorario':'Normal';

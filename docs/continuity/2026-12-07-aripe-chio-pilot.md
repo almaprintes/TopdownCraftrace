@@ -1,6 +1,6 @@
 # Aripe–Chío · piloto DEV de contrarreloj
 
-Pista de pruebas accesible desde DEV con `?rally=aripe` y el botón «Probar Aripe–Chío». La entrada normal a DEV no muestra este tramo. No sobrescribe el circuito seleccionado ni guarda marcas, fantasmas, premios o publicación de resultados del tramo. No se modifica la versión de Google Play ni el circuito Arafo–Los Loros.
+Tramo accesible en la PWA de main, en Paddock → Track Studio → Abrir → Circuito del juego → Aripe–Chío. El enlace anterior con `?rally=aripe` sigue abriendo el acceso directo a la ruta base. El tramo no sobrescribe el circuito seleccionado ni guarda marcas, fantasmas, premios o publicación de resultados. No se modifican Google Play ni Arafo–Los Loros.
 
 ## Base geográfica
 
@@ -13,4 +13,4 @@ Pendiente: validar sensibilidad y ritmo de una pasada limpia en iPhone, afinar b
 
 ## Edición del eje en Track Studio
 
-En el mismo enlace DEV con `?rally=aripe`, entra en Paddock → Track Studio → Abrir → Circuito del juego. Activa «Mostrar variantes técnicas / ocultas» y elige «Aripe–Chío · Piloto DEV». Se abre por la salida, con la ortofoto debajo y el modo ED preparado. Mueve los nodos o ajusta sus tiradores; pellizca para ampliar o arrastra el fondo para recorrer el tramo. El editor guarda el trabajo local y puede exportar un proyecto; no publica geometría, no sustituye la pista jugable y no guarda una edición como trazada IA. Para integrar una corrección, comprobar ejes, ancho y continuidad, y mantener salida, meta y sectores en sus referencias oficiales.
+En la PWA de main, abre Paddock → Track Studio → Abrir → Circuito del juego y elige «Aripe–Chío». Se abre por la salida, con la ortofoto debajo y el modo ED preparado. Mueve los nodos o ajusta sus tiradores; pellizca para ampliar o arrastra el fondo para recorrer el tramo. Pulsa **Probar**: abre el trazado editado con la ortofoto incluida, sin subir un archivo. Volver al editor recupera el borrador local. Exportar y correr el borrador no publican su geometría ni modifican el original. Para integrar una corrección en el trazado base, comprobar ejes, ancho, continuidad, puertas y referencias oficiales.

@@ -40,7 +40,8 @@ export class MenuScene extends CurrentMenuScene {
   }
 
   _mountAripePilotLauncher(){
-    if(IS_PROD_BUILD||typeof document==='undefined'||!hasTrack(ISORA_RALLY_TRACK_ID))return;
+    if(IS_PROD_BUILD||typeof document==='undefined'||!hasTrack(ISORA_RALLY_TRACK_ID)||
+      new URLSearchParams(window.location.search).get('rally')!=='aripe')return;
     const c=document.createElement('aside');
     c.style.cssText='position:fixed;z-index:21000;top:calc(env(safe-area-inset-top,0px) + 52px);left:50%;transform:translateX(-50%);background:#101b23f5;border:1px solid #6bd8c0;border-radius:12px;padding:8px 14px;text-align:center;color:#fff;font:700 13px system-ui;max-width:90vw';
     c.innerHTML='<button style="cursor:pointer;border:none;border-radius:7px;min-height:44px;background:#a5f3d9;color:#122226;padding:0 12px;font:800 14px system-ui">PROBAR ARIPE–CHÍO · 6,05 km</button><small style="display:block;margin-top:3px">Contrarreloj DEV · sin récords · IGR-RT / PNOA</small>';
