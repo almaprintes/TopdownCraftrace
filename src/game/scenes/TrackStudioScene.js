@@ -2465,7 +2465,7 @@ const targetS = finishS - correctedOffset;
       const strip = this._buildTrackStrip(bezier, this._trackWidth);
 
       if (strip.left.length >= 2 && strip.right.length >= 2) {
-        this._trackGfx.fillStyle(0x2f343a, (this._imageCanvas || isoraReference) ? 0.16 : 0.95);
+        this._trackGfx.fillStyle(0x2f343a, isoraReference ? 0.16 : (this._imageCanvas ? 0.16 : 0.95));
         this._trackGfx.beginPath();
         this._trackGfx.moveTo(strip.left[0].x, strip.left[0].y);
 
