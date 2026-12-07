@@ -41,3 +41,6 @@ approx(arafoRaceCameraZoom(ISORA_RALLY_TRACK_ID,track,105,true)*track.carScale,.
 assert.equal(arafoRaceCameraZoom(ISORA_RALLY_TRACK_ID,track,105,false),null);
 assert.ok(brakeArafoForwardSpeed(300,1650,.1,.1,1)>297);
 console.log('PASS Aripe: DEV-only rally profile, track geometry, gates, optics, and all 29 orthophoto tiles.');
+const rewards=readFileSync('src/game/scenes/RaceExperienceScene.js','utf8');
+assert.match(rewards,/_guardCompletedLapRewards\(\)\{\s*if\(this\.trackKey===ISORA_RALLY_TRACK_ID\)return/);
+assert.match(rewards,/_showSessionRewards\(resultRoot=null,onDone=null\)\{\s*if\(this\.trackKey===ISORA_RALLY_TRACK_ID\)/);
