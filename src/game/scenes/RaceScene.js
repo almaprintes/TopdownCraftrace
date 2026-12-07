@@ -14,7 +14,7 @@ import { getLocalKartingPreview, LOCAL_KARTING_PREVIEW_KEY, LOCAL_STUDIO_VECTOR_
 import { isImageNativeTrackScene } from '../tracks/imageNativeTrackIdentity.js';
 import {physicalCircuitId} from '../tracks/trackReverseVariant.js';
 import { raceCameraZoomTarget, arafoRaceCameraZoom } from '../tracks/raceCameraZoom.js';
-import { useArafoBrakePilot, brakeArafoForwardSpeed, arafoBrakeLongitudinalDragScale } from '../tracks/arafoBrakeAndFx.js';
+import { useArafoBrakePilot, brakeArafoForwardSpeed, arafoBrakeLongitudinalDragScale, isoraCarDisplayScale } from '../tracks/arafoBrakeAndFx.js';
 import {ISORA_RALLY_TRACK_ID,getRallyDrivingProfile,nextRallyThrottleHeld,applyRallyDriveProfile} from '../tracks/rallyDrivingProfile.js';
 import { crossesDirectedFinishGate } from '../tracks/closedCircuitGateOrder.js';
 import { CAR_SPECS } from '../cars/carSpecs.js';
@@ -1273,7 +1273,9 @@ const trackCarScale = Math.max(0.35, Math.min(1.5, Number(t01?.carScale ?? this.
 
 // Colisión: si quieres que el camión “ocupe pista”, esto es CLAVE
 const baseRadius = 14;
-body.setCircle(Math.round(baseRadius * collisionScale * trackCarScale));
+// Aripe framing is visual only: retain the pilot's existing physics body.
+if (isoraPilot) body.setCircle(Math.round(baseRadius * collisionScale * .68));
+else body.setCircle(Math.round(baseRadius * collisionScale * trackCarScale));
 // Aumento SOLO visual del coche (no afecta a físicas)
 const VISUAL_SCALE_MULT = 1.35;
 body.setCollideWorldBounds(true);
@@ -1305,7 +1307,9 @@ const TARGET_H = 48 * vScale * VISUAL_SCALE_MULT * trackCarScale;
 const fitSpriteToBox = () => {
   const sw = carSprite.width || 1;
   const sh = carSprite.height || 1;
-  const s = Math.min(TARGET_W / sw, TARGET_H / sh);
+  const s = isoraPilot
+    ? isoraCarDisplayScale(sw,sh,Math.min(TARGET_H,(t01?.trackWidth||144)*.45),TARGET_W)
+    : Math.min(TARGET_W / sw, TARGET_H / sh);
   carSprite.setScale(s);
 };
 

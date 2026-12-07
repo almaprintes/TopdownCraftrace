@@ -2,7 +2,7 @@ import {readFileSync,statSync} from 'node:fs';
 import {strict as assert} from 'node:assert';
 import {buildTrackRibbon} from '../src/game/tracks/TrackBuilder.js';
 import {ISORA_RALLY_TRACK_ID,ARAFO_RALLY_TRACK_ID,getRallyDrivingProfile} from '../src/game/tracks/rallyDrivingProfile.js';
-import {useArafoBrakePilot,arafoVisualStage,brakeArafoForwardSpeed} from '../src/game/tracks/arafoBrakeAndFx.js';
+import {useArafoBrakePilot,arafoVisualStage,brakeArafoForwardSpeed,isoraCarDisplayScale} from '../src/game/tracks/arafoBrakeAndFx.js';
 import {arafoRaceCameraZoom} from '../src/game/tracks/raceCameraZoom.js';
 const root='src/game/tracks/library/'+ISORA_RALLY_TRACK_ID+'/';
 const track=JSON.parse(readFileSync(root+'track.json'));
@@ -43,7 +43,11 @@ approx(camera(105),.62,.001);
 assert.equal(arafoRaceCameraZoom(ISORA_RALLY_TRACK_ID,{...track,carScale:.68},0,true),camera(0));
 assert.equal(track.trackWidth,144);
 assert.equal(track.carScale,1);
-const nominalSparkWidth=48*1.35*track.carScale;
+const boxShort=48*1.35*track.carScale;
+const boxLong=96*1.35*track.carScale;
+const nominalSparkWidth=160*isoraCarDisplayScale(160,320,boxShort,boxLong);
+approx(nominalSparkWidth,64.8,.001);
+approx(160*isoraCarDisplayScale(320,160,boxShort,boxLong),nominalSparkWidth,.001);
 const laneWidth=track.trackWidth/2;
 // One compact car per lane, leaving a gap down the center and at the edges.
 assert.ok(nominalSparkWidth/laneWidth>=.80 && nominalSparkWidth/laneWidth<=.92);
@@ -55,3 +59,5 @@ console.log('PASS Aripe: DEV-only rally profile, track geometry, gates, optics, 
 const rewards=readFileSync('src/game/scenes/RaceExperienceScene.js','utf8');
 assert.match(rewards,/_guardCompletedLapRewards\(\)\{\s*if\(this\.trackKey===ISORA_RALLY_TRACK_ID\)return/);
 assert.match(rewards,/_showSessionRewards\(resultRoot=null,onDone=null\)\{\s*if\(this\.trackKey===ISORA_RALLY_TRACK_ID\)/);
+const scene=readFileSync('src/game/scenes/RaceScene.js','utf8');
+assert.match(scene,/isoraPilot\s*\? isoraCarDisplayScale\(sw,sh,/);
