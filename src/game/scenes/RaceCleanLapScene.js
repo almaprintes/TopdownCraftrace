@@ -156,10 +156,12 @@ export class RaceScene extends CurrentRaceScene {
 
   _closeLiveHudForSessionEnd(){
     if(this._liveHudClosedForSessionEnd)return;
-    const reportOpen=!!this._sessionReportModal?.isConnected;
+    // The report hides the HUD via its reversible snapshot. Do not remove
+    // its DOM here: a manually opened report can continue the same race.
+    if(this._sessionReportOpen)return;
     const survivalResultsOpen=!!this._survivalResultDom?.isConnected;
     const rewardsOpen=!!this._sessionRewardsDom?.isConnected;
-    const sessionEnding=this._sessionFinalizing===true||reportOpen||survivalResultsOpen||rewardsOpen;
+    const sessionEnding=this._sessionFinalizing===true||survivalResultsOpen||rewardsOpen;
     if(!sessionEnding)return;
     try{window.__tdrPerfRaceActive=false;}catch{}
     this._liveHudClosedForSessionEnd=true;

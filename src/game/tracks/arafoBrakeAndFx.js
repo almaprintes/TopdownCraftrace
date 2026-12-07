@@ -5,17 +5,26 @@ export function useArafoBrakePilot(trackKey, prod, search='') {
     new URLSearchParams(search).get('arafoBrake')!=='legacy';
 }
 
-// Brake pressure builds from a light touch to strong braking. Representative
-// deceleration is ~33 px/s² at first contact, ~350 px/s² by a firm hold for
-// the Spark, including the inherited per-car mass and installed parts.
-export function arafoBrakeDeceleration(brakeForce, heldSeconds, massFactor=1) {
-  const t=Math.max(0,Math.min(1,(Number(heldSeconds)||0)/.48));
-  const pressure=.16+.84*t*t*(3-2*t);
-  return Math.max(0,brakeForce) * massFactor * (.16+.14*t) * pressure;
+// A short tap stays at feather pressure for the first 120ms. A deliberate
+// hold then builds to the same full force as the first pilot at 620ms.
+const unit=value=>Math.max(0,Math.min(1,value));
+const smoothstep=t=>t*t*(3-2*t);
+export function arafoBrakeBuild(heldSeconds) {
+  return smoothstep(unit(((Number(heldSeconds)||0)-.12)/.50));
 }
-
+export function arafoBrakeDeceleration(brakeForce, heldSeconds, massFactor=1) {
+  const build=arafoBrakeBuild(heldSeconds);
+  return Math.max(0,brakeForce) * massFactor * .30 * (.035+.965*build);
+}
+export function arafoBrakeLongitudinalDragScale(heldSeconds) {
+  return 12*arafoBrakeBuild(heldSeconds);
+}
 export function brakeArafoForwardSpeed(speed, force, held, dt, massFactor) {
-  return Math.max(0,speed-arafoBrakeDeceleration(force,held,massFactor)*dt);
+  // Avoid snapping to a stop from walking speed on the light part of
+  // the pedal; full pressure still stops cleanly without crossing zero.
+  const build=arafoBrakeBuild(held);
+  const lowSpeedFactor=.22+.78*Math.max(build,smoothstep(unit(speed/18)));
+  return Math.max(0,speed-arafoBrakeDeceleration(force,held,massFactor)*lowSpeedFactor*dt);
 }
 
 export function arafoVisualStage(scene) {

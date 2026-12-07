@@ -13,7 +13,7 @@ import { getLocalKartingPreview, LOCAL_KARTING_PREVIEW_KEY, LOCAL_STUDIO_VECTOR_
 import { isImageNativeTrackScene } from '../tracks/imageNativeTrackIdentity.js';
 import {physicalCircuitId} from '../tracks/trackReverseVariant.js';
 import { raceCameraZoomTarget, arafoRaceCameraZoom } from '../tracks/raceCameraZoom.js';
-import { useArafoBrakePilot, brakeArafoForwardSpeed } from '../tracks/arafoBrakeAndFx.js';
+import { useArafoBrakePilot, brakeArafoForwardSpeed, arafoBrakeLongitudinalDragScale } from '../tracks/arafoBrakeAndFx.js';
 import {getRallyDrivingProfile,nextRallyThrottleHeld,applyRallyDriveProfile} from '../tracks/rallyDrivingProfile.js';
 import { crossesDirectedFinishGate } from '../tracks/closedCircuitGateOrder.js';
 import { CAR_SPECS } from '../cars/carSpecs.js';
@@ -4016,7 +4016,7 @@ const engineBrakeCoef = 0.04; // ajustable
   }
 
   const arafoForwardBrake=down&&this._arafoBrakePilot&&this.track?.closed===false&&
-    this._surface==='TRACK'&&(fwdSpeedNow>0.5||this._brakeCycleForwardLock);
+    (fwdSpeedNow>0.5||this._brakeCycleForwardLock);
   if (down) {
     if(arafoForwardBrake){
       const fwd=Math.max(0,fwdSpeedNow);
@@ -4058,11 +4058,11 @@ if (!up && !down && engineBrake > 0) {
   const drag = Math.exp(-linearDrag * dt * 60);
   body.velocity.x *= drag;
   body.velocity.y *= drag;
-  if(arafoForwardBrake){
+  if(arafoForwardBrake&&this._surface==='TRACK'){
     // Retain lateral drag but avoid stacking full longitudinal drag on top
     // of the light pedal. This is before collisions, not a velocity restore.
     const forward=body.velocity.x*dirX+body.velocity.y*dirY;
-    const restore=forward*Math.expm1(linearDrag*dt*48);
+    const restore=forward*Math.expm1(linearDrag*dt*(60-arafoBrakeLongitudinalDragScale(this._brakeHoldSec)));
     body.velocity.x+=dirX*restore;
     body.velocity.y+=dirY*restore;
   }

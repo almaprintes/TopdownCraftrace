@@ -383,7 +383,7 @@ function __installRaceControlVisuals() {
     try {
       const race = __game?.scene?.getScene?.('race');
       const active = !!race?.sys?.isActive?.();
-      setVisible(active && __isLandscape());
+      setVisible(active && !race._sessionReportOpen && !race._sessionFinalizing && __isLandscape());
       if (!active) { lastRace=null; return; }
 
       if (race!==lastRace) {

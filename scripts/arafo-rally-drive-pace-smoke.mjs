@@ -74,7 +74,7 @@ assert.match(brake,/\(rallyProfile\?\.brakeForce \?\? 1\)/);
 assert.match(src,/if \(newSpeed > maxSpeed\)/);
 console.log('RALLY smoke OK: physics, legacy shim, individual cars, 30-120fps, opt-in and Arafo geometry.');
 
-const {useArafoBrakePilot,arafoBrakeDeceleration,brakeArafoForwardSpeed,
+const {useArafoBrakePilot,arafoBrakeDeceleration,brakeArafoForwardSpeed,arafoBrakeLongitudinalDragScale,
   arafoVisualStage,arafoWheelMarkLayout}=await import('../src/game/tracks/arafoBrakeAndFx.js');
 assert.ok(useArafoBrakePilot(ARAFO_RALLY_TRACK_ID,false));
 assert.equal(useArafoBrakePilot(ARAFO_RALLY_TRACK_ID,true),false);
@@ -82,8 +82,11 @@ assert.equal(useArafoBrakePilot(ARAFO_RALLY_TRACK_ID,false,'?arafoBrake=legacy')
 assert.equal(useArafoBrakePilot('karting-tenerife',false),false);
 assert.equal(arafoVisualStage({trackKey:ARAFO_RALLY_TRACK_ID,track:{closed:true}}),false);
 const force=1050*1.15, mass=1.35;
-assert.ok(arafoBrakeDeceleration(force,0,mass)<50);
-assert.ok(arafoBrakeDeceleration(force,.48,mass)>450);
+assert.ok(arafoBrakeDeceleration(force,0,mass)<20);
+assert.equal(arafoBrakeDeceleration(force,0,mass),arafoBrakeDeceleration(force,.12,mass));
+assert.ok(arafoBrakeDeceleration(force,.62,mass)>450);
+assert.equal(arafoBrakeLongitudinalDragScale(.10),0);
+assert.equal(arafoBrakeLongitudinalDragScale(.62),12);
 for(const hz of [30,60,120]){
  const run=(initial,seconds)=>{
   let v=initial;
@@ -91,9 +94,10 @@ for(const hz of [30,60,120]){
   return v;
  };
  const tap=run(95,.1);
- assert.ok(tap>87&&tap<95,`Gentle 100 ms tap at ${hz}fps: ${tap}`);
- assert.ok(run(12,.1)>4,'Do not lock a slow car with a short tap');
- assert.equal(run(120,1),0,'Hold the brake to stop; never produce reverse velocity');
+ assert.ok(tap>92&&tap<95,`Gentle 100 ms tap at ${hz}fps: ${tap}`);
+ assert.ok(run(12,.1)>10,'Do not lock a slow car with a short tap');
+ assert.ok(run(2,.1)>0.8,'No abrupt stop creeping forward');
+ assert.equal(run(120,1.15),0,'Hold the brake to stop; never produce reverse velocity');
 }
 const rig={x:100,y:110,rotation:Math.PI/2};
 const wheel=arafoWheelMarkLayout({displayWidth:12,displayHeight:28,x:0,y:0,rotation:0},rig);

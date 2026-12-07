@@ -164,6 +164,19 @@ assert.ok(scene.includes('resolveSessionReportTrackName(this,getTrackPublicName)
   'Both in-app report and HTML export must use the same active-track identity');
 assert.ok(scene.includes('this._exportSessionReport(r)'),'Export action remains intact');
 assert.ok(scene.includes("this.scene.start('menu')"),'Exit action stays available on final page');
+assert.match(scene,/_openSessionReport\(\)[\s\S]*?this\._sessionReportOpen=true;\s*this\._sessionReportHudState=hideRaceUi\(this\);/,
+  'Report must hide the driving instrument HUD and Phaser UI before mounting');
+assert.match(scene,/_destroySessionReportUi\(\)\{[\s\S]*?this\._sessionReportHudState=null;\s*destroyRaceInstrumentHud\(this\);/,
+  'Leave and shutdown must discard the snapshot and remove the race HUD, not restore it');
+assert.match(scene,/_closeSessionReport\(resume\)[\s\S]*?this\.sys\?\.isActive\?\.\(\)!==true[\s\S]*?restoreRaceUi\(this,hudState\)/,
+  'Only continuing an active race can restore the visibility snapshot');
+const clean=readFileSync('src/game/scenes/RaceCleanLapScene.js','utf8');
+assert.match(clean,/_closeLiveHudForSessionEnd\(\)\{[\s\S]*?if\(this\._sessionReportOpen\)return;/,
+  'A report which can continue must not independently destroy its hidden HUD');
+const main=readFileSync('src/main.js','utf8');
+assert.match(main,/setVisible\(active && !race\._sessionReportOpen && !race\._sessionFinalizing && __isLandscape\(\)\);/,
+  'App-owned touch controls must stay hidden even when the race scene is still active behind the report');
+
 const pit=readFileSync('src/game/scenes/RaceKartingTenerifePitReportScene.js','utf8');
 assert.ok(pit.includes('_openFinalSessionReport()'),'Karting post-race report stays connected');
 console.log('Session report: three visible tabs, summary/driving/laps content retained, clear next actions, no premature exit, sticky navigation, manual continue and F1 sector report OK');

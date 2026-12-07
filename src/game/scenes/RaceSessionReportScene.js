@@ -10,6 +10,8 @@ import { installSessionReportNavigation } from '../ui/sessionReportNavigation.js
 import { mountNewPersonalBestOffer } from '../ui/sessionRecordPublishOffer.js';
 import { getTrackPublicName } from '../tracks/trackPublicNames.js';
 import { resolveSessionReportTrackName } from '../ui/sessionReportTrackIdentity.js';
+import { hideRaceUi, restoreRaceUi } from '../ui/raceUiVisibility.js';
+import { destroyRaceInstrumentHud } from '../ui/raceInstrumentHud.js';
 
 function clamp(n,a,b){ return Math.max(a,Math.min(b,n)); }
 function fmtTime(ms){
@@ -34,6 +36,8 @@ export class RaceScene extends CurrentRaceScene {
     this._sessionReportOpen=false;
     this._sessionReportButton=null;
     this._sessionReportModal=null;
+    this._sessionReportHudState=null;
+    this._sessionReportLeaving=false;
     this._sessionStats=null;
     this._sessionLapBaseline=0;
     this._sessionLastBrake=false;
@@ -42,6 +46,9 @@ export class RaceScene extends CurrentRaceScene {
 
   create(data){
     super.create(data);
+    this._sessionReportOpen=false;
+    this._sessionReportLeaving=false;
+    this._sessionReportHudState=null;
     this._sessionLapBaseline=Array.isArray(this.ttHistory)?this.ttHistory.length:0;
     // Capture the existing PB at the start: RaceScene updates ttBest on each new lap.
     const initialPb=Number(this.ttBest?.lapMs);
@@ -77,6 +84,12 @@ export class RaceScene extends CurrentRaceScene {
   }
 
   _destroySessionReportUi(){
+    if(this._sessionReportOpen||this._sessionReportHudState){
+      // Never restore the driving HUD when transitioning away or shutting down.
+      this._sessionReportHudState=null;
+      destroyRaceInstrumentHud(this);
+      this._setSharedRaceControlsVisible?.(false);
+    }
     try{ this._sessionReportButton?.remove(); }catch(_){}
     try{ this._sessionReportModal?.remove(); }catch(_){}
     this._sessionReportButton=null;
@@ -209,10 +222,16 @@ export class RaceScene extends CurrentRaceScene {
   _openSessionReport(){
     if(this._sessionReportOpen||typeof document==='undefined') return;
     this._sessionReportOpen=true;
+    this._sessionReportHudState=hideRaceUi(this);
+    this._setSharedRaceControlsVisible?.(false);
     try{this.physics?.world?.pause?.();}catch(_){}
     if(this._sessionReportButton) this._sessionReportButton.style.display='none';
     const r=this._buildReport();
     const root=document.createElement('div');
+    root.dataset.sessionReport='1';
+    // The overlay also establishes an explicit layer above the instrument and
+    // accessibility HUDs, even if an asynchronous diagnostic toggles a node.
+    Object.assign(root.style,{position:'fixed',inset:'0',zIndex:'2147483100'});
     root.innerHTML=`<style>${this._reportCss()} .veil{position:fixed;inset:0;z-index:10000;background:rgba(2,5,10,.78);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top,0px) + 10px) 10px calc(env(safe-area-inset-bottom,0px) + 10px)}.modal{width:min(94vw,520px);max-height:90vh;background:#080d16;border:1px solid #25354a;border-radius:22px;overflow:hidden;box-shadow:0 24px 70px rgba(0,0,0,.55);display:flex;flex-direction:column}.scroll{overflow:auto;-webkit-overflow-scrolling:touch}.actions{display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px;padding:10px;border-top:1px solid #1c2939;background:#0a101b}.actions button{border:1px solid #26364b;border-radius:12px;padding:11px 6px;background:#121c2a;color:white;font:800 10px system-ui;letter-spacing:.04em}.actions .primary{background:#e9f2ff;color:#07111e;border-color:#e9f2ff}</style><div class="veil"><div class="modal"><div class="scroll"><div class="report">${this._reportInnerHtml(r)}</div></div><div class="actions"><button data-a="continue">CONTINUAR</button><button data-a="export">EXPORTAR</button><button class="primary" data-a="exit">SALIR</button></div></div></div>`;
     document.body.appendChild(root);
     this._sessionReportModal=root;
@@ -276,17 +295,26 @@ export class RaceScene extends CurrentRaceScene {
     root.querySelector('[data-a="continue"]')?.addEventListener('click',()=>this._closeSessionReport(true));
     root.querySelector('[data-a="export"]')?.addEventListener('click',()=>this._exportSessionReport(r));
     root.querySelector('[data-a="exit"]')?.addEventListener('click',()=>{
-      this._destroySessionReportUi(); this._sessionReportOpen=false;
+      this._sessionReportLeaving=true;
+      this._destroySessionReportUi();
       if(this._testMode&&this._returnSceneKey)this.scene.start(this._returnSceneKey,this._returnSceneData||{}); else this.scene.start('menu');
     });
   }
 
   _closeSessionReport(resume){
+    if(resume&&(!this._sessionReportOpen||this._sessionReportLeaving||this._sessionFinalizing||
+       this.sys?.isActive?.()!==true))return;
+    const hudState=this._sessionReportHudState;
+    this._sessionReportHudState=null;
     try{this._sessionReportModal?.remove();}catch(_){}
     this._sessionReportModal=null;
     this._sessionReportOpen=false;
     if(this._sessionReportButton)this._sessionReportButton.style.display='block';
-    if(resume){ try{this.physics?.world?.resume?.();}catch(_){} }
+    if(resume){
+      restoreRaceUi(this,hudState);
+      this._setSharedRaceControlsVisible?.(true);
+      try{this.physics?.world?.resume?.();}catch(_){}
+    }
   }
 
   async _exportSessionReport(r){
