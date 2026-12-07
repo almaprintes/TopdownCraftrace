@@ -15,3 +15,16 @@ export function raceCameraZoomTarget(trackKey, baseTargetZoom, devPhotoWide=fals
   const original=baseTargetZoom*raceCameraZoomFactor(trackKey);
   return devPhotoWide?Math.min(DEV_PHOTO_CAMERA_MAX_ZOOM,original):original;
 }
+
+// Arafo's existing world-space car is 0.35× a circuit car. Match its visible
+// size to the normal DEV race camera without touching the sprite, road or body.
+export const ARAFO_CAMERA_SCALE = 0.35;
+const ARAFO_CAMERA_SPEED_KMH = 32;
+const ARAFO_FAST_ZOOM = 0.62;
+export function arafoRaceCameraZoom(trackKey,raceTrack,speedKmh,dev) {
+  if(!dev||trackKey!=='rally-arafo-los-loros'||raceTrack?.closed!==false||
+     raceTrack.raceType!=='stage')return null;
+  const speed01=Math.max(0,Math.min(1,(Number(speedKmh)||0)/ARAFO_CAMERA_SPEED_KMH));
+  return (DEV_PHOTO_CAMERA_MAX_ZOOM-
+    (DEV_PHOTO_CAMERA_MAX_ZOOM-ARAFO_FAST_ZOOM)*speed01)/ARAFO_CAMERA_SCALE;
+}

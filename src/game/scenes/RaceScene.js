@@ -12,7 +12,7 @@ import { buildTrackRibbon } from '../tracks/TrackBuilder.js';
 import { getLocalKartingPreview, LOCAL_KARTING_PREVIEW_KEY, LOCAL_STUDIO_VECTOR_PREVIEW_KEY } from '../tracks/localKartingPreview.js';
 import { isImageNativeTrackScene } from '../tracks/imageNativeTrackIdentity.js';
 import {physicalCircuitId} from '../tracks/trackReverseVariant.js';
-import { raceCameraZoomTarget } from '../tracks/raceCameraZoom.js';
+import { raceCameraZoomTarget, arafoRaceCameraZoom } from '../tracks/raceCameraZoom.js';
 import {getRallyDrivingProfile,nextRallyThrottleHeld,applyRallyDriveProfile} from '../tracks/rallyDrivingProfile.js';
 import { crossesDirectedFinishGate } from '../tracks/closedCircuitGateOrder.js';
 import { CAR_SPECS } from '../cars/carSpecs.js';
@@ -2189,7 +2189,8 @@ _drawGate(this.checkpoints.cp2, 0x2dff6a);
 // Set wide framing immediately, rather than showing an enlarged photo for the
 // first frames before the speed-based camera interpolation catches up.
 if(!IS_PROD_BUILD&&isImageNativeTrackScene(this)){
-  this.zoom=raceCameraZoomTarget(this.trackKey,this.zoom,true);
+  this.zoom=arafoRaceCameraZoom(this.trackKey,this.track,0,true) ??
+    raceCameraZoomTarget(this.trackKey,this.zoom,true);
   this._zoomCurrent=this.zoom;
 }
 this.cameras.main.stopFollow();
@@ -4748,9 +4749,10 @@ const kmh = speed * KMH_PER_PXSEC;
     !IS_PROD_BUILD&&isImageNativeTrackScene(this)
   );
 
+  const rallyZoom = arafoRaceCameraZoom(this.trackKey,this.track,kmh,!IS_PROD_BUILD);
   this._zoomCurrent = Phaser.Math.Linear(
     this._zoomCurrent ?? this.zoom,
-    targetZoom,
+    rallyZoom ?? targetZoom,
     this._zoomLerp
   );
 

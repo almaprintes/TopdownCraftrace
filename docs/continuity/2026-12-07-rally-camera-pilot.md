@@ -1,0 +1,15 @@
+# Arafo: piloto de cámara y referencia para los tres rallies
+7 de diciembre de 2026 · DEV PWA · Núcleo visual compartido.
+
+En el tramo abierto Arafo–Los Loros el coche físico es de escala 0,35, pero recibía el mismo zoom de los circuitos. La nueva cámara DEV compensa exclusivamente esa diferencia: 2,46× parado, pasando progresivamente a 1,77× a 32 km/h indicados. Equivale visualmente a 0,86×–0,62× para el coche a escala normal. El límite superior de la transición se basa en los ~30 km/h indicados por el Spark de serie con el perfil actual; no es una velocidad GPS. No cambia la distancia entre puertas, la foto, el coche físico, las físicas RALLY 1.0, las marcas, ni la cámara de otros circuitos. Validar visualmente móvil, salida, horquillas, zonas rápidas y meta antes de reutilizar la decisión.
+
+## Guía de tiempos para Guía de Isora
+Mismo piloto y vehículo en las tres primeras pasadas, Óscar Dóniz / Rayco Hernández, Lancia Ypsilon Rally2. Son tiempos de una carrera real, no objetivos ya logrados dentro del juego:
+
+| Tramo | Distancia oficial | Tiempo real | km/h media |
+|---|---:|---:|---:|
+| [TC1 Cueva del Polvo – Guía de Isora](https://www.motorcanario.com/online/rallyes/2026/rallyeguia26/tcf.asp?pr=&tramo=1&grupopet=&clasepet=&copapet=) | 6,63 km | 4:46,4 | 83,3 |
+| [TC2 Aripe – Chío](https://www.motorcanario.com/online/rallyes/2026/rallyeguia26/tcf.asp?pr=&tramo=2&grupopet=&clasepet=&copapet=) | 6,05 km | 4:16,4 | 84,9 |
+| [TC3 Alcalá – Guía de Isora – Playa San Juan](https://www.motorcanario.com/online/rallyes/2026/rallyeguia26/tcf.asp?pr=&tramo=3&grupopet=&clasepet=&copapet=) | 13,60 km | 9:26,6 | 86,4 |
+
+[Roadbook oficial](https://www.isoramotorsport.com/2026/mr/ROAD_BOOK_RGI26.pdf): mapas en páginas PDF 25, 34 y 45. Reconstruir cada eje desde las referencias en orden. Medir solo SALIDA→META, sin enlace ni control STOP. No trasladar medias de un coche Rally2 directamente a un coche de serie. Primero hacer pasadas limpias con el mismo coche y configuración, y comparar tiempos relativos y sectores; cualquier ajuste del tacto necesita prueba separada y no debe sobrescribir marcas anteriores.

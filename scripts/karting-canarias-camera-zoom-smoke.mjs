@@ -19,7 +19,7 @@ for (const speedFraction of [0,.25,.5,.75,1]) {
   assert.equal(raceCameraZoomTarget('karting-tenerife',base),base);
 }
 const race=readFileSync('src/game/scenes/RaceScene.js','utf8');
-assert.match(race,/import \{ raceCameraZoomTarget \} from '\.\.\/tracks\/raceCameraZoom\.js';/);
+assert.match(race,/import \{ raceCameraZoomTarget, arafoRaceCameraZoom \} from '\.\.\/tracks\/raceCameraZoom\.js';/);
 const dynamic=race.slice(race.indexOf('    // === ZOOM DINÁMICO ==='),race.indexOf('// DEV HUD info (derecha)'));
 assert.match(dynamic,/const targetZoom = raceCameraZoomTarget\([\s\S]*?this\.trackKey,[\s\S]*?this\._zoomGameplayMax/);
 assert.match(dynamic,/this\._zoomCurrent = Phaser\.Math\.Linear\([\s\S]*?targetZoom/);

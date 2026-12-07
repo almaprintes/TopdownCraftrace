@@ -1,7 +1,7 @@
 // Camera A/B regression: open up ONLY DEV photo-native racing.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {raceCameraZoomFactor,raceCameraZoomTarget,DEV_PHOTO_CAMERA_MAX_ZOOM}
+import {raceCameraZoomFactor,raceCameraZoomTarget,DEV_PHOTO_CAMERA_MAX_ZOOM,arafoRaceCameraZoom,ARAFO_CAMERA_SCALE}
   from '../src/game/tracks/raceCameraZoom.js';
 import {isImageNativeTrackScene} from '../src/game/tracks/imageNativeTrackIdentity.js';
 assert.equal(DEV_PHOTO_CAMERA_MAX_ZOOM,0.86);
@@ -21,6 +21,17 @@ for(const track of ['siete-picos','siete-picos-inverso','karting-tenerife',
 assert.equal(raceCameraZoomTarget('siete-picos',1.06,true),.86);
 assert.equal(raceCameraZoomTarget('siete-picos',.62,true),.62);
 assert.equal(raceCameraZoomTarget('siete-picos',1.06,false),1.06);
+// The Arafo pilot restores the apparent size while retaining circuit framing and
+// the original iPhone/native/Play path. Neither the geometry nor the sprite scales.
+const arafo='rally-arafo-los-loros', stage={closed:false,raceType:'stage'};
+assert.equal(JSON.parse(fs.readFileSync('src/game/tracks/library/'+arafo+'/track.json','utf8')).carScale,ARAFO_CAMERA_SCALE);
+const rallyZoom=speed=>arafoRaceCameraZoom(arafo,stage,speed,true);
+for(const [speed,expected] of [[-5,.86],[0,.86],[16,.74],[32,.62],[90,.62]]) {
+  assert.ok(Math.abs(rallyZoom(speed)*ARAFO_CAMERA_SCALE-expected)<1e-12);
+}
+assert.equal(arafoRaceCameraZoom(arafo,stage,0,false),null);
+assert.equal(arafoRaceCameraZoom(arafo,{...stage,closed:true},0,true),null);
+assert.equal(arafoRaceCameraZoom('santa-cruz',stage,0,true),null);
 const race=fs.readFileSync('src/game/scenes/RaceScene.js','utf8');
 const camera=race.slice(race.indexOf('    // === ZOOM DINÁMICO ==='),race.indexOf('// DEV HUD info (derecha)'));
 assert.ok(camera.includes("!IS_PROD_BUILD&&isImageNativeTrackScene(this)"));
@@ -28,6 +39,8 @@ assert.equal(race.split('!IS_PROD_BUILD&&isImageNativeTrackScene(this)').length-
 assert.ok(!race.includes("this.track?.meta?.renderMode==='image-native'"));
 assert.match(camera,/raceCameraZoomTarget\([\s\S]*?this\.trackKey,[\s\S]*?this\._zoomGameplayMax/);
 assert.ok(camera.includes('this.cameras.main.setZoom(this.zoom)'));
+assert.match(camera,/arafoRaceCameraZoom\(this\.trackKey,this\.track,kmh,!IS_PROD_BUILD\)/);
+assert.match(race,/arafoRaceCameraZoom\(this\.trackKey,this\.track,0,true\)/);
 assert.ok(race.includes('this._zoomCurrent=this.zoom;'),'Initial camera should not start overly enlarged');
 assert.ok(race.includes('this.cameras?.main?.zoom ?? this.zoom'),'DEV diagnostics must read the real camera');
 const wide=fs.readFileSync('src/game/scenes/RaceWideCameraPreviewScene.js','utf8');
