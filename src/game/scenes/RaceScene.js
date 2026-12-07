@@ -4203,7 +4203,7 @@ try {
   const geom = this.track?.geom;
   const cells = geom?.cells;
 
-  if (this.trackKey!==ISORA_RALLY_TRACK_ID && !isImageNativeTrackScene(this) && cells && this.car && (!this._iosStaticTrackRender || !this._iosStaticTrackPrepared)) {
+  if (!isImageNativeTrackScene(this) && cells && this.car && this.trackKey!==ISORA_RALLY_TRACK_ID && (!this._iosStaticTrackRender || !this._iosStaticTrackPrepared)) {
     const cellSize = geom.cellSize;
     const cx = Math.floor(this.car.x / cellSize);
     const cy = Math.floor(this.car.y / cellSize);
