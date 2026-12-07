@@ -26,7 +26,9 @@ export function arafoRaceCameraZoom(trackKey,raceTrack,speedKmh,dev) {
   if(!dev||raceTrack?.closed!==false||raceTrack.raceType!=='stage')return null;
   if(trackKey===ISORA_RALLY_TRACK_ID){
     const t=Math.max(0,Math.min(1,(Number(speedKmh)||0)/105));
-    return (DEV_PHOTO_CAMERA_MAX_ZOOM-(DEV_PHOTO_CAMERA_MAX_ZOOM-ARAFO_FAST_ZOOM)*t)/.68;
+    // Aripe is an actual two-lane road. Keep its camera independent of
+    // vehicle scale so a wider car does not magnify the orthophoto or ribbon.
+    return DEV_PHOTO_CAMERA_MAX_ZOOM-(DEV_PHOTO_CAMERA_MAX_ZOOM-ARAFO_FAST_ZOOM)*t;
   }
   if(trackKey!=='rally-arafo-los-loros')return null;
   const speed01=Math.max(0,Math.min(1,(Number(speedKmh)||0)/ARAFO_CAMERA_SPEED_KMH));

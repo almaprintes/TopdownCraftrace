@@ -78,7 +78,7 @@ export function mountIsoraBackdrop(scene,track){
     if(!Number.isFinite(p.x)||!Number.isFinite(p.y))return;
     if(lastLook&&Math.abs(lastLook.x-p.x)<3&&Math.abs(lastLook.y-p.y)<3&&tiles.size>0&&![...tiles.values()].some(t=>t.failedAt))return;
     lastLook=p;
-    const zoom=Math.max(.65,cam.zoom||1);
+    const zoom=Math.max(.60,cam.zoom||1);
     const radiusX=Math.max(625,(cam.width||932)/zoom/2+460);
     const radiusY=Math.max(460,(cam.height||430)/zoom/2+430);
     for(const c of chunks)c.g.setVisible(c.x2>=p.x-radiusX&&c.x1<=p.x+radiusX&&c.y2>=p.y-radiusY&&c.y1<=p.y+radiusY);
