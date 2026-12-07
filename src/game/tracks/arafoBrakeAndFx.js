@@ -1,6 +1,7 @@
-import { ARAFO_RALLY_TRACK_ID } from './rallyDrivingProfile.js';
+import { ARAFO_RALLY_TRACK_ID, ISORA_RALLY_TRACK_ID } from './rallyDrivingProfile.js';
 
 export function useArafoBrakePilot(trackKey, prod, search='') {
+  if(!prod&&trackKey===ISORA_RALLY_TRACK_ID)return true;
   return !prod && trackKey===ARAFO_RALLY_TRACK_ID &&
     new URLSearchParams(search).get('arafoBrake')!=='legacy';
 }
@@ -28,7 +29,7 @@ export function brakeArafoForwardSpeed(speed, force, held, dt, massFactor) {
 }
 
 export function arafoVisualStage(scene) {
-  return scene?.trackKey===ARAFO_RALLY_TRACK_ID && scene?.track?.closed===false;
+  return (scene?.trackKey===ARAFO_RALLY_TRACK_ID||scene?.trackKey===ISORA_RALLY_TRACK_ID) && scene?.track?.closed===false;
 }
 
 export function arafoWheelMarkLayout(sprite, rig) {

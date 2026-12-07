@@ -50,6 +50,7 @@ export default defineConfig(async ({ command, mode }) => {
       },
       closeBundle() {
         fs.rmSync(path.resolve(process.cwd(), 'dist/tool'), { recursive: true, force: true });
+        fs.rmSync(path.resolve(process.cwd(), 'dist/assets/tracks/rally-isora-aripe-chio'), { recursive: true, force: true });
       }
     }] : [],
     build: {

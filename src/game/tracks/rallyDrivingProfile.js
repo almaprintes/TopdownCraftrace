@@ -1,13 +1,16 @@
 // Shared, frame-local rally handling. Opt in with drivingProfile: 'RALLY' on
 // future open stages. Do not rewrite car specs, upgrades or closed circuits.
 export const ARAFO_RALLY_TRACK_ID='rally-arafo-los-loros';
+export const ISORA_RALLY_TRACK_ID="rally-isora-aripe-chio";
 export const RALLY_DRIVING_PROFILE_ID='RALLY';
 export const RALLY_DRIVING_PROFILE=Object.freeze({
   acceleration:1.00,forwardSpeed:0.22,reverseSpeed:0.60,brakeForce:1.15,
   throttleRampSeconds:0.22,initialThrottleFraction:0.75,
   steering:1.35,artificialBrakeYaw:false
 });
+const ISORA_PROFILE=Object.freeze({...RALLY_DRIVING_PROFILE, acceleration:1.55, forwardSpeed:1.38, brakeForce:1.45, steering:1.12});
 export function getRallyDrivingProfile(trackKey,meta) {
+  if(trackKey===ISORA_RALLY_TRACK_ID&&meta?.closed===false&&meta?.raceType==='stage')return ISORA_PROFILE;
   if(trackKey===ARAFO_RALLY_TRACK_ID)return RALLY_DRIVING_PROFILE;
   if(meta?.closed===false && meta?.raceType==='stage' &&
      String(meta?.drivingProfile||'').toUpperCase()===RALLY_DRIVING_PROFILE_ID)

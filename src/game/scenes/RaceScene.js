@@ -1,3 +1,4 @@
+import { mountIsoraBackdrop } from '../tracks/isoraBackdrop.js';
 import {attachCrafRaceLivePilot} from '../online/craftraceLiveRaceBridge.js';
 import {makeLive4StartingGrid,live4CompactGridTrack} from '../online/craftraceLiveV2GridGeometry.js';
 import {makeOfflineFourRace} from '../ai/offlineFourRace.js';
@@ -14,7 +15,7 @@ import { isImageNativeTrackScene } from '../tracks/imageNativeTrackIdentity.js';
 import {physicalCircuitId} from '../tracks/trackReverseVariant.js';
 import { raceCameraZoomTarget, arafoRaceCameraZoom } from '../tracks/raceCameraZoom.js';
 import { useArafoBrakePilot, brakeArafoForwardSpeed, arafoBrakeLongitudinalDragScale } from '../tracks/arafoBrakeAndFx.js';
-import {getRallyDrivingProfile,nextRallyThrottleHeld,applyRallyDriveProfile} from '../tracks/rallyDrivingProfile.js';
+import {ISORA_RALLY_TRACK_ID,getRallyDrivingProfile,nextRallyThrottleHeld,applyRallyDriveProfile} from '../tracks/rallyDrivingProfile.js';
 import { crossesDirectedFinishGate } from '../tracks/closedCircuitGateOrder.js';
 import { CAR_SPECS } from '../cars/carSpecs.js';
 import { resolveCarParams } from '../cars/resolveCarParams.js';
@@ -294,6 +295,10 @@ else this._ttProg.idx = startIdx;
   const total = this._ttCl?.total || 1;
   const startDist = this._ttCl?.startDist || 0;
 
+  if(cum && cum[i]!=null && this.trackKey===ISORA_RALLY_TRACK_ID){
+    const from=20/(.185/3.6),distance=6050/(.185/3.6);
+    return Math.max(0,Math.min(1,(cum[i]-from)/distance));
+  }
   if (cum && cum[i] != null) {
     // Progreso anclado a META: (cum - startDist) con wrap
     let d = cum[i] - startDist;
@@ -597,7 +602,7 @@ this._arafoBrakePilot=useArafoBrakePilot(this.trackKey,IS_PROD_BUILD,window.loca
 
 // Preserve the existing player-facing circuit card after a variant race;
 // the variant's own trackKey still keys all lap, ghost and leaderboard data.
-if(data?.directorFromPaddock!==true)
+if(data?.directorFromPaddock!==true&&this.trackKey!==ISORA_RALLY_TRACK_ID)
   localStorage.setItem('tdr2:trackKey', physicalCircuitId(this.trackKey));
   // ========================================
   // Time Trial: histórico de vueltas (por pista) — máx 500
@@ -1157,7 +1162,8 @@ if (this.physics.world.debugGraphic) {
   this.physics.world.debugGraphic.destroy();
   this.physics.world.debugGraphic = null;
 }
-const imageNativeVisual = isImageNativeTrackScene(this);
+const isoraPilot = !IS_PROD_BUILD && this.trackKey===ISORA_RALLY_TRACK_ID;
+const imageNativeVisual = isImageNativeTrackScene(this)||isoraPilot;
 // A published/photo-authored road is already rendered by GPU WebP tiles.
 // Procedural grass/off/asphalt and its wear overlays are invisible here.
 // Building them anyway allocates extra canvases/textures and warms WebKit up
@@ -1628,6 +1634,7 @@ if (iosStageLightBackground) {
 // ================================
 } else {
   this.bgOff=null;this.bgGrass=null;this._grassMaskGfx=null;this._grassMask=null;
+  if(isoraPilot)mountIsoraBackdrop(this,t01);
 }
 // Bordes de pista (GLOBAL, sin culling)
 // ================================
@@ -3860,7 +3867,7 @@ this._topSpeedPxps = Math.max(this._topSpeedPxps || 0, speed);
 
 // guarda cada ~0.5s para no spamear localStorage
 this._topSpeedSaveT = (this._topSpeedSaveT || 0) + (this.game.loop.delta || 0);
-if (this._topSpeedSaveT >= 500 && !this._crafRaceDirectorPreview) {
+if (this._topSpeedSaveT >= 500 && !this._crafRaceDirectorPreview && this.trackKey!==ISORA_RALLY_TRACK_ID) {
   this._topSpeedSaveT = 0;
   try {
     localStorage.setItem(`tdr2:telemetry:topSpeedPxps:${carId}`, String(this._topSpeedPxps));
@@ -4196,7 +4203,7 @@ try {
   const geom = this.track?.geom;
   const cells = geom?.cells;
 
-  if (!isImageNativeTrackScene(this) && cells && this.car && (!this._iosStaticTrackRender || !this._iosStaticTrackPrepared)) {
+  if (this.trackKey!==ISORA_RALLY_TRACK_ID && !isImageNativeTrackScene(this) && cells && this.car && (!this._iosStaticTrackRender || !this._iosStaticTrackPrepared)) {
     const cellSize = geom.cellSize;
     const cx = Math.floor(this.car.x / cellSize);
     const cy = Math.floor(this.car.y / cellSize);

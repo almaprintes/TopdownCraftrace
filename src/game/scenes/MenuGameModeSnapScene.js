@@ -1,3 +1,4 @@
+import { ISORA_RALLY_TRACK_ID } from '../tracks/rallyDrivingProfile.js';
 import '../ui/offlineAiSetup.css';
 import {createTrack,hasTrack} from '../tracks/trackRegistry.js';
 import {PUBLISHED_TRACK_IDS} from '../tracks/trackUnlocks.js';
@@ -33,8 +34,23 @@ export class MenuScene extends CurrentMenuScene {
         window.dispatchEvent(new CustomEvent('tdr:bootready'));
       }));
     }catch{}
+    this._mountAripePilotLauncher();
     this.events?.once?.('shutdown',()=>this._closeGameModeModal());
     this.events?.once?.('destroy',()=>this._closeGameModeModal());
+  }
+
+  _mountAripePilotLauncher(){
+    if(IS_PROD_BUILD||typeof document==='undefined'||!hasTrack(ISORA_RALLY_TRACK_ID))return;
+    const c=document.createElement('aside');
+    c.style.cssText='position:fixed;z-index:21000;top:calc(env(safe-area-inset-top,0px) + 52px);left:50%;transform:translateX(-50%);background:#101b23f5;border:1px solid #6bd8c0;border-radius:12px;padding:8px 14px;text-align:center;color:#fff;font:700 13px system-ui;max-width:90vw';
+    c.innerHTML='<button style="cursor:pointer;border:none;border-radius:7px;min-height:44px;background:#a5f3d9;color:#122226;padding:0 12px;font:800 14px system-ui">PROBAR ARIPE–CHÍO · 6,05 km</button><small style="display:block;margin-top:3px">Contrarreloj DEV · sin récords · IGR-RT / PNOA</small>';
+    const go=c.querySelector('button');
+    go.addEventListener('click',()=>{
+      go.disabled=true;
+      this.scene.start('race',{trackKey:ISORA_RALLY_TRACK_ID,gameMode:'timeattack',carId:this.selectedCarId||'stock'});
+    });
+    document.body.appendChild(c);
+    this.events?.once('shutdown',()=>c.remove());
   }
 
   _isRallySelected(){
