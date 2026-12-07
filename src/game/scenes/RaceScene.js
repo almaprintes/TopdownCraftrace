@@ -13,6 +13,7 @@ import { getLocalKartingPreview, LOCAL_KARTING_PREVIEW_KEY, LOCAL_STUDIO_VECTOR_
 import { isImageNativeTrackScene } from '../tracks/imageNativeTrackIdentity.js';
 import {physicalCircuitId} from '../tracks/trackReverseVariant.js';
 import { raceCameraZoomTarget, arafoRaceCameraZoom } from '../tracks/raceCameraZoom.js';
+import { useArafoBrakePilot, brakeArafoForwardSpeed } from '../tracks/arafoBrakeAndFx.js';
 import {getRallyDrivingProfile,nextRallyThrottleHeld,applyRallyDriveProfile} from '../tracks/rallyDrivingProfile.js';
 import { crossesDirectedFinishGate } from '../tracks/closedCircuitGateOrder.js';
 import { CAR_SPECS } from '../cars/carSpecs.js';
@@ -591,6 +592,8 @@ this.trackKey =
   pick(incomingTrack) ||
   pick(savedTrack) ||
   'track02';
+this._arafoBrakePilot=useArafoBrakePilot(this.trackKey,IS_PROD_BUILD,window.location.search) &&
+  !this._useFactorySpec && !this._testMode && (!data?.gameMode || data.gameMode==='timeattack');
 
 // Preserve the existing player-facing circuit card after a variant race;
 // the variant's own trackKey still keys all lap, ghost and leaderboard data.
@@ -604,7 +607,7 @@ if(data?.directorFromPaddock!==true)
   // Never nest B keys below the official ttHist/ttBest prefixes: some
   // downstream rankings enumerate those namespaces rather than exact keys.
   const abPracticePrefix=`tdr2:physicsAB:B:${this.trackKey}:${this.carId}`;
-  this.ttHistKey = this._crafRaceLiveV2RoomId ? null : this._offlineFourRace ? null : this._crafRaceDirectorPreview ? null : this._physicsABPractice
+  this.ttHistKey = this._crafRaceLiveV2RoomId ? null : this._arafoBrakePilot ? null : this._offlineFourRace ? null : this._crafRaceDirectorPreview ? null : this._physicsABPractice
     ? `${abPracticePrefix}:laps`
     : `tdr2:ttHist:${this.trackKey}`;
   this.ttHistory = [];
@@ -625,7 +628,7 @@ if(data?.directorFromPaddock!==true)
   // ========================================
   // Time Trial: best lap + splits por pista
   // ========================================
-  this.ttKey = this._crafRaceLiveV2RoomId ? null : this._offlineFourRace ? null : this._crafRaceDirectorPreview ? null : this._physicsABPractice
+  this.ttKey = this._crafRaceLiveV2RoomId ? null : this._arafoBrakePilot ? null : this._offlineFourRace ? null : this._crafRaceDirectorPreview ? null : this._physicsABPractice
     ? `${abPracticePrefix}:best`
     : `tdr2:ttBest:${this.trackKey}`;
   this.ttBest = null;
@@ -4010,9 +4013,20 @@ const engineBrakeCoef = 0.04; // ajustable
     body.velocity.y += dirY * accelEff * dt;
   }
 
+  const arafoForwardBrake=down&&this._arafoBrakePilot&&this.track?.closed===false&&
+    this._surface==='TRACK'&&(fwdSpeedNow>0.5||this._brakeCycleForwardLock);
   if (down) {
-    body.velocity.x -= dirX * brakeForce * dt;
-    body.velocity.y -= dirY * brakeForce * dt;
+    if(arafoForwardBrake){
+      const fwd=Math.max(0,fwdSpeedNow);
+      const next=brakeArafoForwardSpeed(fwd,brakeForce,this._brakeHoldSec,dt,this._massBrakeFactor?.()||1);
+      const change=next-fwdSpeedNow;
+      body.velocity.x+=dirX*change;
+      body.velocity.y+=dirY*change;
+      this._arafoForwardBrakeThisFrame=true;
+    }else{
+      body.velocity.x -= dirX * brakeForce * dt;
+      body.velocity.y -= dirY * brakeForce * dt;
+    }
     // RALLY rotates through existing chassis and tyres, not a fake brake yaw.
     // Preserve the old behaviour in unrelated non-rally open stages.
     if (!rallyProfile && (this.track?.meta?.closed === false || this.track?.meta?.raceType === 'stage') &&
@@ -4042,6 +4056,14 @@ if (!up && !down && engineBrake > 0) {
   const drag = Math.exp(-linearDrag * dt * 60);
   body.velocity.x *= drag;
   body.velocity.y *= drag;
+  if(arafoForwardBrake){
+    // Retain lateral drag but avoid stacking full longitudinal drag on top
+    // of the light pedal. This is before collisions, not a velocity restore.
+    const forward=body.velocity.x*dirX+body.velocity.y*dirY;
+    const restore=forward*Math.expm1(linearDrag*dt*48);
+    body.velocity.x+=dirX*restore;
+    body.velocity.y+=dirY*restore;
+  }
 }
     // Límite de velocidad por sentido
     const fwdSpeed = body.velocity.x * dirX + body.velocity.y * dirY;
@@ -4559,7 +4581,7 @@ const prevBestMs = (this.ttBest && Number.isFinite(this.ttBest.lapMs)) ? this.tt
 // ========================================
 // Time Trial: guardar vuelta en histórico
 // ========================================
-if (this.ttHistory && this.ttHistKey) {
+if (this.ttHistory && (this.ttHistKey || this._arafoBrakePilot)) {
   const rec = {
     t: Date.now(),
     carId: this.carId || this._carId || localStorage.getItem('tdr2:carId') || 'stock',
@@ -4579,7 +4601,7 @@ if (this.ttHistory && this.ttHistKey) {
   }
 
   try {
-    localStorage.setItem(
+    if(this.ttHistKey)localStorage.setItem(
       this.ttHistKey,
       JSON.stringify({ v: 1, history: this.ttHistory })
     );

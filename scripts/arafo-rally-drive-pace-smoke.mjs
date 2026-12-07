@@ -73,3 +73,43 @@ assert.match(brake,/getRallyDrivingProfile\(this\.trackKey, this\.track\?\.meta\
 assert.match(brake,/\(rallyProfile\?\.brakeForce \?\? 1\)/);
 assert.match(src,/if \(newSpeed > maxSpeed\)/);
 console.log('RALLY smoke OK: physics, legacy shim, individual cars, 30-120fps, opt-in and Arafo geometry.');
+
+const {useArafoBrakePilot,arafoBrakeDeceleration,brakeArafoForwardSpeed,
+  arafoVisualStage,arafoWheelMarkLayout}=await import('../src/game/tracks/arafoBrakeAndFx.js');
+assert.ok(useArafoBrakePilot(ARAFO_RALLY_TRACK_ID,false));
+assert.equal(useArafoBrakePilot(ARAFO_RALLY_TRACK_ID,true),false);
+assert.equal(useArafoBrakePilot(ARAFO_RALLY_TRACK_ID,false,'?arafoBrake=legacy'),false);
+assert.equal(useArafoBrakePilot('karting-tenerife',false),false);
+assert.equal(arafoVisualStage({trackKey:ARAFO_RALLY_TRACK_ID,track:{closed:true}}),false);
+const force=1050*1.15, mass=1.35;
+assert.ok(arafoBrakeDeceleration(force,0,mass)<50);
+assert.ok(arafoBrakeDeceleration(force,.48,mass)>450);
+for(const hz of [30,60,120]){
+ const run=(initial,seconds)=>{
+  let v=initial;
+  for(let n=1;n<=Math.round(seconds*hz);n++)v=brakeArafoForwardSpeed(v,force,n/hz,1/hz,mass);
+  return v;
+ };
+ const tap=run(95,.1);
+ assert.ok(tap>87&&tap<95,`Gentle 100 ms tap at ${hz}fps: ${tap}`);
+ assert.ok(run(12,.1)>4,'Do not lock a slow car with a short tap');
+ assert.equal(run(120,1),0,'Hold the brake to stop; never produce reverse velocity');
+}
+const rig={x:100,y:110,rotation:Math.PI/2};
+const wheel=arafoWheelMarkLayout({displayWidth:12,displayHeight:28,x:0,y:0,rotation:0},rig);
+assert.ok(Math.abs(wheel.leftX-(100-28*.27))<1e-10);
+assert.ok(Math.abs(wheel.rightY-wheel.leftY-12*.64)<1e-10);
+const offsetWheel=arafoWheelMarkLayout({displayWidth:18,displayHeight:35,x:2,y:4,rotation:Math.PI/2},rig);
+assert.ok(Math.abs(offsetWheel.leftX-(96+18*.32))<1e-10);
+assert.ok(offsetWheel.scale > wheel.scale);
+assert.equal(arafoWheelMarkLayout({displayWidth:30,displayHeight:14},rig),null);
+const wide=readFileSync('src/game/scenes/RaceWideCameraPreviewScene.js','utf8');
+assert.match(src,/this\.ttHistKey = this\._crafRaceLiveV2RoomId \? null : this\._arafoBrakePilot \? null/);
+assert.match(src,/this\.ttHistory && \(this\.ttHistKey \|\| this\._arafoBrakePilot\)/);
+assert.match(wide,/this\.ttKey = this\._arafoBrakePilot \? null/);
+assert.match(brake,/fwdBefore > 2 && !this\._arafoForwardBrakeThisFrame/);
+assert.match(readFileSync('src/game/scenes/RaceTop10ReplayScene.js','utf8'),/if\(this\._arafoBrakePilot\).*return;/);
+assert.match(readFileSync('src/game/scenes/RaceSessionReportScene.js','utf8'),/if\(this\._arafoBrakePilot\)\{[\s\S]*?TIEMPO SOLO DE ESTA SESIÓN[\s\S]*?\}else\{\s*mountNewPersonalBestOffer/);
+assert.match(readFileSync('src/game/scenes/RaceTransientTireMarksScene.js','utf8'),/gfx\.lineStyle\(width\*markScale/);
+assert.match(readFileSync('src/game/scenes/RaceBrakeLightsSpeedTrailScene.js','utf8'),/gfx\.setRotation\(sprite\.rotation/);
+console.log('PASS Arafo: calibrated skin transforms, light taps and sustained braking, isolated stage times.');

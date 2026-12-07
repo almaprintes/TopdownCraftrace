@@ -1,4 +1,5 @@
 import { RaceScene as CurrentRaceScene } from './RaceSafeModeRuntimeScene.js';
+import { arafoVisualStage, arafoWheelMarkLayout } from '../tracks/arafoBrakeAndFx.js';
 
 const MAX_MARKS = 56;
 const SAMPLE_MS = 58;
@@ -71,8 +72,14 @@ export class RaceScene extends CurrentRaceScene {
     const ravenContinuousDirt = raven && onTrack;
     if (!ravenContinuousDirt && !strongSlide && !offRoad && !carryingDirt) { this._lastMarkPoint = null; return; }
 
-    const rearOffset = 27, wheelHalf = 13, rearX = x - fx * rearOffset, rearY = y - fy * rearOffset;
-    const leftX = rearX + lx * wheelHalf, leftY = rearY + ly * wheelHalf, rightX = rearX - lx * wheelHalf, rightY = rearY - ly * wheelHalf;
+    const rally=arafoVisualStage(this);
+    const layout=rally?arafoWheelMarkLayout(this._visualSprite?.(),this.carRig):null;
+    const fallbackScale=rally ? .35 : 1;
+    const rearOffset=27*fallbackScale,wheelHalf=13*fallbackScale;
+    const rearX=x-fx*rearOffset,rearY=y-fy*rearOffset;
+    const {leftX,leftY,rightX,rightY,scale:markScale}=layout||{
+      leftX:rearX+lx*wheelHalf,leftY:rearY+ly*wheelHalf,
+      rightX:rearX-lx*wheelHalf,rightY:rearY-ly*wheelHalf,scale:fallbackScale};
     let color = 0x161616, alpha = 0.24 + clamp01((slip - SLIP_START) / (SLIP_STRONG - SLIP_START)) * 0.28;
     let width = 2.2 + clamp01(slip / 120) * 1.4, life = 1150, markKind = 'rubber';
 
@@ -112,14 +119,14 @@ export class RaceScene extends CurrentRaceScene {
       color = 0xb89562; alpha = 0.11 + carry * 0.18; width = 4.0; life = 1000; markKind = 'dirt-carry';
     }
 
-    const prev = this._lastMarkPoint, gfx = this.add.graphics().setDepth(19).setScrollFactor(1); gfx.lineStyle(width, color, alpha);
+    const prev = this._lastMarkPoint, gfx = this.add.graphics().setDepth(19).setScrollFactor(1); gfx.lineStyle(width*markScale, color, alpha);
     if(prev && prev.markKind===markKind){
       gfx.beginPath();
       gfx.moveTo(prev.leftX, prev.leftY); gfx.lineTo(leftX, leftY);
       gfx.moveTo(prev.rightX, prev.rightY); gfx.lineTo(rightX, rightY);
       gfx.strokePath();
     }else{
-      const seg = Math.max(5, Math.min(13, speed * 0.035));
+      const seg = Math.max(5, Math.min(13, speed * 0.035))*markScale;
       gfx.beginPath();
       gfx.moveTo(leftX - fx * seg, leftY - fy * seg); gfx.lineTo(leftX, leftY);
       gfx.moveTo(rightX - fx * seg, rightY - fy * seg); gfx.lineTo(rightX, rightY);

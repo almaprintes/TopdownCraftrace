@@ -220,7 +220,16 @@ export class RaceScene extends CurrentRaceScene {
     dressResultPanel(root.querySelector('.modal'));
     const hero=root.querySelector('[data-report-page="resumen"] .hero');
     if(hero)hero.append(resultPortrait({name:'TÚ',human:true}));
-    mountNewPersonalBestOffer(this,root,r);
+    if(this._arafoBrakePilot){
+      const notice=document.createElement('p');
+      notice.className='badge';
+      notice.textContent=getLanguage()==='en'
+        ?'BRAKE TEST · SESSION TIME ONLY'
+        :'PRUEBA DE FRENO · TIEMPO SOLO DE ESTA SESIÓN';
+      root.querySelector('.report')?.prepend(notice);
+    }else{
+      mountNewPersonalBestOffer(this,root,r);
+    }
     // Developer diagnostic is a local dry run. It never writes a record,
     // requests an ad or sends anything to Supabase.
     const testButton=document.createElement('button');

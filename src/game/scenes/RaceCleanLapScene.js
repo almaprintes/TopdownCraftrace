@@ -208,6 +208,7 @@ export class RaceScene extends CurrentRaceScene {
   update(time,delta){
     super.update?.(time,delta);
     // A/B and LIVE 4 DEV must not advance clean-lap missions or awards.
+    if(this._arafoBrakePilot){this._retireLegacyDeltaHud();return;}
     if(this._physicsABPractice||this._crafRaceLiveV2RoomId||this._offlineFourRace){
       this._retireLegacyDeltaHud();
       this._closeLiveHudForSessionEnd();

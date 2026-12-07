@@ -3,6 +3,7 @@ import { CAR_SPECS } from '../cars/carSpecs.js';
 import {getEquippedCarSkin} from '../skins/carSkins.js';
 import {IS_PROD_BUILD} from '../buildTarget.js';
 import {vehicleLightsForCar,lightCoordinates} from '../skins/vehicleLightsCalibration.js';
+import { arafoVisualStage } from '../tracks/arafoBrakeAndFx.js';
 
 const TRAIL_MIN_SPEED = 520;
 const TRAIL_SAMPLE_MS = 85;
@@ -83,12 +84,19 @@ export class RaceScene extends CurrentRaceScene {
     const sprite=this._visualSprite();
     if(!gfx?.scene || !sprite?.scene)return;
 
-    const w=Math.max(14,Number(sprite.displayWidth||sprite.width||28));
-    const h=Math.max(28,Number(sprite.displayHeight||sprite.height||56));
+    const rally=arafoVisualStage(this);
+    const w=Math.max(rally?1:14,Number(sprite.displayWidth||sprite.width||28));
+    const h=Math.max(rally?1:28,Number(sprite.displayHeight||sprite.height||56));
+    if(rally){
+      // Lights follow cosmetics as well as sprite scale (no larger minimum
+      // inherited from circuits). Keep geometry inside the skin coordinate box.
+      gfx.setPosition(sprite.x||0,sprite.y||0);
+      gfx.setRotation(sprite.rotation||0);
+    }
     const frontFacing=FRONT_LIGHT_CARS.has(String(this.carId||''));
     const braking=!frontFacing && this._brakePressed() && !!this._raceStarted;
 
-    const layoutKey=`${Math.round(w*10)}:${Math.round(h*10)}:${frontFacing?1:0}`;
+    const layoutKey=`${Math.round(w*10)}:${Math.round(h*10)}:${frontFacing?1:0}${rally?':'+sprite.texture?.key:''}`;
     const cal=this._vehicleLightCalibration;
     const stateKey=cal?(this._brakePressed()&&!!this._raceStarted?'custom-brake':'custom-tail'):(frontFacing?'front-none':(braking?'brake':'tail'));
 
@@ -97,6 +105,7 @@ export class RaceScene extends CurrentRaceScene {
     this._vehicleLightsStateKey=stateKey;
 
     gfx.clear();
+    if(rally&&h<w)return;
     if(cal){
       const brakingNow=this._brakePressed()&&!!this._raceStarted;
       const drawGroup=(group,name)=>{
@@ -135,10 +144,14 @@ export class RaceScene extends CurrentRaceScene {
     if(frontFacing) return;
 
     // Pilotos traseros: posición y apertura aprobadas.
-    const edgeY=h*0.385;
-    const halfSpread=Math.max(4.8,w*0.285);
-    const triW=Math.max(3.0,Math.min(5.2,w*0.19));
-    const triH=Math.max(2.8,Math.min(5.0,h*0.085));
+    // Spark's stock rear lamps are asymmetric in the actual 256×512 art.
+    // These fractions come from the centres of its two visible lenses.
+    const spark=rally&&String(sprite.texture?.key||'').replace(/__raceSoft204$/,'')==='car_helix_spark';
+    const edgeY=h*(spark ? .307 : .385);
+    const halfSpread=rally?w*.285:Math.max(4.8,w*0.285);
+    const leftX=spark?w*(-.342):-halfSpread,rightX=spark?w*.235:halfSpread;
+    const triW=rally?w*.19:Math.max(3.0,Math.min(5.2,w*0.19));
+    const triH=rally?h*.085:Math.max(2.8,Math.min(5.0,h*0.085));
 
     const color=braking?0xff0000:0x7b0808;
     const alpha=braking?1.0:0.52;
@@ -154,13 +167,13 @@ export class RaceScene extends CurrentRaceScene {
       );
     };
 
-    drawTri(-halfSpread,false);
-    drawTri( halfSpread,true);
+    drawTri(leftX,false);
+    drawTri(rightX,true);
 
     if(braking){
       gfx.fillStyle(0xff1a12,0.18);
-      gfx.fillTriangle(-halfSpread-triW*0.68,edgeY-triH*0.68,-halfSpread+triW*0.68,edgeY-triH*0.68,-halfSpread,edgeY+triH*0.78);
-      gfx.fillTriangle( halfSpread-triW*0.68,edgeY-triH*0.68, halfSpread+triW*0.68,edgeY-triH*0.68, halfSpread,edgeY+triH*0.78);
+      for(const x of [leftX,rightX])
+        gfx.fillTriangle(x-triW*0.68,edgeY-triH*0.68,x+triW*0.68,edgeY-triH*0.68,x,edgeY+triH*0.78);
     }
   }
 

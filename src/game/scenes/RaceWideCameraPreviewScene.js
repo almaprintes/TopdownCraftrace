@@ -78,10 +78,10 @@ export class RaceScene extends CurrentRaceScene {
       this.trackKey = requestedTrack;
       try { localStorage.setItem('tdr2:trackKey', requestedTrack); } catch (_) {}
 
-      this.ttHistKey = `tdr2:ttHist:${requestedTrack}`;
+      this.ttHistKey = this._arafoBrakePilot ? null : `tdr2:ttHist:${requestedTrack}`;
       this.ttHistory = [];
       try {
-        const raw = localStorage.getItem(this.ttHistKey);
+        const raw = this.ttHistKey ? localStorage.getItem(this.ttHistKey) : null;
         const parsed = raw ? JSON.parse(raw) : null;
         if (Array.isArray(parsed?.history)) {
           this.ttHistory = parsed.history.filter((r) => r && Number.isFinite(r.lapMs)).slice(-500);
@@ -89,7 +89,7 @@ export class RaceScene extends CurrentRaceScene {
       } catch (_) {}
 
       // El registro histórico existente continúa siendo el récord ABSOLUTO del circuito.
-      this.ttKey = `tdr2:ttBest:${requestedTrack}`;
+      this.ttKey = this._arafoBrakePilot ? null : `tdr2:ttBest:${requestedTrack}`;
       this.ttBest = this._readTimedRecord(this.ttKey);
     }
 
@@ -97,7 +97,7 @@ export class RaceScene extends CurrentRaceScene {
     catch (_) { this._recordCarId = this.carId || 'stock'; }
 
     const timingTrack = this.trackKey || requestedTrack || 'default';
-    this.ttCarBestKey = `tdr2:ttBestCar:${timingTrack}:${this._recordCarId}`;
+    this.ttCarBestKey = this._arafoBrakePilot ? null : `tdr2:ttBestCar:${timingTrack}:${this._recordCarId}`;
     this.ttCarBest = this._readTimedRecord(this.ttCarBestKey);
 
     // Si ya existen vueltas nuevas etiquetadas con coche, reconstruimos el mejor tiempo
@@ -114,7 +114,7 @@ export class RaceScene extends CurrentRaceScene {
 
     // Metadato complementario del récord absoluto: permite saber qué coche lo consiguió
     // sin cambiar la clave histórica tdr2:ttBest:<circuito> que usa la carrera base.
-    this.ttRecordMetaKey = `tdr2:ttRecordMeta:${timingTrack}`;
+    this.ttRecordMetaKey = this._arafoBrakePilot ? null : `tdr2:ttRecordMeta:${timingTrack}`;
     this.ttRecordMeta = this._readTimedRecord(this.ttRecordMetaKey);
     if (!this.ttRecordMeta && this.ttBest) {
       this.ttRecordMeta = { ...this.ttBest, carId: this.ttBest.carId || null };
@@ -325,6 +325,7 @@ export class RaceScene extends CurrentRaceScene {
     this._garageRewardHistCount = hist.length;
     if (!newest || !Number.isFinite(newest.lapMs)) return;
 
+    if(this._arafoBrakePilot)return; // Keep time in this report only.
     // Completing a lap must never crash the race because a HUD animation or
     // garage/localStorage side effect fails. Each phase is reported separately.
     // The lap history was already committed by the base RaceScene.

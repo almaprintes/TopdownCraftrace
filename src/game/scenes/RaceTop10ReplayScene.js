@@ -208,6 +208,7 @@ export class RaceScene extends CurrentRaceScene{
 
   _completedLapCheck(now){
     if(this._tdrStatsReplay)return;
+    if(this._arafoBrakePilot){this._ghostHistoryLen=this.ttHistory?.length||0;return;}
     if(this._replayActive)return super._completedLapCheck(now);
     const hist=Array.isArray(this.ttHistory)?this.ttHistory:[];
     if(hist.length>this._ghostHistoryLen){

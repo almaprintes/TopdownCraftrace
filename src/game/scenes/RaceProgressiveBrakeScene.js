@@ -65,7 +65,7 @@ export class RaceScene extends CurrentRaceScene {
     // Rising edge of the brake pedal decides what this whole press means.
     // If it begins while moving forward, reverse is locked until the pedal is released.
     if (brakePressed && !this._brakeWasPressed) {
-      this._brakeCycleForwardLock = fwdBefore > 4;
+      this._brakeCycleForwardLock = fwdBefore > (this._arafoBrakePilot ? .5 : 4);
       this._brakeHoldSec = 0;
     }
 
@@ -77,6 +77,7 @@ export class RaceScene extends CurrentRaceScene {
 
     this._brakeWasPressed = brakePressed;
 
+    this._arafoForwardBrakeThisFrame=false;
     super.update(time, delta);
 
     const body = this.carBody;
@@ -89,7 +90,7 @@ export class RaceScene extends CurrentRaceScene {
     // ---------------------------------------------------------
     // 1) Progressive forward braking, TOTAL decel controlled
     // ---------------------------------------------------------
-    if (brakePressed && fwdBefore > 2) {
+    if (brakePressed && fwdBefore > 2 && !this._arafoForwardBrakeThisFrame) {
       // Match the frame-local brake multiplier consumed by base RaceScene.
       const rallyProfile = getRallyDrivingProfile(this.trackKey, this.track?.meta);
       const brakeForce = Math.max(0, Number(this.brakeForce || 0)) * (rallyProfile?.brakeForce ?? 1);
