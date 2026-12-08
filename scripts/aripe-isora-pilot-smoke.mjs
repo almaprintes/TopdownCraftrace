@@ -110,3 +110,5 @@ assert.ok(editor.indexOf('isoraStudioTrack:track')<editor.indexOf('no tiene imag
 await import("./aripe-isora-asphalt-smoke.mjs");
 
 await import("./aripe-isora-scenery-smoke.mjs");
+
+await import("./aripe-isora-obstacles-smoke.mjs");

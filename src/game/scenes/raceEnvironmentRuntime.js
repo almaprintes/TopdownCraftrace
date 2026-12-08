@@ -1,4 +1,5 @@
 import { createTrackEnvironment } from '../tracks/environmentRegistry.js';
+import {ISORA_RALLY_TRACK_ID} from '../tracks/rallyDrivingProfile.js';
 import {physicalCircuitId} from '../tracks/trackReverseVariant.js';
 import { isImageNativeTrackScene } from '../tracks/imageNativeTrackIdentity.js';
 import {scaleKartingCanariasEnvironment} from '../tracks/kartingCanariasWorldScale.js';
@@ -24,6 +25,9 @@ export function envFor(scene){
   // Environment Studio, en coordenadas exactas del fondo, sin tocar la foto.
   // Official photo-native circuits and stages load only their own authored world-space collision data.
   // Keep local TrackStudio previews isolated from the published environment registry.
+  if(physicalKey===ISORA_RALLY_TRACK_ID){
+    return scene?._isoraStudioTrack||scene?._testMode?null:createTrackEnvironment(ISORA_RALLY_TRACK_ID);
+  }
   if(isImageNativeTrackScene(scene)&&!['karting-tenerife','santa-cruz','karting-americas','karting-canarias','karting-canarias-4096','rally-arafo-los-loros'].includes(physicalKey)&&physicalKey!=='siete-picos'&&physicalKey!=='karting-canarias-narrow70'&&physicalKey!=='circuito-atlantico')return null;
   const narrow=physicalKey==='karting-canarias-narrow70';
   // Phaser reuses the same RaceScene instance. Before its base create()
