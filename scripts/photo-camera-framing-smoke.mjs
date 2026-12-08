@@ -46,6 +46,7 @@ assert.equal(race.split('!IS_PROD_BUILD&&isImageNativeTrackScene(this)').length-
 assert.ok(!race.includes("this.track?.meta?.renderMode==='image-native'"));
 assert.match(camera,/raceCameraZoomTarget\([\s\S]*?this\.trackKey,[\s\S]*?this\._zoomGameplayMax/);
 assert.ok(camera.includes('this.cameras.main.setZoom(this.zoom)'));
+assert.match(race,/if\(this\._sharedRallyScale\)this\.cameras\.main\.removeBounds\(\)/);
 assert.match(camera,/arafoRaceCameraZoom\(this\.trackKey,this\.track,kmh,!IS_PROD_BUILD,!!this\._sharedRallyScale\)/);
 assert.match(race,/arafoRaceCameraZoom\(this\.trackKey,this\.track,0,true,!!this\._sharedRallyScale\)/);
 assert.ok(race.includes('this._zoomCurrent=this.zoom;'),'Initial camera should not start overly enlarged');
@@ -57,4 +58,6 @@ const memory=fs.readFileSync('src/game/performance/iosPhotoTileBudget.js','utf8'
 assert.ok(memory.includes('IOS_PHOTO_TILE_SCALE=0.65'),'Image memory budget must be unchanged for first camera test');
 const loader=fs.readFileSync('src/game/tracks/imageNativeRaceLoader.js','utf8');
 assert.ok(loader.includes('photoTileWorldScale(w,img.naturalWidth)'),'Do not modify photo registration');
+assert.match(loader,/keepStageMarks:!!scene\._sharedRallyScale/);
+assert.match(loader,/setFlip\(edgeX!==null,edgeY!==null\)/);
 console.log('PASS: correct nested photo metadata enables zoom cap in DEV; real camera diagnostic; PRODUCTION unaffected.');

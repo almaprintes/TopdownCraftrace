@@ -241,7 +241,7 @@ export function applyKartingPreviewPhysics(scene){
 }
 // The master image is the entire visual environment. The only retained
 // race objects are logical gates, physics and the player's car/HUD.
-export function clearImageNativeTrackOverlays(scene) {
+export function clearImageNativeTrackOverlays(scene,{keepStageMarks=false}={}) {
   // Clean up a runtime beauty pass that may have been created before the
   // photograph finished decoding. Its geometry-mask road sits at depth 10.35
   // and otherwise paints over the hand-edited photographic asphalt.
@@ -280,6 +280,7 @@ export function clearImageNativeTrackOverlays(scene) {
     'finishGfx','cpGfx','finishLineDebug','startLineDebug','gridDebug',
     'finishIntegratedGfx','cp1IntegratedGfx','cp2IntegratedGfx'
   ]) {
+    if(keepStageMarks&&['finishGfx','cpGfx','startLineDebug'].includes(name))continue;
     try { scene[name]?.destroy?.(); } catch {}
     scene[name]=null;
   }

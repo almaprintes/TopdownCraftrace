@@ -35,9 +35,10 @@ export function mountIsoraBackdrop(scene,track){
       x1=Math.min(x,x1);y1=Math.min(y,y1);x2=Math.max(x,x2);y2=Math.max(y,y2);
     }
     const g=scene.add.graphics().setDepth(-20).setVisible(false);
-    polygon(g,source.left,source.right,a,b,0x35373a,.96);
-    line(g,source.left,a,b,2.4,0xc6bcac,.92);
-    line(g,source.right,a,b,2.4,0xc6bcac,.92);
+    const editing=!!scene._isoraStudioTrack;
+    polygon(g,source.left,source.right,a,b,0x35373a,editing ? .88:.48);
+    line(g,source.left,a,b,2.4,0xc6bcac,editing ? .92:.56);
+    line(g,source.right,a,b,2.4,0xc6bcac,editing ? .92:.56);
     scene.uiCam?.ignore(g);
     chunks.push({g,x1:x1-120,y1:y1-120,x2:x2+120,y2:y2+120});
   }

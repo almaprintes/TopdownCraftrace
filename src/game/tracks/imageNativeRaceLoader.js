@@ -191,7 +191,7 @@ export function applyImageNativeTrackPhysics(scene,desc){
 }
 
 function mountPhoto(scene,desc,img){
-  const sprites=[],keys=[];
+  const sprites=[],keys=[],edgeFill=[];
   const worldScale=desc.type==='published'?(Number(desc.worldScale)||1):1;
   const add=(key,source,x,y,tileScaleX=1,tileScaleY=tileScaleX)=>{
     if(scene.textures.exists(key))scene.textures.remove(key);
@@ -213,6 +213,27 @@ function mountPhoto(scene,desc,img){
     sprite.setDisplaySize(bounds.width,bounds.height);
     scene.uiCam?.ignore?.(sprite);
     sprites.push(sprite);
+    // Keep the car centred at the edge of Arafo's older image crop. Fill
+    // beyond the playable map with reflected terrain using the same atlas;
+    // this adds no textures, changes no collisions and never moves the road.
+    if(scene._sharedRallyScale){
+      const worldWidth=desc.width*worldScale,worldHeight=desc.height*worldScale;
+      const xs=[null],ys=[null];
+      if(bounds.x===0)xs.push(0);
+      if(Math.abs(bounds.x+bounds.width-worldWidth)<1e-6)xs.push(worldWidth);
+      if(bounds.y===0)ys.push(0);
+      if(Math.abs(bounds.y+bounds.height-worldHeight)<1e-6)ys.push(worldHeight);
+      for(const edgeX of xs)for(const edgeY of ys){
+        if(edgeX===null&&edgeY===null)continue;
+        const pad=scene.add.image(
+          edgeX===null?bounds.x:2*edgeX-bounds.x-bounds.width,
+          edgeY===null?bounds.y:2*edgeY-bounds.y-bounds.height,key
+        ).setOrigin(0,0).setDisplaySize(bounds.width,bounds.height)
+          .setFlip(edgeX!==null,edgeY!==null).setDepth(8);
+        scene.uiCam?.ignore?.(pad);
+        edgeFill.push(pad);
+      }
+    }
   };
   try{
     if(Array.isArray(img)){
@@ -231,7 +252,7 @@ function mountPhoto(scene,desc,img){
       }
     }
     scene._destroyLegacyGroundRender?.();
-    clearImageNativeTrackOverlays(scene);
+    clearImageNativeTrackOverlays(scene,{keepStageMarks:!!scene._sharedRallyScale});
     // Exactly one static chequered marking anchored on the imported lap gate.
     // It is a scene GameObject, not a redraw of the source WebP or a frame loop.
     if(desc.track?.meta?.paintedCheckeredFinish===true){
@@ -262,11 +283,11 @@ function mountPhoto(scene,desc,img){
     scene._bakedAsphaltPilot=false;
     scene._bakedAsphaltDone=true;
     scene.events.once('shutdown',()=>{
-      for(const s of sprites)try{s.destroy()}catch{}
+      for(const s of [...sprites,...edgeFill])try{s.destroy()}catch{}
       for(const key of keys)try{scene.textures.remove(key)}catch{}
     });
   }catch(error){
-    for(const s of sprites)try{s.destroy()}catch{}
+    for(const s of [...sprites,...edgeFill])try{s.destroy()}catch{}
     for(const key of keys)try{scene.textures.remove(key)}catch{}
     throw error;
   }

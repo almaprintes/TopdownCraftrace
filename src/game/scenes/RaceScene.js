@@ -1162,7 +1162,8 @@ const spec = this.baseSpec || CAR_SPECS.stock;
 this.worldH = t01.worldH;
 
     this.physics.world.setBounds(0, 0, this.worldW, this.worldH);
-    this.cameras.main.setBounds(0, 0, this.worldW, this.worldH);
+    if(this._sharedRallyScale)this.cameras.main.removeBounds();
+    else this.cameras.main.setBounds(0, 0, this.worldW, this.worldH);
 
     // Producción: asegurar que NO hay debug gráfico de físicas (si se creó en algún momento)
 this.physics.world.drawDebug = false;
@@ -2222,7 +2223,8 @@ if(this._sharedRallyScale||(!IS_PROD_BUILD&&isImageNativeTrackScene(this))){
   this._zoomCurrent=this.zoom;
 }
 this.cameras.main.stopFollow();
-this.cameras.main.setScroll(0, 0);
+if(this._sharedRallyScale)this.cameras.main.centerOn(this.carBody.x,this.carBody.y);
+else this.cameras.main.setScroll(0, 0);
 
 this.cameras.main.startFollow(this.carBody, !isIOSRaceDevice(), 0.12, 0.12);
 this.cameras.main.setZoom(this.zoom);

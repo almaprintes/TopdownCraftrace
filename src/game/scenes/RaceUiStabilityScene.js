@@ -87,7 +87,10 @@ export class RaceScene extends CurrentRaceScene {
         return;
       }
       try { this.touchUI?.setVisible?.(true); } catch (_) {}
-      for (let i = 2; i <= 5; i++) {
+      // The DOM stick owns the display and hit area in both rally tracks.
+      // Do not let the world camera magnify an extra legacy ring under it.
+      const first=this._sharedRallyScale&&document.querySelector('#tdr-race-controls [data-stick]')?0:2;
+      for (let i = first; i <= 5; i++) {
         try { list[i]?.setVisible?.(false); } catch (_) {}
       }
     };
