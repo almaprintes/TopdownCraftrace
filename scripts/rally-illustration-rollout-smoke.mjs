@@ -3,6 +3,7 @@ import { readFileSync, statSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { buildRallyPacenotes, rallyPacenoteTrack } from '../src/game/tracks/rallyPacenotes.js';
 import { ARAFO_RALLY_TRACK_ID, PHOTO_RALLY_STAGE_IDS, photoRallyAssetTrackId, isoraGateDistance, sharedRallyWorldScale } from '../src/game/tracks/rallyDrivingProfile.js';
+import { buildTrackRibbon } from '../src/game/tracks/TrackBuilder.js';
 import { selectorPhotoPath } from '../src/game/tracks/trackSelectorPhotos.js';
 
 const read=p=>JSON.parse(readFileSync(p,'utf8'));
@@ -46,6 +47,18 @@ for(const id of [ARAFO_RALLY_TRACK_ID,...PHOTO_RALLY_STAGE_IDS]){
   }
   assert.ok(statSync('public/'+selectorPhotoPath(id)).size<100000);
   assert.match(selectorPhotoPath(id),/painted-v1\/preview\.webp$/);
+  if(id==='rally-laguna-candelaria'){
+    // PNOA shows an uninterrupted sweep here. A duplicated surveyed kink
+    // caused Catmull–Rom to fold both edges into the playable asphalt.
+    const ribbon=buildTrackRibbon(track);
+    const bend=ribbon.center.flatMap((p,i)=>
+      p.x>24900&&p.x<25200&&p.y>39180&&p.y<39410?[i]:[]);
+    assert.ok(bend.length>=8,'Candelaria reference curve must remain in the survey window');
+    for(const edge of [ribbon.left,ribbon.right]){
+      assert.ok(bend.slice(1).every(i=>edge[i][1]>edge[i-1][1]),
+        'Candelaria road edge must not fold back around timed km 1.07');
+    }
+  }
   const c=track.centerline,cum=[0];
   for(let i=1;i<c.length;i++)cum.push(cum.at(-1)+Math.hypot(c[i].x-c[i-1].x,c[i].y-c[i-1].y));
   const stageFrom=isoraGateDistance(c,cum,track.startLine),stageTo=isoraGateDistance(c,cum,track.finishLine);
