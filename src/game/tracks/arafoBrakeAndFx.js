@@ -50,5 +50,6 @@ export function arafoWheelMarkLayout(sprite, rig) {
 // Rally skins are portrait, while the shared race box was authored for
 // landscape artwork. Fit short and long axes without stretching either.
 export function isoraCarDisplayScale(width,height,shortSide,longSide) {
-  return Math.min(shortSide/Math.min(width,height),longSide/Math.max(width,height));
+  // A little breathing room on Aripe without changing the collision body.
+  return .90*Math.min(shortSide/Math.min(width,height),longSide/Math.max(width,height));
 }
