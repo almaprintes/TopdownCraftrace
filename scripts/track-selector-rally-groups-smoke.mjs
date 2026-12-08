@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {partitionSelectorTracks,rallySelectorGroupId,selectRallyGroupIndex} from '../src/game/tracks/trackSelectorRallyGroups.js';
+
+const tracks=[
+  {key:'karting-tenerife'}, {key:'rally-isora-alcala-playa-san-juan'},
+  {key:'rally-laguna-candelaria',meta:{eventStage:'TC9'}},
+  {key:'rally-granadilla-la-cisnera'}, {id:'rally-arafo-los-loros'},
+  {key:'rally-laguna-boqueron-valle-guerra',meta:{meta:{eventStage:'TC1'}}},
+  {key:'rally-isora-cueva-polvo'}, {key:'karting-canarias'},
+  {key:'rally-granadilla-atogo',meta:{eventStage:'TC1/4/7'}},
+  {key:'rally-laguna-villa-tegueste',meta:{eventStage:'TC3/6'}},
+  {key:'rally-isora-aripe-chio'},
+];
+const {groups,circuitIndices}=partitionSelectorTracks(tracks);
+assert.deepEqual(circuitIndices,[0,7]);
+assert.deepEqual(groups.map(g=>[g.name,g.indices]),[
+  ['Rally Guía de Isora',[6,10,1]],['Rally Villa de Granadilla',[8,3]],
+  ['Rally Ciudad de La Laguna',[5,9,2]],['Arafo–Los Loros',[4]],
+]);
+assert(groups.at(-1).standalone);
+assert.equal(rallySelectorGroupId({key:'santa-cruz'}),null);
+assert.equal(rallySelectorGroupId({key:'rally-arafo-prototype'}),null);
+assert.equal(partitionSelectorTracks([tracks[4]]).groups.length,1,'Arafo remains available standalone without the DEV rallies');
+assert.equal(selectRallyGroupIndex(groups[2],2,()=>false),2,'Reenter at last chosen stage');
+assert.equal(selectRallyGroupIndex(groups[2],2,i=>i===2||i===5),9,'Locked prior selection cannot supersede playable entries');
+assert.equal(selectRallyGroupIndex(groups[2],2,()=>true),5,'All locked still shows correct masked details');
+const progression=readFileSync('src/game/scenes/TrackGarageProgressionScene.js','utf8');
+const touch=readFileSync('src/game/scenes/TrackGarageAndroidTouchScene.js','utf8');
+assert.match(progression,/group\?\.indices\?\?circuitIndices/);
+assert.match(progression,/this\._trackRallyGroup===undefined.*rallySelectorGroupId/);
+assert.match(progression,/onBack:.*_leaveTrackRallyGroup.*scene\.start\('menu'\)/);
+assert.match(touch,/Number\(card\.dataset\.index\)/);
+assert.match(touch,/const index=railIndices\[ordinal\]/);
+assert.match(touch,/const actionable=.*'\[data-index\],\.tdr-ts-select'/,'Only legacy stage/select actions synthesize touches; Back stays a native button');
+console.log('PASS: all rally families, official TC order, standalone Arafo, canonical rail IDs, back and saved/locked behavior.');

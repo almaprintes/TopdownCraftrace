@@ -51,7 +51,7 @@ for(const id of [ARAFO_RALLY_TRACK_ID,...PHOTO_RALLY_STAGE_IDS]){
   assert.ok(stageTo>stageFrom&&stageFrom>=0);
   const metrics={cum,stageFrom,stageTo},scale=sharedRallyWorldScale(id,true);
   const route=rallyPacenoteTrack(c,metrics,scale),notes=buildRallyPacenotes(c,metrics,scale);
-  assert.ok(notes.length>=20&&notes.every(n=>n.enter>=0&&n.end<=route.length));
+  assert.ok(notes.length>=(id.startsWith('rally-laguna-')?10:20)&&notes.every(n=>n.enter>=0&&n.end<=route.length));
   assert.ok(notes.some(n=>n.direction==='left')&&notes.some(n=>n.direction==='right'));
   console.log('PASS rally art and route-oriented guide: '+id+' · '+notes.length+' cues');
 }

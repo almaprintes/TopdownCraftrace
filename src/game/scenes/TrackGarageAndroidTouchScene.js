@@ -13,10 +13,14 @@ const TAP_MOVE_PX=14;
 const TAP_TIME_MS=650;
 
 function canonicalLengthM(track){const timed=photoRallyTimedDistanceMeters(track);if(timed!==null)return timed;const p=(track?.raceCenterline?.length?track.raceCenterline:track?.centerline)||[];let d=0;const end=track?.closed===false?p.length-1:p.length;for(let i=0;i<end;i++){const a=p[i],b=p[(i+1)%p.length];const ax=Number(a?.x??a?.[0]),ay=Number(a?.y??a?.[1]),bx=Number(b?.x??b?.[0]),by=Number(b?.y??b?.[1]);if([ax,ay,bx,by].every(Number.isFinite))d+=Math.hypot(bx-ax,by-ay);}return Math.max(0,Math.round(pxToMeters(d)));}
-function syncCanonicalLengths(root,tracks,index){if(!root)return;root.querySelectorAll('.tdr-ts-card').forEach((card,i)=>{const meta=card.querySelector('.tdr-ts-card-meta'),track=tracks?.[i];if(!meta||!track||card.classList.contains('locked'))return;meta.innerHTML=meta.innerHTML.replace(/\d+\s*m\s*·/,`${canonicalLengthM(track)} m ·`);});const firstStat=root.querySelector('.tdr-ts-stat strong'),selected=tracks?.[index];if(firstStat&&selected&&!root.querySelector('.tdr-ts-locked-hero'))firstStat.textContent=`${canonicalLengthM(selected)} m`;}
+function syncCanonicalLengths(root,tracks,index){if(!root)return;root.querySelectorAll('.tdr-ts-card').forEach(card=>{const meta=card.querySelector('.tdr-ts-card-meta'),track=tracks?.[Number(card.dataset.index)];if(!meta||!track||card.classList.contains('locked'))return;meta.innerHTML=meta.innerHTML.replace(/\d+\s*m\s*·/,`${canonicalLengthM(track)} m ·`);});const firstStat=root.querySelector('.tdr-ts-stat strong'),selected=tracks?.[index];if(firstStat&&selected&&!root.querySelector('.tdr-ts-locked-hero'))firstStat.textContent=`${canonicalLengthM(selected)} m`;}
 
 export class TrackGarageScene extends CurrentTrackGarageScene {
   create(...args){
+    this._trackRallyGroup=undefined;
+    this._lastCircuitIndex=undefined;
+    this._rallyGroupLast={};
+    this._trackRailScroll=new Map();
     super.create(...args);
     showFirstVisitTutorial('tracks',{delay:260});
   }
@@ -24,7 +28,9 @@ export class TrackGarageScene extends CurrentTrackGarageScene {
   _selectTrackCard(index){
     const i=Math.max(0,Math.min(this._tracks.length-1,Number(index)||0));
     if(i===this._index){
-      this._centeredTrackRail?.center(i,'smooth');
+      const root=this._trackSelectorDom;
+      if(this._centeredTrackRail) this._centeredTrackRail.center(this._trackRailIndices.indexOf(i),'smooth');
+      else root?.querySelector(`[data-index="${i}"]`)?.scrollIntoView?.({block:'nearest'});
       return;
     }
     this._index=i;
@@ -36,7 +42,9 @@ export class TrackGarageScene extends CurrentTrackGarageScene {
 
   _installDomSelector(){
     const previous=this._centeredTrackRail;
-    const oldTop=previous?.list?.scrollTop;
+    const oldRoot=this._trackSelectorDom;
+    const oldView=oldRoot?.dataset.rallyView;
+    if(oldView)this._trackRailScroll?.set(oldView,oldRoot.querySelector('.tdr-ts-list')?.scrollTop||0);
     previous?.destroy();
     this._centeredTrackRail=null;
     const behavior=this._nextRailBehavior||'instant';
@@ -48,8 +56,8 @@ export class TrackGarageScene extends CurrentTrackGarageScene {
     syncCanonicalLengths(root,this._tracks,this._index);
     // Each physical circuit occupies ONE selector card. Choose the racing
     // direction inside the hero, and keep historical IDs untouched.
-    root.querySelectorAll('.tdr-ts-card').forEach((card,i)=>{
-      const id=this._tracks?.[i]?.key;
+    root.querySelectorAll('.tdr-ts-card').forEach(card=>{
+      const id=this._tracks?.[Number(card.dataset.index)]?.key;
       if(!circuitVariantFor(id))return;
       const normalId=id===TENERIFE_LEGACY_ID?'karting-tenerife-horario':id;
       const label=card.querySelector('.tdr-ts-card-title');
@@ -107,26 +115,42 @@ export class TrackGarageScene extends CurrentTrackGarageScene {
       }
     }
 
-    this._centeredTrackRail=attachCenteredSelectionRail(root,{
+    const view=root.dataset.rallyView;
+    const oldTop=this._trackRailScroll?.get(view);
+    const railIndices=Array.from(root.querySelectorAll('.tdr-ts-card'),card=>Number(card.dataset.index));
+    this._trackRailIndices=railIndices;
+    const groupedHome=root.classList.contains('has-rally-groups')&&view==='home';
+    this._centeredTrackRail=groupedHome?null:attachCenteredSelectionRail(root,{
       listSelector:'.tdr-ts-list',
       itemSelector:'.tdr-ts-card',
-      onSettle:index=>{
-        if(index===this._index)return;
+      onSettle:ordinal=>{
+        const index=railIndices[ordinal];
+        if(!Number.isInteger(index)||index===this._index)return;
         this._index=index;
         this._nextRailBehavior='instant';
         this._installDomSelector();
       }
     });
     const rail=this._centeredTrackRail;
-    if(Number.isFinite(oldTop))rail?.restore(oldTop);
-    requestAnimationFrame(()=>{if(rail===this._centeredTrackRail)rail?.center(this._index,behavior);});
+    if(Number.isFinite(oldTop)){
+      if(rail)rail.restore(oldTop);
+      else root.querySelector('.tdr-ts-list').scrollTop=oldTop;
+    }
+    requestAnimationFrame(()=>{
+      if(root!==this._trackSelectorDom)return;
+      if(rail&&rail===this._centeredTrackRail)rail.center(railIndices.indexOf(this._index),behavior);
+      else if(groupedHome&&behavior==='smooth')root.querySelector(`[data-index="${this._index}"]`)?.scrollIntoView?.({block:'nearest'});
+    });
     if(root.__tdrPointerTapInstalled)return;
     root.__tdrPointerTapInstalled=true;
 
     let down=null;
     let suppressClickUntil=0;
 
-    const actionable=(target)=>target?.closest?.('[data-index],.tdr-ts-select,.tdr-ts-back')||null;
+    // These two actions have legacy Android touch synthesis. Rally navigation
+    // and Back stay native buttons: they rebuild the screen, and a synthetic
+    // tap could click the replacement Back and exit the selector in one tap.
+    const actionable=(target)=>target?.closest?.('[data-index],.tdr-ts-select')||null;
 
     root.addEventListener('pointerdown',(e)=>{
       if(e.pointerType==='mouse')return;
@@ -158,7 +182,6 @@ export class TrackGarageScene extends CurrentTrackGarageScene {
         if(!action.disabled)this._launchSelected?.();
         return;
       }
-      if(action.matches('.tdr-ts-back'))this.scene.start('menu');
     },{passive:false});
 
     root.addEventListener('click',(e)=>{

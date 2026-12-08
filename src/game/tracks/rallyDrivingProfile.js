@@ -9,7 +9,11 @@ export const GRANADILLA_ATOGO_TRACK_ID='rally-granadilla-atogo';
 export const GRANADILLA_FRONTON_TRACK_ID='rally-granadilla-fronton-martela';
 export const GRANADILLA_CISNERA_TRACK_ID='rally-granadilla-la-cisnera';
 export const GRANADILLA_STAGE_IDS=Object.freeze([GRANADILLA_ATOGO_TRACK_ID,GRANADILLA_FRONTON_TRACK_ID,GRANADILLA_CISNERA_TRACK_ID]);
-export const PHOTO_RALLY_STAGE_IDS=Object.freeze([...ISORA_STAGE_IDS,...GRANADILLA_STAGE_IDS]);
+export const LAGUNA_STAGE_IDS=Object.freeze([
+  'rally-laguna-boqueron-valle-guerra','rally-laguna-tejina-socorro','rally-laguna-villa-tegueste',
+  'rally-laguna-valle-guerra','rally-laguna-tacoronte-rosario','rally-laguna-candelaria',
+]);
+export const PHOTO_RALLY_STAGE_IDS=Object.freeze([...ISORA_STAGE_IDS,...GRANADILLA_STAGE_IDS,...LAGUNA_STAGE_IDS]);
 export const isPhotoRallyStage=id=>PHOTO_RALLY_STAGE_IDS.includes(id);
 export const isSoloRallyTrack=id=>id===ARAFO_RALLY_TRACK_ID||isPhotoRallyStage(id);
 

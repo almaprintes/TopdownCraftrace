@@ -6,6 +6,8 @@ import { getTrackPublicName } from '../tracks/trackPublicNames.js';
 import {createAppHeader,disposeAppWallets} from '../ui/TdrAppHeader.js';
 import {selectorPhotoUrl,selectorTrackKind} from '../tracks/trackSelectorPhotos.js';
 import selectorPhotoCss from '../ui/trackSelectorPhoto.css?inline';
+import selectorRallyCss from '../ui/trackSelectorRallyGroups.css?inline';
+import {partitionSelectorTracks,rallySelectorGroupId,selectRallyGroupIndex} from '../tracks/trackSelectorRallyGroups.js';
 
 const FONT='system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif';
 const ROOT_ID='tdr-track-selector-dom';
@@ -43,7 +45,7 @@ function trackSvg(track,locked=false){
 function ensurePhotoStyle(){
   const ID='tdr-track-selector-photo-style';
   let style=document.getElementById(ID);
-  if(!style){style=document.createElement('style');style.id=ID;style.textContent=selectorPhotoCss;}
+  if(!style){style=document.createElement('style');style.id=ID;style.textContent=selectorPhotoCss+'\n'+selectorRallyCss;}
   // Always last: overrides the original selector and paddock skins.
   document.head.appendChild(style);
 }
@@ -71,6 +73,32 @@ export class TrackGarageScene extends CurrentTrackGarageScene {
     if(this._mode!=='admin')this._installDomSelector();
   }
 
+  _openTrackRallyGroup(id){
+    const group=partitionSelectorTracks(this._tracks).groups.find(g=>g.id===id);
+    if(!group)return;
+    const initial=this._index;
+    if(!rallySelectorGroupId(this._tracks[initial])) this._lastCircuitIndex=initial;
+    this._trackRallyGroup=id;
+    this._index=selectRallyGroupIndex(group,this._rallyGroupLast?.[id]??initial,i=>this._lockedTrack(this._tracks[i]));
+    this._installDomSelector();
+    requestAnimationFrame(()=>this._trackSelectorDom?.querySelector('[data-index].active')?.focus?.({preventScroll:true}));
+  }
+
+  _leaveTrackRallyGroup(){
+    const id=this._trackRallyGroup;
+    const {circuitIndices}=partitionSelectorTracks(this._tracks);
+    (this._rallyGroupLast??={})[id]=this._index;
+    this._trackRallyGroup=null;
+    this._index=circuitIndices.includes(this._lastCircuitIndex)?this._lastCircuitIndex
+      :(circuitIndices.find(i=>!this._lockedTrack(this._tracks[i]))??circuitIndices[0]??this._index);
+    this._installDomSelector();
+    requestAnimationFrame(()=>{
+      const card=this._trackSelectorDom?.querySelector(`[data-rally-group="${id}"]`);
+      card?.scrollIntoView?.({block:'nearest'});
+      card?.focus?.({preventScroll:true});
+    });
+  }
+
   _installDomSelector(){
     ensureStyle();
     ensurePhotoStyle();
@@ -83,14 +111,37 @@ export class TrackGarageScene extends CurrentTrackGarageScene {
     const render=()=>{
       const lang=getLanguage()==='en'?'en':'es',track=this._tracks?.[this._index],locked=this._lockedTrack(track);
       const scrollY=root.querySelector('.tdr-ts-list')?.scrollTop||0;
-      const list=this._tracks.map((t,i)=>{
+      const {groups,circuitIndices}=partitionSelectorTracks(this._tracks);
+      const group=groups.find(g=>g.id===this._trackRallyGroup);
+      root.dataset.rallyView=group?.id??'home';
+      root.classList.toggle('has-rally-groups',groups.length>0);
+      const cards=(group?.indices??circuitIndices).map((i,ordinal)=>{
+        const t=this._tracks[i];
         const l=this._lockedTrack(t),kind=selectorTrackKind(t,l),name=l?'???':publicName(t);
         const tag=selectorKindLabel(t,l,lang);
+        const timingCode=String(t?.meta?.eventStage??t?.meta?.meta?.eventStage??'');
+        const badge=group&&!l&&/^TC ?[0-9/]+$/i.test(timingCode)?timingCode:String(ordinal+1).padStart(2,'0');
         return `<button class="tdr-ts-card ${i===this._index?'active':''} ${l?'locked':''} ${kind==='RALLY'?'is-rally':''}" data-index="${i}" type="button" aria-pressed="${i===this._index}">
           <div class="tdr-ts-thumb">${trackSvg(t,l)}${selectorPhoto(t,l)}<span class="tdr-ts-thumb-tag">${kind==='RALLY'?'⛰ ':'🏁 '}${tag}</span></div>
           <div class="tdr-ts-card-copy"><div class="tdr-ts-card-title">${name}</div>
-          <div class="tdr-ts-card-meta">${String(i+1).padStart(2,'0')} · ${l?(lang==='en'?'LOCKED':'BLOQUEADO'):surface(t)}<br>${l?'—':`${lengthM(t)} m · ${sectors(t)} ${lang==='en'?'sectors':'sectores'}`}</div></div></button>`;
+          <div class="tdr-ts-card-meta">${badge} · ${l?(lang==='en'?'LOCKED':'BLOQUEADO'):surface(t)}<br>${l?'—':`${lengthM(t)} m · ${sectors(t)} ${lang==='en'?'sectors':'sectores'}`}</div></div></button>`;
       }).join('');
+      let saved='';
+      try{saved=localStorage.getItem('tdr2:trackKey');}catch{}
+      const selectedGroup=rallySelectorGroupId({key:saved});
+      const groupCards=!group?groups.map(g=>{
+        const coverIndex=g.indices.find(i=>(this._tracks[i]?.key||this._tracks[i]?.id)===g.coverId&&!this._lockedTrack(this._tracks[i]))
+          ??g.indices.find(i=>!this._lockedTrack(this._tracks[i]));
+        const cover=coverIndex===undefined?'':selectorPhoto(this._tracks[coverIndex],false);
+        const count=g.standalone?(lang==='en'?'HILL CLIMB · 1 STAGE':'SUBIDA · 1 TRAMO')
+          :`${g.indices.length} ${lang==='en'?(g.indices.length===1?'STAGE':'STAGES'):(g.indices.length===1?'TRAMO':'TRAMOS')}`;
+        return `<button class="tdr-ts-rally-group ${g.id===selectedGroup?'has-selected':''}" data-rally-group="${g.id}" type="button">${cover}<span class="tdr-ts-rally-icon" aria-hidden="true">›</span><span class="tdr-ts-rally-name">${g.name}</span><span class="tdr-ts-rally-count">${count}</span></button>`;
+      }).join(''):'';
+      const heading=(text,type='')=>`<h2 class="tdr-ts-group-heading ${type}">${text}</h2>`;
+      const list=group
+        ?heading(group.standalone?(lang==='en'?'HILL CLIMB':'SUBIDA'):(lang==='en'?'RALLY STAGES':'TRAMOS DEL RALLY'),'tdr-ts-rally-breadcrumb')+cards
+        :groups.length?heading(lang==='en'?'RALLIES & HILL CLIMBS':'RALLIES Y SUBIDAS')+`<div class="tdr-ts-rally-grid">${groupCards}</div>`+(circuitIndices.length?heading(lang==='en'?'CIRCUITS':'CIRCUITOS')+cards:'')
+          :cards;
       const heroPhoto=selectorPhoto(track,locked,true);
       const hero=locked
         ?`<div class="tdr-ts-locked-hero">🔒<strong>???</strong><span>${lang==='en'?'TRACK LOCKED · DISCOVER IT BY PLAYING':'CIRCUITO BLOQUEADO · DESCÚBRELO JUGANDO'}</span></div>`
@@ -105,15 +156,28 @@ export class TrackGarageScene extends CurrentTrackGarageScene {
         img.remove();
         holder?.classList.remove('has-photo');
       }));
-      const header=createAppHeader({title:lang==='en'?'TRACK SELECTOR':'SELECTOR DE CIRCUITOS',onBack:()=>this.scene.start('menu')});
+      const header=createAppHeader({title:group?.name||(lang==='en'?'TRACK SELECTOR':'SELECTOR DE CIRCUITOS'),onBack:()=>group?this._leaveTrackRallyGroup():this.scene.start('menu')});
       header.classList.remove('tdr-store-header');header.classList.add('tdr-ts-top');
       header.querySelector('.tdr-app-back')?.classList.add('tdr-ts-back');
       root.prepend(header);
-      root.querySelectorAll('[data-index]').forEach(btn=>btn.addEventListener('click',()=>{const index=clamp(Number(btn.dataset.index)||0,0,this._tracks.length-1);if(typeof this._selectTrackCard==='function'){this._selectTrackCard(index);return;}this._index=index;render();requestAnimationFrame(()=>root.querySelector(`[data-index="${this._index}"]`)?.scrollIntoView?.({block:'nearest'}));}));
+      root.querySelectorAll('[data-rally-group]').forEach(btn=>btn.addEventListener('click',()=>this._openTrackRallyGroup(btn.dataset.rallyGroup)));
+      root.querySelectorAll('[data-index]').forEach(btn=>btn.addEventListener('click',(event)=>{const index=clamp(Number(btn.dataset.index)||0,0,this._tracks.length-1);if(typeof this._selectTrackCard==='function'){this._selectTrackCard(index);if(!event.detail)requestAnimationFrame(()=>this._trackSelectorDom?.querySelector(`[data-index="${index}"]`)?.focus?.({preventScroll:true}));return;}this._index=index;render();requestAnimationFrame(()=>root.querySelector(`[data-index="${this._index}"]`)?.scrollIntoView?.({block:'nearest'}));}));
       root.querySelector('.tdr-ts-select')?.addEventListener('click',()=>this._launchSelected());
     };
+    if(this._trackRallyGroup===undefined)this._trackRallyGroup=rallySelectorGroupId(this._tracks?.[this._index]);
     render();
-    this.events.once('shutdown',()=>{disposeAppWallets(root);try{root.remove();}catch{}this._trackSelectorDom=null;});
+    if(!this._trackSelectorCleanupInstalled){
+      this._trackSelectorCleanupInstalled=true;
+      this.events.once('shutdown',()=>{
+        this._trackSelectorCleanupInstalled=false;
+        this._centeredTrackRail?.destroy?.();
+        this._centeredTrackRail=null;
+        const current=this._trackSelectorDom;
+        disposeAppWallets(current);
+        current?.remove();
+        this._trackSelectorDom=null;
+      });
+    }
   }
 
   _trackItem(x,y,w,h,track,i){

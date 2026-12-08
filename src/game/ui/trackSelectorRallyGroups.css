@@ -1,0 +1,42 @@
+#tdr-track-selector-dom .tdr-ts-group-heading{
+  margin:5px 4px 8px;padding:0 0 5px;
+  color:#90c2d2;font-size:10px;font-weight:1000;letter-spacing:.13em;
+  border-bottom:1px solid #26404e;
+}
+#tdr-track-selector-dom .tdr-ts-rally-grid{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:0 0 13px;
+}
+#tdr-track-selector-dom .tdr-ts-rally-group{
+  display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;
+  position:relative;isolation:isolate;overflow:hidden;text-align:left;cursor:pointer;min-width:0;
+  min-height:82px;padding:7px 8px;margin:0;border:1px solid rgba(249,188,79,.48);border-radius:8px;
+  color:#fff1d2;background:linear-gradient(135deg,#3b311c,#102330 85%);
+  font-family:inherit;touch-action:manipulation;
+}
+#tdr-track-selector-dom .tdr-ts-rally-group:after{
+  position:absolute;content:'';inset:0;pointer-events:none;z-index:-1;
+  background:linear-gradient(180deg,rgba(5,14,24,.23),rgba(4,13,22,.80) 48%,rgba(4,13,22,.97));
+}
+#tdr-track-selector-dom .tdr-ts-rally-group .tdr-ts-photo{z-index:-2}
+#tdr-track-selector-dom .tdr-ts-rally-group.has-selected{border-color:#ffcc68;box-shadow:inset 0 0 0 1px #ffcc68}
+#tdr-track-selector-dom .tdr-ts-rally-icon{
+  position:absolute;right:6px;top:3px;color:#ffe0a2;font-size:15px;line-height:1;text-shadow:0 1px 5px #101321;
+}
+#tdr-track-selector-dom .tdr-ts-rally-name{font-size:12px;line-height:1.13;font-weight:1000;overflow-wrap:anywhere}
+#tdr-track-selector-dom .tdr-ts-rally-count{
+  margin-top:4px;color:#e8c48a;font-size:9px;line-height:1.15;font-weight:850;letter-spacing:.035em;text-transform:uppercase;
+}
+#tdr-track-selector-dom .tdr-ts-rally-breadcrumb{color:#f9bc4f}
+#tdr-track-selector-dom .tdr-ts-rally-group:focus-visible,
+#tdr-track-selector-dom .tdr-ts-card:focus-visible{outline:2px solid #fff4d4;outline-offset:-3px}
+@media(max-height:520px){
+  #tdr-track-selector-dom .tdr-ts-rally-group{min-height:65px}
+  #tdr-track-selector-dom .tdr-ts-rally-grid{margin-bottom:8px}
+}
+#tdr-track-selector-dom.has-rally-groups .tdr-ts-list{overflow-anchor:none}
+/* Only the stage sub-lists snap. Mandatory circuit snapping on the mixed
+   home rail otherwise scrolls the top row of rally cards out of view. */
+#tdr-track-selector-dom.has-rally-groups[data-rally-view="home"] .tdr-ts-list{
+  scroll-snap-type:none;
+}
+#tdr-track-selector-dom .tdr-ts-back{touch-action:manipulation}

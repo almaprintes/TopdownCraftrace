@@ -72,3 +72,5 @@ await import('./granadilla-virtual-chicane-smoke.mjs');
 await import("./atogo-painted-scenery-smoke.mjs");
 await import("./atogo-pacenotes-smoke.mjs");
 await import("./rally-illustration-rollout-smoke.mjs");
+await import("./laguna-roadbook-smoke.mjs");
+await import("./track-selector-rally-groups-smoke.mjs");
