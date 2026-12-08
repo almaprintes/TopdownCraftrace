@@ -1,3 +1,4 @@
+import {isSoloRallyTrack} from '../tracks/rallyDrivingProfile.js';
 // CrafRace LIVE - shared lobby UI for iOS Safari and Android browser.
 import {createLiveRoom,joinLiveRoom,CrafRaceLiveTransport,liveIdentity} from '../online/craftraceLiveTransport.js';
 import {chatReady} from '../online/craftraceLiveProtocol.js';
@@ -54,7 +55,7 @@ export function openCrafRaceLiveLobby(scene,{carId=null,trackId=null,classic=fal
  };
  const launch=()=>{
   if(closed||launching||!room||!readySent)return;
-  if(room.track_id==='rally-arafo-los-loros'){say('Arafo – Los Loros: solo contrarreloj individual.');return;}
+  if(isSoloRallyTrack(room.track_id)){say('Este tramo solo admite contrarreloj individual.');return;}
   launching=true;
   const liveRoomId=room.id,carId=localCarId||room.car_id,trackKey=room.track_id;
   handoffLiveSession(room,transport,{id:localId});transport=null;dispose();
@@ -70,7 +71,7 @@ export function openCrafRaceLiveLobby(scene,{carId=null,trackId=null,classic=fal
    const watchdog=new Promise((_,reject)=>setTimeout(()=>reject(Error('La conexión tarda demasiado. Revisa la sesión de CraftRace Studio y vuelve a intentarlo.')),12000));
    room=await Promise.race([fn(),watchdog]);if(closed)return;
    if(!room?.id||!room?.code)throw Error('Respuesta incompleta.');
-   if(room.track_id==='rally-arafo-los-loros'){room=null;throw Error('Arafo – Los Loros: solo contrarreloj individual.');}
+   if(isSoloRallyTrack(room.track_id)){room=null;throw Error('Este tramo solo admite contrarreloj individual.');}
    $('[data-actions]').hidden=true;$('[data-settings]').hidden=true;$('[data-room]').hidden=false;
    $('[data-roomcode]').textContent='CÓDIGO · '+room.code;
    const identity=await liveIdentity();if(closed)return;
@@ -107,7 +108,7 @@ export function openCrafRaceLiveLobby(scene,{carId=null,trackId=null,classic=fal
   }finally{busy=false;if(!closed)$('[data-create]').disabled=$('[data-join]').disabled=false;}
  }
  $('[data-create]').addEventListener('click',()=>{
- if(localTrackId==='rally-arafo-los-loros'){say('Arafo – Los Loros: solo contrarreloj individual. Selecciona otro circuito.');return;}
+ if(isSoloRallyTrack(localTrackId)){say('Este tramo solo admite contrarreloj individual. Selecciona otro circuito.');return;}
  void connect(()=>createLiveRoom({
   trackId:localTrackId,
   carId:localCarId,

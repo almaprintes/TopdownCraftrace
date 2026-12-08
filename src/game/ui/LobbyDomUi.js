@@ -24,6 +24,8 @@ import {createAppWallet,disposeAppWallets} from './TdrAppHeader.js';
 import {dailyStatus,rewardedStatus,DAILY_COIN_COOLDOWN_MS,REWARDED_COIN_COOLDOWN_MS} from '../store/storeEconomy.js';
 import './lobby-dom.css';
 
+import { aripeTimedDistanceMeters } from '../tracks/rallyDrivingProfile.js';
+
 const BASE = import.meta.env.BASE_URL || '/';
 const asset = (name) => `${BASE}assets/ui/lobby/${name}`;
 const CAR_BRANDS = new Set(['avenir', 'crown', 'forge', 'helix', 'veloce']);
@@ -90,7 +92,7 @@ function renderDomCards(scene, root, seasonOnly=false) {
   const trackKey = selectedCircuitRaceId(baseTrackKey,localStorage);
   const track = TRACK_REGISTRY?.[trackKey];
   const center = Array.isArray(track?.raceCenterline) && track.raceCenterline.length ? track.raceCenterline : track?.centerline;
-  if (trackSlot && track) { const id = String(track.id || track.key || '').toLowerCase(); const category = String(track.category || '').toLowerCase(); const surface = id.includes('offroad') || category.includes('dirt') || category.includes('tierra') ? tr('lobby.dirt') : tr('lobby.asphalt'); const directionKey=trackDisplayDirection(track); const direction=directionKey==='stage'?tr('lobby.pointToPoint'):directionKey==='counterclockwise'?tr('lobby.counterclockwise'):directionKey==='clockwise'?tr('lobby.clockwise'):'—'; const length = Math.round(loopLength(center) * METERS_PER_PX); const sectors = Math.max(1, (track.checkpoints?.length || 2) + 1); trackSlot.innerHTML = `<div class="tdr-card-kicker">${tr('lobby.selectedTrack')}</div><h2>${escapeHtml(track.name || trackKey)}</h2><div class="tdr-track-map">${trackSvg(center)}</div><div class="tdr-track-stats"><span><small>${tr('lobby.length')}</small><strong>${length} m</strong></span><span><small>${tr('lobby.sectors')}</small><strong>${sectors}</strong></span><span><small>${tr('lobby.surface')}</small><strong>${surface}</strong></span><span><small>${tr('lobby.direction')}</small><strong>${direction}</strong></span></div>`; }
+  if (trackSlot && track) { const id = String(track.id || track.key || '').toLowerCase(); const category = String(track.category || '').toLowerCase(); const surface = id.includes('offroad') || category.includes('dirt') || category.includes('tierra') ? tr('lobby.dirt') : tr('lobby.asphalt'); const directionKey=trackDisplayDirection(track); const direction=directionKey==='stage'?tr('lobby.pointToPoint'):directionKey==='counterclockwise'?tr('lobby.counterclockwise'):directionKey==='clockwise'?tr('lobby.clockwise'):'—'; const length = aripeTimedDistanceMeters(track)??Math.round(loopLength(center) * METERS_PER_PX); const sectors = Math.max(1, (track.checkpoints?.length || 2) + 1); trackSlot.innerHTML = `<div class="tdr-card-kicker">${tr('lobby.selectedTrack')}</div><h2>${escapeHtml(track.name || trackKey)}</h2><div class="tdr-track-map">${trackSvg(center)}</div><div class="tdr-track-stats"><span><small>${tr('lobby.length')}</small><strong>${length} m</strong></span><span><small>${tr('lobby.sectors')}</small><strong>${sectors}</strong></span><span><small>${tr('lobby.surface')}</small><strong>${surface}</strong></span><span><small>${tr('lobby.direction')}</small><strong>${direction}</strong></span></div>`; }
 }
 // Lobby cards are navigation shortcuts only. The Store remains the single
 // authority for ad verification, reward eligibility, claim and coin animation.

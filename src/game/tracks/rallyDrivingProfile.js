@@ -2,6 +2,13 @@
 // future open stages. Do not rewrite car specs, upgrades or closed circuits.
 export const ARAFO_RALLY_TRACK_ID='rally-arafo-los-loros';
 export const ISORA_RALLY_TRACK_ID="rally-isora-aripe-chio";
+export const isSoloRallyTrack=id=>id===ARAFO_RALLY_TRACK_ID||id===ISORA_RALLY_TRACK_ID;
+
+export function aripeTimedDistanceMeters(track) {
+  if((track?.id||track?.key)!==ISORA_RALLY_TRACK_ID)return null;
+  const km=Number(track?.meta?.referenceDistanceKm??track?.meta?.meta?.referenceDistanceKm);
+  return Number.isFinite(km)&&km>0?Math.round(km*1000):null;
+}
 export const RALLY_DRIVING_PROFILE_ID='RALLY';
 export const RALLY_DRIVING_PROFILE=Object.freeze({
   acceleration:1.00,forwardSpeed:0.22,reverseSpeed:0.60,brakeForce:1.15,

@@ -1,4 +1,5 @@
 // CrafRace DEV · protocol only. No network or race scene is activated.
+import {isSoloRallyTrack} from '../tracks/rallyDrivingProfile.js';
 export const LIVE_VERSION=1;
 const CHARS='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const TYPES=new Set(['hello','ready','start','position','pause','resume','finish','chat','reaction','rematch','leave']);
@@ -9,7 +10,7 @@ const num=(v,a,b)=>typeof v==='number'&&Number.isFinite(v)&&v>=a&&v<=b;
 export function parseLiveCode(raw){const s=typeof raw==='string'?raw.trim().toUpperCase():'';return /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{7}$/.test(s)?s:null;}
 export function makeLiveCode(bytes){if(!(bytes instanceof Uint8Array)||bytes.length<7)throw Error('Invalid random bytes');return Array.from(bytes.slice(0,7),n=>CHARS[n%CHARS.length]).join('');}
 export function liveConfig(raw){
- if(!raw||raw.trackId==='rally-arafo-los-loros'||!slug(raw.trackId)||!slug(raw.carId)||!int(raw.laps,1,30)||!int(raw.physicsVersion,1,10000)||!['forward','reverse'].includes(raw.direction))return null;
+ if(!raw||isSoloRallyTrack(raw.trackId)||!slug(raw.trackId)||!slug(raw.carId)||!int(raw.laps,1,30)||!int(raw.physicsVersion,1,10000)||!['forward','reverse'].includes(raw.direction))return null;
  return Object.freeze({trackId:raw.trackId,carId:raw.carId,laps:raw.laps,physicsVersion:raw.physicsVersion,direction:raw.direction});
 }
 export function acceptLivePacket(p,{roomId,from,lastSeq=0,heat=1,generation=1}={}){

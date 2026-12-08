@@ -1,4 +1,4 @@
-import { ISORA_RALLY_TRACK_ID } from '../tracks/rallyDrivingProfile.js';
+import { ISORA_RALLY_TRACK_ID, isSoloRallyTrack } from '../tracks/rallyDrivingProfile.js';
 import '../ui/offlineAiSetup.css';
 import {createTrack,hasTrack} from '../tracks/trackRegistry.js';
 import {PUBLISHED_TRACK_IDS} from '../tracks/trackUnlocks.js';
@@ -57,7 +57,7 @@ export class MenuScene extends CurrentMenuScene {
   _isRallySelected(){
     let track=this.selectedTrackKey;
     try{track=localStorage.getItem('tdr2:trackKey')||track;}catch{}
-    return track==='rally-arafo-los-loros';
+    return isSoloRallyTrack(track);
   }
 
   _selectedModeKey(){

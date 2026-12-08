@@ -1,11 +1,11 @@
 import { TrackGarageScene as CurrentTrackGarageScene } from './TrackGarageProgressionScene.js';
 import { BaseScene } from './BaseScene.js';
 import { createTrack, getTrackKeys } from '../tracks/trackRegistry.js';
-import { isPublishedTrackId } from '../tracks/trackUnlocks.js';
+import { isPublishedTrackId, isDevSelectableStage } from '../tracks/trackUnlocks.js';
 import {isCircuitAlternate} from '../tracks/trackReverseVariant.js';
 
 function trackKey(track){return String(track?.key||track?.id||'');}
-function selectableKey(key){return key!=='karting-canarias-narrow70'&&isPublishedTrackId(key);}
+function selectableKey(key){return key!=='karting-canarias-narrow70'&&(isPublishedTrackId(key)||isDevSelectableStage(key));}
 function playerVisible(track){
   const key=trackKey(track);
   return !!key && !isCircuitAlternate(key) && selectableKey(key) &&
@@ -28,7 +28,7 @@ export class TrackGarageScene extends CurrentTrackGarageScene {
 
     const tracks=[];
     for(const key of getTrackKeys()){
-      // Only canonical published circuits enter the player selector.
+      // Only canonical circuits and explicitly playable DEV stages enter the selector.
       if(isCircuitAlternate(key)||!selectableKey(key))continue;
       try{
         const track=createTrack(key);

@@ -1,3 +1,4 @@
+import {isSoloRallyTrack} from '../tracks/rallyDrivingProfile.js';
 import { MenuScene as CurrentMenuScene } from './MenuUiStabilityScene.js';
 import { recordModeStart } from '../seasons/seasonTelemetry.js';
 import { t } from '../i18n/index.js';
@@ -53,7 +54,7 @@ export class MenuScene extends CurrentMenuScene{
     try{
       const live=localStorage.getItem('tdr2:trackKey');
       if(live?.trim())trackKey=live.trim();
-      if(trackKey==='rally-arafo-los-loros'&&mode!=='practice')mode='timeattack';
+      if(isSoloRallyTrack(trackKey)&&mode!=='practice')mode='timeattack';
       localStorage.setItem('tdr2:carId',this.selectedCarId);
       localStorage.setItem(MODE_KEY,mode);
       // Área de Pruebas es un modo, no un circuito seleccionado.

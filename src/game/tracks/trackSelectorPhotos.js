@@ -14,6 +14,8 @@ export const TRACK_SELECTOR_PHOTO_PATHS=Object.freeze({
 export function selectorPhotoPath(track,locked=false){
   if(locked)return null;
   const id=typeof track==='string'?track:String(track?.key||track?.id||'');
+  // Existing real PNOA tile from the Aripe start straight, cropped by the card.
+  if(id==='rally-isora-aripe-chio')return 'assets/tracks/rally-isora-aripe-chio/hd_13_16.webp';
   if(id==='karting-canarias-4096')return 'assets/tracks/selector/karting-canarias-4096.webp';
   if(id==='karting-tenerife-horario')return TRACK_SELECTOR_PHOTO_PATHS['karting-tenerife'];
   if(id.endsWith('-inverso'))return selectorPhotoPath(id.slice(0,-'-inverso'.length),false);

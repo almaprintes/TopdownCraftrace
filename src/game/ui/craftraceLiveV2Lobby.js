@@ -1,3 +1,4 @@
+import {isSoloRallyTrack} from '../tracks/rallyDrivingProfile.js';
 // CraftRace LIVE 4 — default multiplayer lobby on the browser DEV route only.
 // Race start remains server-authorized, unofficial, and isolated from public/native builds.
 import {createLiveV2Lobby,joinLiveV2Lobby,configureLiveV2Lobby,
@@ -363,7 +364,7 @@ export function openCrafRaceLiveV2Lobby(scene,{carId=null,trackId=null,onOpenCla
       :(carChoices.some(c=>c.id===selected)?selected:car);
   };
   const launch=(s)=>{
-    if(s?.track_id==='rally-arafo-los-loros'){say('Arafo – Los Loros: solo contrarreloj individual.');return;}
+    if(isSoloRallyTrack(s?.track_id)){say('Este tramo solo admite contrarreloj individual.');return;}
     if(closed||launching||!race4Enabled||
        !['countdown','racing'].includes(s?.state)||
        !Array.isArray(s.locked_roster))return;
@@ -390,7 +391,7 @@ export function openCrafRaceLiveV2Lobby(scene,{carId=null,trackId=null,onOpenCla
     });
   };
   const enter=async result=>{
-    if(result?.track_id==='rally-arafo-los-loros')throw Error('Arafo – Los Loros: solo contrarreloj individual.');
+    if(isSoloRallyTrack(result?.track_id))throw Error('Este tramo solo admite contrarreloj individual.');
     room=result;identity=await liveIdentity();
     if(closed)return;
     if(!result?.members?.some(m=>m.player_id===identity.id))throw Error('No perteneces a esta pista');
