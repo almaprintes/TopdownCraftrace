@@ -1,3 +1,5 @@
+import {METERS_PER_PX} from '../cars/speedUnits.js';
+
 // Display-only road surface: the photograph is scenery, not the asphalt.
 // Follow the exact authored ribbon, with extra scenery-only run-in/run-out.
 const CHUNK_SEGMENTS=52;
@@ -63,8 +65,36 @@ function pattern(g,a,b,period,paint){
   }
 }
 
+// Paint a centre line only where the local ribbon can read as two lanes.
+const LANE_MARK_MIN_METERS=6.4;
+const LANE_MARK_RESUME_METERS=6.8;
+const LANE_MARK_MIN_RUN_METERS=10;
+const LANE_DASH_PERIOD=84;
+const LANE_DASH_LENGTH=47;
+
+export function isoraLaneMarkingRuns(sections){
+  const tags=new Array(sections.length).fill(null);
+  let start=-1;
+  for(let i=0;i<sections.length;i++){
+    const s=sections[i];
+    const width=Math.hypot(s.right[0]-s.left[0],s.right[1]-s.left[1])*METERS_PER_PX;
+    if(start<0&&width>=LANE_MARK_RESUME_METERS)start=i;
+    const narrow=width<LANE_MARK_MIN_METERS;
+    if(start<0||(!narrow&&i<sections.length-1))continue;
+    const end=narrow?i-1:i;
+    const fromD=sections[start].d,toD=sections[end].d;
+    if((toD-fromD)*METERS_PER_PX>=LANE_MARK_MIN_RUN_METERS){
+      const run={fromD,toD};
+      for(let j=start;j<=end;j++)tags[j]=run;
+    }
+    start=-1;
+  }
+  return tags;
+}
+
 export function paintIsoraAsphaltChunks(scene,geom){
   const sections=makeIsoraAsphaltSections(geom);
+  const laneRuns=isoraLaneMarkingRuns(sections);
   const chunks=[];
   for(let from=0;from<sections.length-1;from+=CHUNK_SEGMENTS){
     const to=Math.min(sections.length-1,from+CHUNK_SEGMENTS);
@@ -101,8 +131,11 @@ export function paintIsoraAsphaltChunks(scene,geom){
           strip(g,s,t,lo,hi,k%2===0?KERB_WHITE:KERB_RED);
         });
       }
-      pattern(g,a,b,84,(k,fromD,toD)=>{
-        const end=Math.min(toD,k*84+47);
+      const lane=laneRuns[i];
+      if(lane&&lane===laneRuns[i+1])pattern(g,a,b,LANE_DASH_PERIOD,(k,fromD,toD)=>{
+        const dashStart=k*LANE_DASH_PERIOD,dashEnd=dashStart+LANE_DASH_LENGTH;
+        if(dashStart<lane.fromD||dashEnd>lane.toD)return; // Never leave a half dash on a pinch point.
+        const end=Math.min(toD,dashEnd);
         if(end<=fromD)return;
         strip(g,clipSection(a,b,fromD),clipSection(a,b,end),.489,.511,0xb7b7ad,.88);
       });

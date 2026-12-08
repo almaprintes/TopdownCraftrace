@@ -1,4 +1,4 @@
-import {stylizeIsoraSceneryTile} from './isoraSceneryGrade.js';
+import {createIsoraSceneryClient} from './isoraSceneryClient.js';
 import photos from './library/rally-isora-aripe-chio/photos.json';
 
 const assetRoot=import.meta.env.BASE_URL+'assets/tracks/rally-isora-aripe-chio/';
@@ -10,19 +10,20 @@ export const ISORA_PHOTO_TILE_LIMIT=6;
 export function mountIsoraPhotoTiles(scene,{offset,view,ignoreCamera,depth=-100,onReady,style=null}){
   const id=++sequence, tiles=new Map();
   let active=true,last=-Infinity,lastLook=null;
+  const scenery=style==='rally'?createIsoraSceneryClient():null;
   function dispose(t){
     t.aborted=true;
+    t.cancelPaint?.();
     if(t.image){t.image.onload=null;t.image.onerror=null;t.image.src='';}
     t.sprite?.destroy();
     if(scene.textures.exists(t.key))scene.textures.remove(t.key);
   }
-  function load(ix,iy,path){
+  function load(ix,iy,path,rank){
     const key=`isora-${id}-${ix}-${iy}`;
-    const t={key,image:new Image(),sprite:null,aborted:false};
-    t.image.onload=()=>{
+    const t={key,image:new Image(),sprite:null,aborted:false,rank};
+    function mount(scenic){
       if(!active||t.aborted)return;
       if(!scene.textures.exists(key)){
-        const scenic=style==='rally'?stylizeIsoraSceneryTile(t.image):null;
         if(scenic)scene.textures.addCanvas(key,scenic);
         else scene.textures.addImage(key,t.image);
       }
@@ -32,6 +33,12 @@ export function mountIsoraPhotoTiles(scene,{offset,view,ignoreCamera,depth=-100,
       ignoreCamera?.ignore(t.sprite);
       onReady?.(ix,iy,photos.size);
       t.image=null;
+      t.cancelPaint=null;
+    }
+    t.image.onload=()=>{
+      if(!active||t.aborted)return;
+      if(scenery)t.cancelPaint=scenery.paint(t.image,mount,()=>t.rank);
+      else mount(null);
     };
     t.image.onerror=()=>{t.image=null;t.failedAt=performance.now();};
     t.image.src=assetRoot+path;
@@ -65,11 +72,16 @@ export function mountIsoraPhotoTiles(scene,{offset,view,ignoreCamera,depth=-100,
         dispose(t);tiles.delete(key);
       }
     }
-    for(const {row:[ix,iy,path]} of wanted)if(!tiles.has(path))tiles.set(path,load(ix,iy,path));
+    wanted.forEach(({row:[ix,iy,path]},rank)=>{
+      const existing=tiles.get(path);
+      if(existing)existing.rank=rank;
+      else tiles.set(path,load(ix,iy,path,rank));
+    });
   }
   function stop(){
     if(!active)return;
     active=false;
+    scenery?.stop();
     scene.events.off('postupdate',step);
     scene.events.off('shutdown',stop);
     for(const t of tiles.values())dispose(t);

@@ -15,7 +15,7 @@ import { getLocalKartingPreview, LOCAL_KARTING_PREVIEW_KEY, LOCAL_STUDIO_VECTOR_
 import { isImageNativeTrackScene } from '../tracks/imageNativeTrackIdentity.js';
 import {physicalCircuitId} from '../tracks/trackReverseVariant.js';
 import { raceCameraZoomTarget, arafoRaceCameraZoom } from '../tracks/raceCameraZoom.js';
-import { useArafoBrakePilot, brakeArafoForwardSpeed, arafoBrakeLongitudinalDragScale, isoraCarDisplayScale } from '../tracks/arafoBrakeAndFx.js';
+import { useArafoBrakePilot, brakeArafoForwardSpeed, arafoBrakeLongitudinalDragScale, isoraCarDisplayScale, ISORA_CAR_VISUAL_MULT } from '../tracks/arafoBrakeAndFx.js';
 import {ISORA_RALLY_TRACK_ID,sharedRallyWorldScale,getRallyDrivingProfile,nextRallyThrottleHeld,applyRallyDriveProfile} from '../tracks/rallyDrivingProfile.js';
 import { crossesDirectedFinishGate } from '../tracks/closedCircuitGateOrder.js';
 import { CAR_SPECS } from '../cars/carSpecs.js';
@@ -1323,7 +1323,7 @@ const fitSpriteToBox = () => {
   const s = rallyVisualScale
     ? isoraCarDisplayScale(sw,sh,Math.min(TARGET_H,(t01?.trackWidth||144)*.45),TARGET_W)
     : Math.min(TARGET_W / sw, TARGET_H / sh);
-  carSprite.setScale(s);
+  carSprite.setScale(s * (isoraPilot ? ISORA_CAR_VISUAL_MULT : 1));
 };
 
 // Ajuste inicial con el procedural

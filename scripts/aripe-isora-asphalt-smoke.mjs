@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {buildTrackRibbon} from '../src/game/tracks/TrackBuilder.js';
-import {makeIsoraAsphaltSections,paintIsoraAsphaltChunks} from '../src/game/tracks/isoraAsphalt.js';
+import {makeIsoraAsphaltSections,paintIsoraAsphaltChunks,isoraLaneMarkingRuns} from '../src/game/tracks/isoraAsphalt.js';
 
 const track=JSON.parse(readFileSync('src/game/tracks/library/rally-isora-aripe-chio/track.json','utf8'));
 const geom=buildTrackRibbon(track);
@@ -89,3 +89,25 @@ for(let i=1;i<geom.center.length;i++){
 }
 assert.ok(invertedEdges<geom.center.length*.007,'Short joins do not leave a folded road on hard bends');
 console.info('PASS Aripe: former house-curve shortcut corrected, route-wide width fitting and stable joins.');
+
+const laneTags=isoraLaneMarkingRuns(stock);
+const widthOf=s=>Math.hypot(s.right[0]-s.left[0],s.right[1]-s.left[1])*.185/3.6;
+assert.ok(stock.some((s,i)=>widthOf(s)<5&&!laneTags[i]),'Narrow sections have no centre markings');
+assert.ok(stock.some((s,i)=>widthOf(s)>7&&laneTags[i]),'Two-lane sections still show markings');
+assert.ok(stock.every((s,i)=>widthOf(s)>=6.4||!laneTags[i]));
+const pinch=(widths)=>widths.map((w,i)=>({d:i*90,left:[0,i*90],right:[w,i*90]}));
+const tags=isoraLaneMarkingRuns(pinch([144,144,144,127,99,127,144,144,144,144,110]));
+assert.ok(tags[0]&&tags[2]&&tags[3]&&tags[6]&&tags[9], 'Mark long stretches of two lanes');
+assert.ok(!tags[4]&&!tags[5]&&!tags[10]&&tags[2]!==tags[6], 'Interrupt the centre line before a pinch point');
+console.info('PASS Aripe: intermittently narrow sections use full-width asphalt without lane paint.');
+
+const tileRuntime=readFileSync('src/game/tracks/isoraPhotoTiles.js','utf8');
+assert.match(tileRuntime,/style==='rally'\?createIsoraSceneryClient\(\):null/);
+assert.match(tileRuntime,/ISORA_PHOTO_TILE_LIMIT=6/);
+assert.match(tileRuntime,/t\.cancelPaint\?\.\(\)/);
+const sceneryClient=readFileSync('src/game/tracks/isoraSceneryClient.js','utf8');
+assert.match(sceneryClient,/new Worker\(new URL\('\.\/isoraSceneryWorker\.js',import\.meta\.url\)/);
+const sceneryWorker=readFileSync('src/game/tracks/isoraSceneryWorker.js','utf8');
+assert.match(sceneryWorker,/new OffscreenCanvas\(bitmap\.width,bitmap\.height\)/);
+assert.match(sceneryWorker,/bitmap\.close\(\)/);
+console.info('PASS Aripe: bounded, cancellable illustrated tiles processed off the race thread.');
