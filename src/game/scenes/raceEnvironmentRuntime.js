@@ -86,12 +86,10 @@ function spawnEnvironment(scene,env){if(!env)return;const objects=[],colliders=[
     const points=sampleCollisionLine(line,18),half=Math.max(4,Math.min(36,Number(line.halfThickness)||9));
     for(let i=1;i<points.length;i++)addSegmentCollider(colliders,points[i-1],points[i],half,'collision');
   }
-  const solidZones=[];
-  for(const zone of env.collisionZones||[]){
-    const compiled=compileCollisionZone(zone);
-    if(!compiled)continue;
-    solidZones.push(compiled);
-    if(isIsoraStage(env.trackId)){
+  const solidZones=(env.collisionZones||[]).map(compileCollisionZone).filter(Boolean);
+  if(isIsoraStage(env.trackId)){
+    for(const zone of env.collisionZones||[]){
+      if(zone.appearance!=='rally-chicane'||!compileCollisionZone(zone))continue;
       const visual=paintIsoraTemporaryBarrier(scene,zone);
       if(visual)objects.push(visual);
     }
