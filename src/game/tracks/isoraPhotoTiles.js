@@ -15,9 +15,15 @@ export function mountIsoraPhotoTiles(scene,{trackId,offset,view,ignoreCamera,dep
   const photos=getIsoraPhotoManifest(trackId);
   if(!photos)return ()=>{};
   const assetRoot=import.meta.env.BASE_URL+'assets/tracks/'+trackId+'/';
+  // Baked illustration keeps the exact photo registration but removes the
+  // real road's lateral mismatch and re-inks objects around the race ribbon.
+  // Studio always displays the original photo for trace work.
+  const artDir=style==='rally'&&!scene._isoraStudioTrack&&typeof photos.paintedDir==='string'&&/^[a-z0-9-]+$/.test(photos.paintedDir)
+    ?photos.paintedDir+'/':'';
+
   const id=++sequence, tiles=new Map();
   let active=true,last=-Infinity,lastLook=null;
-  const scenery=style==='rally'?createIsoraSceneryClient():null;
+  const scenery=artDir?null:(style==='rally'?createIsoraSceneryClient():null);
   function dispose(t){
     t.aborted=true;
     t.cancelPaint?.();
@@ -47,8 +53,13 @@ export function mountIsoraPhotoTiles(scene,{trackId,offset,view,ignoreCamera,dep
       if(scenery)t.cancelPaint=scenery.paint(t.image,mount,()=>t.rank);
       else mount(null);
     };
-    t.image.onerror=()=>{t.image=null;t.failedAt=performance.now();};
-    t.image.src=assetRoot+path;
+    let useOriginal=!artDir;
+    t.image.onerror=()=>{
+      if(!active||t.aborted)return;
+      if(!useOriginal){useOriginal=true;t.image.src=assetRoot+path;return;}
+      t.image=null;t.failedAt=performance.now();
+    };
+    t.image.src=assetRoot+artDir+path;
     return t;
   }
   function step(now){

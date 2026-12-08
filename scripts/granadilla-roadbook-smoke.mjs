@@ -58,3 +58,5 @@ for(const [i,id] of GRANADILLA_STAGE_IDS.entries()){
   console.log(`PASS Granadilla ${id}: ${length.toFixed(1)}m, authored timed gates, same driving tune and ${photos.tiles.length} ortho tiles.`);
 }
 await import('./granadilla-virtual-chicane-smoke.mjs');
+
+await import("./atogo-painted-scenery-smoke.mjs");
