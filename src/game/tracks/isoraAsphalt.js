@@ -1,4 +1,5 @@
 import {METERS_PER_PX} from '../cars/speedUnits.js';
+import {isoraGateDistance} from './rallyDrivingProfile.js';
 
 // Display-only road surface: the photograph is scenery, not the asphalt.
 // Follow the exact authored ribbon, with extra scenery-only run-in/run-out.
@@ -92,9 +93,21 @@ export function isoraLaneMarkingRuns(sections){
   return tags;
 }
 
-export function paintIsoraAsphaltChunks(scene,geom){
+export function isoraAuthorLaneMarkings(sections,geom,track){
+  const authored=track?.meta?.laneMarkingMeters;
+  if(!Array.isArray(authored))return isoraLaneMarkingRuns(sections);
+  const cumulative=geom.center.map((p,i)=>i===0?0:Math.hypot(p.x-geom.center[i-1].x,p.y-geom.center[i-1].y));
+  for(let i=1;i<cumulative.length;i++)cumulative[i]+=cumulative[i-1];
+  const start=isoraGateDistance(geom.center,cumulative,track.startLine)??0;
+  const finish=isoraGateDistance(geom.center,cumulative,track.finishLine)??cumulative.at(-1);
+  const runs=authored.filter(([from,to])=>Number.isFinite(from)&&from>=0&&(to===null||Number.isFinite(to)&&to>from))
+    .map(([from,to])=>({fromD:start+from/METERS_PER_PX,toD:to===null?finish:Math.min(finish,start+to/METERS_PER_PX)}));
+  return sections.map(s=>runs.find(r=>s.d>=r.fromD&&s.d<=r.toD)??null);
+}
+
+export function paintIsoraAsphaltChunks(scene,geom,track=null){
   const sections=makeIsoraAsphaltSections(geom);
-  const laneRuns=isoraLaneMarkingRuns(sections);
+  const laneRuns=isoraAuthorLaneMarkings(sections,geom,track);
   const chunks=[];
   for(let from=0;from<sections.length-1;from+=CHUNK_SEGMENTS){
     const to=Math.min(sections.length-1,from+CHUNK_SEGMENTS);

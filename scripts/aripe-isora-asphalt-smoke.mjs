@@ -43,7 +43,7 @@ assert.ok(paints.has(0xb13830)&&paints.has(0xeee7d9),'Alternating inside kerbs')
 assert.ok(paints.has(0x8c8170)&&paints.has(0xb7b7ad),'Shoulder and centre paint');
 for(const c of chunks)assert.ok(c.x2>c.x1&&c.y2>c.y1);
 const view=readFileSync('src/game/tracks/isoraBackdrop.js','utf8');
-assert.match(view,/paintIsoraAsphaltChunks\(scene,scene.track.geom\)/);
+assert.match(view,/paintIsoraAsphaltChunks\(scene,scene.track.geom,track\)/);
 assert.match(view,/mountIsoraPhotoTiles\(scene/);
 const racePass=readFileSync('src/game/scenes/RaceSurfaceLongitudinalScene.js','utf8');
 assert.ok(racePass.indexOf('if(this._isoraBackdropActive)return;')<racePass.indexOf('const edgeLine = this.add.graphics()'));

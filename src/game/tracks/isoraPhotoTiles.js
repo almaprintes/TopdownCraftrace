@@ -1,13 +1,20 @@
 import {createIsoraSceneryClient} from './isoraSceneryClient.js';
-import photos from './library/rally-isora-aripe-chio/photos.json';
+import {ISORA_STAGE_IDS} from './rallyDrivingProfile.js';
+const photoModules=import.meta.glob('./library/rally-isora-*/photos.json',{eager:true,import:'default'});
 
-const assetRoot=import.meta.env.BASE_URL+'assets/tracks/rally-isora-aripe-chio/';
+export function getIsoraPhotoManifest(trackId){
+  if(!ISORA_STAGE_IDS.includes(trackId))return null;
+  return photoModules['./library/'+trackId+'/photos.json']||null;
+}
 let sequence=0;
 export const ISORA_PHOTO_TILE_LIMIT=6;
 
 // Shared by the actual stage and the locked Track Studio reference. The
 // viewport controls what downloads; never create a full-size map texture.
-export function mountIsoraPhotoTiles(scene,{offset,view,ignoreCamera,depth=-100,onReady,style=null}){
+export function mountIsoraPhotoTiles(scene,{trackId,offset,view,ignoreCamera,depth=-100,onReady,style=null}){
+  const photos=getIsoraPhotoManifest(trackId);
+  if(!photos)return ()=>{};
+  const assetRoot=import.meta.env.BASE_URL+'assets/tracks/'+trackId+'/';
   const id=++sequence, tiles=new Map();
   let active=true,last=-Infinity,lastLook=null;
   const scenery=style==='rally'?createIsoraSceneryClient():null;

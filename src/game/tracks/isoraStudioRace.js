@@ -1,9 +1,9 @@
-import {ISORA_RALLY_TRACK_ID} from './rallyDrivingProfile.js';
+import {isIsoraStage} from './rallyDrivingProfile.js';
 
 export function makeIsoraStudioRaceTrack(base,edited){
-  if(base?.id!==ISORA_RALLY_TRACK_ID||edited?.meta?.trackId!==ISORA_RALLY_TRACK_ID||
+  if(!isIsoraStage(base?.id)||edited?.meta?.trackId!==base?.id||
     edited.worldW!==base.worldW||edited.worldH!==base.worldH||edited.closed!==false)
-    throw Error('Aripe–Chío debe conservar el mapa y la pista abierta.');
+    throw Error('El tramo debe conservar el mapa y la pista abierta.');
   const point=p=>Number.isFinite(p?.x)&&Number.isFinite(p?.y)&&
     p.x>=0&&p.x<=base.worldW&&p.y>=0&&p.y<=base.worldH;
   const gate=g=>point(g?.a)&&point(g?.b)&&Number.isFinite(g.normal?.x)&&

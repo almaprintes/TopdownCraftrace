@@ -7,14 +7,14 @@ export function mountIsoraBackdrop(scene,track){
   const cam=scene.cameras.main;
   cam.setBackgroundColor('#414538');
   const offset=Number(track?.meta?.photoWorldOffset)||0;
-  const chunks=paintIsoraAsphaltChunks(scene,scene.track.geom);
+  const chunks=paintIsoraAsphaltChunks(scene,scene.track.geom,track);
 
   const position=()=>scene.car||track.start;
   const frame=()=>{
     const p=position(),zoom=Math.max(.56,cam.zoom||1);
     return {x:p.x,y:p.y,halfW:(cam.width||932)/zoom/2,halfH:(cam.height||430)/zoom/2};
   };
-  mountIsoraPhotoTiles(scene,{offset,view:frame,ignoreCamera:scene.uiCam,style:'rally',
+  mountIsoraPhotoTiles(scene,{trackId:scene.trackKey,offset,view:frame,ignoreCamera:scene.uiCam,style:'rally',
     onReady:(ix,iy,size)=>{
       const p=position();
       if(Math.floor((p.x-offset)/size)===ix&&Math.floor((p.y-offset)/size)===iy)scene._isoraBackdropReady=true;

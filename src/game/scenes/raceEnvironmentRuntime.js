@@ -1,5 +1,6 @@
 import { createTrackEnvironment } from '../tracks/environmentRegistry.js';
-import {ISORA_RALLY_TRACK_ID} from '../tracks/rallyDrivingProfile.js';
+import {isIsoraStage} from '../tracks/rallyDrivingProfile.js';
+import {paintIsoraTemporaryBarrier} from '../tracks/isoraStageObstacles.js';
 import {physicalCircuitId} from '../tracks/trackReverseVariant.js';
 import { isImageNativeTrackScene } from '../tracks/imageNativeTrackIdentity.js';
 import {scaleKartingCanariasEnvironment} from '../tracks/kartingCanariasWorldScale.js';
@@ -25,8 +26,8 @@ export function envFor(scene){
   // Environment Studio, en coordenadas exactas del fondo, sin tocar la foto.
   // Official photo-native circuits and stages load only their own authored world-space collision data.
   // Keep local TrackStudio previews isolated from the published environment registry.
-  if(physicalKey===ISORA_RALLY_TRACK_ID){
-    return scene?._isoraStudioTrack||scene?._testMode?null:createTrackEnvironment(ISORA_RALLY_TRACK_ID);
+  if(isIsoraStage(physicalKey)){
+    return scene?._isoraStudioTrack||scene?._testMode?null:createTrackEnvironment(physicalKey);
   }
   if(isImageNativeTrackScene(scene)&&!['karting-tenerife','santa-cruz','karting-americas','karting-canarias','karting-canarias-4096','rally-arafo-los-loros'].includes(physicalKey)&&physicalKey!=='siete-picos'&&physicalKey!=='karting-canarias-narrow70'&&physicalKey!=='circuito-atlantico')return null;
   const narrow=physicalKey==='karting-canarias-narrow70';
@@ -85,7 +86,16 @@ function spawnEnvironment(scene,env){if(!env)return;const objects=[],colliders=[
     const points=sampleCollisionLine(line,18),half=Math.max(4,Math.min(36,Number(line.halfThickness)||9));
     for(let i=1;i<points.length;i++)addSegmentCollider(colliders,points[i-1],points[i],half,'collision');
   }
-  const solidZones=(env.collisionZones||[]).map(compileCollisionZone).filter(Boolean);
+  const solidZones=[];
+  for(const zone of env.collisionZones||[]){
+    const compiled=compileCollisionZone(zone);
+    if(!compiled)continue;
+    solidZones.push(compiled);
+    if(isIsoraStage(env.trackId)){
+      const visual=paintIsoraTemporaryBarrier(scene,zone);
+      if(visual)objects.push(visual);
+    }
+  }
   // Arafo's 190-node wall samples into >1200 physical segments. A smaller
   // spatial grid cuts the candidate list substantially on mobile. Restrict
   // this policy to the owner-authored rally: other circuits retain defaults.

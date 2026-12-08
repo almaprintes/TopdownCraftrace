@@ -2,12 +2,31 @@
 // future open stages. Do not rewrite car specs, upgrades or closed circuits.
 export const ARAFO_RALLY_TRACK_ID='rally-arafo-los-loros';
 export const ISORA_RALLY_TRACK_ID="rally-isora-aripe-chio";
-export const isSoloRallyTrack=id=>id===ARAFO_RALLY_TRACK_ID||id===ISORA_RALLY_TRACK_ID;
+export const ISORA_CUEVA_TRACK_ID='rally-isora-cueva-polvo';
+export const ISORA_ALCALA_TRACK_ID='rally-isora-alcala-playa-san-juan';
+export const ISORA_STAGE_IDS=Object.freeze([ISORA_CUEVA_TRACK_ID,ISORA_RALLY_TRACK_ID,ISORA_ALCALA_TRACK_ID]);
+export const isIsoraStage=id=>ISORA_STAGE_IDS.includes(id);
+export const isSoloRallyTrack=id=>id===ARAFO_RALLY_TRACK_ID||isIsoraStage(id);
 
-export function aripeTimedDistanceMeters(track) {
-  if((track?.id||track?.key)!==ISORA_RALLY_TRACK_ID)return null;
+export function isoraTimedDistanceMeters(track) {
+  if(!isIsoraStage(track?.id||track?.key))return null;
   const km=Number(track?.meta?.referenceDistanceKm??track?.meta?.meta?.referenceDistanceKm);
   return Number.isFinite(km)&&km>0?Math.round(km*1000):null;
+}
+// Project the real gates on the authored route; no hardwired stage length or run-in.
+export function isoraGateDistance(center,cumulative,gate){
+  if(!gate?.a||!gate?.b||center?.length<2||cumulative?.length!==center.length)return null;
+  const x=(gate.a.x+gate.b.x)*.5,y=(gate.a.y+gate.b.y)*.5;
+  if(!Number.isFinite(x)||!Number.isFinite(y))return null;
+  let best=Infinity,at=null;
+  for(let i=1;i<center.length;i++){
+    const a=center[i-1],b=center[i],dx=b.x-a.x,dy=b.y-a.y,ll=dx*dx+dy*dy;
+    if(!Number.isFinite(ll)||ll<=0)continue;
+    const t=Math.max(0,Math.min(1,((x-a.x)*dx+(y-a.y)*dy)/ll));
+    const d=(x-a.x-dx*t)**2+(y-a.y-dy*t)**2;
+    if(d<best){best=d;at=cumulative[i-1]+t*Math.sqrt(ll);}
+  }
+  return at;
 }
 export const RALLY_DRIVING_PROFILE_ID='RALLY';
 export const RALLY_DRIVING_PROFILE=Object.freeze({
@@ -27,7 +46,7 @@ const ARAFO_ISORA_WORLD_SCALE=40/RALLY_REFERENCE_ROAD_WIDTH;
 export function sharedRallyWorldScale(trackKey,active) {
   if(!active)return undefined;
   if(trackKey===ARAFO_RALLY_TRACK_ID)return ARAFO_ISORA_WORLD_SCALE;
-  if(trackKey===ISORA_RALLY_TRACK_ID)return 1;
+  if(isIsoraStage(trackKey))return 1;
   return undefined;
 }
 
@@ -36,7 +55,7 @@ export function rallyReferenceSpeedPxps(scene,speed) {
 }
 const ARAFO_ISORA_PROFILE=Object.freeze({...ISORA_PROFILE,worldScale:ARAFO_ISORA_WORLD_SCALE});
 export function getRallyDrivingProfile(trackKey,meta,useMatchingArafo=false) {
-  if(trackKey===ISORA_RALLY_TRACK_ID&&meta?.closed===false&&meta?.raceType==='stage')return ISORA_PROFILE;
+  if(isIsoraStage(trackKey)&&meta?.closed===false&&meta?.raceType==='stage')return ISORA_PROFILE;
   if(trackKey===ARAFO_RALLY_TRACK_ID)return useMatchingArafo&&meta?.closed===false&&meta?.raceType==='stage'
     ? ARAFO_ISORA_PROFILE : RALLY_DRIVING_PROFILE;
   if(meta?.closed===false && meta?.raceType==='stage' &&

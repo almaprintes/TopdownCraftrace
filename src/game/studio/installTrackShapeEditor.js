@@ -1,4 +1,4 @@
-import {ISORA_RALLY_TRACK_ID} from '../tracks/rallyDrivingProfile.js';
+import {isIsoraStage} from '../tracks/rallyDrivingProfile.js';
 import {createTrack} from '../tracks/trackRegistry.js';
 import {makeIsoraStudioRaceTrack} from '../tracks/isoraStudioRace.js';
 import {createTrackShape,shapeIsValid,sampleShapeEdge,splitShapeEdge,moveShapePart,copyTrackShape,nodeRoadWidth,adjustShapeWidthAtNode} from './trackShapeGeometry.js';
@@ -287,13 +287,14 @@ export function installTrackStudioShapeEditor(s){
   let installing=false;
   const previewBtn=button(s,previewPos.x,previewPos.y,'▶ PROBAR JUEGO',async()=>{
     if(installing)return;
-    if(s._importedTrackMeta?.meta?.trackId===ISORA_RALLY_TRACK_ID&&!s._imageCanvas){
+    const isoraTrackId=s._importedTrackMeta?.meta?.trackId;
+    if(isIsoraStage(isoraTrackId)&&!s._imageCanvas){
       installing=true;
       try{
-        const track=makeIsoraStudioRaceTrack(createTrack(ISORA_RALLY_TRACK_ID),s._exportToGameTrack());
+        const track=makeIsoraStudioRaceTrack(createTrack(isoraTrackId),s._exportToGameTrack());
         if(s._autosaveRecovery?.()!==true)
           throw Error('No se pudo guardar la copia. Exporta el proyecto antes de salir.');
-        s.scene.start('race',{trackKey:ISORA_RALLY_TRACK_ID,gameMode:'timeattack',isoraStudioTrack:track});
+        s.scene.start('race',{trackKey:isoraTrackId,gameMode:'timeattack',isoraStudioTrack:track});
       }catch(err){
         s._flashMessage('No se puede probar: '+(err?.message||'error'));
       }finally{installing=false}

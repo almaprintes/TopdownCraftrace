@@ -1,0 +1,102 @@
+{
+  "version": 7,
+  "trackId": "rally-isora-alcala-playa-san-juan",
+  "coordinateSpace": "race-world",
+  "baseTrack": {
+    "id": "rally-isora-alcala-playa-san-juan",
+    "name": "Alcalá–Guía de Isora–Playa San Juan",
+    "source": "src/game/tracks/library/rally-isora-alcala-playa-san-juan/track.json",
+    "locked": true
+  },
+  "sourceAttribution": {
+    "chicane": "Roadbook RGI26 PDF p47 row 9 shows three temporary transverse barriers on left/right/left at 11m intervals, with the landmark leader associated with the middle/right barrier. Coordinates were projected to the race centreline; original barrier footprint was not surveyed and is absent from permanent orthophotography.",
+    "roadBookPage": 47,
+    "roadBookKm": 1.97,
+    "spacingMeters": 11,
+    "receipt": "https://www.isoramotorsport.com/2026/mr/ROAD_BOOK_RGI26.pdf"
+  },
+  "environment": [],
+  "surfaces": [],
+  "linearBarriers": [],
+  "materials": {},
+  "collisionZones": [
+    {
+      "id": "alcala-chicane-1",
+      "solid": true,
+      "appearance": "rally-chicane",
+      "side": "left",
+      "projectedStationM": 1980.84,
+      "openGapM": 3.29,
+      "points": [
+        {
+          "x": 20278.627,
+          "y": 14750.173
+        },
+        {
+          "x": 20242.916,
+          "y": 14684.679
+        },
+        {
+          "x": 20229.248,
+          "y": 14692.131
+        },
+        {
+          "x": 20264.959,
+          "y": 14757.625
+        }
+      ]
+    },
+    {
+      "id": "alcala-chicane-2",
+      "solid": true,
+      "appearance": "rally-chicane",
+      "side": "right",
+      "projectedStationM": 1991.84,
+      "openGapM": 3.01,
+      "points": [
+        {
+          "x": 20023.855,
+          "y": 14722.754
+        },
+        {
+          "x": 20053.768,
+          "y": 14784.867
+        },
+        {
+          "x": 20039.742,
+          "y": 14791.622
+        },
+        {
+          "x": 20009.829,
+          "y": 14729.508
+        }
+      ]
+    },
+    {
+      "id": "alcala-chicane-3",
+      "solid": true,
+      "appearance": "rally-chicane",
+      "side": "left",
+      "projectedStationM": 2002.84,
+      "openGapM": 2.69,
+      "points": [
+        {
+          "x": 19885.828,
+          "y": 14931.168
+        },
+        {
+          "x": 19859.364,
+          "y": 14874.478
+        },
+        {
+          "x": 19845.258,
+          "y": 14881.064
+        },
+        {
+          "x": 19871.722,
+          "y": 14937.753
+        }
+      ]
+    }
+  ]
+}

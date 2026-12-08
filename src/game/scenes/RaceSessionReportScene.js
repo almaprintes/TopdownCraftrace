@@ -1,4 +1,4 @@
-import { ISORA_RALLY_TRACK_ID, rallyReferenceSpeedPxps } from '../tracks/rallyDrivingProfile.js';
+import { isIsoraStage, rallyReferenceSpeedPxps } from '../tracks/rallyDrivingProfile.js';
 import {dressResultPanel,resultPortrait} from '../ui/raceResultsPresentation.js';
 import {ghostReplayCompatibility} from '../tracks/ghostTrackCompatibility.js';
 import {encodeOnlineGhostNative,encodeOnlineGhostNativeBinary} from '../online/onlineGhostCodec.js';
@@ -171,7 +171,7 @@ export class RaceScene extends CurrentRaceScene {
     const trackName=resolveSessionReportTrackName(this,getTrackPublicName);
     const avgKmh=(s.elapsed||0)>0?(s.speedIntegral||0)/s.elapsed:0;
     const pct=v=>100*(v||0)/active;
-    const verdict=this._sharedRallyScale||this.trackKey===ISORA_RALLY_TRACK_ID
+    const verdict=this._sharedRallyScale||isIsoraStage(this.trackKey)
       ? (getLanguage()==='en'?'Stage test: this result is not saved.':'Prueba de tramo: no se guarda este resultado.')
       : buildSessionInsight({
       laps,offTrackEvents:s.offTrackEvents||0,offTrackSec:s.offTrackTime||0,
@@ -294,7 +294,7 @@ export class RaceScene extends CurrentRaceScene {
       ].join('\n');
     });
     const diagnosticPage=root.querySelector('[data-report-page="resumen"]');
-    if(diagnosticPage&&this.trackKey!==ISORA_RALLY_TRACK_ID){diagnosticPage.appendChild(testButton);diagnosticPage.appendChild(testResult);}
+    if(diagnosticPage&&!isIsoraStage(this.trackKey)){diagnosticPage.appendChild(testButton);diagnosticPage.appendChild(testResult);}
 
     root.querySelector('[data-a="continue"]')?.addEventListener('click',()=>this._closeSessionReport(true));
     root.querySelector('[data-a="export"]')?.addEventListener('click',()=>this._exportSessionReport(r));

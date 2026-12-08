@@ -1,4 +1,4 @@
-import {ISORA_RALLY_TRACK_ID} from '../tracks/rallyDrivingProfile.js';
+import {isIsoraStage} from '../tracks/rallyDrivingProfile.js';
 
 // Track Studio DEV: authoring catalog metadata and per-circuit LOCAL drafts.
 // No writes to official tracks, historical records or LIVE 4 runtime.
@@ -14,7 +14,7 @@ export function catalogGroup(track){
  const name=String(track.name||'');
  if(TEST.test(id)||TEST.test(name))return 'Pruebas';
  if(FORMULA.has(id))return 'FormulaRace';
- if(CRAFT.test(id)||CRAFT.test(name))return 'CraftRace';
+ if(isIsoraStage(id)||CRAFT.test(id)||CRAFT.test(name))return 'CraftRace';
  return 'Otros';
 }
 export function circuitSignature(track){
@@ -27,7 +27,7 @@ export function circuitSignature(track){
 export function buildAiTrackCatalog(keys,createTrack){
  const entries=keys.map(key=>{
   const track=createTrack(key);
-  const hidden=track.meta?.hiddenFromTrackSelect===true&&key!==ISORA_RALLY_TRACK_ID;
+  const hidden=track.meta?.hiddenFromTrackSelect===true&&!isIsoraStage(key);
   const inverse=Boolean(track.meta?.reverseOf);
   const direction=track.meta?.variant==='clockwise'?'Horario':
    inverse?'Inverso':key==='karting-tenerife'?'Antihorario':'Normal';

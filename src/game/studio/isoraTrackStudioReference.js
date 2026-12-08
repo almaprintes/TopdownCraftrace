@@ -1,8 +1,8 @@
-import {ISORA_RALLY_TRACK_ID} from '../tracks/rallyDrivingProfile.js';
+import {isIsoraStage} from '../tracks/rallyDrivingProfile.js';
 import {mountIsoraPhotoTiles} from '../tracks/isoraPhotoTiles.js';
 
 export function isIsoraReferenceMeta(meta){
-  return meta?.trackId===ISORA_RALLY_TRACK_ID;
+  return isIsoraStage(meta?.trackId);
 }
 
 // Preserve the bends instead of keeping every third point irrespective of
@@ -40,12 +40,13 @@ export function syncIsoraStudioReference(scene){
     }
     return false;
   }
-  if(scene._stopIsoraStudioReference)return true;
+  if(scene._stopIsoraStudioReference&&scene._isoraStudioReferenceId===meta.trackId)return true;
+  scene._stopIsoraStudioReference?.();
   const cam=scene._editCam;
   if(!cam)return false;
   const offset=Number(meta.photoWorldOffset)||0;
   scene._editZoomMin=.005; // whole-stage view uses vector geometry only
-  const stop=mountIsoraPhotoTiles(scene,{offset,depth:3,ignoreCamera:scene.cameras.main,view:()=>{
+  const stop=mountIsoraPhotoTiles(scene,{trackId:meta.trackId,offset,depth:3,ignoreCamera:scene.cameras.main,view:()=>{
     if(!scene._guideVisible||cam.zoom<.18)return null;
     return {x:cam.scrollX+cam.width/2,y:cam.scrollY+cam.height/2,
       halfW:cam.width/(2*cam.zoom),halfH:cam.height/(2*cam.zoom)};
@@ -54,7 +55,9 @@ export function syncIsoraStudioReference(scene){
     stop();
     scene.events.off('shutdown',cleanup);
     scene._stopIsoraStudioReference=null;
+    scene._isoraStudioReferenceId=null;
   }
+  scene._isoraStudioReferenceId=meta.trackId;
   scene._stopIsoraStudioReference=cleanup;
   scene.events.once('shutdown',cleanup);
   return true;

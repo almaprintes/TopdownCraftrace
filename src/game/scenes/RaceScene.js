@@ -16,7 +16,7 @@ import { isImageNativeTrackScene } from '../tracks/imageNativeTrackIdentity.js';
 import {physicalCircuitId} from '../tracks/trackReverseVariant.js';
 import { raceCameraZoomTarget, arafoRaceCameraZoom } from '../tracks/raceCameraZoom.js';
 import { useArafoBrakePilot, brakeArafoForwardSpeed, arafoBrakeLongitudinalDragScale, isoraCarDisplayScale, ISORA_CAR_VISUAL_MULT } from '../tracks/arafoBrakeAndFx.js';
-import {ISORA_RALLY_TRACK_ID,sharedRallyWorldScale,getRallyDrivingProfile,nextRallyThrottleHeld,applyRallyDriveProfile} from '../tracks/rallyDrivingProfile.js';
+import {isIsoraStage,isoraGateDistance,sharedRallyWorldScale,getRallyDrivingProfile,nextRallyThrottleHeld,applyRallyDriveProfile} from '../tracks/rallyDrivingProfile.js';
 import { crossesDirectedFinishGate } from '../tracks/closedCircuitGateOrder.js';
 import { CAR_SPECS } from '../cars/carSpecs.js';
 import { resolveCarParams } from '../cars/resolveCarParams.js';
@@ -260,7 +260,10 @@ if (finish?.a && finish?.b) {
   startDist = cum[bestI] || 0;
 }
 
+const stageFrom=isIsoraStage(this.trackKey)?isoraGateDistance(cl,cum,this.track.meta.startLine):null;
+const stageTo=isIsoraStage(this.trackKey)?isoraGateDistance(cl,cum,this.track.meta.finishLine):null;
 this._ttCl = {
+  stageFrom,stageTo,
   cum,
   total: Math.max(1e-6, total),
   startDist,
@@ -296,9 +299,9 @@ else this._ttProg.idx = startIdx;
   const total = this._ttCl?.total || 1;
   const startDist = this._ttCl?.startDist || 0;
 
-  if(cum && cum[i]!=null && this.trackKey===ISORA_RALLY_TRACK_ID){
-    const from=20/(.185/3.6),distance=6050/(.185/3.6);
-    return Math.max(0,Math.min(1,(cum[i]-from)/distance));
+  if(cum && cum[i]!=null && isIsoraStage(this.trackKey)){
+    const from=this._ttCl.stageFrom??0,end=this._ttCl.stageTo??total;
+    return Math.max(0,Math.min(1,(cum[i]-from)/Math.max(1,end-from)));
   }
   if (cum && cum[i] != null) {
     // Progreso anclado a META: (cum - startDist) con wrap
@@ -544,8 +547,8 @@ init(data) {
     this._physicsABPractice=this._physicsABMode==='B';
     // Track Studio preview is a DEV-only test even when launched by an older
     // editor that did not pass testMode. Never return a local track to the lobby.
-  this._isoraStudioTrack=!IS_PROD_BUILD&&data?.trackKey===ISORA_RALLY_TRACK_ID&&
-    data?.isoraStudioTrack?.meta?.trackId===ISORA_RALLY_TRACK_ID?data.isoraStudioTrack:null;
+  this._isoraStudioTrack=!IS_PROD_BUILD&&isIsoraStage(data?.trackKey)&&
+    data?.isoraStudioTrack?.meta?.trackId===data?.trackKey?data.isoraStudioTrack:null;
   const isTrackStudioPreview = !IS_PROD_BUILD && (data?.trackKey === LOCAL_KARTING_PREVIEW_KEY ||
     data?.trackKey === LOCAL_STUDIO_VECTOR_PREVIEW_KEY || !!this._isoraStudioTrack);
   this._testMode = !!data?.testMode || isTrackStudioPreview || Boolean(this._crafRaceLiveV2RoomId) || this._crafRaceDirectorPreview || Boolean(this._offlineFourRace);
@@ -606,7 +609,7 @@ this._sharedRallyScale=sharedRallyWorldScale(this.trackKey,this._arafoBrakePilot
 
 // Preserve the existing player-facing circuit card after a variant race;
 // the variant's own trackKey still keys all lap, ghost and leaderboard data.
-if(data?.directorFromPaddock!==true&&this.trackKey!==ISORA_RALLY_TRACK_ID)
+if(data?.directorFromPaddock!==true&&!isIsoraStage(this.trackKey))
   localStorage.setItem('tdr2:trackKey', physicalCircuitId(this.trackKey));
   // ========================================
   // Time Trial: histórico de vueltas (por pista) — máx 500
@@ -1173,7 +1176,7 @@ if (this.physics.world.debugGraphic) {
   this.physics.world.debugGraphic.destroy();
   this.physics.world.debugGraphic = null;
 }
-const isoraPilot = !IS_PROD_BUILD && this.trackKey===ISORA_RALLY_TRACK_ID;
+const isoraPilot = !IS_PROD_BUILD && isIsoraStage(this.trackKey);
 const imageNativeVisual = isImageNativeTrackScene(this)||isoraPilot;
 // A published/photo-authored road is already rendered by GPU WebP tiles.
 // Procedural grass/off/asphalt and its wear overlays are invisible here.
@@ -3885,7 +3888,7 @@ this._topSpeedPxps = Math.max(this._topSpeedPxps || 0, speed);
 
 // guarda cada ~0.5s para no spamear localStorage
 this._topSpeedSaveT = (this._topSpeedSaveT || 0) + (this.game.loop.delta || 0);
-if (this._topSpeedSaveT >= 500 && !this._crafRaceDirectorPreview && !this._sharedRallyScale&&this.trackKey!==ISORA_RALLY_TRACK_ID) {
+if (this._topSpeedSaveT >= 500 && !this._crafRaceDirectorPreview && !this._sharedRallyScale&&!isIsoraStage(this.trackKey)) {
   this._topSpeedSaveT = 0;
   try {
     localStorage.setItem(`tdr2:telemetry:topSpeedPxps:${carId}`, String(this._topSpeedPxps));
@@ -4223,7 +4226,7 @@ try {
   const geom = this.track?.geom;
   const cells = geom?.cells;
 
-  if (!isImageNativeTrackScene(this) && cells && this.car && this.trackKey!==ISORA_RALLY_TRACK_ID && (!this._iosStaticTrackRender || !this._iosStaticTrackPrepared)) {
+  if (!isImageNativeTrackScene(this) && cells && this.car && !isIsoraStage(this.trackKey) && (!this._iosStaticTrackRender || !this._iosStaticTrackPrepared)) {
     const cellSize = geom.cellSize;
     const cx = Math.floor(this.car.x / cellSize);
     const cy = Math.floor(this.car.y / cellSize);

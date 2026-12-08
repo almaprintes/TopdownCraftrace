@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite';
 import fs from 'node:fs';
 import path from 'node:path';
+import {ISORA_STAGE_IDS} from './src/game/tracks/rallyDrivingProfile.js';
 import {installKartingTenerife} from './scripts/install-karting-tenerife-source.mjs';
 
 function readPackageName() {
@@ -29,6 +30,7 @@ export default defineConfig(async ({ command, mode }) => {
   const isRootHost = Boolean(process.env.VERCEL || process.env.NETLIFY);
   const base = process.env.BASE ?? (isTdrProd ? './' : isRootHost ? '/' : `/${repo}/`);
 
+  let outDir=path.resolve('dist');
   return {
     base,
     define,
@@ -36,6 +38,7 @@ export default defineConfig(async ({ command, mode }) => {
     worker:{format:'es'},
     plugins: isTdrProd ? [{
       name: 'tdr-production-boundary',
+      configResolved(config) {outDir=path.resolve(config.root,config.build.outDir);},
       transformIndexHtml(html) {
         // Portrait overlay is served by HTML before Phaser starts. Remove both
         // Spanish and English DEV notices at build time, not after first paint.
@@ -49,8 +52,8 @@ export default defineConfig(async ({ command, mode }) => {
           .replace(/(<meta name="tdr-dev-version" content=")[^"]+/,`$1${releaseVersion}`);
       },
       closeBundle() {
-        fs.rmSync(path.resolve(process.cwd(), 'dist/tool'), { recursive: true, force: true });
-        fs.rmSync(path.resolve(process.cwd(), 'dist/assets/tracks/rally-isora-aripe-chio'), { recursive: true, force: true });
+        fs.rmSync(path.join(outDir,'tool'), { recursive: true, force: true });
+        for(const id of ISORA_STAGE_IDS)fs.rmSync(path.join(outDir,'assets','tracks',id), {recursive:true,force:true});
       }
     }] : [],
     build: {

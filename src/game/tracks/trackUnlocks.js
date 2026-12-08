@@ -1,5 +1,5 @@
 import { IS_PROD_BUILD } from '../buildTarget.js';
-import {ISORA_RALLY_TRACK_ID} from './rallyDrivingProfile.js';
+import {isIsoraStage} from './rallyDrivingProfile.js';
 
 const KEY='tdr2:trackUnlocks:v1';
 const DEV_KEY='tdr2:devFullTrackAccess:v1';
@@ -23,7 +23,7 @@ const normalizedTrackId=id=>String(id||'').trim();
 // A reversed direction gets a separate PB, ghost and online leaderboard key.
 export const isPublishedTrackId=id=>PUBLISHED_TRACK_IDS.includes(normalizedTrackId(id));
 // Selectable in DEV single-player, but not a published leaderboard track.
-export const isDevSelectableStage=id=>!IS_PROD_BUILD&&normalizedTrackId(id)===ISORA_RALLY_TRACK_ID;
+export const isDevSelectableStage=id=>!IS_PROD_BUILD&&isIsoraStage(normalizedTrackId(id));
 const normalize=ids=>[...new Set((Array.isArray(ids)?ids:[]).map(v=>String(v||'').trim()).filter(Boolean))];
 
 export function loadTrackUnlocks(){
