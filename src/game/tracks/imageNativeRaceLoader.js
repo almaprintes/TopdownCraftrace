@@ -1,4 +1,3 @@
-import { IS_PROD_BUILD } from '../buildTarget.js';
 import { ARAFO_RALLY_TRACK_ID } from './rallyDrivingProfile.js';
 import { mountGriplineNativeLoading } from '../ui/griplineNativeLoading.js';
 import { getLanguage } from '../i18n/index.js';
@@ -17,6 +16,8 @@ import {mountPhotoCanopyOcclusion} from './photoCanopyOcclusion.js';
 import {useCompactIosPhotoTiles,compactIosPhotoTilePath,expectedCompactTileSize,photoTileWorldScale} from '../performance/iosPhotoTileBudget.js';
 import {photoTileSeamlessBounds} from './nativePhotoTileSeams.js';
 
+// This descriptor also runs directly in Node when validating the authored assets.
+const IS_PROD_BUILD=typeof __TDR_PROD_BUILD__!=='undefined'&&__TDR_PROD_BUILD__;
 const TILE_MAX=2048;
 const dimension=n=>Number.isSafeInteger(Number(n))&&Number(n)>0&&Number(n)<=8192;
 
