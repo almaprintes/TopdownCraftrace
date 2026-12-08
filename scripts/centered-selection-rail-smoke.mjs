@@ -22,7 +22,11 @@ assert.match(css,/-webkit-overflow-scrolling:touch/);
 assert.match(car,/attachCenteredSelectionRail/);
 assert.match(circuit,/attachCenteredSelectionRail/);
 assert.match(selector,/_selectTrackCard/);
-assert.doesNotMatch(circuit,/scrollIntoView/,'Track selector must not align tapped card to edge');
+assert.match(circuit,/this\._centeredTrackRail=groupedHome\?null:attachCenteredSelectionRail/,
+  'Stage groups and the flat circuit list retain centered selection; the mixed home keeps its rally grid visible');
+assert.match(circuit,/if\(rail&&rail===this\._centeredTrackRail\)rail\.center\(railIndices\.indexOf\(this\._index\),behavior\)/);
+assert.doesNotMatch(circuit,/scrollIntoView[^\n]*block:\s*['"](?:start|end)['"]/,
+  'The mixed home may keep a card visible without jumping to an edge');
 
 class FakeCard {
   constructor(list,index,height){this.list=list;this.index=index;this.offsetHeight=height;}
