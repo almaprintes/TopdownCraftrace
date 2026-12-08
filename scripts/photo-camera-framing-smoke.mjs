@@ -1,10 +1,13 @@
 // Camera A/B regression: open up ONLY DEV photo-native racing.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import {stickControlBaseWidth} from '../src/game/controls/controlLayout.js';
 import {raceCameraZoomFactor,raceCameraZoomTarget,DEV_PHOTO_CAMERA_MAX_ZOOM,arafoRaceCameraZoom,ARAFO_CAMERA_SCALE}
   from '../src/game/tracks/raceCameraZoom.js';
 import {isImageNativeTrackScene} from '../src/game/tracks/imageNativeTrackIdentity.js';
 assert.equal(DEV_PHOTO_CAMERA_MAX_ZOOM,0.86);
+assert.deepEqual([stickControlBaseWidth(720),stickControlBaseWidth(1000),stickControlBaseWidth(1280)],[190,210,236]);
+assert.match(fs.readFileSync('src/game/controls/controlLayout.js','utf8'),/layout\.steer,true,stickControlBaseWidth\(\)/);
 const photoRuntime={trackKey:'siete-picos',
   track:{meta:{id:'siete-picos',meta:{renderMode:'image-native',imageNative:{schema:1}}}}};
 assert.equal(photoRuntime.track.meta.renderMode,undefined);
@@ -59,5 +62,5 @@ assert.ok(memory.includes('IOS_PHOTO_TILE_SCALE=0.65'),'Image memory budget must
 const loader=fs.readFileSync('src/game/tracks/imageNativeRaceLoader.js','utf8');
 assert.ok(loader.includes('photoTileWorldScale(w,img.naturalWidth)'),'Do not modify photo registration');
 assert.match(loader,/keepStageMarks:!!scene\._sharedRallyScale/);
-assert.match(loader,/setFlip\(edgeX!==null,edgeY!==null\)/);
+assert.match(loader,/const keep=Math\.exp\(-14\*Math\.hypot\(dx,dy\)\)/);
 console.log('PASS: correct nested photo metadata enables zoom cap in DEV; real camera diagnostic; PRODUCTION unaffected.');

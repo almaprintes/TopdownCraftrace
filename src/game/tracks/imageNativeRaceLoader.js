@@ -213,9 +213,9 @@ function mountPhoto(scene,desc,img){
     sprite.setDisplaySize(bounds.width,bounds.height);
     scene.uiCam?.ignore?.(sprite);
     sprites.push(sprite);
-    // Keep the car centred at the edge of Arafo's older image crop. Fill
-    // beyond the playable map with reflected terrain using the same atlas;
-    // this adds no textures, changes no collisions and never moves the road.
+    // The car stays centred even at the edge of Arafo's older image crop.
+    // Extend only soft ground colours: mirroring the actual photo would
+    // show a second road and suggest a turn that can't be driven.
     if(scene._sharedRallyScale){
       const worldWidth=desc.width*worldScale,worldHeight=desc.height*worldScale;
       const xs=[null],ys=[null];
@@ -223,15 +223,44 @@ function mountPhoto(scene,desc,img){
       if(Math.abs(bounds.x+bounds.width-worldWidth)<1e-6)xs.push(worldWidth);
       if(bounds.y===0)ys.push(0);
       if(Math.abs(bounds.y+bounds.height-worldHeight)<1e-6)ys.push(worldHeight);
-      for(const edgeX of xs)for(const edgeY of ys){
-        if(edgeX===null&&edgeY===null)continue;
-        const pad=scene.add.image(
-          edgeX===null?bounds.x:2*edgeX-bounds.x-bounds.width,
-          edgeY===null?bounds.y:2*edgeY-bounds.y-bounds.height,key
-        ).setOrigin(0,0).setDisplaySize(bounds.width,bounds.height)
-          .setFlip(edgeX!==null,edgeY!==null).setDepth(8);
-        scene.uiCam?.ignore?.(pad);
-        edgeFill.push(pad);
+      const canvas=document.createElement('canvas');
+      canvas.width=16;canvas.height=20;
+      const ctx=canvas.getContext('2d',{alpha:false});
+      if(ctx){
+        ctx.drawImage(source,0,0,canvas.width,canvas.height);
+        const pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data;
+        for(const edgeX of xs)for(const edgeY of ys){
+          if(edgeX===null&&edgeY===null)continue;
+          const x=edgeX===null?bounds.x:2*edgeX-bounds.x-bounds.width;
+          const y=edgeY===null?bounds.y:2*edgeY-bounds.y-bounds.height;
+          const edgeCol=edgeX===0?0:canvas.width-1,edgeRow=edgeY===0?0:canvas.height-1;
+          const soft=document.createElement('canvas');
+          const w=soft.width=48,h=soft.height=48;
+          const fill=soft.getContext('2d',{alpha:false});
+          if(!fill)continue;
+          const colors=fill.createImageData(w,h);
+          for(let row=0;row<h;row++)for(let col=0;col<w;col++){
+            const u=col/(w-1),v=row/(h-1);
+            const sx=edgeX===null?Math.round(u*(canvas.width-1)):edgeCol;
+            const sy=edgeY===null?Math.round(v*(canvas.height-1)):edgeRow;
+            const dx=edgeX===null?0:edgeX===0?1-u:u;
+            const dy=edgeY===null?0:edgeY===0?1-v:v;
+            const keep=Math.exp(-14*Math.hypot(dx,dy));
+            const src=(sy*canvas.width+sx)*4,dst=(row*w+col)*4;
+            const ambient=[48,50,39];
+            for(let c=0;c<3;c++)colors.data[dst+c]=ambient[c]+(pixels[src+c]-ambient[c])*keep;
+            colors.data[dst+3]=255;
+          }
+          fill.putImageData(colors,0,0);
+          const padKey=key+':margin:'+edgeX+':'+edgeY;
+          if(scene.textures.exists(padKey))scene.textures.remove(padKey);
+          scene.textures.addCanvas(padKey,soft).setFilter(0);
+          keys.push(padKey);
+          const pad=scene.add.image(x,y,padKey).setOrigin(0,0)
+            .setDisplaySize(bounds.width,bounds.height).setDepth(8);
+          scene.uiCam?.ignore?.(pad);
+          edgeFill.push(pad);
+        }
       }
     }
   };

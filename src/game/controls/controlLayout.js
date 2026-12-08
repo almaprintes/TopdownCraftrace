@@ -115,7 +115,9 @@ export function sanitizeLayoutPoint(point={}){
   };
 }
 
-function placeDom(el,point,sizeScale=true){
+export const stickControlBaseWidth=(w=viewportSize().w)=>clamp(w*.21,190,236);
+
+function placeDom(el,point,sizeScale=true,baseWidth=null){
   if(!el||!point)return;
   const p=sanitizeLayoutPoint(point);
   el.style.setProperty('left',`${p.x*100}vw`,'important');
@@ -125,8 +127,8 @@ function placeDom(el,point,sizeScale=true){
   el.style.setProperty('transform','translate(-50%,-50%)','important');
   el.dataset.tdrLayoutScale=String(p.scale);
   if(sizeScale){
-    const base=Number(el.dataset.tdrLayoutBaseWidth)||el.getBoundingClientRect().width||100;
-    if(!el.dataset.tdrLayoutBaseWidth)el.dataset.tdrLayoutBaseWidth=String(base);
+    const base=baseWidth??(Number(el.dataset.tdrLayoutBaseWidth)||el.getBoundingClientRect().width||100);
+    el.dataset.tdrLayoutBaseWidth=String(base);
     el.style.setProperty('width',`${base*p.scale}px`,'important');
   }
 }
@@ -208,7 +210,9 @@ export function applyDomControlLayout(){
   placeHandbrake(document.getElementById('tdr-handbrake'),layout.handbrake);
   if(!root)return;
   hardenIosRaceControls(root);
-  placeDom(root.querySelector('[data-stick]'),layout.steer);
+  // Sync vs async track loaders can first measure the pad while hidden.
+  // Use the responsive factory size instead of locking a 100 px fallback.
+  placeDom(root.querySelector('[data-stick]'),layout.steer,true,stickControlBaseWidth());
   placeDom(root.querySelector('[data-pedal="gas"]'),layout.gas);
   placeDom(root.querySelector('[data-pedal="brake"]'),layout.brake);
   if(controls.steeringMode==='wheel')placeDom(document.getElementById('tdr-steering-wheel'),layout.steer);
