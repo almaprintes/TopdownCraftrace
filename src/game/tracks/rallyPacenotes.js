@@ -73,3 +73,46 @@ export function upcomingRallyPacenote(notes,meters,kmh,held=null) {
   if (distance>lead && !(held===note && distance<=175)) return null;
   return {note,meters:Math.ceil(distance/5)*5};
 }
+
+// Sample the same open stage centreline from which the cues are derived.
+export function rallyPacenoteTrack(center, {cum,stageFrom,stageTo}) {
+  const length=pxToMeters(stageTo-stageFrom);
+  const at=(meters)=>{
+    const d=stageFrom+metersToPx(Math.min(length,Math.max(0,meters)));
+    let lo=0, hi=cum.length-1;
+    while(hi-lo>1){
+      const mid=(hi+lo)>>1;
+      if(cum[mid]<=d)lo=mid;else hi=mid;
+    }
+    const a=center[lo],b=center[hi],t=Math.min(1,Math.max(0,(d-cum[lo])/Math.max(1e-6,cum[hi]-cum[lo])));
+    return {x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t};
+  };
+  // The HUD's cached nearest sample keeps the search local even at hairpins;
+  // interpolation on adjacent segments removes jumps between authored nodes.
+  const project=(x,y,index)=>{
+    let best=Infinity,atDistance=stageFrom;
+    for(let i=Math.max(0,index-2);i<Math.min(center.length-1,index+2);i++){
+      const a=center[i],b=center[i+1],dx=b.x-a.x,dy=b.y-a.y;
+      const t=Math.max(0,Math.min(1,((x-a.x)*dx+(y-a.y)*dy)/Math.max(1e-6,dx*dx+dy*dy)));
+      const d=(x-a.x-dx*t)**2+(y-a.y-dy*t)**2;
+      if(d<best){best=d;atDistance=cum[i]+(cum[i+1]-cum[i])*t;}
+    }
+    return pxToMeters(atDistance-stageFrom);
+  };
+  return {length,at,project};
+}
+
+// Draw a miniature trace of the NEXT bend with its real map orientation.
+// No mirrored glyphs and no dependency on where the vehicle nose is pointing.
+export function rallyPacenoteArrow(route,note) {
+  const start=Math.max(0,note.enter-7),end=Math.min(route.length,note.end+5);
+  const points=Array.from({length:17},(_,i)=>route.at(start+(end-start)*i/16));
+  const xs=points.map(p=>p.x),ys=points.map(p=>p.y);
+  const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+  const k=52/Math.max(1,x1-x0,y1-y0);
+  const line=points.map(p=>({x:(p.x-(x0+x1)/2)*k,y:(p.y-(y0+y1)/2)*k}));
+  const tip=line.at(-1),pre=route.at(end-4),post=points.at(-1);
+  const theta=Math.atan2(post.y-pre.y,post.x-pre.x);
+  const wing=sign=>({x:tip.x-13*Math.cos(theta+sign*.62),y:tip.y-13*Math.sin(theta+sign*.62)});
+  return {line,head:[wing(1),tip,wing(-1)]};
+}

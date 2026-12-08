@@ -1,5 +1,6 @@
 import { RaceScene as CurrentRaceScene } from './RaceMobilePerformanceScene.js';
 import { mountRaceInstrumentHud, updateRaceInstrumentHud, destroyRaceInstrumentHud } from '../ui/raceInstrumentHud.js';
+import { mountRallyPacenoteGuide, updateRallyPacenoteGuide } from '../ui/rallyPacenoteGuide.js';
 import { mountRaceDevFrameDiagnostics } from '../dev/iosRaceFrameDiagnostics.js';
 import { setDevRaceTextRenderMode } from '../ui/htmlTextRuntime.js';
 
@@ -46,6 +47,7 @@ export class RaceScene extends CurrentRaceScene {
 
     retireLegacyRaceUi(this);
     mountRaceInstrumentHud(this);
+    this._rallyPacenoteGuide=mountRallyPacenoteGuide(this);
     updateRaceInstrumentHud(this,100);
     // DEV iPhone: run live-race Phaser text without the independent HTML RAF.
     // This is a reversible A/B mode; all non-race scenes remain unchanged.
@@ -59,6 +61,7 @@ export class RaceScene extends CurrentRaceScene {
 
   update(time,delta){
     const result=super.update(time,delta);
+    updateRallyPacenoteGuide(this);
     if(!this._tdrDiagnosticHudOff)updateRaceInstrumentHud(this,delta);
     return result;
   }
