@@ -74,3 +74,4 @@ await import("./atogo-pacenotes-smoke.mjs");
 await import("./rally-illustration-rollout-smoke.mjs");
 await import("./laguna-roadbook-smoke.mjs");
 await import("./track-selector-rally-groups-smoke.mjs");
+await import("./adeje-roadbook-smoke.mjs");

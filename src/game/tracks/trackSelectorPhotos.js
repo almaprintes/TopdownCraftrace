@@ -1,4 +1,4 @@
-import {ARAFO_RALLY_TRACK_ID,isPhotoRallyStage} from './rallyDrivingProfile.js';
+import {ARAFO_RALLY_TRACK_ID,isPhotoRallyStage,photoRallyAssetTrackId} from './rallyDrivingProfile.js';
 
 // UI-only assets: each thumbnail is cropped from that exact circuit's
 // existing real photograph or its own authored beauty preview. No generated
@@ -20,7 +20,7 @@ export function selectorPhotoPath(track,locked=false){
   // selector still uses its original licensed owner image.
   const prod=typeof __TDR_PROD_BUILD__!=='undefined'&&__TDR_PROD_BUILD__;
   if(isPhotoRallyStage(id)||(!prod&&id===ARAFO_RALLY_TRACK_ID))
-    return 'assets/tracks/'+id+'/painted-v1/preview.webp';
+    return 'assets/tracks/'+photoRallyAssetTrackId(id)+'/painted-v1/preview.webp';
   if(id==='karting-canarias-4096')return 'assets/tracks/selector/karting-canarias-4096.webp';
   if(id==='karting-tenerife-horario')return TRACK_SELECTOR_PHOTO_PATHS['karting-tenerife'];
   if(id.endsWith('-inverso'))return selectorPhotoPath(id.slice(0,-'-inverso'.length),false);

@@ -1,5 +1,5 @@
 import { createTrackEnvironment } from '../tracks/environmentRegistry.js';
-import {isPhotoRallyStage} from '../tracks/rallyDrivingProfile.js';
+import {isPhotoRallyStage,photoRallyAssetTrackId} from '../tracks/rallyDrivingProfile.js';
 import {paintIsoraTemporaryBarrier} from '../tracks/isoraStageObstacles.js';
 import {physicalCircuitId} from '../tracks/trackReverseVariant.js';
 import { isImageNativeTrackScene } from '../tracks/imageNativeTrackIdentity.js';
@@ -27,7 +27,16 @@ export function envFor(scene){
   // Official photo-native circuits and stages load only their own authored world-space collision data.
   // Keep local TrackStudio previews isolated from the published environment registry.
   if(isPhotoRallyStage(physicalKey)){
-    return scene?._isoraStudioTrack||scene?._testMode?null:createTrackEnvironment(physicalKey);
+    const direct=scene?._isoraStudioTrack||scene?._testMode?null:createTrackEnvironment(physicalKey);
+    const atlasId=photoRallyAssetTrackId(physicalKey);
+    // Shared, virtually identical coordinates: reuse only real roadside geometry,
+    // never copy official timing rules or transient stage chicanes.
+    if(!direct&&atlasId!==physicalKey&&!scene?._isoraStudioTrack&&!scene?._testMode){
+      const inherited=createTrackEnvironment(atlasId);
+      if(inherited)return {...inherited,trackId:physicalKey,
+        collisionZones:(inherited.collisionZones||[]).filter(x=>x.appearance!=='rally-chicane'&&!x.approximation)};
+    }
+    return direct;
   }
   if(isImageNativeTrackScene(scene)&&!['karting-tenerife','santa-cruz','karting-americas','karting-canarias','karting-canarias-4096','rally-arafo-los-loros'].includes(physicalKey)&&physicalKey!=='siete-picos'&&physicalKey!=='karting-canarias-narrow70'&&physicalKey!=='circuito-atlantico')return null;
   const narrow=physicalKey==='karting-canarias-narrow70';

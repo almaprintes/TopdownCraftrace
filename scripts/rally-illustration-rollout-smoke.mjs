@@ -2,7 +2,7 @@ import { strict as assert } from 'node:assert';
 import { readFileSync, statSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { buildRallyPacenotes, rallyPacenoteTrack } from '../src/game/tracks/rallyPacenotes.js';
-import { ARAFO_RALLY_TRACK_ID, PHOTO_RALLY_STAGE_IDS, isoraGateDistance, sharedRallyWorldScale } from '../src/game/tracks/rallyDrivingProfile.js';
+import { ARAFO_RALLY_TRACK_ID, PHOTO_RALLY_STAGE_IDS, photoRallyAssetTrackId, isoraGateDistance, sharedRallyWorldScale } from '../src/game/tracks/rallyDrivingProfile.js';
 import { selectorPhotoPath } from '../src/game/tracks/trackSelectorPhotos.js';
 
 const read=p=>JSON.parse(readFileSync(p,'utf8'));
@@ -21,7 +21,7 @@ function dims(bytes){
 }
 for(const id of [ARAFO_RALLY_TRACK_ID,...PHOTO_RALLY_STAGE_IDS]){
   const dir='src/game/tracks/library/'+id+'/';
-  const track=read(dir+'track.json'),root='public/assets/tracks/'+id+'/';
+  const track=read(dir+'track.json'),root='public/assets/tracks/'+photoRallyAssetTrackId(id)+'/';
   if(id===ARAFO_RALLY_TRACK_ID){
     const tiles=track.meta.imageNative.tiles;
     assert.equal(tiles.length,4);
@@ -34,7 +34,8 @@ for(const id of [ARAFO_RALLY_TRACK_ID,...PHOTO_RALLY_STAGE_IDS]){
         [Math.round(width*.65),Math.round(height*.65)]);
     }
   }else{
-    const {paintedDir,tiles,paintAttribution}=read(dir+'photos.json');
+    const {paintedDir,tiles,paintAttribution,assetStageId}=read(dir+'photos.json');
+    assert.equal(assetStageId??id,photoRallyAssetTrackId(id));
     assert.equal(paintedDir,'painted-v1');
     assert.match(paintAttribution,/PNOA/);
     for(const [x,y,tile] of tiles){

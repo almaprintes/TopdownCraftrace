@@ -3,6 +3,7 @@ const GROUPS=Object.freeze([
   {id:'isora',prefix:'rally-isora-',name:'Rally Guía de Isora',coverId:'rally-isora-aripe-chio'},
   {id:'granadilla',prefix:'rally-granadilla-',name:'Rally Villa de Granadilla',coverId:'rally-granadilla-atogo'},
   {id:'laguna',prefix:'rally-laguna-',name:'Rally Ciudad de La Laguna'},
+  {id:'adeje',prefix:'rally-adeje-',name:'Rally Villa de Adeje'},
   {id:'arafo',exact:'rally-arafo-los-loros',name:'Arafo–Los Loros',standalone:true},
 ]);
 const historicalOrder=Object.freeze({

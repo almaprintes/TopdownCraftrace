@@ -1,6 +1,6 @@
 import {createIsoraSceneryClient} from './isoraSceneryClient.js';
-import {PHOTO_RALLY_STAGE_IDS} from './rallyDrivingProfile.js';
-const photoModules=import.meta.glob(['./library/rally-isora-*/photos.json','./library/rally-granadilla-*/photos.json','./library/rally-laguna-*/photos.json'],{eager:true,import:'default'});
+import {PHOTO_RALLY_STAGE_IDS,photoRallyAssetTrackId} from './rallyDrivingProfile.js';
+const photoModules=import.meta.glob(['./library/rally-isora-*/photos.json','./library/rally-granadilla-*/photos.json','./library/rally-laguna-*/photos.json','./library/rally-adeje-*/photos.json'],{eager:true,import:'default'});
 
 export function getIsoraPhotoManifest(trackId){
   if(!PHOTO_RALLY_STAGE_IDS.includes(trackId))return null;
@@ -14,7 +14,9 @@ export const ISORA_PHOTO_TILE_LIMIT=6;
 export function mountIsoraPhotoTiles(scene,{trackId,offset,view,ignoreCamera,depth=-100,onReady,style=null}){
   const photos=getIsoraPhotoManifest(trackId);
   if(!photos)return ()=>{};
-  const assetRoot=import.meta.env.BASE_URL+'assets/tracks/'+trackId+'/';
+  const assetId=photoRallyAssetTrackId(trackId);
+  if(photos.assetStageId&&photos.assetStageId!==assetId)return ()=>{};
+  const assetRoot=import.meta.env.BASE_URL+'assets/tracks/'+assetId+'/';
   // Baked illustration keeps the exact photo registration but removes the
   // real road's lateral mismatch and re-inks objects around the race ribbon.
   // Studio always displays the original photo for trace work.
