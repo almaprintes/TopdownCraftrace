@@ -108,3 +108,5 @@ const editor=readFileSync('src/game/studio/installTrackShapeEditor.js','utf8');
 assert.ok(editor.indexOf('isoraStudioTrack:track')<editor.indexOf('no tiene imagen maestra'));
 
 await import("./aripe-isora-asphalt-smoke.mjs");
+
+await import("./aripe-isora-scenery-smoke.mjs");
