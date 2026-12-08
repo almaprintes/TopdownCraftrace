@@ -35,18 +35,20 @@ for(const id of [ARAFO_RALLY_TRACK_ID,...PHOTO_RALLY_STAGE_IDS]){
         [Math.round(width*.65),Math.round(height*.65)]);
     }
   }else{
-    const {paintedDir,tiles,paintAttribution,assetStageId}=read(dir+'photos.json');
+    const {paintedDir,tiles,paintAttribution,assetStageId,paintedTileSize,paintedFallbackDir}=read(dir+'photos.json');
     assert.equal(assetStageId??id,photoRallyAssetTrackId(id));
-    assert.equal(paintedDir,'painted-v1');
+    assert.equal(paintedDir,id==='rally-laguna-candelaria'?'painted-v2':'painted-v1');
+    assert.equal(paintedFallbackDir,paintedTileSize?'painted-v1':undefined);
+    assert.equal(paintedTileSize,id==='rally-laguna-candelaria'?1280:undefined);
     assert.match(paintAttribution,/PNOA/);
     for(const [x,y,tile] of tiles){
       const src=readFileSync(root+tile),art=readFileSync(root+paintedDir+'/'+tile);
-      assert.deepEqual(dims(art),dims(src),id+' tile '+x+':'+y);
+      assert.deepEqual(dims(art),paintedTileSize?[paintedTileSize,paintedTileSize]:dims(src),id+' tile '+x+':'+y);
       assert.notEqual(digest(src),digest(art),id+' has new illustration');
     }
   }
   assert.ok(statSync('public/'+selectorPhotoPath(id)).size<100000);
-  assert.match(selectorPhotoPath(id),/painted-v1\/preview\.webp$/);
+  assert.ok(selectorPhotoPath(id).endsWith((id==='rally-laguna-candelaria'?'painted-v2':'painted-v1')+'/preview.webp'));
   if(id==='rally-laguna-candelaria'){
     // PNOA shows an uninterrupted sweep here. A duplicated surveyed kink
     // caused Catmull–Rom to fold both edges into the playable asphalt.

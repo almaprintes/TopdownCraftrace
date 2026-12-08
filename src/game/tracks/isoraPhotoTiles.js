@@ -23,6 +23,8 @@ export function mountIsoraPhotoTiles(scene,{trackId,offset,view,ignoreCamera,dep
   const artDir=style==='rally'&&!scene._isoraStudioTrack&&typeof photos.paintedDir==='string'&&/^[a-z0-9-]+$/.test(photos.paintedDir)
     ?photos.paintedDir+'/':'';
 
+  const fallbackArtDir=artDir&&/^[a-z0-9-]+$/.test(photos.paintedFallbackDir||'')&&
+    photos.paintedFallbackDir+'/'!==artDir?photos.paintedFallbackDir+'/':null;
   const id=++sequence, tiles=new Map();
   let active=true,last=-Infinity,lastLook=null;
   const scenery=artDir?null:(style==='rally'?createIsoraSceneryClient():null);
@@ -55,9 +57,10 @@ export function mountIsoraPhotoTiles(scene,{trackId,offset,view,ignoreCamera,dep
       if(scenery)t.cancelPaint=scenery.paint(t.image,mount,()=>t.rank);
       else mount(null);
     };
-    let useOriginal=!artDir;
+    let useOriginal=!artDir,attemptedFallback=false;
     t.image.onerror=()=>{
       if(!active||t.aborted)return;
+      if(!attemptedFallback&&fallbackArtDir){attemptedFallback=true;t.image.src=assetRoot+fallbackArtDir+path;return;}
       if(!useOriginal){useOriginal=true;t.image.src=assetRoot+path;return;}
       t.image=null;t.failedAt=performance.now();
     };

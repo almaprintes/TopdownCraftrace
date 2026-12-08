@@ -19,6 +19,7 @@ export function selectorPhotoPath(track,locked=false){
   // Photo stages have baked cover artwork. The production-only Arafo
   // selector still uses its original licensed owner image.
   const prod=typeof __TDR_PROD_BUILD__!=='undefined'&&__TDR_PROD_BUILD__;
+  if(id==='rally-laguna-candelaria')return 'assets/tracks/rally-laguna-candelaria/painted-v2/preview.webp';
   if(isPhotoRallyStage(id)||(!prod&&id===ARAFO_RALLY_TRACK_ID))
     return 'assets/tracks/'+photoRallyAssetTrackId(id)+'/painted-v1/preview.webp';
   if(id==='karting-canarias-4096')return 'assets/tracks/selector/karting-canarias-4096.webp';
