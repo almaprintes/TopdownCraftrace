@@ -1,4 +1,4 @@
-import { ISORA_RALLY_TRACK_ID } from '../tracks/rallyDrivingProfile.js';
+import { ISORA_RALLY_TRACK_ID, rallyReferenceSpeedPxps } from '../tracks/rallyDrivingProfile.js';
 import {dressResultPanel,resultPortrait} from '../ui/raceResultsPresentation.js';
 import {ghostReplayCompatibility} from '../tracks/ghostTrackCompatibility.js';
 import {encodeOnlineGhostNative,encodeOnlineGhostNativeBinary} from '../online/onlineGhostCodec.js';
@@ -115,7 +115,7 @@ export class RaceScene extends CurrentRaceScene {
     const dt=clamp(Number(delta||16.67)/1000,0.001,0.10);
     const vx=Number(body.body.velocity.x||0), vy=Number(body.body.velocity.y||0);
     const pxs=Math.hypot(vx,vy);
-    const kmh=pxpsToKmh(pxs);
+    const kmh=pxpsToKmh(rallyReferenceSpeedPxps(this,pxs));
     s.elapsed+=dt;
     s.maxKmh=Math.max(s.maxKmh,kmh);
     s.speedIntegral+=kmh*dt;
@@ -171,7 +171,7 @@ export class RaceScene extends CurrentRaceScene {
     const trackName=resolveSessionReportTrackName(this,getTrackPublicName);
     const avgKmh=(s.elapsed||0)>0?(s.speedIntegral||0)/s.elapsed:0;
     const pct=v=>100*(v||0)/active;
-    const verdict=this.trackKey===ISORA_RALLY_TRACK_ID
+    const verdict=this._sharedRallyScale||this.trackKey===ISORA_RALLY_TRACK_ID
       ? (getLanguage()==='en'?'Stage test: this result is not saved.':'Prueba de tramo: no se guarda este resultado.')
       : buildSessionInsight({
       laps,offTrackEvents:s.offTrackEvents||0,offTrackSec:s.offTrackTime||0,
@@ -194,11 +194,12 @@ export class RaceScene extends CurrentRaceScene {
   }
 
   _reportInnerHtml(r){
+    const stage=!!this._sharedRallyScale;
     const delta=(r.bestMs!=null&&r.worstMs!=null)?r.worstMs-r.bestMs:null;
-    const lapRows=r.laps.length?r.laps.map(l=>`<div class="lap"><b>V${l.n}</b><span>${fmtTime(l.lapMs)}</span><i>${r.bestMs===l.lapMs?'MEJOR':''}</i></div>`).join(''):'<div class="empty">Aún no hay vueltas completas en esta sesión.</div>';
+    const lapRows=r.laps.length?r.laps.map(l=>`<div class="lap"><b>${stage?'T':'V'}${l.n}</b><span>${fmtTime(l.lapMs)}</span><i>${r.bestMs===l.lapMs?'MEJOR':''}</i></div>`).join(''):`<div class="empty">${stage?'Aún no has terminado el tramo.':'Aún no hay vueltas completas en esta sesión.'}</div>`;
     return `
-      <div class="hero"><div><small>INFORME DE SESIÓN</small><h2>${esc(r.trackName)}</h2><p>${esc(r.carName)} · ${fmtDuration(r.durationSec)}</p></div><div class="badge">${r.laps.length} VUELTAS</div></div>
-      <div class="headline"><div><small>MEJOR VUELTA</small><strong>${fmtTime(r.bestMs)}</strong></div><div><small>PUNTA</small><strong>${r.maxKmh.toFixed(0)}<em> km/h</em></strong></div></div>
+      <div class="hero"><div><small>INFORME DE SESIÓN</small><h2>${esc(r.trackName)}</h2><p>${esc(r.carName)} · ${fmtDuration(r.durationSec)}</p></div><div class="badge">${stage?'CONTRARRELOJ':r.laps.length+' VUELTAS'}</div></div>
+      <div class="headline"><div><small>${stage?'TIEMPO DEL TRAMO':'MEJOR VUELTA'}</small><strong>${fmtTime(r.bestMs)}</strong></div><div><small>PUNTA</small><strong>${r.maxKmh.toFixed(0)}<em> km/h</em></strong></div></div>
       <div class="grid">
         <div><small>Vuelta media</small><b>${fmtTime(r.averageLapMs)}</b></div>
         <div><small>Consistencia σ</small><b>${r.laps.length>1?(r.consistencyMs/1000).toFixed(2)+' s':'—'}</b></div>
@@ -246,10 +247,8 @@ export class RaceScene extends CurrentRaceScene {
       const notice=document.createElement('p');
       notice.className='badge';
       notice.textContent=getLanguage()==='en'
-        ?'BRAKE TEST · SESSION TIME ONLY'
-        :'PRUEBA DE FRENO · TIEMPO SOLO DE ESTA SESIÓN';
-      if(this.trackKey===ISORA_RALLY_TRACK_ID)notice.textContent=getLanguage()==='en'
-        ?'RALLY PILOT · SESSION TIME ONLY':'PILOTO RALLY · TIEMPO SOLO DE ESTA SESIÓN';
+        ?'RALLY · SESSION TIME ONLY'
+        :'RALLY · TIEMPO SOLO DE ESTA SESIÓN';
       root.querySelector('.report')?.prepend(notice);
     }else{
       mountNewPersonalBestOffer(this,root,r);

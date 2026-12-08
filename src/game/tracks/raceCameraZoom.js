@@ -1,4 +1,4 @@
-import { ISORA_RALLY_TRACK_ID } from './rallyDrivingProfile.js';
+import { ISORA_RALLY_TRACK_ID, sharedRallyWorldScale } from './rallyDrivingProfile.js';
 // The previous camera-only workaround did not correct Karting Canarias'
 // physical road-to-car ratio or lap length. The 2.5x world geometry is
 // now authoritative, so normal gameplay camera zoom applies everywhere.
@@ -24,13 +24,14 @@ const ARAFO_CAMERA_SPEED_KMH = 32;
 const ARAFO_FAST_ZOOM = 0.62;
 const ISORA_CLOSE_ZOOM = 0.82;
 const ISORA_FAST_ZOOM = 0.58;
-export function arafoRaceCameraZoom(trackKey,raceTrack,speedKmh,dev) {
+export function arafoRaceCameraZoom(trackKey,raceTrack,speedKmh,dev,sharedRally=false) {
   if(!dev||raceTrack?.closed!==false||raceTrack.raceType!=='stage')return null;
-  if(trackKey===ISORA_RALLY_TRACK_ID){
-    const t=Math.max(0,Math.min(1,(Number(speedKmh)||0)/105));
-    // Aripe is an actual two-lane road. Keep its camera independent of
-    // vehicle scale so a wider car does not magnify the orthophoto or ribbon.
-    return ISORA_CLOSE_ZOOM-(ISORA_CLOSE_ZOOM-ISORA_FAST_ZOOM)*t;
+  const roadScale=sharedRallyWorldScale(trackKey,sharedRally||trackKey===ISORA_RALLY_TRACK_ID);
+  if(roadScale){
+    // Identical road width on screen at identical indicated speed, regardless
+    // of the pixels per road width in the track's authored coordinates.
+    const t=Math.max(0,Math.min(1,(Number(speedKmh)||0)/(105*roadScale)));
+    return (ISORA_CLOSE_ZOOM-(ISORA_CLOSE_ZOOM-ISORA_FAST_ZOOM)*t)/roadScale;
   }
   if(trackKey!=='rally-arafo-los-loros')return null;
   const speed01=Math.max(0,Math.min(1,(Number(speedKmh)||0)/ARAFO_CAMERA_SPEED_KMH));

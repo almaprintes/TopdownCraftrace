@@ -1,3 +1,4 @@
+import { rallyReferenceSpeedPxps } from '../tracks/rallyDrivingProfile.js';
 import { RaceScene as CurrentRaceScene } from './RaceTimingCelebrationVisibleScene.js';
 
 function clamp(n, a, b) { return Math.max(a, Math.min(b, n)); }
@@ -25,6 +26,9 @@ export class RaceScene extends CurrentRaceScene {
 
   _visualCarLength() {
     const sprite = this.carRig?.list?.find?.((o) => o?.texture) || this.carRig?.list?.[0];
+    if(this._sharedRallyScale){
+      return clamp(Math.max(sprite?.displayWidth||0,sprite?.displayHeight||0)/this._sharedRallyScale,70,150);
+    }
     const w = Number(sprite?.displayWidth || sprite?.width || 0);
     return Number.isFinite(w) && w > 10 ? clamp(w, 70, 150) : 105;
   }
@@ -45,7 +49,7 @@ export class RaceScene extends CurrentRaceScene {
     const yawRate = Math.abs(signedYawRate);
     const vx = Number(body.body.velocity.x || 0);
     const vy = Number(body.body.velocity.y || 0);
-    const speed = Math.hypot(vx, vy);
+    const speed = rallyReferenceSpeedPxps(this,Math.hypot(vx,vy));
 
     // ---------------------------------------------------------
     // 1) Pivote visual trasero
@@ -58,7 +62,7 @@ export class RaceScene extends CurrentRaceScene {
     const highSpeedLoad = clamp((speed - 155) / 260, 0, 1) * clamp((yawRate - 0.45) / 2.4, 0, 1);
     const baseMaxOffset = clamp(this._visualCarLength() * 0.085, 7, 12);
     const maxOffset = baseMaxOffset * (1 + 0.16 * highSpeedLoad);
-    const targetOffset = maxOffset * turnStrength * speedBlend;
+    const targetOffset = maxOffset * turnStrength * speedBlend * (this._sharedRallyScale??1);
 
     const pivotFollow = 1 - Math.exp(-13 * dt);
     this._visualPivotOffset += (targetOffset - this._visualPivotOffset) * pivotFollow;

@@ -1,3 +1,4 @@
+import { rallyReferenceSpeedPxps } from '../tracks/rallyDrivingProfile.js';
 import { loadPlayerStatsPersisted } from '../stats/playerStats.js';
 import { formatOdometerKm } from '../stats/odometerFormat.js';
 import { getLanguage } from '../i18n/index.js';
@@ -72,7 +73,7 @@ export function mountRaceInstrumentHud(scene){
   root.dataset.tdrRaceUi='1';
   root.innerHTML=`
     <div class="tdr-race-hud-top">
-      <div class="tdr-race-lap"><small>VUELTA</small><b data-lap>1</b></div>
+      <div class="tdr-race-lap"><small>${scene._sharedRallyScale?'TRAMO':'VUELTA'}</small><b data-lap>1</b></div>
       <div class="tdr-race-sector"><div class="tdr-race-sector-label">SECTOR <b data-sector>1/3</b></div><div class="tdr-race-sector-bars"><i></i><i></i><i></i></div></div>
       <div class="tdr-race-times"><div class="tdr-race-time"><span>LAST</span><b data-last>--:--.--</b></div><div class="tdr-race-time"><span>BEST</span><b data-best>--:--.--</b></div><div class="tdr-race-time tdr-race-delta"><span>DELTA</span><b data-delta>--</b></div></div>
     </div>
@@ -134,7 +135,7 @@ export function updateRaceInstrumentHud(scene,delta=0){
   const now=performance.now();
   const body=scene.carBody?.body;
   const vx=Number(body?.velocity?.x||0),vy=Number(body?.velocity?.y||0);
-  const kmh=Math.max(0,Math.hypot(vx,vy)*0.185);
+  const kmh=Math.max(0,rallyReferenceSpeedPxps(scene,Math.hypot(vx,vy))*0.185);
   const started=!!scene.timing?.started&&scene.timing?.lapStart!=null;
   const elapsed=started?Math.max(0,now-Number(scene.timing.lapStart)):0;
   const lap=Math.max(1,Number(scene.lapCount||0)+1);

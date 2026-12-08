@@ -29,6 +29,13 @@ const rallyZoom=speed=>arafoRaceCameraZoom(arafo,stage,speed,true);
 for(const [speed,expected] of [[-5,.86],[0,.86],[16,.74],[32,.62],[90,.62]]) {
   assert.ok(Math.abs(rallyZoom(speed)*ARAFO_CAMERA_SCALE-expected)<1e-12);
 }
+const commonAripe='rally-isora-aripe-chio', roadScale=40/144;
+for(const speed of [0,20,50,80,105,143]){
+  const aripe=arafoRaceCameraZoom(commonAripe,stage,speed,true,true);
+  const a=arafoRaceCameraZoom(arafo,stage,speed*roadScale,true,true);
+  assert.ok(Math.abs(a*40-aripe*144)<1e-10,'Both roads occupy the same space on screen');
+}
+assert.equal(arafoRaceCameraZoom(arafo,stage,0,false,true),null);
 assert.equal(arafoRaceCameraZoom(arafo,stage,0,false),null);
 assert.equal(arafoRaceCameraZoom(arafo,{...stage,closed:true},0,true),null);
 assert.equal(arafoRaceCameraZoom('santa-cruz',stage,0,true),null);
@@ -39,8 +46,8 @@ assert.equal(race.split('!IS_PROD_BUILD&&isImageNativeTrackScene(this)').length-
 assert.ok(!race.includes("this.track?.meta?.renderMode==='image-native'"));
 assert.match(camera,/raceCameraZoomTarget\([\s\S]*?this\.trackKey,[\s\S]*?this\._zoomGameplayMax/);
 assert.ok(camera.includes('this.cameras.main.setZoom(this.zoom)'));
-assert.match(camera,/arafoRaceCameraZoom\(this\.trackKey,this\.track,kmh,!IS_PROD_BUILD\)/);
-assert.match(race,/arafoRaceCameraZoom\(this\.trackKey,this\.track,0,true\)/);
+assert.match(camera,/arafoRaceCameraZoom\(this\.trackKey,this\.track,kmh,!IS_PROD_BUILD,!!this\._sharedRallyScale\)/);
+assert.match(race,/arafoRaceCameraZoom\(this\.trackKey,this\.track,0,true,!!this\._sharedRallyScale\)/);
 assert.ok(race.includes('this._zoomCurrent=this.zoom;'),'Initial camera should not start overly enlarged');
 assert.ok(race.includes('this.cameras?.main?.zoom ?? this.zoom'),'DEV diagnostics must read the real camera');
 const wide=fs.readFileSync('src/game/scenes/RaceWideCameraPreviewScene.js','utf8');

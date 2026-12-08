@@ -1,4 +1,5 @@
 import { RaceScene as CurrentRaceScene } from './RaceSafeModeRuntimeScene.js';
+import { rallyReferenceSpeedPxps } from '../tracks/rallyDrivingProfile.js';
 import { arafoVisualStage, arafoWheelMarkLayout } from '../tracks/arafoBrakeAndFx.js';
 
 const MAX_MARKS = 56;
@@ -44,12 +45,12 @@ export class RaceScene extends CurrentRaceScene {
   _emitTransientTireMark(nowMs){
     const car = this.car, body = car?.body; if (!body) return;
     const raven = currentTrackKey(this)==='offroad-raven-hollow';
-    const vx = Number(body.velocity?.x || 0), vy = Number(body.velocity?.y || 0), speed = Math.hypot(vx, vy);
+    const vx = Number(body.velocity?.x || 0), vy = Number(body.velocity?.y || 0), speed = rallyReferenceSpeedPxps(this,Math.hypot(vx,vy));
     const minSpeed = raven ? RAVEN_MIN_SPEED : MIN_SPEED;
     if (!Number.isFinite(speed) || speed < minSpeed) { this._lastMarkPoint = null; return; }
 
     const heading = Number(car.rotation || 0), fx = Math.cos(heading), fy = Math.sin(heading), lx = -fy, ly = fx;
-    const lateral = vx * lx + vy * ly, forward = vx * fx + vy * fy, slip = Math.abs(lateral);
+    const lateral = vx * lx + vy * ly, forward = vx * fx + vy * fy, slip = rallyReferenceSpeedPxps(this,Math.abs(lateral));
     const x = Number(car.x || 0), y = Number(car.y || 0);
     const onTrack = this._isOnTrack ? !!this._isOnTrack(x, y) : true;
     const grassBand = this.track?.geom?.grass;
@@ -68,13 +69,13 @@ export class RaceScene extends CurrentRaceScene {
     }
     this._lastMarkOnTrack=onTrack;
 
-    const strongSlide = slip >= SLIP_START && Math.abs(forward) > 70;
+    const strongSlide = slip >= SLIP_START && rallyReferenceSpeedPxps(this,Math.abs(forward)) > 70;
     const ravenContinuousDirt = raven && onTrack;
     if (!ravenContinuousDirt && !strongSlide && !offRoad && !carryingDirt) { this._lastMarkPoint = null; return; }
 
     const rally=arafoVisualStage(this);
-    const layout=rally?arafoWheelMarkLayout(this._visualSprite?.(),this.carRig):null;
-    const fallbackScale=rally ? .35 : 1;
+    const layout=rally?arafoWheelMarkLayout(this._visualSprite?.(),this.carRig,this._sharedRallyScale):null;
+    const fallbackScale=this._sharedRallyScale ?? (rally ? .35 : 1);
     const rearOffset=27*fallbackScale,wheelHalf=13*fallbackScale;
     const rearX=x-fx*rearOffset,rearY=y-fy*rearOffset;
     const {leftX,leftY,rightX,rightY,scale:markScale}=layout||{

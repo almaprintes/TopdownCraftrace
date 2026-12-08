@@ -12,7 +12,21 @@ const ISORA_PROFILE=Object.freeze({...RALLY_DRIVING_PROFILE, acceleration:1.55, 
 // Arafo uses a compact legacy map. Scale linear quantities in proportion
 // to the road width, not the sprite or map length. Keep the steering angle
 // and pedal timing identical per second, otherwise hairpins feel different.
-const ARAFO_ISORA_WORLD_SCALE=40/144;
+export const RALLY_REFERENCE_ROAD_WIDTH=144;
+const ARAFO_ISORA_WORLD_SCALE=40/RALLY_REFERENCE_ROAD_WIDTH;
+
+// Compressed Arafo and full-size Aripe share the same presentation units.
+// Undefined means the original path (closed circuits, legacy and native builds).
+export function sharedRallyWorldScale(trackKey,active) {
+  if(!active)return undefined;
+  if(trackKey===ARAFO_RALLY_TRACK_ID)return ARAFO_ISORA_WORLD_SCALE;
+  if(trackKey===ISORA_RALLY_TRACK_ID)return 1;
+  return undefined;
+}
+
+export function rallyReferenceSpeedPxps(scene,speed) {
+  return speed/(scene?._sharedRallyScale??1);
+}
 const ARAFO_ISORA_PROFILE=Object.freeze({...ISORA_PROFILE,worldScale:ARAFO_ISORA_WORLD_SCALE});
 export function getRallyDrivingProfile(trackKey,meta,useMatchingArafo=false) {
   if(trackKey===ISORA_RALLY_TRACK_ID&&meta?.closed===false&&meta?.raceType==='stage')return ISORA_PROFILE;

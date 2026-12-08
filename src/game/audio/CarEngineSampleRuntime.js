@@ -1,3 +1,4 @@
+import { rallyReferenceSpeedPxps } from '../tracks/rallyDrivingProfile.js';
 import { attainableTopSpeedKmh, pxpsToKmh } from '../cars/speedUnits.js';
 import {
   SPARK_IDLE_RPM,
@@ -537,7 +538,7 @@ export class CarEngineSampleRuntime {
     const touchThrottle = clamp(Number(this.scene?.touch?.throttle) || 0, 0, 1);
     const keyboardThrottle = this.scene?.keys?.up?.isDown || this.scene?.keys?.up2?.isDown ? 1 : 0;
     return {
-      kmh: Math.max(0, pxpsToKmh(speedPx)),
+      kmh: Math.max(0, pxpsToKmh(rallyReferenceSpeedPxps(this.scene,speedPx))),
       throttle: Math.max(touchThrottle, keyboardThrottle)
     };
   }

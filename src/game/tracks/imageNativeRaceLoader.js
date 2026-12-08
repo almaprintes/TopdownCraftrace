@@ -71,7 +71,7 @@ export function validateImageNativeRaceDescriptor(desc){
   return desc;
 }
 
-async function decodePhoto(desc){
+async function decodePhoto(desc,{originalTiles=false}={}){
   // Published high-resolution photo tiles avoid decoding or uploading one
   // 3072×4608 texture on mobile. Legacy/local photos retain their own path.
   if(desc.type==='published'&&Array.isArray(desc.tiles)&&desc.tiles.length){
@@ -86,7 +86,7 @@ async function decodePhoto(desc){
       const img=new Image();
       img.decoding='async';
       const root=import.meta.env?.BASE_URL||'/';
-      const compact=useCompactIosPhotoTiles(navigator?.userAgent||'');
+      const compact=!originalTiles&&useCompactIosPhotoTiles(navigator?.userAgent||'');
       const compactPath=compact?compactIosPhotoTilePath(path):null;
       // If a tile was not generated in a local preview, use the exact
       // original file rather than failing the race or downscaling canvas
@@ -344,7 +344,9 @@ export function installImageNativeRaceLoader(RaceSceneClass,resolveTrack=()=>nul
     void Promise.resolve().then(async()=>{
       if(desc.error)throw desc.error;
       validateImageNativeRaceDescriptor(desc);
-      const img=await decodePhoto(desc);
+      // The compact photo is too soft at rally camera scale. Arafo has only
+      // four original tiles (~24 MiB decoded); do not change other tracks.
+      const img=await decodePhoto(desc,{originalTiles:!!this._sharedRallyScale});
       if(!alive)return;
       this._imageNativePrepared=desc;
       create?.call(this,data);

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {CAR_SPECS} from '../src/game/cars/carSpecs.js';
-import {ARAFO_RALLY_TRACK_ID,ISORA_RALLY_TRACK_ID,RALLY_DRIVING_PROFILE,getRallyDrivingProfile,
+import {ARAFO_RALLY_TRACK_ID,ISORA_RALLY_TRACK_ID,RALLY_DRIVING_PROFILE,getRallyDrivingProfile,sharedRallyWorldScale,rallyReferenceSpeedPxps,
   nextRallyThrottleHeld,applyRallyDriveProfile} from '../src/game/tracks/rallyDrivingProfile.js';
 import {ARAFO_RALLY_PACE,isArafoRallyPace,
   nextArafoThrottleHeld,arafoRallyDrivePace} from '../src/game/tracks/arafoRallyDrivePace.js';
@@ -127,6 +127,13 @@ const arafo=getRallyDrivingProfile(ARAFO_RALLY_TRACK_ID,track,true);
 const scale=track.trackWidth/isora.trackWidth;
 assert.equal(arafo.worldScale,scale);
 assert.notEqual(arafo,p);
+assert.equal(sharedRallyWorldScale(ARAFO_RALLY_TRACK_ID,true),scale);
+assert.equal(sharedRallyWorldScale(ISORA_RALLY_TRACK_ID,true),1);
+assert.equal(sharedRallyWorldScale(ARAFO_RALLY_TRACK_ID,false),undefined);
+assert.equal(sharedRallyWorldScale('karting-tenerife',true),undefined);
+assert.ok(Math.abs(rallyReferenceSpeedPxps({_sharedRallyScale:scale},500*scale)-500)<1e-9);
+assert.equal(rallyReferenceSpeedPxps({},500),500);
+assert.equal(arafoWheelMarkLayout({displayWidth:16,displayHeight:32},rig,scale).scale,scale);
 assert.equal(getRallyDrivingProfile(ARAFO_RALLY_TRACK_ID,track,false),p);
 assert.equal(getRallyDrivingProfile(ARAFO_RALLY_TRACK_ID,{...track,closed:true},true),p);
 assert.equal(getRallyDrivingProfile('karting-tenerife',track,true),null);

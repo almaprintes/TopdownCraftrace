@@ -1,3 +1,4 @@
+import { rallyReferenceSpeedPxps } from '../tracks/rallyDrivingProfile.js';
 import { RaceScene as CurrentRaceScene } from './RaceTransientTireMarksScene.js';
 import { CAR_SPECS } from '../cars/carSpecs.js';
 import {getEquippedCarSkin} from '../skins/carSkins.js';
@@ -185,7 +186,7 @@ export class RaceScene extends CurrentRaceScene {
     if(!sprite?.scene || !rig?.scene || !body?.velocity)return;
 
     const speed=Math.hypot(Number(body.velocity.x||0),Number(body.velocity.y||0));
-    if(speed<TRAIL_MIN_SPEED)return;
+    if(rallyReferenceSpeedPxps(this,speed)<TRAIL_MIN_SPEED)return;
     this._nextSpeedTrailAt=now+TRAIL_SAMPLE_MS;
 
     const key=sprite.texture?.key;

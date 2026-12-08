@@ -32,7 +32,7 @@ export function arafoVisualStage(scene) {
   return (scene?.trackKey===ARAFO_RALLY_TRACK_ID||scene?.trackKey===ISORA_RALLY_TRACK_ID) && scene?.track?.closed===false;
 }
 
-export function arafoWheelMarkLayout(sprite, rig) {
+export function arafoWheelMarkLayout(sprite, rig, worldScale=1) {
   const width=Number(sprite?.displayWidth), length=Number(sprite?.displayHeight);
   if(!rig || !(width>0 && length>=width))return null;
   const along=Number(rig.rotation||0), c=Math.cos(along), s=Math.sin(along);
@@ -44,7 +44,7 @@ export function arafoWheelMarkLayout(sprite, rig) {
   const rear=length*.27, half=width*.32;
   return {leftX:x-tc*half-ts*rear,leftY:y-ts*half+tc*rear,
     rightX:x+tc*half-ts*rear,rightY:y+ts*half+tc*rear,
-    scale:Math.max(.15,Math.min(1,width/32))};
+    scale:worldScale*Math.max(.15,Math.min(1,width/(32*worldScale)))};
 }
 
 // Rally skins are portrait, while the shared race box was authored for

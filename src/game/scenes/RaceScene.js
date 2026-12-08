@@ -16,7 +16,7 @@ import { isImageNativeTrackScene } from '../tracks/imageNativeTrackIdentity.js';
 import {physicalCircuitId} from '../tracks/trackReverseVariant.js';
 import { raceCameraZoomTarget, arafoRaceCameraZoom } from '../tracks/raceCameraZoom.js';
 import { useArafoBrakePilot, brakeArafoForwardSpeed, arafoBrakeLongitudinalDragScale, isoraCarDisplayScale } from '../tracks/arafoBrakeAndFx.js';
-import {ISORA_RALLY_TRACK_ID,getRallyDrivingProfile,nextRallyThrottleHeld,applyRallyDriveProfile} from '../tracks/rallyDrivingProfile.js';
+import {ISORA_RALLY_TRACK_ID,sharedRallyWorldScale,getRallyDrivingProfile,nextRallyThrottleHeld,applyRallyDriveProfile} from '../tracks/rallyDrivingProfile.js';
 import { crossesDirectedFinishGate } from '../tracks/closedCircuitGateOrder.js';
 import { CAR_SPECS } from '../cars/carSpecs.js';
 import { resolveCarParams } from '../cars/resolveCarParams.js';
@@ -602,6 +602,7 @@ this.trackKey =
   'track02';
 this._arafoBrakePilot=useArafoBrakePilot(this.trackKey,IS_PROD_BUILD,window.location.search) &&
   !this._useFactorySpec && (!this._testMode || !!this._isoraStudioTrack) && (!data?.gameMode || data.gameMode==='timeattack');
+this._sharedRallyScale=sharedRallyWorldScale(this.trackKey,this._arafoBrakePilot);
 
 // Preserve the existing player-facing circuit card after a variant race;
 // the variant's own trackKey still keys all lap, ghost and leaderboard data.
@@ -1282,8 +1283,9 @@ const trackCarScale = Math.max(0.35, Math.min(1.5, Number(t01?.carScale ?? this.
 
 // Colisión: si quieres que el camión “ocupe pista”, esto es CLAVE
 const baseRadius = 14;
-// Aripe framing is visual only: retain the pilot's existing physics body.
-if (isoraPilot) body.setCircle(Math.round(baseRadius * collisionScale * .68));
+// Match the collision footprint across two-lane rally stages as well as the skin.
+const rallyVisualScale=this._sharedRallyScale ?? (isoraPilot ? 1 : null);
+if (rallyVisualScale) body.setCircle(Math.max(1,Math.round(baseRadius * collisionScale * .68)*rallyVisualScale));
 else body.setCircle(Math.round(baseRadius * collisionScale * trackCarScale));
 // Aumento SOLO visual del coche (no afecta a físicas)
 const VISUAL_SCALE_MULT = 1.35;
@@ -1309,14 +1311,15 @@ carSprite.y = 0;
 this._carVisualRotOffset = Math.PI / 2;
 
 // Tamaño objetivo “caja” en pista (NO fuerza proporción, solo limita)
-const TARGET_W = 96 * vScale * VISUAL_SCALE_MULT * trackCarScale;
-const TARGET_H = 48 * vScale * VISUAL_SCALE_MULT * trackCarScale;
+const renderScale = rallyVisualScale ?? trackCarScale;
+const TARGET_W = 96 * vScale * VISUAL_SCALE_MULT * renderScale;
+const TARGET_H = 48 * vScale * VISUAL_SCALE_MULT * renderScale;
 
 // Escala uniforme para que NO se deforme (fit inside box)
 const fitSpriteToBox = () => {
   const sw = carSprite.width || 1;
   const sh = carSprite.height || 1;
-  const s = isoraPilot
+  const s = rallyVisualScale
     ? isoraCarDisplayScale(sw,sh,Math.min(TARGET_H,(t01?.trackWidth||144)*.45),TARGET_W)
     : Math.min(TARGET_W / sw, TARGET_H / sh);
   carSprite.setScale(s);
@@ -1932,7 +1935,7 @@ this._stageWaitingForStart = (t01.closed === false && !!(this.startLine?.a && th
 if (this._stageWaitingForStart) {
   const g = this.add.graphics();
   g.setDepth(21);
-  g.lineStyle(8, 0x2bff88, 1);
+  g.lineStyle(8*(rallyVisualScale??1), 0x2bff88, 1);
   g.beginPath();
   g.moveTo(this.startLine.a.x, this.startLine.a.y);
   g.lineTo(this.startLine.b.x, this.startLine.b.y);
@@ -2163,8 +2166,8 @@ if (finish?.a && finish?.b) {
     const py = tx;
 
     // grosor visual de la banda
-    const bandHalf = 10;
-    const segments = Math.max(8, Math.floor(len / 14));
+    const bandHalf = 10*(rallyVisualScale??1);
+    const segments = Math.max(8, Math.floor(len / (14*(rallyVisualScale??1))));
     const step = len / segments;
 
     for (let i = 0; i < segments; i++) {
@@ -2199,7 +2202,7 @@ this.uiCam?.ignore?.(this.cpGfx);
 
 const _drawGate = (gate, color) => {
   if (!gate?.a || !gate?.b) return;
-  this.cpGfx.lineStyle(5, color, 0.9);
+  this.cpGfx.lineStyle(5*(rallyVisualScale??1), color, 0.9);
   this.cpGfx.beginPath();
   this.cpGfx.moveTo(gate.a.x, gate.a.y);
   this.cpGfx.lineTo(gate.b.x, gate.b.y);
@@ -2213,8 +2216,8 @@ _drawGate(this.checkpoints.cp2, 0x2dff6a);
 // 7) Cámara (FIX: 2ª entrada puede quedarse en (0,0))
 // Set wide framing immediately, rather than showing an enlarged photo for the
 // first frames before the speed-based camera interpolation catches up.
-if(!IS_PROD_BUILD&&isImageNativeTrackScene(this)){
-  this.zoom=arafoRaceCameraZoom(this.trackKey,this.track,0,true) ??
+if(this._sharedRallyScale||(!IS_PROD_BUILD&&isImageNativeTrackScene(this))){
+  this.zoom=arafoRaceCameraZoom(this.trackKey,this.track,0,true,!!this._sharedRallyScale) ??
     raceCameraZoomTarget(this.trackKey,this.zoom,true);
   this._zoomCurrent=this.zoom;
 }
@@ -3880,7 +3883,7 @@ this._topSpeedPxps = Math.max(this._topSpeedPxps || 0, speed);
 
 // guarda cada ~0.5s para no spamear localStorage
 this._topSpeedSaveT = (this._topSpeedSaveT || 0) + (this.game.loop.delta || 0);
-if (this._topSpeedSaveT >= 500 && !this._crafRaceDirectorPreview && this.trackKey!==ISORA_RALLY_TRACK_ID) {
+if (this._topSpeedSaveT >= 500 && !this._crafRaceDirectorPreview && !this._sharedRallyScale&&this.trackKey!==ISORA_RALLY_TRACK_ID) {
   this._topSpeedSaveT = 0;
   try {
     localStorage.setItem(`tdr2:telemetry:topSpeedPxps:${carId}`, String(this._topSpeedPxps));
@@ -4795,7 +4798,7 @@ const kmh = speed * KMH_PER_PXSEC;
     !IS_PROD_BUILD&&isImageNativeTrackScene(this)
   );
 
-  const rallyZoom = arafoRaceCameraZoom(this.trackKey,this.track,kmh,!IS_PROD_BUILD);
+  const rallyZoom = arafoRaceCameraZoom(this.trackKey,this.track,kmh,!IS_PROD_BUILD,!!this._sharedRallyScale);
   this._zoomCurrent = Phaser.Math.Linear(
     this._zoomCurrent ?? this.zoom,
     rallyZoom ?? targetZoom,

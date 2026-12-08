@@ -1,3 +1,4 @@
+import { rallyReferenceSpeedPxps } from '../tracks/rallyDrivingProfile.js';
 import { RaceScene as OriginalRaceScene } from './RaceScene.js';
 
 // Corrección iOS/Safari:
@@ -214,7 +215,7 @@ export class RaceScene extends OriginalRaceScene {
 
         const vx = Number(body.body.velocity.x || 0);
         const vy = Number(body.body.velocity.y || 0);
-        const pxPerSec = Math.hypot(vx, vy);
+        const pxPerSec = rallyReferenceSpeedPxps(this,Math.hypot(vx, vy));
         const kmh = Math.max(0, pxPerSec * 0.185);
 
         const speedText = String(Math.round(kmh)).padStart(3, '0');
@@ -223,7 +224,7 @@ export class RaceScene extends OriginalRaceScene {
         const forwardSpeed = vx * Math.cos(rot) + vy * Math.sin(rot);
 
         let gear = 'N';
-        if (forwardSpeed < -3) gear = 'R';
+        if (rallyReferenceSpeedPxps(this,forwardSpeed)<-3) gear = 'R';
         else if (kmh >= 3 && kmh < 35) gear = '1';
         else if (kmh < 65) gear = kmh >= 3 ? '2' : 'N';
         else if (kmh < 95) gear = '3';
