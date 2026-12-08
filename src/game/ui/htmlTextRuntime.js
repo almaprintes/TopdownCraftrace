@@ -28,7 +28,7 @@ export function setDevRaceTextRenderMode(scene,phaser){
 // every element shares one transform.
 const PHASER_SCROLL_SCENES=new Set(['GarageScene','TrackGarageScene','menu','MenuScene']);
 function sceneKey(text){try{return String(text?.scene?.sys?.settings?.key||text?.scene?.scene?.key||'');}catch{return '';}}
-function shouldUseHtml(text){return !PHASER_SCROLL_SCENES.has(sceneKey(text))&&!(activeBridge?.racePhaserMode&&sceneKey(text)==='race');}
+function shouldUseHtml(text){return !text?.tdrWorldText&&!PHASER_SCROLL_SCENES.has(sceneKey(text))&&!(activeBridge?.racePhaserMode&&sceneKey(text)==='race');}
 function isRacePreloadOverlay(text){return sceneKey(text)==='race' && finite(text?.depth)>=100000;}
 function isMobileDevice(){try{return /Android|iPhone|iPad|iPod/i.test(String(navigator?.userAgent||''))||(Number(navigator?.maxTouchPoints||0)>1&&Math.min(Number(screen?.width||0),Number(screen?.height||0))<1100);}catch{return false;}}
 

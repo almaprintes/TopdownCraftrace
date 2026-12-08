@@ -19,6 +19,8 @@ export function mountRallyPacenoteGuide(scene){
     fontFamily:'system-ui,sans-serif',fontSize:'12px',fontStyle:'bold',
     color:'#fff',stroke:'#101a22',strokeThickness:4,
   }).setOrigin(.5,0).setDepth(25).setVisible(false);
+  // Text belongs to the world camera; the fixed UI HTML bridge would misalign it at zoom.
+  label.tdrWorldText=true;
   scene.uiCam?.ignore([arrow,label]);
   const guide={arrow,label,notes,route:rallyPacenoteTrack(center,metrics),active:null,drawn:null};
   scene.events.once('shutdown',()=>{scene._rallyPacenoteGuide=null;}); // Scene owns both graphics objects.
