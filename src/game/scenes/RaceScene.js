@@ -3952,7 +3952,7 @@ let accel = this.accel ?? 0;
 let brakeForce = this.brakeForce ?? 0;
 const longitudinalResponse = clamp(Number(this.carParams?.longitudinalResponse ?? 1), 0.05, 1);
 const linearDrag = (this.linearDrag ?? 0) * (down ? 1 : longitudinalResponse);
-const engineBrake = this.engineBrake ?? 0; // <- IMPORTANTE (evita "engineBrake is not defined")
+const engineBrake = this.engineBrake ?? 0;
 accel *= longitudinalResponse;
 
 let maxFwd = this.maxFwd ?? 1; // let (lo vamos a poder penalizar por terreno)
@@ -3961,9 +3961,10 @@ let maxRev = this.maxRev ?? 1;
 let turnRate = this.turnRate ?? 0;
 const turnMin = this.turnMin ?? 0.1;
 
-// Reusable RALLY profile: only Arafo or future opted-in open stages.
+// Reusable RALLY profile for open stages; only the PWA solo session uses the matched Arafo tune.
 // Per-car specs and upgrades stay untouched; only this frame is transformed.
-const rallyProfile = getRallyDrivingProfile(this.trackKey, this.track?.meta);
+const rallyProfile = getRallyDrivingProfile(this.trackKey, this.track?.meta, this._arafoBrakePilot);
+const worldScale = rallyProfile?.worldScale ?? 1;
 this._rallyThrottleHeldSeconds = nextRallyThrottleHeld(
   rallyProfile, this._rallyThrottleHeldSeconds, up && !down, dt
 );
@@ -4036,11 +4037,11 @@ const engineBrakeCoef = 0.04; // ajustable
   }
 
   const arafoForwardBrake=down&&this._arafoBrakePilot&&this.track?.closed===false&&
-    (fwdSpeedNow>0.5||this._brakeCycleForwardLock);
+    (fwdSpeedNow>0.5*worldScale||this._brakeCycleForwardLock);
   if (down) {
     if(arafoForwardBrake){
       const fwd=Math.max(0,fwdSpeedNow);
-      const next=brakeArafoForwardSpeed(fwd,brakeForce,this._brakeHoldSec,dt,this._massBrakeFactor?.()||1);
+      const next=brakeArafoForwardSpeed(fwd,brakeForce,this._brakeHoldSec,dt,this._massBrakeFactor?.()||1,worldScale);
       const change=next-fwdSpeedNow;
       body.velocity.x+=dirX*change;
       body.velocity.y+=dirY*change;
@@ -4063,7 +4064,7 @@ if (!up && !down && engineBrake > 0) {
 
   if (Math.abs(fwd) > 0.0001) {
     // ⚠️ multiplicamos por 0.35 para suavizar
-    const dec = engineBrake * 0.05 * dt;
+    const dec = engineBrake * 0.05 * dt * worldScale;
 
     const newAbs = Math.max(0, Math.abs(fwd) - dec);
     const newFwd = Math.sign(fwd) * newAbs;
@@ -4123,6 +4124,7 @@ const forwardSpeed =
   body.velocity.y * dirY;
 
 const absFwdSpeed = Math.abs(forwardSpeed);
+const yawSpeedMin = S.yawSpeedMin * worldScale;
 const speed01 = clamp(absFwdSpeed / maxFwd, 0, 1);
 
 // Rampa hasta “régimen”
@@ -4137,8 +4139,8 @@ const highSpeedSteer =
 let turnFactor = baseSteer * highSpeedSteer;
 
 // En casi parado: el coche NO rota (ruedas pueden girar, pero no hay yaw real)
-if (absFwdSpeed < S.yawSpeedMin) {
-  turnFactor *= absFwdSpeed / S.yawSpeedMin;
+if (absFwdSpeed < yawSpeedMin) {
+  turnFactor *= absFwdSpeed / yawSpeedMin;
 }
 
 if (rallyProfile) turnFactor *= rallyProfile.steering;
@@ -4162,7 +4164,7 @@ if (
   !left &&
   !right &&
   stickMag > 0.15 &&
-  absFwdSpeed > S.yawSpeedMin
+  absFwdSpeed > yawSpeedMin
 ) {
   const target = Math.atan2(t.stickY, t.stickX);
   const diff = wrapPi(target - this.car.rotation);

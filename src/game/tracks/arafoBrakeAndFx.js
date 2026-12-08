@@ -20,11 +20,11 @@ export function arafoBrakeDeceleration(brakeForce, heldSeconds, massFactor=1) {
 export function arafoBrakeLongitudinalDragScale(heldSeconds) {
   return 12*arafoBrakeBuild(heldSeconds);
 }
-export function brakeArafoForwardSpeed(speed, force, held, dt, massFactor) {
+export function brakeArafoForwardSpeed(speed, force, held, dt, massFactor, worldScale=1) {
   // Avoid snapping to a stop from walking speed on the light part of
   // the pedal; full pressure still stops cleanly without crossing zero.
   const build=arafoBrakeBuild(held);
-  const lowSpeedFactor=.22+.78*Math.max(build,smoothstep(unit(speed/18)));
+  const lowSpeedFactor=.22+.78*Math.max(build,smoothstep(unit(speed/(18*worldScale))));
   return Math.max(0,speed-arafoBrakeDeceleration(force,held,massFactor)*lowSpeedFactor*dt);
 }
 
@@ -51,5 +51,5 @@ export function arafoWheelMarkLayout(sprite, rig) {
 // landscape artwork. Fit short and long axes without stretching either.
 export function isoraCarDisplayScale(width,height,shortSide,longSide) {
   // A little breathing room on Aripe without changing the collision body.
-  return .90*Math.min(shortSide/Math.min(width,height),longSide/Math.max(width,height));
+  return .846*Math.min(shortSide/Math.min(width,height),longSide/Math.max(width,height));
 }

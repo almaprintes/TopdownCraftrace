@@ -9,9 +9,15 @@ export const RALLY_DRIVING_PROFILE=Object.freeze({
   steering:1.35,artificialBrakeYaw:false
 });
 const ISORA_PROFILE=Object.freeze({...RALLY_DRIVING_PROFILE, acceleration:1.55, forwardSpeed:1.38, brakeForce:1.45, steering:1.12});
-export function getRallyDrivingProfile(trackKey,meta) {
+// Arafo uses a compact legacy map. Scale linear quantities in proportion
+// to the road width, not the sprite or map length. Keep the steering angle
+// and pedal timing identical per second, otherwise hairpins feel different.
+const ARAFO_ISORA_WORLD_SCALE=40/144;
+const ARAFO_ISORA_PROFILE=Object.freeze({...ISORA_PROFILE,worldScale:ARAFO_ISORA_WORLD_SCALE});
+export function getRallyDrivingProfile(trackKey,meta,useMatchingArafo=false) {
   if(trackKey===ISORA_RALLY_TRACK_ID&&meta?.closed===false&&meta?.raceType==='stage')return ISORA_PROFILE;
-  if(trackKey===ARAFO_RALLY_TRACK_ID)return RALLY_DRIVING_PROFILE;
+  if(trackKey===ARAFO_RALLY_TRACK_ID)return useMatchingArafo&&meta?.closed===false&&meta?.raceType==='stage'
+    ? ARAFO_ISORA_PROFILE : RALLY_DRIVING_PROFILE;
   if(meta?.closed===false && meta?.raceType==='stage' &&
      String(meta?.drivingProfile||'').toUpperCase()===RALLY_DRIVING_PROFILE_ID)
     return RALLY_DRIVING_PROFILE;
@@ -28,9 +34,10 @@ export function applyRallyDriveProfile(profile,inputs,heldSeconds) {
     (Number(heldSeconds)||0)/profile.throttleRampSeconds));
   const ramp=profile.initialThrottleFraction+
     (1-profile.initialThrottleFraction)*progress;
+  const scale=profile.worldScale??1;
   return {...inputs,
-    accel:inputs.accel*profile.acceleration*ramp,
-    maxFwd:inputs.maxFwd*profile.forwardSpeed,
-    maxRev:inputs.maxRev*profile.reverseSpeed,
-    brakeForce:inputs.brakeForce*profile.brakeForce};
+    accel:inputs.accel*profile.acceleration*ramp*scale,
+    maxFwd:inputs.maxFwd*profile.forwardSpeed*scale,
+    maxRev:inputs.maxRev*profile.reverseSpeed*scale,
+    brakeForce:inputs.brakeForce*profile.brakeForce*scale};
 }

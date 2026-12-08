@@ -60,12 +60,14 @@ export class RaceScene extends CurrentRaceScene {
 
     const fxBefore = Math.cos(rotBefore);
     const fyBefore = Math.sin(rotBefore);
+    const rallyProfile = getRallyDrivingProfile(this.trackKey, this.track?.meta, this._arafoBrakePilot);
+    const worldScale = rallyProfile?.worldScale ?? 1;
     const fwdBefore = vxBefore * fxBefore + vyBefore * fyBefore;
 
     // Rising edge of the brake pedal decides what this whole press means.
     // If it begins while moving forward, reverse is locked until the pedal is released.
     if (brakePressed && !this._brakeWasPressed) {
-      this._brakeCycleForwardLock = fwdBefore > (this._arafoBrakePilot ? .5 : 4);
+      this._brakeCycleForwardLock = fwdBefore > (this._arafoBrakePilot ? .5 * worldScale : 4);
       this._brakeHoldSec = 0;
     }
 
@@ -90,10 +92,9 @@ export class RaceScene extends CurrentRaceScene {
     // ---------------------------------------------------------
     // 1) Progressive forward braking, TOTAL decel controlled
     // ---------------------------------------------------------
-    if (brakePressed && fwdBefore > 2 && !this._arafoForwardBrakeThisFrame) {
+    if (brakePressed && fwdBefore > 2 * worldScale && !this._arafoForwardBrakeThisFrame) {
       // Match the frame-local brake multiplier consumed by base RaceScene.
-      const rallyProfile = getRallyDrivingProfile(this.trackKey, this.track?.meta);
-      const brakeForce = Math.max(0, Number(this.brakeForce || 0)) * (rallyProfile?.brakeForce ?? 1);
+      const brakeForce = Math.max(0, Number(this.brakeForce || 0)) * (rallyProfile?.brakeForce ?? 1) * worldScale;
       if (brakeForce > 0) {
         // Preserve the same pedal build-up, but with a 2x global brake baseline.
         const build = smoothstep01(this._brakeHoldSec / 2.2);
@@ -149,9 +150,9 @@ export class RaceScene extends CurrentRaceScene {
       let lateral = vx * rightX + vy * rightY;
       const totalSpeed = Math.hypot(vx, vy);
 
-      const scrubStart = 16.2; // ~3.0 km/h longitudinal.
-      const hardLock = 8.1;    // ~1.5 km/h longitudinal.
-      const maxLowSpeedVector = 24.3; // ~4.5 km/h total; avoid touching real drift.
+      const scrubStart = 16.2 * worldScale; // ~3.0 km/h longitudinal.
+      const hardLock = 8.1 * worldScale;    // ~1.5 km/h longitudinal.
+      const maxLowSpeedVector = 24.3 * worldScale; // ~4.5 km/h total; avoid touching real drift.
 
       if (Math.abs(fwd) <= scrubStart && totalSpeed <= maxLowSpeedVector && Math.abs(lateral) > 0.001) {
         if (Math.abs(fwd) <= hardLock) {

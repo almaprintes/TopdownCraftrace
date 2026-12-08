@@ -47,11 +47,11 @@ assert.equal(track.carScale,1);
 const boxShort=48*1.35*track.carScale;
 const boxLong=96*1.35*track.carScale;
 const nominalSparkWidth=160*isoraCarDisplayScale(160,320,boxShort,boxLong);
-approx(nominalSparkWidth,58.32,.001);
+approx(nominalSparkWidth,54.8208,.001);
 approx(160*isoraCarDisplayScale(320,160,boxShort,boxLong),nominalSparkWidth,.001);
 const laneWidth=track.trackWidth/2;
 // One compact car per lane, leaving a gap down the center and at the edges.
-assert.ok(nominalSparkWidth/laneWidth>=.79 && nominalSparkWidth/laneWidth<=.83);
+assert.ok(nominalSparkWidth/laneWidth>=.75 && nominalSparkWidth/laneWidth<=.77);
 const edgeGap=(laneWidth-nominalSparkWidth)/2;
 assert.ok(edgeGap>3);
 assert.equal(arafoRaceCameraZoom(ISORA_RALLY_TRACK_ID,track,105,false),null);

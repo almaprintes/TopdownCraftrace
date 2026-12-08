@@ -1,4 +1,5 @@
 import { RaceScene as CurrentRaceScene } from './RaceSessionReportScene.js';
+import { getRallyDrivingProfile } from '../tracks/rallyDrivingProfile.js';
 
 function clamp(n, a, b) { return Math.max(a, Math.min(b, n)); }
 function wrapPi(a) {
@@ -70,7 +71,8 @@ export class RaceScene extends CurrentRaceScene {
     // ---------------------------------------------------------
     const rawSteer = clamp(Number(t.steer ?? t.stickX ?? 0), -1, 1);
     const steerCfg = this.carParams?.steering || {};
-    const steerSpeedKmh = Math.hypot(vxBefore, vyBefore) * 0.185;
+    const worldScale = getRallyDrivingProfile(this.trackKey, this.track?.meta, this._arafoBrakePilot)?.worldScale ?? 1;
+    const steerSpeedKmh = Math.hypot(vxBefore, vyBefore) * 0.185 / worldScale;
     const speedCalm = smoothstep01((steerSpeedKmh - 45) / 90);
     const riseRate = Math.max(0.1, Number(steerCfg.inputRiseRate ?? 9.5)) * (1 - 0.25 * speedCalm);
     const returnRate = Math.max(0.1, Number(steerCfg.inputReturnRate ?? 14.0));
@@ -99,7 +101,7 @@ export class RaceScene extends CurrentRaceScene {
       if (hadStickX) t.stickX = steer;
     }
 
-    const speedKmhBefore = Math.hypot(vxBefore, vyBefore) * 0.10;
+    const speedKmhBefore = Math.hypot(vxBefore, vyBefore) * 0.10 / worldScale;
     const speedLoad = smoothstep01((speedKmhBefore - 18) / 72);
     const steerLoad = smoothstep01((Math.abs(steer) - 0.08) / 0.72);
     const cornerLoad = speedLoad * steerLoad;
@@ -145,7 +147,7 @@ export class RaceScene extends CurrentRaceScene {
       const ry0 = fx0;
       const vF0 = vxBefore * fx0 + vyBefore * fy0;
       const vL0 = vxBefore * rx0 + vyBefore * ry0;
-      const slipDeg = Math.abs(Math.atan2(vL0, Math.max(18, Math.abs(vF0)))) * 180 / Math.PI;
+      const slipDeg = Math.abs(Math.atan2(vL0, Math.max(18 * worldScale, Math.abs(vF0)))) * 180 / Math.PI;
 
       const slipStart = Math.max(0.5, Number(tires.slipStartDeg ?? 5.0));
       const slipFull = Math.max(slipStart + 1, Number(tires.slipFullDeg ?? 14.0));
@@ -203,7 +205,7 @@ export class RaceScene extends CurrentRaceScene {
     const trueKmh = Math.hypot(
       Number(body.body.velocity.x || 0),
       Number(body.body.velocity.y || 0)
-    ) * 0.185;
+    ) * 0.185 / worldScale;
     const surface = String(this._surface || 'TRACK').toUpperCase();
     const stableSurface = surface !== 'DIRT' && surface !== 'GRASS' && surface !== 'OFF';
 

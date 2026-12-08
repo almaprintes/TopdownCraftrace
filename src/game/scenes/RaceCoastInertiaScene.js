@@ -1,4 +1,5 @@
 import { RaceScene as CurrentRaceScene } from './RaceVisualRearPivotScene.js';
+import { getRallyDrivingProfile } from '../tracks/rallyDrivingProfile.js';
 
 function clamp(n, a, b) { return Math.max(a, Math.min(b, n)); }
 function smoothstep01(t) {
@@ -40,7 +41,8 @@ export class RaceScene extends CurrentRaceScene {
     const engineBrake = Math.max(0, Number(this.engineBrake || 0));
     const vx0 = Number(body.body.velocity.x || 0);
     const vy0 = Number(body.body.velocity.y || 0);
-    const kmh = Math.hypot(vx0, vy0) * 0.185;
+    const worldScale = getRallyDrivingProfile(this.trackKey, this.track?.meta, this._arafoBrakePilot)?.worldScale ?? 1;
+    const kmh = Math.hypot(vx0, vy0) * 0.185 / worldScale;
 
     // Each car may widen this transition. Spark uses a broad 12–45 km/h band so
     // rolling resistance never changes abruptly as the speedometer crosses 15.
@@ -71,9 +73,9 @@ export class RaceScene extends CurrentRaceScene {
       const vy = Number(body.body.velocity.y || 0);
       const fwd = vx * fx + vy * fy;
 
-      if (Math.abs(fwd) > 0.5) {
+      if (Math.abs(fwd) > 0.5 * worldScale) {
         const restoreRatio = clamp(Number(this.carParams?.coastEngineBrakeRestore ?? 1), 0, 1);
-        const fullRestoreRate = engineBrake * (0.05 - 0.008) * restoreRatio;
+        const fullRestoreRate = engineBrake * (0.05 - 0.008) * restoreRatio * worldScale;
         const restoreRate = fullRestoreRate * coastBlend;
         const restore = Math.min(Math.abs(fwd) * 0.08, restoreRate * dt);
         body.body.velocity.x += fx * Math.sign(fwd) * restore;
