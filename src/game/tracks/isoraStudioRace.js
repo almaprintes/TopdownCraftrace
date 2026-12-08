@@ -1,7 +1,7 @@
-import {isIsoraStage} from './rallyDrivingProfile.js';
+import {isPhotoRallyStage} from './rallyDrivingProfile.js';
 
 export function makeIsoraStudioRaceTrack(base,edited){
-  if(!isIsoraStage(base?.id)||edited?.meta?.trackId!==base?.id||
+  if(!isPhotoRallyStage(base?.id)||edited?.meta?.trackId!==base?.id||
     edited.worldW!==base.worldW||edited.worldH!==base.worldH||edited.closed!==false)
     throw Error('El tramo debe conservar el mapa y la pista abierta.');
   const point=p=>Number.isFinite(p?.x)&&Number.isFinite(p?.y)&&

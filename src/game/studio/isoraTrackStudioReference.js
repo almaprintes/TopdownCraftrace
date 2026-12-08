@@ -1,8 +1,8 @@
-import {isIsoraStage} from '../tracks/rallyDrivingProfile.js';
+import {isPhotoRallyStage} from '../tracks/rallyDrivingProfile.js';
 import {mountIsoraPhotoTiles} from '../tracks/isoraPhotoTiles.js';
 
 export function isIsoraReferenceMeta(meta){
-  return isIsoraStage(meta?.trackId);
+  return isPhotoRallyStage(meta?.trackId);
 }
 
 // Preserve the bends instead of keeping every third point irrespective of

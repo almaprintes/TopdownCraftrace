@@ -1,5 +1,5 @@
 import { createTrackEnvironment } from '../tracks/environmentRegistry.js';
-import {isIsoraStage} from '../tracks/rallyDrivingProfile.js';
+import {isPhotoRallyStage} from '../tracks/rallyDrivingProfile.js';
 import {paintIsoraTemporaryBarrier} from '../tracks/isoraStageObstacles.js';
 import {physicalCircuitId} from '../tracks/trackReverseVariant.js';
 import { isImageNativeTrackScene } from '../tracks/imageNativeTrackIdentity.js';
@@ -26,7 +26,7 @@ export function envFor(scene){
   // Environment Studio, en coordenadas exactas del fondo, sin tocar la foto.
   // Official photo-native circuits and stages load only their own authored world-space collision data.
   // Keep local TrackStudio previews isolated from the published environment registry.
-  if(isIsoraStage(physicalKey)){
+  if(isPhotoRallyStage(physicalKey)){
     return scene?._isoraStudioTrack||scene?._testMode?null:createTrackEnvironment(physicalKey);
   }
   if(isImageNativeTrackScene(scene)&&!['karting-tenerife','santa-cruz','karting-americas','karting-canarias','karting-canarias-4096','rally-arafo-los-loros'].includes(physicalKey)&&physicalKey!=='siete-picos'&&physicalKey!=='karting-canarias-narrow70'&&physicalKey!=='circuito-atlantico')return null;
@@ -87,7 +87,7 @@ function spawnEnvironment(scene,env){if(!env)return;const objects=[],colliders=[
     for(let i=1;i<points.length;i++)addSegmentCollider(colliders,points[i-1],points[i],half,'collision');
   }
   const solidZones=(env.collisionZones||[]).map(compileCollisionZone).filter(Boolean);
-  if(isIsoraStage(env.trackId)){
+  if(isPhotoRallyStage(env.trackId)){
     for(const zone of env.collisionZones||[]){
       if(zone.appearance!=='rally-chicane'||!compileCollisionZone(zone))continue;
       const visual=paintIsoraTemporaryBarrier(scene,zone);

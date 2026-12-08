@@ -1,4 +1,4 @@
-import { isIsoraStage } from '../tracks/rallyDrivingProfile.js';
+import { isPhotoRallyStage } from '../tracks/rallyDrivingProfile.js';
 import { RaceScene as CurrentRaceScene } from './RaceHandbrakePhysicsScene.js';
 import { grantRaceLoot, getRaceLootSessionSummary, loadGarage, saveGarage } from '../garage/garageStore.js';
 import { GARAGE_ITEMS } from '../garage/partsCatalog.js';
@@ -309,7 +309,7 @@ export class RaceScene extends CurrentRaceScene {
   }
 
   _showSessionRewards(resultRoot=null,onDone=null){
-    if(isIsoraStage(this.trackKey)){if(resultRoot)resultRoot.style.display='';onDone?.();return;}
+    if(isPhotoRallyStage(this.trackKey)){if(resultRoot)resultRoot.style.display='';onDone?.();return;}
     if(typeof document==='undefined'||this._sessionRewardsDom?.isConnected)return;
     const summary=getRaceLootSessionSummary?.()||{};
     const laps=Math.max(0,Number(summary.laps)||0);
@@ -362,7 +362,7 @@ export class RaceScene extends CurrentRaceScene {
   }
 
   _guardCompletedLapRewards(){
-    if(isIsoraStage(this.trackKey))return; // This rehearsal never awards parts.
+    if(isPhotoRallyStage(this.trackKey))return; // This rehearsal never awards parts.
     const hist=Array.isArray(this.ttHistory)?this.ttHistory:[];
     const seen=Math.max(0,Number(this._tdrRewardHistorySeen)||0);
     if(hist.length<=seen)return;

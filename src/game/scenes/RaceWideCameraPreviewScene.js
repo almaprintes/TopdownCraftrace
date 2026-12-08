@@ -1,4 +1,4 @@
-import { isIsoraStage } from '../tracks/rallyDrivingProfile.js';
+import { isPhotoRallyStage } from '../tracks/rallyDrivingProfile.js';
 import { RaceScene as CurrentRaceScene } from './RaceForgeSurfaceScene.js';
 import { hasTrack } from '../tracks/trackRegistry.js';
 import { grantRaceLoot } from '../garage/garageStore.js';
@@ -77,7 +77,7 @@ export class RaceScene extends CurrentRaceScene {
 
     if (requestedTrack && hasTrack(requestedTrack)) {
       this.trackKey = requestedTrack;
-      if(!isIsoraStage(requestedTrack))try { localStorage.setItem('tdr2:trackKey', requestedTrack); } catch (_) {}
+      if(!isPhotoRallyStage(requestedTrack))try { localStorage.setItem('tdr2:trackKey', requestedTrack); } catch (_) {}
 
       this.ttHistKey = this._arafoBrakePilot ? null : `tdr2:ttHist:${requestedTrack}`;
       this.ttHistory = [];

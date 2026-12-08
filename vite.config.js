@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite';
 import fs from 'node:fs';
 import path from 'node:path';
-import {ISORA_STAGE_IDS} from './src/game/tracks/rallyDrivingProfile.js';
+import {PHOTO_RALLY_STAGE_IDS} from './src/game/tracks/rallyDrivingProfile.js';
 import {installKartingTenerife} from './scripts/install-karting-tenerife-source.mjs';
 
 function readPackageName() {
@@ -53,7 +53,7 @@ export default defineConfig(async ({ command, mode }) => {
       },
       closeBundle() {
         fs.rmSync(path.join(outDir,'tool'), { recursive: true, force: true });
-        for(const id of ISORA_STAGE_IDS)fs.rmSync(path.join(outDir,'assets','tracks',id), {recursive:true,force:true});
+        for(const id of PHOTO_RALLY_STAGE_IDS)fs.rmSync(path.join(outDir,'assets','tracks',id), {recursive:true,force:true});
       }
     }] : [],
     build: {

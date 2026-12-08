@@ -1,4 +1,4 @@
-import { isIsoraStage, rallyReferenceSpeedPxps } from '../tracks/rallyDrivingProfile.js';
+import { isPhotoRallyStage, rallyReferenceSpeedPxps } from '../tracks/rallyDrivingProfile.js';
 import {dressResultPanel,resultPortrait} from '../ui/raceResultsPresentation.js';
 import {ghostReplayCompatibility} from '../tracks/ghostTrackCompatibility.js';
 import {encodeOnlineGhostNative,encodeOnlineGhostNativeBinary} from '../online/onlineGhostCodec.js';
@@ -171,7 +171,7 @@ export class RaceScene extends CurrentRaceScene {
     const trackName=resolveSessionReportTrackName(this,getTrackPublicName);
     const avgKmh=(s.elapsed||0)>0?(s.speedIntegral||0)/s.elapsed:0;
     const pct=v=>100*(v||0)/active;
-    const verdict=this._sharedRallyScale||isIsoraStage(this.trackKey)
+    const verdict=this._sharedRallyScale||isPhotoRallyStage(this.trackKey)
       ? (getLanguage()==='en'?'Stage test: this result is not saved.':'Prueba de tramo: no se guarda este resultado.')
       : buildSessionInsight({
       laps,offTrackEvents:s.offTrackEvents||0,offTrackSec:s.offTrackTime||0,
@@ -250,6 +250,16 @@ export class RaceScene extends CurrentRaceScene {
         ?'RALLY · SESSION TIME ONLY'
         :'RALLY · TIEMPO SOLO DE ESTA SESIÓN';
       root.querySelector('.report')?.prepend(notice);
+      const virtual=this._virtualStageChicane;
+      if(virtual?.closed){
+        const result=document.createElement('p');
+        result.className='badge';
+        const english=getLanguage()==='en';
+        const title=english?'VIRTUAL CHICANE':'CHICANE VIRTUAL';
+        result.textContent=title+' · '+(virtual.penaltyMs?('+'+virtual.penaltyMs/1000+' s'):(english?'PASSED':'SUPERADA'));
+        notice.after(result);
+      }
+
     }else{
       mountNewPersonalBestOffer(this,root,r);
     }
@@ -294,7 +304,7 @@ export class RaceScene extends CurrentRaceScene {
       ].join('\n');
     });
     const diagnosticPage=root.querySelector('[data-report-page="resumen"]');
-    if(diagnosticPage&&!isIsoraStage(this.trackKey)){diagnosticPage.appendChild(testButton);diagnosticPage.appendChild(testResult);}
+    if(diagnosticPage&&!isPhotoRallyStage(this.trackKey)){diagnosticPage.appendChild(testButton);diagnosticPage.appendChild(testResult);}
 
     root.querySelector('[data-a="continue"]')?.addEventListener('click',()=>this._closeSessionReport(true));
     root.querySelector('[data-a="export"]')?.addEventListener('click',()=>this._exportSessionReport(r));

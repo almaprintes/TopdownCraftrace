@@ -1,9 +1,9 @@
 import {createIsoraSceneryClient} from './isoraSceneryClient.js';
-import {ISORA_STAGE_IDS} from './rallyDrivingProfile.js';
-const photoModules=import.meta.glob('./library/rally-isora-*/photos.json',{eager:true,import:'default'});
+import {PHOTO_RALLY_STAGE_IDS} from './rallyDrivingProfile.js';
+const photoModules=import.meta.glob(['./library/rally-isora-*/photos.json','./library/rally-granadilla-*/photos.json'],{eager:true,import:'default'});
 
 export function getIsoraPhotoManifest(trackId){
-  if(!ISORA_STAGE_IDS.includes(trackId))return null;
+  if(!PHOTO_RALLY_STAGE_IDS.includes(trackId))return null;
   return photoModules['./library/'+trackId+'/photos.json']||null;
 }
 let sequence=0;

@@ -5,11 +5,16 @@ export const ISORA_RALLY_TRACK_ID="rally-isora-aripe-chio";
 export const ISORA_CUEVA_TRACK_ID='rally-isora-cueva-polvo';
 export const ISORA_ALCALA_TRACK_ID='rally-isora-alcala-playa-san-juan';
 export const ISORA_STAGE_IDS=Object.freeze([ISORA_CUEVA_TRACK_ID,ISORA_RALLY_TRACK_ID,ISORA_ALCALA_TRACK_ID]);
-export const isIsoraStage=id=>ISORA_STAGE_IDS.includes(id);
-export const isSoloRallyTrack=id=>id===ARAFO_RALLY_TRACK_ID||isIsoraStage(id);
+export const GRANADILLA_ATOGO_TRACK_ID='rally-granadilla-atogo';
+export const GRANADILLA_FRONTON_TRACK_ID='rally-granadilla-fronton-martela';
+export const GRANADILLA_CISNERA_TRACK_ID='rally-granadilla-la-cisnera';
+export const GRANADILLA_STAGE_IDS=Object.freeze([GRANADILLA_ATOGO_TRACK_ID,GRANADILLA_FRONTON_TRACK_ID,GRANADILLA_CISNERA_TRACK_ID]);
+export const PHOTO_RALLY_STAGE_IDS=Object.freeze([...ISORA_STAGE_IDS,...GRANADILLA_STAGE_IDS]);
+export const isPhotoRallyStage=id=>PHOTO_RALLY_STAGE_IDS.includes(id);
+export const isSoloRallyTrack=id=>id===ARAFO_RALLY_TRACK_ID||isPhotoRallyStage(id);
 
-export function isoraTimedDistanceMeters(track) {
-  if(!isIsoraStage(track?.id||track?.key))return null;
+export function photoRallyTimedDistanceMeters(track) {
+  if(!isPhotoRallyStage(track?.id||track?.key))return null;
   const km=Number(track?.meta?.referenceDistanceKm??track?.meta?.meta?.referenceDistanceKm);
   return Number.isFinite(km)&&km>0?Math.round(km*1000):null;
 }
@@ -46,7 +51,7 @@ const ARAFO_ISORA_WORLD_SCALE=40/RALLY_REFERENCE_ROAD_WIDTH;
 export function sharedRallyWorldScale(trackKey,active) {
   if(!active)return undefined;
   if(trackKey===ARAFO_RALLY_TRACK_ID)return ARAFO_ISORA_WORLD_SCALE;
-  if(isIsoraStage(trackKey))return 1;
+  if(isPhotoRallyStage(trackKey))return 1;
   return undefined;
 }
 
@@ -55,7 +60,7 @@ export function rallyReferenceSpeedPxps(scene,speed) {
 }
 const ARAFO_ISORA_PROFILE=Object.freeze({...ISORA_PROFILE,worldScale:ARAFO_ISORA_WORLD_SCALE});
 export function getRallyDrivingProfile(trackKey,meta,useMatchingArafo=false) {
-  if(isIsoraStage(trackKey)&&meta?.closed===false&&meta?.raceType==='stage')return ISORA_PROFILE;
+  if(isPhotoRallyStage(trackKey)&&meta?.closed===false&&meta?.raceType==='stage')return ISORA_PROFILE;
   if(trackKey===ARAFO_RALLY_TRACK_ID)return useMatchingArafo&&meta?.closed===false&&meta?.raceType==='stage'
     ? ARAFO_ISORA_PROFILE : RALLY_DRIVING_PROFILE;
   if(meta?.closed===false && meta?.raceType==='stage' &&

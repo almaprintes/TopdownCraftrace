@@ -1,4 +1,4 @@
-import { isIsoraStage } from './rallyDrivingProfile.js';
+import { isPhotoRallyStage } from './rallyDrivingProfile.js';
 import { buildTrackRibbon } from './TrackBuilder.js';
 import { METERS_PER_PX } from '../cars/speedUnits.js';
 import { IS_PROD_BUILD } from '../buildTarget.js';
@@ -46,7 +46,7 @@ function buildRegistry(){
     const json=mod?.default??mod;if(!json||typeof json!=='object')continue;
     const m=path.match(/\/library\/([^/]+)\/track\.json$/);if(!m)continue;
     const sourceSlug=m[1],slug=CANONICAL_SLUGS[sourceSlug]||sourceSlug;
-    if(IS_PROD_BUILD && (slug==='karting-canarias-narrow70'||isIsoraStage(slug)))continue;
+    if(IS_PROD_BUILD && (slug==='karting-canarias-narrow70'||isPhotoRallyStage(slug)))continue;
     const fallbackWidth=Number(json.trackWidth)||80,isClosed=json.closed!==false;
     const direction=normalizeDirection(json.raceDirection),directionSign=direction==='reverse'?-1:1;
     const widthMultiplier=1; // Los proyectos .tdrtrack exportan su anchura definitiva.

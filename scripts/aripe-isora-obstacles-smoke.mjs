@@ -43,5 +43,5 @@ assert.ok(solidContact>160);
 assert.ok(!solids.some(z=>resolveCollisionZone(z,track.start,10)));
 assert.ok(!walls.some(z=>wallDist(track.start,z)));
 const src=readFileSync('src/game/scenes/raceEnvironmentRuntime.js','utf8');
-assert.match(src,/isIsoraStage\(physicalKey\)[\s\S]*?\?null:createTrackEnvironment\(physicalKey\)/);
+assert.match(src,/isPhotoRallyStage\(physicalKey\)[\s\S]*?\?null:createTrackEnvironment\(physicalKey\)/);
 console.log(`PASS Aripe: ${solids.length} solid buildings, ${walls.length} individual wall spans, playable ribbon and spawn clear.`);

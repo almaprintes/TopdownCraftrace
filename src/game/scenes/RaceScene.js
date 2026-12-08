@@ -1,4 +1,6 @@
 import { mountIsoraBackdrop } from '../tracks/isoraBackdrop.js';
+import {createVirtualStageChicane,advanceVirtualStageChicane,mountVirtualStageChicaneNotice,showVirtualStageChicaneNotice} from '../tracks/virtualStageChicane.js';
+import {pxToMeters,pxpsToKmh} from '../cars/speedUnits.js';
 import { widenAllRaceGates } from '../tracks/raceGateWidth.js';
 import {attachCrafRaceLivePilot} from '../online/craftraceLiveRaceBridge.js';
 import {makeLive4StartingGrid,live4CompactGridTrack} from '../online/craftraceLiveV2GridGeometry.js';
@@ -16,7 +18,7 @@ import { isImageNativeTrackScene } from '../tracks/imageNativeTrackIdentity.js';
 import {physicalCircuitId} from '../tracks/trackReverseVariant.js';
 import { raceCameraZoomTarget, arafoRaceCameraZoom } from '../tracks/raceCameraZoom.js';
 import { useArafoBrakePilot, brakeArafoForwardSpeed, arafoBrakeLongitudinalDragScale, isoraCarDisplayScale, ISORA_CAR_VISUAL_MULT } from '../tracks/arafoBrakeAndFx.js';
-import {isIsoraStage,isoraGateDistance,sharedRallyWorldScale,getRallyDrivingProfile,nextRallyThrottleHeld,applyRallyDriveProfile} from '../tracks/rallyDrivingProfile.js';
+import {isPhotoRallyStage,isoraGateDistance,sharedRallyWorldScale,getRallyDrivingProfile,nextRallyThrottleHeld,applyRallyDriveProfile} from '../tracks/rallyDrivingProfile.js';
 import { crossesDirectedFinishGate } from '../tracks/closedCircuitGateOrder.js';
 import { CAR_SPECS } from '../cars/carSpecs.js';
 import { resolveCarParams } from '../cars/resolveCarParams.js';
@@ -260,8 +262,8 @@ if (finish?.a && finish?.b) {
   startDist = cum[bestI] || 0;
 }
 
-const stageFrom=isIsoraStage(this.trackKey)?isoraGateDistance(cl,cum,this.track.meta.startLine):null;
-const stageTo=isIsoraStage(this.trackKey)?isoraGateDistance(cl,cum,this.track.meta.finishLine):null;
+const stageFrom=isPhotoRallyStage(this.trackKey)?isoraGateDistance(cl,cum,this.track.meta.startLine):null;
+const stageTo=isPhotoRallyStage(this.trackKey)?isoraGateDistance(cl,cum,this.track.meta.finishLine):null;
 this._ttCl = {
   stageFrom,stageTo,
   cum,
@@ -299,7 +301,7 @@ else this._ttProg.idx = startIdx;
   const total = this._ttCl?.total || 1;
   const startDist = this._ttCl?.startDist || 0;
 
-  if(cum && cum[i]!=null && isIsoraStage(this.trackKey)){
+  if(cum && cum[i]!=null && isPhotoRallyStage(this.trackKey)){
     const from=this._ttCl.stageFrom??0,end=this._ttCl.stageTo??total;
     return Math.max(0,Math.min(1,(cum[i]-from)/Math.max(1,end-from)));
   }
@@ -547,7 +549,7 @@ init(data) {
     this._physicsABPractice=this._physicsABMode==='B';
     // Track Studio preview is a DEV-only test even when launched by an older
     // editor that did not pass testMode. Never return a local track to the lobby.
-  this._isoraStudioTrack=!IS_PROD_BUILD&&isIsoraStage(data?.trackKey)&&
+  this._isoraStudioTrack=!IS_PROD_BUILD&&isPhotoRallyStage(data?.trackKey)&&
     data?.isoraStudioTrack?.meta?.trackId===data?.trackKey?data.isoraStudioTrack:null;
   const isTrackStudioPreview = !IS_PROD_BUILD && (data?.trackKey === LOCAL_KARTING_PREVIEW_KEY ||
     data?.trackKey === LOCAL_STUDIO_VECTOR_PREVIEW_KEY || !!this._isoraStudioTrack);
@@ -609,7 +611,7 @@ this._sharedRallyScale=sharedRallyWorldScale(this.trackKey,this._arafoBrakePilot
 
 // Preserve the existing player-facing circuit card after a variant race;
 // the variant's own trackKey still keys all lap, ghost and leaderboard data.
-if(data?.directorFromPaddock!==true&&!isIsoraStage(this.trackKey))
+if(data?.directorFromPaddock!==true&&!isPhotoRallyStage(this.trackKey))
   localStorage.setItem('tdr2:trackKey', physicalCircuitId(this.trackKey));
   // ========================================
   // Time Trial: histórico de vueltas (por pista) — máx 500
@@ -1176,7 +1178,7 @@ if (this.physics.world.debugGraphic) {
   this.physics.world.debugGraphic.destroy();
   this.physics.world.debugGraphic = null;
 }
-const isoraPilot = !IS_PROD_BUILD && isIsoraStage(this.trackKey);
+const isoraPilot = !IS_PROD_BUILD && isPhotoRallyStage(this.trackKey);
 const imageNativeVisual = isImageNativeTrackScene(this)||isoraPilot;
 // A published/photo-authored road is already rendered by GPU WebP tiles.
 // Procedural grass/off/asphalt and its wear overlays are invisible here.
@@ -1545,6 +1547,10 @@ g.strokePath();
 }
     // TT: métricas de centerline (progreso por distancia, corrige óvalo)
 this._initTTCenterlineMetrics();
+this._virtualStageChicane=this._sharedRallyScale===1
+  ?createVirtualStageChicane(t01.meta?.virtualChicane,t01.centerline,this._ttCl):null;
+this._virtualStageChicaneNotice=this._virtualStageChicane?mountVirtualStageChicaneNotice(this):null;
+
 // ===============================
 // DIAG 2ª ENTRADA — track chunks visibles
 // ===============================
@@ -3888,7 +3894,7 @@ this._topSpeedPxps = Math.max(this._topSpeedPxps || 0, speed);
 
 // guarda cada ~0.5s para no spamear localStorage
 this._topSpeedSaveT = (this._topSpeedSaveT || 0) + (this.game.loop.delta || 0);
-if (this._topSpeedSaveT >= 500 && !this._crafRaceDirectorPreview && !this._sharedRallyScale&&!isIsoraStage(this.trackKey)) {
+if (this._topSpeedSaveT >= 500 && !this._crafRaceDirectorPreview && !this._sharedRallyScale&&!isPhotoRallyStage(this.trackKey)) {
   this._topSpeedSaveT = 0;
   try {
     localStorage.setItem(`tdr2:telemetry:topSpeedPxps:${carId}`, String(this._topSpeedPxps));
@@ -4226,7 +4232,7 @@ try {
   const geom = this.track?.geom;
   const cells = geom?.cells;
 
-  if (!isImageNativeTrackScene(this) && cells && this.car && !isIsoraStage(this.trackKey) && (!this._iosStaticTrackRender || !this._iosStaticTrackPrepared)) {
+  if (!isImageNativeTrackScene(this) && cells && this.car && !isPhotoRallyStage(this.trackKey) && (!this._iosStaticTrackRender || !this._iosStaticTrackPrepared)) {
     const cellSize = geom.cellSize;
     const cx = Math.floor(this.car.x / cellSize);
     const cy = Math.floor(this.car.y / cellSize);
@@ -4513,6 +4519,22 @@ if (this._stageWaitingForStart && this._raceStarted && _crossGate(this.startLine
   this._setTTHudColor('#F2F2F2');
 }
 
+// La Cisnera 2026: brake once within the Virtual Chicane, then accelerate.
+if(this._virtualStageChicane&&this.timing?.started&&!this._openStageFinished){
+  const zone=this._virtualStageChicane;
+  const length=(this._ttCl?.stageTo??0)-(this._ttCl?.stageFrom??0);
+  const position=Number.isFinite(this.ttHud?.progress01)?this.ttHud.progress01
+    :this._computeLapProgress01(this.car.x,this.car.y);
+  const kmh=pxpsToKmh(body.velocity.length());
+  const message=advanceVirtualStageChicane(zone,pxToMeters(length*position),kmh,!!this._onTrack,performance.now());
+  const token=message?message.type+':'+(message.meters??message.seconds??''):'';
+  if(token!==zone.displayToken){
+    zone.displayToken=token;
+    showVirtualStageChicaneNotice(this._virtualStageChicaneNotice,message,zone.limit,
+      typeof document!=='undefined'&&document.documentElement.lang==='en');
+  }
+}
+
 // --- 1) checkpoints (en orden) ---
 const cp1 = this.checkpoints?.cp1;
 const cp2 = this.checkpoints?.cp2;
@@ -4583,6 +4605,8 @@ if (!this._stageWaitingForStart && validFinishCrossing && this._lapCooldownMs ==
 if (this.timing) {
   const now = performance.now();
   const lapTime = now - this.timing.lapStart;
+  const chicanePenaltyMs=this._virtualStageChicane?.penaltyMs??0;
+  const resultLapTime=lapTime+chicanePenaltyMs;
   // DEV: comparar el cruce geométrico con la marca real, sin cambiar récords,
   // fantasmas, clasificaciones ni ninguna llamada a Supabase.
   if (!IS_PROD_BUILD) {
@@ -4617,7 +4641,8 @@ if (this.ttHistory && (this.ttHistKey || this._arafoBrakePilot)) {
   const rec = {
     t: Date.now(),
     carId: this.carId || this._carId || localStorage.getItem('tdr2:carId') || 'stock',
-    lapMs: lapTime,
+    lapMs: resultLapTime,
+    ...(this._virtualStageChicane?{measuredLapMs:lapTime,chicanePenaltyMs}:{}),
       lapTick: lapTicks,
     s1: Number.isFinite(this.timing.s1) ? this.timing.s1 : null,
       s1Tick: this.timing.s1Tick ?? null,
@@ -4642,21 +4667,21 @@ if (this.ttHistory && (this.ttHistKey || this._arafoBrakePilot)) {
   }
 }
   // Guarda “last lap”
-  this.timing.lastLap = lapTime;
+  this.timing.lastLap = resultLapTime;
 
   // Color SOLO al cruzar META (comparación total)
   if (this.ttBest?.lapMs != null) {
-    this._setTTHudColor(lapTime <= this.ttBest.lapMs ? '#2ECC71' : '#E74C3C');
+    this._setTTHudColor(resultLapTime <= this.ttBest.lapMs ? '#2ECC71' : '#E74C3C');
   } else {
     this._setTTHudColor('#F2F2F2');
   }
 
   // Si mejora el total: actualizar best lap + splits (regla estricta)
   const validBest = Number.isFinite(this.ttBest?.lapMs) && this.ttBest.lapMs > 1000;
-  const improves = !validBest || (lapTime < this.ttBest.lapMs);
+  const improves = !validBest || (resultLapTime < this.ttBest.lapMs);
   if (improves) {
     this.ttBest = {
-      lapMs: lapTime,
+      lapMs: resultLapTime,
       lapTick: lapTicks,
       s1: Number.isFinite(this.timing.s1) ? this.timing.s1 : null,
       s1Tick: this.timing.s1Tick ?? null,

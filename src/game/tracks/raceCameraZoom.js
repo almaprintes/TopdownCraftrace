@@ -1,4 +1,4 @@
-import { isIsoraStage, sharedRallyWorldScale } from './rallyDrivingProfile.js';
+import { isPhotoRallyStage, sharedRallyWorldScale } from './rallyDrivingProfile.js';
 // The previous camera-only workaround did not correct Karting Canarias'
 // physical road-to-car ratio or lap length. The 2.5x world geometry is
 // now authoritative, so normal gameplay camera zoom applies everywhere.
@@ -26,7 +26,7 @@ const ISORA_CLOSE_ZOOM = 0.82;
 const ISORA_FAST_ZOOM = 0.58;
 export function arafoRaceCameraZoom(trackKey,raceTrack,speedKmh,dev,sharedRally=false) {
   if(!dev||raceTrack?.closed!==false||raceTrack.raceType!=='stage')return null;
-  const roadScale=sharedRallyWorldScale(trackKey,sharedRally||isIsoraStage(trackKey));
+  const roadScale=sharedRallyWorldScale(trackKey,sharedRally||isPhotoRallyStage(trackKey));
   if(roadScale){
     // Identical road width on screen at identical indicated speed, regardless
     // of the pixels per road width in the track's authored coordinates.

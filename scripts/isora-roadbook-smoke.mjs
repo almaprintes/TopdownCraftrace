@@ -2,7 +2,7 @@ import {readFileSync,statSync} from 'node:fs';
 import {strict as assert} from 'node:assert';
 import {buildTrackRibbon} from '../src/game/tracks/TrackBuilder.js';
 import {ISORA_STAGE_IDS,ISORA_RALLY_TRACK_ID,ISORA_CUEVA_TRACK_ID,ISORA_ALCALA_TRACK_ID,
- isSoloRallyTrack,getRallyDrivingProfile,isoraTimedDistanceMeters,isoraGateDistance,sharedRallyWorldScale} from '../src/game/tracks/rallyDrivingProfile.js';
+ isSoloRallyTrack,getRallyDrivingProfile,photoRallyTimedDistanceMeters,isoraGateDistance,sharedRallyWorldScale} from '../src/game/tracks/rallyDrivingProfile.js';
 import {useArafoBrakePilot} from '../src/game/tracks/arafoBrakeAndFx.js';
 import {arafoRaceCameraZoom} from '../src/game/tracks/raceCameraZoom.js';
 import {selectorPhotoPath} from '../src/game/tracks/trackSelectorPhotos.js';
@@ -22,7 +22,7 @@ for(const id of ISORA_STAGE_IDS){
   assert.equal(track.checkpoints.length,2);
   assert.equal(track.carScale,1);
   assert.ok(isSoloRallyTrack(id));
-  assert.equal(isoraTimedDistanceMeters({...track,id}),distances[id]);
+  assert.equal(photoRallyTimedDistanceMeters({...track,id}),distances[id]);
   const profile=getRallyDrivingProfile(id,track);
   assert.ok(profile&&profile.forwardSpeed>1);
   if(!baseline)baseline=profile;
