@@ -4,6 +4,7 @@ import { formatOdometerKm } from '../stats/odometerFormat.js';
 import { getLanguage } from '../i18n/index.js';
 import { CAR_SPECS } from '../cars/carSpecs.js';
 import { IS_PROD_BUILD } from '../buildTarget.js';
+import { mountRallyPacenoteHud, updateRallyPacenoteHud } from './rallyPacenoteHud.js';
 import './raceInstrumentHud.css';
 
 const BASE=import.meta.env.BASE_URL||'/';
@@ -57,7 +58,7 @@ function mileageReading(scene){
 
 export function destroyRaceInstrumentHud(scene){
   try{scene?._raceHudDom?.remove?.();}catch{}
-  if(scene){scene._raceHudDom=null;scene._raceHudRefs=null;scene._hudOdometerCarId=null;scene._hudOdometerPending=0;scene._tdrOdometerAbOff=false;}
+  if(scene){scene._raceHudDom=null;scene._raceHudRefs=null;scene._rallyPacenoteHud=null;scene._hudOdometerCarId=null;scene._hudOdometerPending=0;scene._tdrOdometerAbOff=false;}
 }
 
 export function mountRaceInstrumentHud(scene){
@@ -85,6 +86,7 @@ export function mountRaceInstrumentHud(scene){
     </div>`;
   host.appendChild(root);
   scene._raceHudDom=root;
+  scene._rallyPacenoteHud=mountRallyPacenoteHud(scene,root);
   scene._raceHudRefs={
     lap:root.querySelector('[data-lap]'),sector:root.querySelector('[data-sector]'),last:root.querySelector('[data-last]'),best:root.querySelector('[data-best]'),
     delta:root.querySelector('[data-delta]'),speed:root.querySelector('[data-speed]'),odometer:root.querySelector('[data-odometer]'),clock:root.querySelector('[data-clock]'),pos:root.querySelector('[data-pos]'),
@@ -136,6 +138,7 @@ export function updateRaceInstrumentHud(scene,delta=0){
   const body=scene.carBody?.body;
   const vx=Number(body?.velocity?.x||0),vy=Number(body?.velocity?.y||0);
   const kmh=Math.max(0,rallyReferenceSpeedPxps(scene,Math.hypot(vx,vy))*0.185);
+  if(scene._rallyPacenoteHud)updateRallyPacenoteHud(scene._rallyPacenoteHud,scene,kmh,getLanguage());
   const started=!!scene.timing?.started&&scene.timing?.lapStart!=null;
   const elapsed=started?Math.max(0,now-Number(scene.timing.lapStart)):0;
   const lap=Math.max(1,Number(scene.lapCount||0)+1);

@@ -20,3 +20,15 @@
 /* DEV-only odometer A/B. No additional HUD layout or animation. */
 .tdr-race-hud .tdr-race-odometer[data-odo-ab="1"]{pointer-events:auto;touch-action:manipulation;cursor:pointer}
 .tdr-race-hud .tdr-race-odometer[data-odo-off="1"]{border-color:rgba(255,200,87,.8);background:rgba(28,22,8,.92);color:#ffd789}
+
+/* Solo rally timed-stage cue; inherits the race HUD's visibility and lifetime. */
+.tdr-rally-note{position:absolute;top:calc(max(8px,env(safe-area-inset-top)) + 48px);left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;min-height:43px;padding:4px 8px 4px 6px;border:1px solid #65d8eb;border-radius:9px;background:#091621f5;color:#8cedff;box-shadow:0 3px 12px #0009;white-space:nowrap;line-height:1;text-align:left}
+.tdr-rally-note[hidden]{display:none}
+.tdr-rally-note[data-severity=tight]{color:#ffce6b;border-color:#ffc85b}
+.tdr-rally-note[data-severity=hairpin]{color:#ff8a78;border-color:#ff786c}
+.tdr-rally-note svg{width:32px;height:32px;flex-shrink:0}
+.tdr-rally-note[data-direction=left] svg{transform:scaleX(-1)}
+.tdr-rally-note b,.tdr-rally-note small{display:block;font-size:12px;font-weight:850}
+.tdr-rally-note small{margin-top:4px;font-size:10px;font-weight:750;color:#e3edf3;text-transform:uppercase;letter-spacing:.04em}
+.tdr-rally-note strong{min-width:37px;padding-left:7px;border-left:1px solid #778c9c;font-size:11px;text-align:right;font-variant-numeric:tabular-nums;color:#fff}
+@media (max-height:380px){.tdr-rally-note{top:calc(max(8px,env(safe-area-inset-top)) + 43px);min-height:37px;gap:5px}.tdr-rally-note svg{width:27px;height:27px}}
