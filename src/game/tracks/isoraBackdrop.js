@@ -7,7 +7,7 @@ export function mountIsoraBackdrop(scene,track){
   const cam=scene.cameras.main;
   cam.setBackgroundColor('#414538');
   const offset=Number(track?.meta?.photoWorldOffset)||0;
-  const chunks=paintIsoraAsphaltChunks(scene,scene.track.geom,!!scene._isoraStudioTrack);
+  const chunks=paintIsoraAsphaltChunks(scene,scene.track.geom);
 
   const position=()=>scene.car||track.start;
   const frame=()=>{

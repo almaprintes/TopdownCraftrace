@@ -1,48 +1,70 @@
-// Display-only paving. Keep the PNOA road markings and terrain visible;
-// collision, route length, and the camera still belong to the race ribbon.
-const TAIL_BLEND_PX=240;
+// Display-only road surface: the photograph is scenery, not the asphalt.
+// Follow the exact authored ribbon, with extra scenery-only run-in/run-out.
 const CHUNK_SEGMENTS=52;
-const clamp01=x=>Math.max(0,Math.min(1,x));
-const smoothstep=x=>{const t=clamp01(x);return t*t*(3-2*t);};
-const cross=(left,right,t)=>[
-  left[0]+(right[0]-left[0])*t,left[1]+(right[1]-left[1])*t
-];
+const RUNOUT_PX=720;
+const RUNOUT_STEP=24;
+const BORDER=0xd4d0c3;
+const KERB_RED=0xb13830;
+const KERB_WHITE=0xeee7d9;
+const mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
 const noise=seed=>((Math.imul(seed^0x148bba61,2654435761)>>>16)&0xffff)/65535;
+const offset=(p,x,y)=>[p[0]+x,p[1]+y];
 
-export function makeIsoraAsphaltSections(geom,{edited=false}={}){
+export function makeIsoraAsphaltSections(geom){
   const n=geom.center.length;
-  const cumulative=new Float64Array(n);
+  if(n<2||geom.left.length!==n||geom.right.length!==n)return [];
+  const d=new Float64Array(n);
   for(let i=1;i<n;i++){
     const a=geom.center[i-1],b=geom.center[i];
-    cumulative[i]=cumulative[i-1]+Math.hypot(b.x-a.x,b.y-a.y);
+    d[i]=d[i-1]+Math.hypot(b.x-a.x,b.y-a.y);
   }
-  const total=cumulative[n-1]||0;
-  // Limit end transitions on exceptionally short Track Studio previews.
-  const blend=Math.min(TAIL_BLEND_PX,total*.2);
-  return geom.center.map((_,i)=>{
-    const tail=blend>0?smoothstep(Math.min(cumulative[i],total-cumulative[i])/blend):0;
-    const left=geom.left[i],right=geom.right[i];
-    const tone=48+Math.round(4*noise(i)+3*Math.sin(cumulative[i]/2400));
-    const surface=(tone<<16)|((tone+2)<<8)|(tone+4);
-    return {tail,surface,pts:[left,cross(left,right,.09),cross(left,right,.91),right],
-      a:[0,tail*(edited ? .86 : .56),tail*(edited ? .86 : .56),0]};
+  let prev=0,next=1;
+  const road=geom.center.map((p,i)=>{
+    while(prev+1<i&&d[i]-d[prev+1]>=82)prev++;
+    while(next+1<n&&d[next]-d[i]<82)next++;
+    const a=geom.center[prev],b=geom.center[next];
+    const x0=p.x-a.x,y0=p.y-a.y,x1=b.x-p.x,y1=b.y-p.y;
+    const turn=Math.atan2(x0*y1-y0*x1,x0*x1+y0*y1);
+    const inside=i<3||i>n-4||Math.abs(turn)<.23?0:Math.sign(turn);
+    const tone=42+Math.round(2*Math.sin(d[i]/470)+1.4*Math.sin(d[i]/1750));
+    return {d:d[i],left:geom.left[i],right:geom.right[i],tone,inside};
   });
+  const extend=(atStart)=>{
+    const i=atStart?0:n-1,j=atStart?1:n-2,p=geom.center[i],q=geom.center[j],s=road[i];
+    const length=Math.hypot(p.x-q.x,p.y-q.y);
+    if(length<.001)return [];
+    const items=[];
+    for(let delta=RUNOUT_STEP;delta<=RUNOUT_PX;delta+=RUNOUT_STEP){
+      const x=(p.x-q.x)*delta/length,y=(p.y-q.y)*delta/length;
+      items.push({d:s.d+(atStart?-delta:delta),left:offset(s.left,x,y),right:offset(s.right,x,y),tone:s.tone,inside:0});
+    }
+    return atStart?items.reverse():items;
+  };
+  return [...extend(true),...road,...extend(false)];
 }
 
-function drawTriangle(g,a,ia,b,ib,c,ic,gradient){
-  if(gradient){
-    g.fillGradientStyle(a.surface,b.surface,c.surface,c.surface,a.a[ia],b.a[ib],c.a[ic],c.a[ic]);
-  }else{
-    // Phaser's Canvas renderer does not support vertex alpha gradients.
-    g.fillStyle(a.surface,(a.a[ia]+b.a[ib]+c.a[ic])/3);
+const gray=n=>(n<<16)|((n+1)<<8)|(n+5);
+const points=(s,l,r)=>[mix(s.left,s.right,l),mix(s.left,s.right,r)];
+function strip(g,a,b,l,r,color,alpha=1){
+  const [a0,a1]=points(a,l,r),[b0,b1]=points(b,l,r);
+  g.fillStyle(color,alpha);
+  g.fillTriangle(...a0,...a1,...b1);
+  g.fillTriangle(...a0,...b1,...b0);
+}
+function clipSection(a,b,d){
+  const t=(d-a.d)/(b.d-a.d);
+  return {left:mix(a.left,b.left,t),right:mix(a.right,b.right,t)};
+}
+function pattern(g,a,b,period,paint){
+  if(b.d<=a.d)return;
+  for(let k=Math.floor(a.d/period);k*period<b.d;k++){
+    const lo=Math.max(a.d,k*period),hi=Math.min(b.d,(k+1)*period);
+    if(hi>lo)paint(k,lo,hi);
   }
-  g.fillTriangle(...a.pts[ia],...b.pts[ib],...c.pts[ic]);
 }
 
-export function paintIsoraAsphaltChunks(scene,geom,edited){
-  if(geom.center.length<2||geom.left.length!==geom.center.length||geom.right.length!==geom.center.length)return [];
-  const sections=makeIsoraAsphaltSections(geom,{edited});
-  const gradient=!!scene.sys.game.renderer.gl;
+export function paintIsoraAsphaltChunks(scene,geom){
+  const sections=makeIsoraAsphaltSections(geom);
   const chunks=[];
   for(let from=0;from<sections.length-1;from+=CHUNK_SEGMENTS){
     const to=Math.min(sections.length-1,from+CHUNK_SEGMENTS);
@@ -50,39 +72,43 @@ export function paintIsoraAsphaltChunks(scene,geom,edited){
     const g=scene.add.graphics().setDepth(-20).setVisible(false);
     for(let i=from;i<=to;i++){
       const a=sections[i];
-      for(const [x,y] of [a.pts[0],a.pts[3]]){
+      for(const [x,y] of [a.left,a.right]){
         x1=Math.min(x,x1); y1=Math.min(y,y1); x2=Math.max(x,x2); y2=Math.max(y,y2);
       }
       if(i===to)continue;
-      const b=sections[i+1];
-      for(let j=0;j<3;j++){
-        drawTriangle(g,a,j,a,j+1,b,j+1,gradient);
-        drawTriangle(g,a,j,b,j+1,b,j,gradient);
-      }
-      // Sparse, deterministic fine aggregate; cost is bounded and confined to
-      // visible chunks. No tiling repetition, downloaded atlas, or big canvas.
-      const strength=Math.min(a.tail,b.tail);
+      const b=sections[i+1],tone=a.tone;
+      // Narrow shoulder and a dark, completely opaque road, no photo bleed.
+      strip(g,a,b,-.021,1.021,0x8c8170);
+      strip(g,a,b,0,1,gray(tone-5));
+      strip(g,a,b,.065,.935,gray(tone));
+      strip(g,a,b,.36,.64,gray(tone+2),.48);
+
+      // A dusting of grain, not repetitive raster bands; no extra texture.
       for(let k=0;k<2;k++){
-        if(strength<=0)continue;
-        const t=.1+.8*noise(i*67+k*17+2);
-        const [x,y]=cross(cross(a.pts[0],a.pts[3],t),cross(b.pts[0],b.pts[3],t),noise(i*43+k*11+3));
-        g.fillStyle(k===0?0xc0ad99:0x151719,strength*(k===0 ? .12 : .22));
+        const side=.075+.85*noise(i*67+k*17+2);
+        const [x,y]=mix(mix(a.left,a.right,side),mix(b.left,b.right,side),noise(i*43+k*11+3));
+        g.fillStyle(k===0?0xc0ad99:0x151719,k===0?.12:.29);
         g.fillRect(x,y,1+2*noise(i*59+k*29+17),1.25);
       }
-      if(edited&&strength>0){
-        // Mark exact authored edges only in edited previews. The official
-        // stage doesn't double-paint the longitudinal lines already in PNOA.
-        g.lineStyle(2,0xd3c5b0,strength*.76);
-        for(const side of [0,3]){
-          g.beginPath();
-          g.moveTo(...a.pts[side]);
-          g.lineTo(...b.pts[side]);
-          g.strokePath();
-        }
+
+      // Paint the regular edges, then a short alternating kerb on the apex.
+      strip(g,a,b,.014,.032,BORDER);
+      strip(g,a,b,.968,.986,BORDER);
+      if(a.inside&&a.inside===b.inside){
+        const lo=a.inside===1?-.012:.935,hi=a.inside===1?.065:1.012;
+        pattern(g,a,b,21,(k,fromD,toD)=>{
+          const s=clipSection(a,b,fromD),t=clipSection(a,b,toD);
+          strip(g,s,t,lo,hi,k%2===0?KERB_WHITE:KERB_RED);
+        });
       }
+      pattern(g,a,b,84,(k,fromD,toD)=>{
+        const end=Math.min(toD,k*84+47);
+        if(end<=fromD)return;
+        strip(g,clipSection(a,b,fromD),clipSection(a,b,end),.489,.511,0xb7b7ad,.88);
+      });
     }
     scene.uiCam?.ignore(g);
-    chunks.push({g,x1,y1,x2,y2});
+    chunks.push({g,x1:x1-9,y1:y1-9,x2:x2+9,y2:y2+9});
   }
   return chunks;
 }

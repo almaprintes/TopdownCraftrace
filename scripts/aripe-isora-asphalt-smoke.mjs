@@ -5,64 +5,46 @@ import {makeIsoraAsphaltSections,paintIsoraAsphaltChunks} from '../src/game/trac
 
 const track=JSON.parse(readFileSync('src/game/tracks/library/rally-isora-aripe-chio/track.json','utf8'));
 const geom=buildTrackRibbon(track);
-const stock=makeIsoraAsphaltSections(geom);
-const edited=makeIsoraAsphaltSections(geom,{edited:true});
-assert.ok(stock.length>4000);
-assert.deepEqual(stock[0].a,[0,0,0,0]);
-assert.deepEqual(stock.at(-1).a,[0,0,0,0]);
-assert.ok(stock[3].a[1]>0&&stock[3].a[1]<stock[7].a[1]);
-assert.equal(stock[20].a[1],.56);
-assert.equal(edited[20].a[1],.86);
-for(let i=0;i<stock.length;i++){
-  const s=stock[i];
-  assert.deepEqual(s.pts[0],geom.left[i]);
-  assert.deepEqual(s.pts[3],geom.right[i]);
-  assert.equal(s.a[0],0);
-  assert.equal(s.a[3],0);
-  assert.ok(s.a.every(a=>a>=0&&a<=.56));
+const stock=makeIsoraAsphaltSections(geom),count=geom.center.length;
+const head=stock.findIndex(s=>s.d===0);
+assert.ok(head>0&&stock.length>count);
+for(let i=0;i<count;i++){
+  const s=stock[i+head];
+  assert.deepEqual(s.left,geom.left[i]);
+  assert.deepEqual(s.right,geom.right[i]);
 }
+assert.ok(stock[0].d<=-720&&stock.at(-1).d>=stock[head+count-1].d+720);
+assert.ok(stock.every(s=>s.tone>=37&&s.tone<=47));
+assert.ok(stock.some(s=>s.inside===1)&&stock.some(s=>s.inside===-1));
+assert.ok(stock.filter(s=>s.inside).length<stock.length/3,'Kerbs highlight bends, not full stage');
 assert.deepEqual(stock,makeIsoraAsphaltSections(geom),'Aggregate is repeatable');
 const shifted=structuredClone(track);
 shifted.trackWidth=210;
 shifted.centerline=shifted.centerline.map(p=>({...p,x:p.x+24}));
-const shiftedGeom=buildTrackRibbon(shifted);
-const shiftedSections=makeIsoraAsphaltSections(shiftedGeom,{edited:true});
-assert.deepEqual(shiftedSections[50].pts[0],shiftedGeom.left[50]);
-assert.notDeepEqual(shiftedSections[50].pts[0],stock[50].pts[0]);
+const shiftedGeom=buildTrackRibbon(shifted),edited=makeIsoraAsphaltSections(shiftedGeom);
+const editStart=edited.findIndex(s=>s.d===0);
+assert.deepEqual(edited[editStart+20].left,shiftedGeom.left[20]);
+assert.notDeepEqual(edited[editStart+20].left,stock[head+20].left);
 
-function fakeScene(webgl){
-  const ops={create:0,triangles:0,gradients:0,rects:0,lines:0,ignored:0};
-  const scene={sys:{game:{renderer:{gl:webgl?{}:null}}},add:{graphics:()=>{
-    ops.create++;
-    return {
-      setDepth(){return this;},
-      setVisible(){return this;},
-      fillStyle(){},fillGradientStyle(){ops.gradients++;},
-      fillTriangle(){ops.triangles++;},
-      fillRect(){ops.rects++;},
-      lineStyle(){ops.lines++;},beginPath(){},moveTo(){},lineTo(){},strokePath(){}
-    };
-  }},uiCam:{ignore(){ops.ignored++;}}};
-  return {scene,ops};
-}
-for(const webgl of [true,false]){
-  const {scene,ops}=fakeScene(webgl);
-  const chunks=paintIsoraAsphaltChunks(scene,geom,false);
-  assert.equal(chunks.length,Math.ceil((geom.center.length-1)/52));
-  assert.equal(ops.triangles,(geom.center.length-1)*6);
-  assert.equal(ops.gradients,webgl?ops.triangles:0);
-  assert.ok(ops.rects>0&&ops.rects<geom.center.length*2);
-  assert.equal(ops.lines,0,'Photo markings are not painted twice');
-  assert.equal(ops.ignored,chunks.length);
-  for(const c of chunks)assert.ok(c.x2>c.x1&&c.y2>c.y1);
-}
-const preview=fakeScene(true);
-paintIsoraAsphaltChunks(preview.scene,shiftedGeom,true);
-assert.ok(preview.ops.lines>0,'Local editor run paints the edited borders');
+const paints=new Map();
+let triangles=0,ignored=0;
+const g={
+  setDepth(){return this;},setVisible(){return this;},
+  fillStyle(color,alpha){if(!paints.has(color))paints.set(color,new Set());paints.get(color).add(alpha);},
+  fillTriangle(...p){assert.equal(p.length,6);assert.ok(p.every(Number.isFinite));triangles++;},
+  fillRect(...p){assert.ok(p.every(Number.isFinite));}
+};
+const chunks=paintIsoraAsphaltChunks({add:{graphics:()=>g},uiCam:{ignore(){ignored++;}}},geom);
+assert.equal(chunks.length,Math.ceil((stock.length-1)/52));
+assert.equal(ignored,chunks.length);
+assert.ok(triangles>=12*(stock.length-1)&&triangles<22*(stock.length-1));
+assert.deepEqual([...paints.get(0x25262a)],[1],'Dark asphalt fully covers the orthophoto');
+assert.ok(paints.has(0xb13830)&&paints.has(0xeee7d9),'Alternating inside kerbs');
+assert.ok(paints.has(0x8c8170)&&paints.has(0xb7b7ad),'Shoulder and centre paint');
+for(const c of chunks)assert.ok(c.x2>c.x1&&c.y2>c.y1);
 const view=readFileSync('src/game/tracks/isoraBackdrop.js','utf8');
-assert.match(view,/paintIsoraAsphaltChunks\(scene,scene.track.geom,!!scene._isoraStudioTrack\)/);
+assert.match(view,/paintIsoraAsphaltChunks\(scene,scene.track.geom\)/);
 assert.match(view,/mountIsoraPhotoTiles\(scene/);
-console.info('PASS Aripe asphalt: feathered ends and shoulders, PNOA markings retained, authored edit borders, bounded graphics and Canvas fallback.');
-
 const racePass=readFileSync('src/game/scenes/RaceSurfaceLongitudinalScene.js','utf8');
 assert.ok(racePass.indexOf('if(this._isoraBackdropActive)return;')<racePass.indexOf('const edgeLine = this.add.graphics()'));
+console.info('PASS Aripe: opaque rally asphalt, paint, inside kerbs, scenery-only runout and Track Studio geometry.');
