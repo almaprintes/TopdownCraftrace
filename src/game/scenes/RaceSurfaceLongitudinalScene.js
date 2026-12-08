@@ -71,6 +71,7 @@ export class RaceScene extends MaterialRaceScene {
     // painted kerbs. Do not regenerate either from the centerline width.
     // Keep the rest of the race scene (geometry, timing, physics) untouched.
     if (isImageNativeTrackScene(this)) return;
+    if(this._isoraBackdropActive)return; // The tiled orthophoto owns static road art.
     this._materialEdgeWear?.destroy?.();
     this._materialEdgeWear = null;
 

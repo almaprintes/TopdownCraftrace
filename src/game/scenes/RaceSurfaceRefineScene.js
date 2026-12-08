@@ -120,6 +120,7 @@ export class RaceScene extends SemiSimRaceScene {
     // The authored WebP already contains this static surface artwork.
     // Keep inherited race initialization, skip only this decorative pass.
     if (isImageNativeTrackScene(this)) return;
+    if(this._isoraBackdropActive)return; // The tiled orthophoto owns static road art.
 
     try {
       // Sustituimos las huellas de la pasada anterior por unas con vía creíble.

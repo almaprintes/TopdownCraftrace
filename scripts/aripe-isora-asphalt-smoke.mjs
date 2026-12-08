@@ -63,3 +63,6 @@ const view=readFileSync('src/game/tracks/isoraBackdrop.js','utf8');
 assert.match(view,/paintIsoraAsphaltChunks\(scene,scene.track.geom,!!scene._isoraStudioTrack\)/);
 assert.match(view,/mountIsoraPhotoTiles\(scene/);
 console.info('PASS Aripe asphalt: feathered ends and shoulders, PNOA markings retained, authored edit borders, bounded graphics and Canvas fallback.');
+
+const racePass=readFileSync('src/game/scenes/RaceSurfaceLongitudinalScene.js','utf8');
+assert.ok(racePass.indexOf('if(this._isoraBackdropActive)return;')<racePass.indexOf('const edgeLine = this.add.graphics()'));

@@ -74,6 +74,7 @@ export class RaceScene extends GrassBladeRaceScene {
     // The authored WebP already contains this static surface artwork.
     // Keep inherited race initialization, skip only this decorative pass.
     if (isImageNativeTrackScene(this)) return;
+    if(this._isoraBackdropActive)return; // The tiled orthophoto owns static road art.
 
     try {
       // Quitamos la anterior decoración de borde para no acumular parches.

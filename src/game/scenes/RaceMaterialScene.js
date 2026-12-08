@@ -177,6 +177,7 @@ export class RaceScene extends BaseRaceScene {
     // The authored WebP already contains this static surface artwork.
     // Keep inherited race initialization, skip only this decorative pass.
     if (isImageNativeTrackScene(this)) return;
+    if(this._isoraBackdropActive)return; // The tiled orthophoto owns static road art.
 
     try {
       const centerRaw = this.track?.geom?.center || [];

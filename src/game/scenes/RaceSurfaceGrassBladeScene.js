@@ -98,6 +98,7 @@ export class RaceScene extends EnvironmentRaceScene {
     // The authored WebP already contains this static surface artwork.
     // Keep inherited race initialization, skip only this decorative pass.
     if (isImageNativeTrackScene(this)) return;
+    if(this._isoraBackdropActive)return; // The tiled orthophoto owns static road art.
 
     // Sustituimos la anterior transición de círculos por microfragmentos.
     try {
