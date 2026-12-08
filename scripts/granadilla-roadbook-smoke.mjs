@@ -8,6 +8,7 @@ import {arafoRaceCameraZoom} from '../src/game/tracks/raceCameraZoom.js';
 import {selectorPhotoPath} from '../src/game/tracks/trackSelectorPhotos.js';
 import {METERS_PER_PX} from '../src/game/cars/speedUnits.js';
 import {createVirtualStageChicane} from '../src/game/tracks/virtualStageChicane.js';
+import {buildRallyPacenotes,upcomingRallyPacenote} from '../src/game/tracks/rallyPacenotes.js';
 const expected=[6510,18960,10190];
 const read=p=>JSON.parse(readFileSync(p,'utf8'));
 const aripe=getRallyDrivingProfile(ISORA_RALLY_TRACK_ID,read('src/game/tracks/library/'+ISORA_RALLY_TRACK_ID+'/track.json'));
@@ -52,8 +53,17 @@ for(const [i,id] of GRANADILLA_STAGE_IDS.entries()){
   assert.ok((track.start.x-(a.x+b.x)*.5)*normal.x+(track.start.y-(a.y+b.y)*.5)*normal.y< -20);
   if(id===GRANADILLA_CISNERA_TRACK_ID){
     const vc=createVirtualStageChicane(track.meta.virtualChicane,center,{cum:cumulative,stageFrom:gates[0]});
-    assert.ok(vc&&vc.limit===60&&Math.abs(vc.from-3720)<25&&Math.abs(vc.to-3930)<25);
-    assert.ok(Math.abs(vc.to-vc.from-210)<8);
+    assert.equal(vc,null,'La Cisnera has no mandatory braking zone or hidden time penalty');
+    const authored=track.centerline,dist=[0];
+    for(let i=1;i<authored.length;i++){
+      dist.push(dist.at(-1)+Math.hypot(authored[i].x-authored[i-1].x,authored[i].y-authored[i-1].y));
+    }
+    const notes=buildRallyPacenotes(authored,{cum:dist,stageFrom:isoraGateDistance(authored,dist,track.startLine),
+      stageTo:isoraGateDistance(authored,dist,track.finishLine)});
+    const cue=upcomingRallyPacenote(notes,3970,75);
+    assert.equal(cue?.note.direction,'right','Keep the normal right-turn arrow on the approach');
+    assert.equal(cue?.note.enter,4030);
+    assert.equal(cue?.meters,60);
   }
   console.log(`PASS Granadilla ${id}: ${length.toFixed(1)}m, authored timed gates, same driving tune and ${photos.tiles.length} ortho tiles.`);
 }
