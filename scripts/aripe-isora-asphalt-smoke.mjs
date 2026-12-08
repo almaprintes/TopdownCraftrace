@@ -48,3 +48,25 @@ assert.match(view,/mountIsoraPhotoTiles\(scene/);
 const racePass=readFileSync('src/game/scenes/RaceSurfaceLongitudinalScene.js','utf8');
 assert.ok(racePass.indexOf('if(this._isoraBackdropActive)return;')<racePass.indexOf('const edgeLine = this.add.graphics()'));
 console.info('PASS Aripe: opaque rally asphalt, paint, inside kerbs, scenery-only runout and Track Studio geometry.');
+
+// Georeferenced first apex: the old centre cut across the outside 2.4 m
+// high of the lane centre. Keep the two PNOA-marked edges on the paved turn.
+const nearest=(x,y)=>geom.center.reduce((a,b)=>Math.hypot(a.x-x,a.y-y)<Math.hypot(b.x-x,b.y-y)?a:b);
+const apex=nearest(50700+390/.6,58800+306/.6);
+assert.ok(Math.hypot(apex.x-(50700+390/.6),apex.y-(58800+306/.6))<6);
+assert.ok(apex.width>191&&apex.width<207);
+const nextBend=nearest(50700+565/.6,60050+390/.6);
+assert.ok(Math.hypot(nextBend.x-(50700+565/.6),nextBend.y-(60050+390/.6))<7);
+assert.ok(nextBend.width>147&&nextBend.width<159);
+
+const {gradeIsoraSceneryPixels}=await import('../src/game/tracks/isoraSceneryGrade.js');
+const raw=new Uint8ClampedArray([80,103,63,255,170,140,99,255,207,207,207,230,92,92,92,255]);
+const graded=gradeIsoraSceneryPixels(raw.slice());
+assert.ok(graded[1]-graded[0]>raw[1]-raw[0]&&graded[4]-graded[6]>raw[4]-raw[6]);
+assert.equal(graded[8],graded[9]);
+assert.equal(graded[9],graded[10],'Neutral rooftops stay neutral');
+assert.deepEqual(Array.from(graded).filter((_,i)=>i%4===3),[255,255,230,255]);
+assert.match(view,/style:'rally'/);
+const editorRef=readFileSync('src/game/studio/isoraTrackStudioReference.js','utf8');
+assert.doesNotMatch(editorRef,/style:'rally'/,'Track Studio still receives the raw aerial reference');
+console.info('PASS Aripe: registered apex widths and separable scenery grading with original Track Studio reference.');

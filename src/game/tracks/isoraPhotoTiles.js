@@ -1,3 +1,4 @@
+import {stylizeIsoraSceneryTile} from './isoraSceneryGrade.js';
 import photos from './library/rally-isora-aripe-chio/photos.json';
 
 const assetRoot=import.meta.env.BASE_URL+'assets/tracks/rally-isora-aripe-chio/';
@@ -6,7 +7,7 @@ export const ISORA_PHOTO_TILE_LIMIT=6;
 
 // Shared by the actual stage and the locked Track Studio reference. The
 // viewport controls what downloads; never create a full-size map texture.
-export function mountIsoraPhotoTiles(scene,{offset,view,ignoreCamera,depth=-100,onReady}){
+export function mountIsoraPhotoTiles(scene,{offset,view,ignoreCamera,depth=-100,onReady,style=null}){
   const id=++sequence, tiles=new Map();
   let active=true,last=-Infinity,lastLook=null;
   function dispose(t){
@@ -20,7 +21,11 @@ export function mountIsoraPhotoTiles(scene,{offset,view,ignoreCamera,depth=-100,
     const t={key,image:new Image(),sprite:null,aborted:false};
     t.image.onload=()=>{
       if(!active||t.aborted)return;
-      if(!scene.textures.exists(key))scene.textures.addImage(key,t.image);
+      if(!scene.textures.exists(key)){
+        const scenic=style==='rally'?stylizeIsoraSceneryTile(t.image):null;
+        if(scenic)scene.textures.addCanvas(key,scenic);
+        else scene.textures.addImage(key,t.image);
+      }
       scene.textures.get(key).setFilter(0); // LINEAR for the aerial image.
       t.sprite=scene.add.image(ix*photos.size+offset-.30,iy*photos.size+offset-.30,key)
         .setOrigin(0,0).setDisplaySize(photos.size+.60,photos.size+.60).setDepth(depth);

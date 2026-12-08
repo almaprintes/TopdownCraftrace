@@ -14,7 +14,7 @@ export function mountIsoraBackdrop(scene,track){
     const p=position(),zoom=Math.max(.56,cam.zoom||1);
     return {x:p.x,y:p.y,halfW:(cam.width||932)/zoom/2,halfH:(cam.height||430)/zoom/2};
   };
-  mountIsoraPhotoTiles(scene,{offset,view:frame,ignoreCamera:scene.uiCam,
+  mountIsoraPhotoTiles(scene,{offset,view:frame,ignoreCamera:scene.uiCam,style:'rally',
     onReady:(ix,iy,size)=>{
       const p=position();
       if(Math.floor((p.x-offset)/size)===ix&&Math.floor((p.y-offset)/size)===iy)scene._isoraBackdropReady=true;
