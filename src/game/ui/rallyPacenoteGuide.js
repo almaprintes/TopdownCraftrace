@@ -61,11 +61,22 @@ export function updateRallyPacenoteGuide(scene){
   const zoom=Math.max(.2,cam.zoom);
   // A fixed screen-sized gap, mapped back to the world: the guide rides the
   // road ahead instead of sticking to the windscreen or rotating with the car.
-  const leadPx=Math.min(128,Math.max(86,82+speed*.5))/zoom;
-  const ahead=Math.min(route.length,meters+pxToMeters(leadPx));
-  const p=route.at(ahead);
+  const viewH=cam.height||430;
+  const scale=Math.min(1,Math.max(.69,(viewH-270)/160));
+  let lead=pxToMeters(Math.min(128,Math.max(86,82+speed*.5))/zoom);
+  let ahead=Math.min(route.length,meters+lead),p=route.at(ahead);
+  // Over the bottom instruments, move the anchor closer ALONG the road,
+  // not in a straight line in screen space. Leave room for the arrowhead.
+  const bottomRoom=Math.max(42,viewH/2-(viewH<=380?96:104)-14-29*scale);
+  for(let i=0;i<5;i++){
+    const down=(p.y-car.y)*zoom;
+    if(down<=bottomRoom)break;
+    lead*=bottomRoom/down*.985;
+    ahead=Math.min(route.length,meters+lead);
+    p=route.at(ahead);
+  }
   const separation=Math.hypot(p.x-car.x,p.y-car.y)*zoom;
-  if(separation<49){
+  if(separation<40*scale){
     arrow.setVisible(false);label.setVisible(false);return;
   }
   g.active=cue.note;
@@ -75,8 +86,12 @@ export function updateRallyPacenoteGuide(scene){
     g.drawn=cue.note;
   }
   g.ahead=ahead;
-  arrow.setPosition(p.x,p.y).setScale(1/zoom).setVisible(true);
-  label.setPosition(p.x,p.y+31/zoom).setScale(1/zoom).setVisible(true);
+  const down=(p.y-car.y)*zoom;
+  arrow.setPosition(p.x,p.y).setScale(scale/zoom).setVisible(true);
+  // On descending sections put the distance to the side, not under the dash.
+  const labelX=down>bottomRoom*.72?p.x+48*scale/zoom:p.x;
+  const labelY=down>bottomRoom*.72?p.y-8/zoom:p.y+31*scale/zoom;
+  label.setPosition(labelX,labelY).setScale(1/zoom).setVisible(true);
   const text=cue.meters>5?`${cue.meters} m`:'';
   if(label.text!==text)label.setText(text);
 }
