@@ -70,3 +70,22 @@ assert.match(view,/style:'rally'/);
 const editorRef=readFileSync('src/game/studio/isoraTrackStudioReference.js','utf8');
 assert.doesNotMatch(editorRef,/style:'rally'/,'Track Studio still receives the raw aerial reference');
 console.info('PASS Aripe: registered apex widths and separable scenery grading with original Track Studio reference.');
+
+// Route-wide PNOA registration. The old chord near the house left an
+// entire length of the real bend visible beside the playable road.
+assert.equal(track.meta.roadAlignment,'PNOA route-wide v2');
+const houseBend=nearest(57790,57666);
+assert.ok(Math.hypot(houseBend.x-57790,houseBend.y-57666)<21);
+assert.ok(houseBend.width>91&&houseBend.width<127);
+const rural=geom.center.filter(p=>p.width<120).length;
+const widened=geom.center.filter(p=>p.width>159).length;
+assert.ok(rural>geom.center.length*.20&&widened>geom.center.length*.06,
+  'The whole route uses local pavement widths rather than a fixed ribbon');
+let invertedEdges=0;
+for(let i=1;i<geom.center.length;i++){
+  const p=geom.center[i],q=geom.center[i-1];
+  if([geom.left,geom.right].some(e=>
+    (e[i][0]-e[i-1][0])*(p.x-q.x)+(e[i][1]-e[i-1][1])*(p.y-q.y)<0))invertedEdges++;
+}
+assert.ok(invertedEdges<geom.center.length*.007,'Short joins do not leave a folded road on hard bends');
+console.info('PASS Aripe: former house-curve shortcut corrected, route-wide width fitting and stable joins.');
