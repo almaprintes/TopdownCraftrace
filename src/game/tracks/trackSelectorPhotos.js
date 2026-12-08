@@ -1,4 +1,4 @@
-import {ISORA_RALLY_TRACK_ID,GRANADILLA_ATOGO_TRACK_ID,isPhotoRallyStage} from './rallyDrivingProfile.js';
+import {ARAFO_RALLY_TRACK_ID,isPhotoRallyStage} from './rallyDrivingProfile.js';
 
 // UI-only assets: each thumbnail is cropped from that exact circuit's
 // existing real photograph or its own authored beauty preview. No generated
@@ -16,10 +16,11 @@ export const TRACK_SELECTOR_PHOTO_PATHS=Object.freeze({
 export function selectorPhotoPath(track,locked=false){
   if(locked)return null;
   const id=typeof track==='string'?track:String(track?.key||track?.id||'');
-  // Existing real PNOA tile from the Aripe start straight, cropped by the card.
-  if(id===ISORA_RALLY_TRACK_ID)return 'assets/tracks/'+id+'/hd_13_16.webp';
-  if(id===GRANADILLA_ATOGO_TRACK_ID)return 'assets/tracks/'+id+'/painted-v1/preview.webp';
-  if(isPhotoRallyStage(id))return 'assets/tracks/'+id+'/preview.webp';
+  // Photo stages have baked cover artwork. The production-only Arafo
+  // selector still uses its original licensed owner image.
+  const prod=typeof __TDR_PROD_BUILD__!=='undefined'&&__TDR_PROD_BUILD__;
+  if(isPhotoRallyStage(id)||(!prod&&id===ARAFO_RALLY_TRACK_ID))
+    return 'assets/tracks/'+id+'/painted-v1/preview.webp';
   if(id==='karting-canarias-4096')return 'assets/tracks/selector/karting-canarias-4096.webp';
   if(id==='karting-tenerife-horario')return TRACK_SELECTOR_PHOTO_PATHS['karting-tenerife'];
   if(id.endsWith('-inverso'))return selectorPhotoPath(id.slice(0,-'-inverso'.length),false);

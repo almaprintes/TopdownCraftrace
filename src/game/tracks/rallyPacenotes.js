@@ -7,14 +7,14 @@ const angleDifference = (a,b) => Math.atan2(Math.sin(b-a),Math.cos(b-a)) * DEG;
 
 // Work in metres on the playable centreline, never on the backdrop. A
 // moving chord rejects digitizing noise before grouping changes of heading.
-export function buildRallyPacenotes(center,metrics) {
+export function buildRallyPacenotes(center,metrics,worldScale=1) {
   const { cum,stageFrom,stageTo } = metrics ?? {};
   if (!(center?.length >= 2) || cum?.length !== center.length ||
       !Number.isFinite(stageFrom) || !(stageTo > stageFrom)) return [];
-  const length = pxToMeters(stageTo-stageFrom);
+  const length = pxToMeters(stageTo-stageFrom)/worldScale;
   let idx = 0;
   const pointAt = (meters) => {
-    const d = stageFrom + metersToPx(meters);
+    const d = stageFrom + metersToPx(meters)*worldScale;
     while (idx < cum.length-2 && d > cum[idx+1]) idx++;
     const [a,b] = [center[idx],center[idx+1]];
     const t = Math.max(0, Math.min(1, (d-cum[idx]) / Math.max(1e-6,cum[idx+1]-cum[idx])));
@@ -75,10 +75,10 @@ export function upcomingRallyPacenote(notes,meters,kmh,held=null) {
 }
 
 // Sample the same open stage centreline from which the cues are derived.
-export function rallyPacenoteTrack(center, {cum,stageFrom,stageTo}) {
-  const length=pxToMeters(stageTo-stageFrom);
+export function rallyPacenoteTrack(center, {cum,stageFrom,stageTo},worldScale=1) {
+  const length=pxToMeters(stageTo-stageFrom)/worldScale;
   const at=(meters)=>{
-    const d=stageFrom+metersToPx(Math.min(length,Math.max(0,meters)));
+    const d=stageFrom+metersToPx(Math.min(length,Math.max(0,meters)))*worldScale;
     let lo=0, hi=cum.length-1;
     while(hi-lo>1){
       const mid=(hi+lo)>>1;
@@ -97,9 +97,9 @@ export function rallyPacenoteTrack(center, {cum,stageFrom,stageTo}) {
       const d=(x-a.x-dx*t)**2+(y-a.y-dy*t)**2;
       if(d<best){best=d;atDistance=cum[i]+(cum[i+1]-cum[i])*t;}
     }
-    return pxToMeters(atDistance-stageFrom);
+    return pxToMeters(atDistance-stageFrom)/worldScale;
   };
-  return {length,at,project};
+  return {length,at,project,worldScale};
 }
 
 // Draw a miniature trace of the NEXT bend with its real map orientation.

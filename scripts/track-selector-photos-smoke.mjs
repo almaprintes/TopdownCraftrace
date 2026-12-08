@@ -14,7 +14,12 @@ for(const id of expected){
   const local=selectorPhotoPath(id),f='public/'+local;
   assert.ok(existsSync(f),'Missing generated real circuit photo: '+f);
   const m=await sharp(f).metadata();
-  assert.deepEqual([m.width,m.height,m.format],[900,600,'webp'],'Bad selector thumbnail: '+id);
+  if(id==='rally-arafo-los-loros'){
+    assert.match(local,/painted-v1\/preview\.webp$/);
+    assert.deepEqual([m.width,m.height,m.format],[640,360,'webp'],'Bad DEV Arafo illustration cover');
+    const original=await sharp('public/'+TRACK_SELECTOR_PHOTO_PATHS[id]).metadata();
+    assert.deepEqual([original.width,original.height,original.format],[900,600,'webp'],'Keep original production Arafo cover');
+  }else assert.deepEqual([m.width,m.height,m.format],[900,600,'webp'],'Bad selector thumbnail: '+id);
   assert.ok(statSync(f).size<700000,'Image too heavy for mobile selector: '+id);
   assert.equal(selectorPhotoUrl(id,false,'/TopdownCraftrace/dev/'),
     '/TopdownCraftrace/dev/'+local);
@@ -72,4 +77,4 @@ assert.match(skin,/#tdr-track-selector-dom \.tdr-ts-photo/);
 assert.match(skin,/\.tdr-ts-preview\.has-photo/);
 assert.match(skin,/@media\(max-width:760px\)/);
 assert.match(skin,/@media\(max-height:510px\)/);
-console.log('Selector photography OK: seven matching 900x600 low-memory WebPs, locked concealed, rally styling, active preview, existing selection and responsive layouts.');
+console.log('Selector photography OK: seven matching low-memory WebPs, with the original Arafo photo preserved for production, locked concealed, rally styling, active preview, existing selection and responsive layouts.');

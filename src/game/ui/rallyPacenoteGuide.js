@@ -1,4 +1,4 @@
-import { GRANADILLA_ATOGO_TRACK_ID } from '../tracks/rallyDrivingProfile.js';
+import { isSoloRallyTrack,rallyReferenceSpeedPxps } from '../tracks/rallyDrivingProfile.js';
 import { buildRallyPacenotes, upcomingRallyPacenote, rallyPacenoteArrow, rallyPacenoteTrack } from '../tracks/rallyPacenotes.js';
 import { metersToPx, pxToMeters, pxpsToKmh } from '../cars/speedUnits.js';
 import { IS_PROD_BUILD } from '../buildTarget.js';
@@ -6,11 +6,12 @@ import { IS_PROD_BUILD } from '../buildTarget.js';
 const COLOR={bend:0x79ecff,tight:0xffcf64,hairpin:0xff8a78};
 
 export function mountRallyPacenoteGuide(scene){
-  if (IS_PROD_BUILD || scene.trackKey!==GRANADILLA_ATOGO_TRACK_ID ||
+  if (IS_PROD_BUILD || !isSoloRallyTrack(scene.trackKey) ||
       scene._tdrGameMode!=='timeattack' || scene._testMode ||
       scene._tdrEmbeddedReplay || scene.statsEmbeddedReplay) return null;
   const center=scene.track?.meta?.centerline,metrics=scene._ttCl;
-  const notes=buildRallyPacenotes(center,metrics);
+  const worldScale=scene._sharedRallyScale??1;
+  const notes=buildRallyPacenotes(center,metrics,worldScale);
   if(!notes.length)return null;
 
   // On the main (world) camera only and below the vehicle layer.
@@ -22,7 +23,7 @@ export function mountRallyPacenoteGuide(scene){
   // Text belongs to the world camera; the fixed UI HTML bridge would misalign it at zoom.
   label.tdrWorldText=true;
   scene.uiCam?.ignore([arrow,label]);
-  const guide={arrow,label,notes,route:rallyPacenoteTrack(center,metrics),active:null,drawn:null};
+  const guide={arrow,label,notes,route:rallyPacenoteTrack(center,metrics,worldScale),active:null,drawn:null};
   scene.events.once('shutdown',()=>{scene._rallyPacenoteGuide=null;}); // Scene owns both graphics objects.
   return guide;
 }
@@ -47,9 +48,12 @@ export function updateRallyPacenoteGuide(scene){
   const eligible=cam&&body&&Number.isInteger(index)&&scene._raceStarted&&scene.timing?.started&&
     !scene._openStageFinished&&!scene._sessionReportOpen&&!scene._devModalOpen;
   let cue=null,meters=0,speed=0;
-  if(eligible){
+  // The actual timed speed trap has priority over advisory curve cues.
+  const chicane=scene._virtualStageChicane;
+  const showingChicane=chicane?.phase&&performance.now()<chicane.phaseUntil;
+  if(eligible&&!showingChicane){
     meters=route.project(car.x,car.y,index);
-    speed=pxpsToKmh(Math.hypot(body.velocity.x,body.velocity.y));
+    speed=pxpsToKmh(rallyReferenceSpeedPxps(scene,Math.hypot(body.velocity.x,body.velocity.y)));
     cue=upcomingRallyPacenote(notes,meters,speed,g.active);
   }
   if(!cue){
@@ -63,7 +67,7 @@ export function updateRallyPacenoteGuide(scene){
   // road ahead instead of sticking to the windscreen or rotating with the car.
   const viewH=cam.height||430;
   const scale=Math.min(1,Math.max(.69,(viewH-270)/160));
-  let lead=pxToMeters(Math.min(128,Math.max(86,82+speed*.5))/zoom);
+  let lead=pxToMeters(Math.min(128,Math.max(86,82+speed*.5))/zoom)/route.worldScale;
   let ahead=Math.min(route.length,meters+lead),p=route.at(ahead);
   // Over the bottom instruments, move the anchor closer ALONG the road,
   // not in a straight line in screen space. Leave room for the arrowhead.

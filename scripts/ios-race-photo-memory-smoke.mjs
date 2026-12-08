@@ -54,7 +54,10 @@ const surfaces=fs.readFileSync('src/game/scenes/RaceRealSurfaceAssetsScene.js','
 const installer=fs.readFileSync('scripts/install-karting-tenerife-source.mjs','utf8');
 assert.match(loader,/useCompactIosPhotoTiles\(navigator\?\.userAgent/);
 assert.match(loader,/compactIosPhotoTilePath\(path\)/);
-assert.match(loader,/img\.src=root\+path/,'Always fall back to original photo tile if optional iOS variant is unavailable');
+assert.match(loader,/const candidates=\[[\s\S]*compactPath\?\[compactPath\]:\[\]\),path,/,
+  'The unmodified full tile is the final fallback after optional resolution and illustration variants');
+assert.match(loader,/if\(index<candidates.length\)img\.src=root\+candidates\[index\]/,
+  'Load the next candidate on an unavailable optional photo tile');
 assert.match(loader,/tileScaleX:photoTileWorldScale\(w,img\.naturalWidth\)/);
 assert.match(loader,/tileScaleY:photoTileWorldScale\(h,img\.naturalHeight\)/);
 assert.match(loader,/const displayScaleX=worldScale\*tileScaleX,displayScaleY=worldScale\*tileScaleY/,'Keep X/Y alignment and Canarias x2.5 world scale');

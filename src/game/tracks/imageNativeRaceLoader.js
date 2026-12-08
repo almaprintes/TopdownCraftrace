@@ -1,3 +1,5 @@
+import { IS_PROD_BUILD } from '../buildTarget.js';
+import { ARAFO_RALLY_TRACK_ID } from './rallyDrivingProfile.js';
 import { mountGriplineNativeLoading } from '../ui/griplineNativeLoading.js';
 import { getLanguage } from '../i18n/index.js';
 // Authoritative native-photo loading boundary for TrackStudio and installed tracks.
@@ -71,7 +73,7 @@ export function validateImageNativeRaceDescriptor(desc){
   return desc;
 }
 
-async function decodePhoto(desc,{originalTiles=false}={}){
+async function decodePhoto(desc,{originalTiles=false,paintedArafo=false}={}){
   // Published high-resolution photo tiles avoid decoding or uploading one
   // 3072×4608 texture on mobile. Legacy/local photos retain their own path.
   if(desc.type==='published'&&Array.isArray(desc.tiles)&&desc.tiles.length){
@@ -91,26 +93,29 @@ async function decodePhoto(desc,{originalTiles=false}={}){
       // If a tile was not generated in a local preview, use the exact
       // original file rather than failing the race or downscaling canvas
       // dynamically. Never decode both variants at the same time.
-      let fallback=!compactPath;
-      let timer;
+      const illustrated=file=>file.replace('/'+ARAFO_RALLY_TRACK_ID+'/','/'+ARAFO_RALLY_TRACK_ID+'/painted-v1/');
+      const candidates=[
+        ...(paintedArafo?(compactPath?[illustrated(compactPath),illustrated(path)]:[illustrated(path)]):[]),
+        ...(compactPath?[compactPath]:[]),path,
+      ];
+      let index=0,timer;
       try{
         await Promise.race([
           new Promise((ok,fail)=>{
             img.onload=ok;
             img.onerror=()=>{
-              if(!fallback){
-                fallback=true;
-                img.src=root+path;
-              }else fail(Error('No se pudo abrir un bloque de la fotografía'));
+              index++;
+              if(index<candidates.length)img.src=root+candidates[index];
+              else fail(Error('No se pudo abrir un bloque de la fotografía'));
             };
-            img.src=root+(compactPath||path);
+            img.src=root+candidates[0];
           }),
           new Promise((_,fail)=>{timer=setTimeout(()=>fail(Error('Tiempo agotado cargando el circuito')),25000);})
         ]);
       }finally{clearTimeout(timer);img.onload=null;img.onerror=null;}
       const expectedCompact=expectedCompactTileSize(w,h);
       const fullSize=img.naturalWidth===w&&img.naturalHeight===h;
-      const compactSize=compact&&!fallback&&
+      const compactSize=compact&&candidates[index]?.endsWith('-ios.webp')&&
         img.naturalWidth===expectedCompact[0]&&img.naturalHeight===expectedCompact[1];
       if(!fullSize&&!compactSize)throw Error('Bloque de fotografía desalineado');
       result.push({image:img,x,y,tileScaleX:photoTileWorldScale(w,img.naturalWidth),
@@ -396,7 +401,9 @@ export function installImageNativeRaceLoader(RaceSceneClass,resolveTrack=()=>nul
       validateImageNativeRaceDescriptor(desc);
       // The compact photo is too soft at rally camera scale. Arafo has only
       // four original tiles (~24 MiB decoded); do not change other tracks.
-      const img=await decodePhoto(desc,{originalTiles:!!this._sharedRallyScale});
+      const paintedArafo=!IS_PROD_BUILD&&desc.trackKey===ARAFO_RALLY_TRACK_ID&&
+        (data?.gameMode||localStorage.getItem('tdr2:gameMode')||'timeattack')==='timeattack'&&!this._testMode&&!this._tdrEmbeddedReplay&&!this.statsEmbeddedReplay;
+      const img=await decodePhoto(desc,{originalTiles:!!this._sharedRallyScale,paintedArafo});
       if(!alive)return;
       this._imageNativePrepared=desc;
       create?.call(this,data);

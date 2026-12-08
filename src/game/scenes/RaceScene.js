@@ -18,7 +18,7 @@ import { isImageNativeTrackScene } from '../tracks/imageNativeTrackIdentity.js';
 import {physicalCircuitId} from '../tracks/trackReverseVariant.js';
 import { raceCameraZoomTarget, arafoRaceCameraZoom } from '../tracks/raceCameraZoom.js';
 import { useArafoBrakePilot, brakeArafoForwardSpeed, arafoBrakeLongitudinalDragScale, isoraCarDisplayScale, ISORA_CAR_VISUAL_MULT } from '../tracks/arafoBrakeAndFx.js';
-import {isPhotoRallyStage,isoraGateDistance,sharedRallyWorldScale,getRallyDrivingProfile,nextRallyThrottleHeld,applyRallyDriveProfile} from '../tracks/rallyDrivingProfile.js';
+import {isPhotoRallyStage,isSoloRallyTrack,isoraGateDistance,sharedRallyWorldScale,getRallyDrivingProfile,nextRallyThrottleHeld,applyRallyDriveProfile} from '../tracks/rallyDrivingProfile.js';
 import { crossesDirectedFinishGate } from '../tracks/closedCircuitGateOrder.js';
 import { CAR_SPECS } from '../cars/carSpecs.js';
 import { resolveCarParams } from '../cars/resolveCarParams.js';
@@ -262,8 +262,8 @@ if (finish?.a && finish?.b) {
   startDist = cum[bestI] || 0;
 }
 
-const stageFrom=isPhotoRallyStage(this.trackKey)?isoraGateDistance(cl,cum,this.track.meta.startLine):null;
-const stageTo=isPhotoRallyStage(this.trackKey)?isoraGateDistance(cl,cum,this.track.meta.finishLine):null;
+const stageFrom=isSoloRallyTrack(this.trackKey)?isoraGateDistance(cl,cum,this.track.meta.startLine):null;
+const stageTo=isSoloRallyTrack(this.trackKey)?isoraGateDistance(cl,cum,this.track.meta.finishLine):null;
 this._ttCl = {
   stageFrom,stageTo,
   cum,
