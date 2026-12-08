@@ -60,7 +60,9 @@ assert.equal(CAR_SPECS.crown_cuper.visualScale,1.1);
 assert.equal(CAR_SPECS.crown_cuper.collisionScale,1.03);
 assert.equal(CAR_SPECS.veloce_juanicar_c220.visualScale,1.2);
 assert.equal(CAR_SPECS.veloce_juanicar_c220.collisionScale,1.08);
-assert.ok(race.includes('const TARGET_W = 96 * vScale * VISUAL_SCALE_MULT * trackCarScale;'));
+assert.ok(race.includes('const renderScale = rallyVisualScale ?? trackCarScale;'),
+  'Local photo preview retains the factory track/car sizing; only the shared rally profile overrides it');
+assert.ok(race.includes('const TARGET_W = 96 * vScale * VISUAL_SCALE_MULT * renderScale;'));
 assert.ok(race.includes('this.carParams = resolveCarParams(this.baseSpec, this.tuning);'));
 assert.ok(!race.includes('imageNativeDrivingProfile'),'No tuning overrides allowed');
 console.log('Karting photo preview: stock Spark sprite + radius, legacy cache repaired without modifying image, physics or .tdrtrack: OK');

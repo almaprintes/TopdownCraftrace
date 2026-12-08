@@ -78,8 +78,10 @@ assert.ok(race.includes('this.carParams = resolveCarParams(this.baseSpec, this.t
   'Physics, braking, steering and speed must use original car spec');
 assert.ok(!race.includes('imageNativeDrivingProfile'),'No rejected car dynamics patch');
 assert.ok(!race.includes('imageNativeCarVisualScale'),'No x3 tiny-car correction patch');
-assert.ok(race.includes('const TARGET_W = 96 * vScale * VISUAL_SCALE_MULT * trackCarScale;'));
-assert.ok(race.includes('const TARGET_H = 48 * vScale * VISUAL_SCALE_MULT * trackCarScale;'));
+assert.ok(race.includes('const renderScale = rallyVisualScale ?? trackCarScale;'),
+  'Local photo preview retains the factory track/car sizing; only the shared rally profile overrides it');
+assert.ok(race.includes('const TARGET_W = 96 * vScale * VISUAL_SCALE_MULT * renderScale;'));
+assert.ok(race.includes('const TARGET_H = 48 * vScale * VISUAL_SCALE_MULT * renderScale;'));
 assert.ok(race.includes('body.setCircle(Math.round(baseRadius * collisionScale * trackCarScale));') &&
  race.includes('const collisionScale = Number(specFinal?.collisionScale ?? vScale);'),
  'Preserve original collision geometry despite visual-only calibrations');
