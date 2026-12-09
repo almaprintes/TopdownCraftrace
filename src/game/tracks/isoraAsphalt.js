@@ -51,6 +51,7 @@ const points=(s,l,r)=>[mix(s.left,s.right,l),mix(s.left,s.right,r)];
 function strip(g,a,b,l,r,color,alpha=1){
   const [a0,a1]=points(a,l,r),[b0,b1]=points(b,l,r);
   g.fillStyle(color,alpha);
+  if(g.fillCaptureQuad){g.fillCaptureQuad(a0,a1,b1,b0);return;}
   g.fillTriangle(...a0,...a1,...b1);
   g.fillTriangle(...a0,...b1,...b0);
 }
@@ -175,4 +176,30 @@ export function paintIsoraAsphaltChunks(scene,geom,track=null){
     chunks.push({g,x1:x1-9,y1:y1-9,x2:x2+9,y2:y2+9});
   }
   return chunks;
+}
+
+// Use the same shoulders, asphalt and lane decisions as the live ribbon,
+// without mounting Graphics, disabling culling or moving the race camera.
+export function paintIsoraAsphaltOnCanvas(ctx,geom,track,scale){
+  const colors=new Map();
+  const graphics={
+    setDepth(){return this;},
+    setVisible(){return this;},
+    fillStyle(color,alpha){
+      if(!colors.has(color))colors.set(color,'#'+color.toString(16).padStart(6,'0'));
+      ctx.fillStyle=colors.get(color);
+      ctx.globalAlpha=alpha;
+    },
+    fillCaptureQuad(a,b,c,d){
+      ctx.beginPath();
+      ctx.moveTo(...a);ctx.lineTo(...b);ctx.lineTo(...c);ctx.lineTo(...d);
+      ctx.closePath();ctx.fill();
+    },
+    fillRect(...rect){ctx.fillRect(...rect);}
+  };
+  ctx.save();
+  try{
+    ctx.scale(scale,scale);
+    paintIsoraAsphaltChunks({add:{graphics:()=>graphics}},geom,track);
+  }finally{ctx.restore();}
 }
