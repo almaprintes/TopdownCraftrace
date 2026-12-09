@@ -288,6 +288,7 @@ jobs:
           node scripts/studio-avatar-player-smoke.mjs
           node scripts/lobby-studio-avatar-layout-smoke.mjs
           node scripts/pilot-personal-marks-smoke.mjs
+          node scripts/pilot-lap-detail-smoke.mjs
           node scripts/driver-welcome-smoke.mjs
           npx vite build --base=/TopdownCraftrace/dev/
           # Do not publish a DEV bundle that silently lost the Studio avatar manager.

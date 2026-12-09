@@ -29,7 +29,7 @@
 #tdr-pilot-dossier h2{font-size:clamp(19px,3vw,27px);font-weight:850;line-height:1.12;margin:3px 0 7px}
 #tdr-pilot-dossier .pd-marks header{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;flex-wrap:wrap}
 #tdr-pilot-dossier .pd-marks ul{list-style:none;padding:0;margin:0}
-#tdr-pilot-dossier .pd-marks li{display:flex;gap:10px;align-items:center;justify-content:space-between;border-top:1px solid #35485a;padding:8px 0}
+#tdr-pilot-dossier .pd-marks li{border-top:1px solid #35485a}
 #tdr-pilot-dossier .pd-marks li strong,#tdr-pilot-dossier .pd-marks li small{display:block;overflow-wrap:anywhere}
 #tdr-pilot-dossier .pd-marks li small{color:#bac7da}
 #tdr-pilot-dossier time{font-weight:850;font-variant-numeric:tabular-nums;color:#ffbf88;white-space:nowrap}
@@ -49,3 +49,23 @@
   #tdr-pilot-dossier h1{font-size:clamp(27px,9dvh,43px)}
   #tdr-pilot-dossier .pd-metrics>div,#tdr-pilot-dossier .pd-panel{padding:9px 13px}
 }
+
+/* Attached best-lap detail: this panel stays in the normal list flow. */
+#tdr-pilot-dossier .pd-record-toggle{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:8px 3px;text-align:left;background:transparent;border:0;border-radius:4px}
+#tdr-pilot-dossier .pd-record-toggle:hover,#tdr-pilot-dossier .pd-record-toggle[aria-expanded=true]{background:#1b2b3c;color:#f4f6fb}
+#tdr-pilot-dossier .pd-record-side{display:flex;align-items:center;gap:10px;flex-shrink:0}
+#tdr-pilot-dossier .pd-record-chevron{display:block;width:8px;height:8px;margin:0 6px 4px 1px;border-right:2px solid #ffbd83;border-bottom:2px solid #ffbd83;transform:rotate(45deg);transition:transform .15s ease}
+#tdr-pilot-dossier [aria-expanded=true] .pd-record-chevron{transform:translateY(4px) rotate(225deg)}
+#tdr-pilot-dossier .pd-lap-detail{margin:0 1px 9px;padding:10px;border:1px solid #665341;border-left:3px solid #ffb973;border-radius:0 0 9px 9px;background:linear-gradient(125deg,#2c282c,#101c2a 64%);box-shadow:0 8px 18px #09111c80}
+#tdr-pilot-dossier .pd-lap-top{display:flex;align-items:center;gap:12px}
+#tdr-pilot-dossier .pd-lap-art{width:95px;height:57px;flex:0 0 95px;display:grid;place-items:center;overflow:hidden;border:1px solid #586276;border-radius:7px;background:radial-gradient(ellipse at center,#586177,#1a293b 72%);font-size:23px}
+#tdr-pilot-dossier .pd-lap-art img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 3px 4px #000a)}
+#tdr-pilot-dossier .pd-lap-info{min-width:0}
+#tdr-pilot-dossier .pd-lap-info strong{font-size:15px}
+#tdr-pilot-dossier time.pd-lap-date{font-size:11px;color:#c1cdde;font-weight:650}
+#tdr-pilot-dossier .pd-lap-sectors{margin:9px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(64px,1fr));gap:5px}
+#tdr-pilot-dossier .pd-lap-sector{padding:5px 6px;border:1px solid #46586e;border-radius:6px;background:#0d1928}
+#tdr-pilot-dossier .pd-lap-sector dt{color:#c1d5ed;font-size:9px;letter-spacing:.07em;font-weight:800}
+#tdr-pilot-dossier .pd-lap-sector dd{margin:0;color:#ffca99;font-size:14px;font-weight:850;font-variant-numeric:tabular-nums;white-space:nowrap}
+#tdr-pilot-dossier .pd-lap-note:not(.pd-kicker),#tdr-pilot-dossier .pd-lap-penalty:not(.pd-kicker){margin-top:7px;color:#becbdb;font-size:11px}
+@media(prefers-reduced-motion:reduce){#tdr-pilot-dossier .pd-record-chevron{transition:none}}

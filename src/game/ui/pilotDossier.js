@@ -2,6 +2,8 @@ import {getPilotProfile,setPilotName} from '../social/pilotProfile.js';
 import {getMyCraftStudioAccount,getMyRaceControlProfile,hasSavedRaceControlSession,listAvailableStudioAvatars,chooseMyStudioAvatar} from '../online/raceControlOnline.js';
 import {loadPlayerStatsPersisted} from '../stats/playerStats.js';
 import {readPersonalCircuitRecords} from '../stats/localRaceRecords.js';
+import {personalLapDetail} from '../stats/personalLapDetail.js';
+import {carPreviewCandidates,attachCarPreviewFallback} from './carPreviewAssets.js';
 import './pilot-dossier.css';
 
 const ID='tdr-pilot-dossier';
@@ -9,6 +11,53 @@ const catalogBase='https://almaprintes.github.io/TopdownCraftrace/studio-assets/
 const rawBase='https://raw.githubusercontent.com/almaprintes/TopdownCraftrace/main/studio/assets/avatars/';
 const pad=(n,length=2)=>String(n).padStart(length,'0');
 const timeLabel=ms=>`${Math.floor(ms/60000)}:${pad(Math.floor(ms/1000)%60)}.${pad(ms%1000,3)}`;
+
+function renderLapDetail(card,record,catalog,tx,en){
+  const detail=personalLapDetail(record);
+  const create=(tag,cls,label)=>{
+    const el=document.createElement(tag);if(cls)el.className=cls;if(label)el.textContent=label;return el;
+  };
+  const top=create('div','pd-lap-top'),art=create('div','pd-lap-art');
+  const emblem=create('span',null,'🏁');emblem.setAttribute('aria-hidden','true');
+  art.append(emblem);
+  const info=create('div','pd-lap-info');
+  info.append(create('p','pd-kicker',tx('VUELTA RÉCORD','PERSONAL BEST LAP')));
+  const id=detail?.carId;
+  const spec=id&&Object.hasOwn(catalog,id)?catalog[id]:null;
+  info.append(create('strong',null,spec?.name||id||tx('Coche no guardado','Car not recorded')));
+  if(detail?.recordedAt&&detail.recordedAt>=946684800000){
+    const date=new Date(detail.recordedAt);
+    const value=create('time','pd-lap-date',new Intl.DateTimeFormat(en?'en':'es',{dateStyle:'medium'}).format(date));
+    value.dateTime=date.toISOString();info.append(value);
+  }
+  if(spec){
+    const image=create('img');image.alt='';image.decoding='async';image.hidden=true;
+    art.append(image);
+    const paths=carPreviewCandidates(id,spec);
+    const sorted=[...paths.filter(url=>url.includes('/cars/lobby/')),...paths.filter(url=>!url.includes('/cars/lobby/'))];
+    attachCarPreviewFallback(image,sorted,{onLoad:()=>{emblem.hidden=true;},onExhausted:()=>{emblem.hidden=false;}});
+  }
+  top.append(art,info);card.append(top);
+  const values=detail?.sectorsMs||[];
+  if(values.length){
+    const sectors=create('dl','pd-lap-sectors');sectors.setAttribute('aria-label',tx('Tiempos por sector','Sector times'));
+    values.forEach((value,i)=>{
+      const cell=create('div','pd-lap-sector');
+      const term=create('dt',null,tx('SECTOR ','SECTOR ')+(i+1));
+      const data=create('dd',null,value==null?'—':timeLabel(value));
+      if(value==null)data.setAttribute('aria-label',tx('No guardado','Not recorded'));
+      cell.append(term,data);sectors.append(cell);
+    });
+    card.append(sectors);
+  }
+  if(values.length===0||values.includes(null)){
+    card.append(create('p','pd-lap-note',values.length
+      ?tx('Algunos parciales no se guardaron en esta vuelta.','Some sector times were not recorded for this lap.')
+      :tx('Esta vuelta se guardó sin parciales.','No sector times were recorded for this lap.')));
+  }
+  if(detail?.penaltyMs>0)card.append(create('p','pd-lap-penalty',
+    tx('Penalización: +','Penalty: +')+timeLabel(detail.penaltyMs)));
+}
 
 function portraitSources(account){
   const filename=account?.catalogUrl?.startsWith(catalogBase)?account.catalogUrl.slice(catalogBase.length):'';
@@ -94,14 +143,35 @@ export function openPilotDossier({en=false,trackCatalog={},carCatalog={},onAccou
   q('[data-pd-marks]').textContent=fmt.format(records.length);
   q('[data-pd-empty]').hidden=records.length>0;
   const recordList=q('[data-pd-records]');
+  let expanded=null;
   for(const record of records){
-    const row=document.createElement('li'),labels=document.createElement('div'),circuit=document.createElement('strong');
+    const row=document.createElement('li'),labels=document.createElement('span'),circuit=document.createElement('strong');
     const car=document.createElement('small'),time=document.createElement('time');
     row.dataset.pdTrack=record.trackId;
     circuit.textContent=trackCatalog[record.trackId]?.name||record.trackId;
     car.textContent=carCatalog[record.bestCarId]?.name||record.bestCarId||'';
     time.textContent=timeLabel(record.bestLapMs);time.dateTime='PT'+record.bestLapMs/1000+'S';
-    labels.append(circuit,car);row.append(labels,time);recordList.append(row);
+    const button=document.createElement('button'),card=document.createElement('div'),action=document.createElement('span');
+    button.type='button';button.className='pd-record-toggle';button.setAttribute('aria-expanded','false');
+    card.id='pd-lap-'+recordList.childElementCount;card.className='pd-lap-detail';card.hidden=true;
+    button.setAttribute('aria-controls',card.id);
+    action.className='pd-record-side';
+    const chevron=document.createElement('i');chevron.className='pd-record-chevron';chevron.setAttribute('aria-hidden','true');
+    action.append(time,chevron);labels.append(circuit,car);button.append(labels,action);row.append(button,card);recordList.append(row);
+    button.addEventListener('click',()=>{
+      const next=card.hidden;
+      if(expanded){expanded.card.hidden=true;expanded.button.setAttribute('aria-expanded','false');expanded=null;}
+      if(next){
+        if(!card.hasChildNodes())renderLapDetail(card,record,carCatalog,tx,en);
+        card.hidden=false;button.setAttribute('aria-expanded','true');expanded={button,card};
+        // Reveal the attached card while keeping its result under the sticky header.
+        const top=dialog.querySelector('.pd-top').getBoundingClientRect().bottom+6;
+        const spaceAbove=button.getBoundingClientRect().top-top;
+        const overflowBelow=card.getBoundingClientRect().bottom-dialog.getBoundingClientRect().bottom+8;
+        if(spaceAbove<0)dialog.scrollTop+=spaceAbove;
+        else if(overflowBelow>0)dialog.scrollTop+=Math.min(spaceAbove,overflowBelow);
+      }
+    });
   }
   function showPortrait(){
     img.hidden=true;crest.hidden=false;img.removeAttribute('src');
