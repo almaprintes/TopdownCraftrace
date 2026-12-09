@@ -5,29 +5,37 @@ const HALF_CHORD_M = 6;
 const DEG = 180 / Math.PI;
 const angleDifference = (a,b) => Math.atan2(Math.sin(b-a),Math.cos(b-a)) * DEG;
 
-// Work in metres on the playable centreline, never on the backdrop. A
-// moving chord rejects digitizing noise before grouping changes of heading.
+const wrapDistance=(m,length)=>((m%length)+length)%length;
+const point=(p)=>({x:p.x??p[0],y:p.y??p[1]});
+
+// Keep the authored travel direction, with a real closing segment only for
+// closed tracks. Circuit cues are independent of timing/record identifiers.
+export function pacenoteCircuitMetrics(center,metrics) {
+  if(center.length<3||metrics?.cum?.length!==center.length)return null;
+  const samples=center.map(point);
+  const a=samples[0],b=samples.at(-1),seam=Math.hypot(a.x-b.x,a.y-b.y);
+  const cum=[...metrics.cum];
+  if(seam>1e-6){samples.push({...a});cum.push(cum.at(-1)+seam);}
+  return {center:samples,metrics:{cum,stageFrom:0,stageTo:cum.at(-1),loop:true}};
+}
+
+// Measure the actual playable centreline. A moving heading chord rejects
+// digitizing noise before grouping changes of direction. For a closed road
+// take context on both sides of the lap seam; an apex can straddle the line.
 export function buildRallyPacenotes(center,metrics,worldScale=1) {
-  const { cum,stageFrom,stageTo } = metrics ?? {};
-  if (!(center?.length >= 2) || cum?.length !== center.length ||
-      !Number.isFinite(stageFrom) || !(stageTo > stageFrom)) return [];
-  const length = pxToMeters(stageTo-stageFrom)/worldScale;
-  let idx = 0;
-  const pointAt = (meters) => {
-    const d = stageFrom + metersToPx(meters)*worldScale;
-    while (idx < cum.length-2 && d > cum[idx+1]) idx++;
-    const [a,b] = [center[idx],center[idx+1]];
-    const t = Math.max(0, Math.min(1, (d-cum[idx]) / Math.max(1e-6,cum[idx+1]-cum[idx])));
-    return [(a.x ?? a[0]) + t*((b.x ?? b[0])-(a.x ?? a[0])),
-            (a.y ?? a[1]) + t*((b.y ?? b[1])-(a.y ?? a[1]))];
-  };
-  const points = [];
-  for (let m=0;m<=length;m+=STEP_M) points.push(pointAt(m));
-  const half = HALF_CHORD_M / STEP_M;
-  const headings = [];
-  for (let i=0;i<points.length;i++){
-    const [a,b] = [points[Math.max(0,i-half)],points[Math.min(points.length-1,i+half)]];
-    headings.push(Math.atan2(b[1]-a[1],b[0]-a[0]));
+  const {cum,stageFrom,stageTo,loop=false}=metrics??{};
+  if (!(center?.length>=2)||cum?.length!==center.length||
+      !Number.isFinite(stageFrom)||!(stageTo>stageFrom)||!(worldScale>0))return [];
+  const route=rallyPacenoteTrack(center,metrics,worldScale);
+  const {length}=route;
+  const pad=loop?Math.min(140,Math.floor(length/2/STEP_M)*STEP_M):0;
+  const points=[];
+  for(let m=-pad;m<=length+pad;m+=STEP_M)points.push(route.at(m));
+  const half=HALF_CHORD_M/STEP_M;
+  const headings=[];
+  for(let i=0;i<points.length;i++){
+    const [a,b]=[points[Math.max(0,i-half)],points[Math.min(points.length-1,i+half)]];
+    headings.push(Math.atan2(b.y-a.y,b.x-a.x));
   }
 
   const notes = [];
@@ -38,13 +46,14 @@ export function buildRallyPacenotes(center,metrics,worldScale=1) {
       // Phaser world y points down: increasing heading means a right turn.
       const severity = bend.total >= 136 && bend.peak >= 2.2 ? 'hairpin'
         : bend.total >= 78 || bend.peak >= 2.8 ? 'tight' : 'bend';
-      notes.push({enter:bend.enter,end:bend.end,direction:bend.sign>0?'right':'left',severity});
+      if(!loop||(bend.enter>=0&&bend.enter<length))
+        notes.push({enter:bend.enter,end:bend.end,direction:bend.sign>0?'right':'left',severity});
     }
     bend = null;
   };
   for (let i=1;i<headings.length;i++) {
     const turn = angleDifference(headings[i-1],headings[i]);
-    const m=i*STEP_M, magnitude=Math.abs(turn), sign=Math.sign(turn);
+    const m=i*STEP_M-pad, magnitude=Math.abs(turn), sign=Math.sign(turn);
     if (bend && (m-bend.end > 8 || (magnitude>=1 && bend.sign!==sign))) finish();
     if (magnitude<1) continue;
     if (!bend) bend={sign,enter:m-STEP_M,total:0,peak:0,end:m};
@@ -57,16 +66,18 @@ export function buildRallyPacenotes(center,metrics,worldScale=1) {
 }
 
 // Called with the existing HUD progress. No extra position search or timer.
-export function upcomingRallyPacenote(notes,meters,kmh,held=null) {
+export function upcomingRallyPacenote(notes,meters,kmh,held=null,loopLength=0) {
   if (!notes?.length || !Number.isFinite(meters) || !Number.isFinite(kmh)) return null;
+  if(loopLength>0)meters=wrapDistance(meters,loopLength);
   let lo=0, hi=notes.length;
   while (lo<hi) {
     const mid=(lo+hi)>>1;
     if (notes[mid].enter < meters-2) lo=mid+1; else hi=mid;
   }
-  const note=notes[lo];
+  const wraps=lo>=notes.length&&loopLength>0;
+  const note=wraps?notes[0]:notes[lo];
   if (!note) return null;
-  const distance=Math.max(0,note.enter-meters);
+  const distance=Math.max(0,note.enter-meters+(wraps?loopLength:0));
   const speed=Math.max(0,kmh)/3.6;
   const extra=note.severity==='hairpin'?1.3:note.severity==='tight'?0.75:0;
   const lead=Math.min(175,Math.max(28,speed*(2.9+extra)));
@@ -75,10 +86,11 @@ export function upcomingRallyPacenote(notes,meters,kmh,held=null) {
 }
 
 // Sample the same open stage centreline from which the cues are derived.
-export function rallyPacenoteTrack(center, {cum,stageFrom,stageTo},worldScale=1) {
+export function rallyPacenoteTrack(center,{cum,stageFrom,stageTo,loop=false},worldScale=1) {
+  center=center.map(point);
   const length=pxToMeters(stageTo-stageFrom)/worldScale;
   const at=(meters)=>{
-    const d=stageFrom+metersToPx(Math.min(length,Math.max(0,meters)))*worldScale;
+    const d=stageFrom+metersToPx(loop?wrapDistance(meters,length):Math.min(length,Math.max(0,meters)))*worldScale;
     let lo=0, hi=cum.length-1;
     while(hi-lo>1){
       const mid=(hi+lo)>>1;
@@ -91,7 +103,10 @@ export function rallyPacenoteTrack(center, {cum,stageFrom,stageTo},worldScale=1)
   // interpolation on adjacent segments removes jumps between authored nodes.
   const project=(x,y,index)=>{
     let best=Infinity,atDistance=stageFrom;
-    for(let i=Math.max(0,index-2);i<Math.min(center.length-1,index+2);i++){
+    const segments=center.length-1;
+    for(let k=index-3;k<=index+3;k++){
+      const i=loop?((k%segments)+segments)%segments:k;
+      if(i<0||i>=segments)continue;
       const a=center[i],b=center[i+1],dx=b.x-a.x,dy=b.y-a.y;
       const t=Math.max(0,Math.min(1,((x-a.x)*dx+(y-a.y)*dy)/Math.max(1e-6,dx*dx+dy*dy)));
       const d=(x-a.x-dx*t)**2+(y-a.y-dy*t)**2;
@@ -99,13 +114,14 @@ export function rallyPacenoteTrack(center, {cum,stageFrom,stageTo},worldScale=1)
     }
     return pxToMeters(atDistance-stageFrom)/worldScale;
   };
-  return {length,at,project,worldScale};
+  return {length,at,project,worldScale,loop};
 }
 
 // Draw a miniature trace of the NEXT bend with its real map orientation.
 // No mirrored glyphs and no dependency on where the vehicle nose is pointing.
 export function rallyPacenoteArrow(route,note) {
-  const start=Math.max(0,note.enter-7),end=Math.min(route.length,note.end+5);
+  const start=route.loop?note.enter-7:Math.max(0,note.enter-7);
+  const end=route.loop?note.end+5:Math.min(route.length,note.end+5);
   const points=Array.from({length:17},(_,i)=>route.at(start+(end-start)*i/16));
   const xs=points.map(p=>p.x),ys=points.map(p=>p.y);
   const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);

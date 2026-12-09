@@ -106,7 +106,7 @@ for(const id of [ARAFO_RALLY_TRACK_ID,...PHOTO_RALLY_STAGE_IDS]){
   console.log('PASS rally art and route-oriented guide: '+id+' · '+notes.length+' cues');
 }
 const guide=readFileSync('src/game/ui/rallyPacenoteGuide.js','utf8');
-assert.match(guide,/!isSoloRallyTrack\(scene.trackKey\)/);
+assert.match(guide,/if\(isSoloRallyTrack\(scene.trackKey\)\)return 'stage'/);
 assert.match(guide,/eligible&&!showingChicane/);
 const loader=readFileSync('src/game/tracks/imageNativeRaceLoader.js','utf8');
 assert.match(loader,/paintedArafo=!IS_PROD_BUILD&&desc.trackKey===ARAFO_RALLY_TRACK_ID/);

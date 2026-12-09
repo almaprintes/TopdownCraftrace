@@ -27,7 +27,6 @@ export function hideRaceUi(scene){
   };
   hidePhaser(scene?.raceInfoHud);
   hidePhaser(scene?._rallyPacenoteGuide?.arrow);
-  hidePhaser(scene?._rallyPacenoteGuide?.label);
   try{for(const obj of scene?._fixedUiRoots||[])hidePhaser(obj);}catch{}
   try{for(const obj of scene?.children?.list||[])if(Number(obj?.depth||0)>=1000)hidePhaser(obj);}catch{}
 

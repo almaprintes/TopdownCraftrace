@@ -1,0 +1,123 @@
+import assert from 'node:assert/strict';
+import {readFileSync,existsSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {installKartingAmericas} from './install-karting-americas-source.mjs';
+import {installSietePicos} from './install-siete-picos-source.mjs';
+import {createRebuiltCanariasTrack,decodeOwnerRebuildBundle} from './install-karting-canarias-4096-source.mjs';
+import {isoraGateDistance, ARAFO_RALLY_TRACK_ID, PHOTO_RALLY_STAGE_IDS, sharedRallyWorldScale} from '../src/game/tracks/rallyDrivingProfile.js';
+import {rallyPacenoteArrow,upcomingRallyPacenote} from '../src/game/tracks/rallyPacenotes.js';
+import {metersToPx} from '../src/game/cars/speedUnits.js';
+globalThis.__TDR_PROD_BUILD__=false;
+const {pacenoteGuideKind,mountRallyPacenoteGuide,updateRallyPacenoteGuide}=await import('../src/game/ui/rallyPacenoteGuide.js');
+const root='../src/game/tracks/library/';
+// The same canonical source compilers as prebuild; metadata only, no tiles.
+for(const [id,install] of [['karting-americas',installKartingAmericas],['siete-picos',installSietePicos]])
+ if(!existsSync(new URL(root+id+'/track.json',import.meta.url)))await install({withAssets:false});
+const read=id=>{
+ if(id==='karting-canarias-4096'){
+  const source=readFileSync(new URL(root+id+'/source/'+id+'.tdrtrack',import.meta.url));
+  return createRebuiltCanariasTrack(decodeOwnerRebuildBundle(source).project,createHash('sha256').update(source).digest('hex'));
+ }
+ return JSON.parse(readFileSync(new URL(root+id+'/track.json',import.meta.url)));
+};
+const point=p=>({x:p.x??p[0],y:p.y??p[1]});
+function mock(trackKey,t,{reverse=false,...state}={}){
+ const native=t.raceCenterline?.length?t.raceCenterline:t.centerline;
+ const center=native.map(point);if(reverse)center.reverse();
+ const cum=[0];for(let i=1;i<center.length;i++)cum.push(cum.at(-1)+Math.hypot(center[i].x-center[i-1].x,center[i].y-center[i-1].y));
+ const stageFrom=isoraGateDistance(center,cum,t.startLine),stageTo=isoraGateDistance(center,cum,t.finishLine);
+ const graphics={visible:false,commands:[],setDepth(){return this;},setVisible(v){this.visible=v;return this;},
+  clear(){this.commands=[];return this;},lineStyle(){return this;},fillStyle(){return this;},fillCircle(){return this;},
+  strokePoints(p){this.commands.push(p);return this;},setPosition(x,y){this.x=x;this.y=y;return this;},setScale(k){this.scale=k;return this;}};
+ let onShutdown=null;
+ return {trackKey,track:{closed:t.closed,meta:{...t,centerline:center}},
+  _sharedRallyScale:sharedRallyWorldScale(trackKey,true)??1,_tdrGameMode:'timeattack',_raceStarted:true,timing:{started:true},
+  _ttCl:{cum,stageFrom,stageTo},_ttProg:{idx:0},car:{x:center[0].x,y:center[0].y,rotation:0,body:{velocity:{x:330,y:0}}},
+  cameras:{main:{zoom:1.75,height:430}},uiCam:{ignore(what){assert.equal(what,graphics);}},
+  add:{graphics:()=>graphics,text(){assert.fail('The co-driver must not create text');}},
+  events:{once(name,fn){assert.equal(name,'shutdown');onShutdown=fn;}},
+  shutdown:()=>onShutdown?.(),...state};
+}
+function at(scene,meters){
+ const {route}=scene._rallyPacenoteGuide,p=route.at(meters);
+ scene.car.x=p.x;scene.car.y=p.y;
+ let k=0,dist=Infinity;
+ for(const [i,n] of scene.track.meta.centerline.entries()){
+  const d=(n.x-p.x)**2+(n.y-p.y)**2;
+  if(d<dist){dist=d;k=i;}
+ }
+ scene._ttProg.idx=k;
+}
+function proveCue(s,cue){
+ const g=s._rallyPacenoteGuide;
+ at(s,cue.enter-15);
+ updateRallyPacenoteGuide(s);
+ assert.equal(g.active,cue,s.trackKey+' uses the true next bend near '+cue.enter+' m');
+ assert(g.arrow.visible,s.trackKey+' rendered no world arrow close to '+cue.enter+' m');
+ const path=g.route.at(g.ahead);
+ assert(Math.hypot(path.x-g.arrow.x,path.y-g.arrow.y)<1e-6);
+ assert(g.ahead>cue.enter-16,'world arrow must be ahead of the car along the road');
+ const drawn=g.arrow.commands[1], tip=drawn[1];
+ const end=g.route.loop?cue.end+5:Math.min(g.route.length,cue.end+5);
+ const before=g.route.at(end-4),after=g.route.at(end);
+ assert((tip.x-drawn[0].x)*(after.x-before.x)+(tip.y-drawn[0].y)*(after.y-before.y)>0,'arrowhead points in reverse gear');
+ const cached=g.arrow.commands.map(a=>a.map(p=>({...p})));
+ s.car.rotation=2.7;
+ updateRallyPacenoteGuide(s);
+ assert.deepEqual(g.arrow.commands,cached,'local car yaw must not rotate the world note');
+ s._sessionReportOpen=true;updateRallyPacenoteGuide(s);
+ assert(!g.arrow.visible);
+ s._sessionReportOpen=false;
+ const vel=s.car.body.velocity;
+ const frozen=JSON.stringify(vel);
+ s._virtualStageChicane={phase:'active',phaseUntil:performance.now()+2000};
+ updateRallyPacenoteGuide(s);assert(!g.arrow.visible);assert.equal(JSON.stringify(vel),frozen);
+ delete s._virtualStageChicane;
+}
+const stages=[ARAFO_RALLY_TRACK_ID,...PHOTO_RALLY_STAGE_IDS];
+for(const id of stages){
+ const scene=mock(id,read(id));
+ assert.equal(pacenoteGuideKind(scene),'stage');
+ const g=scene._rallyPacenoteGuide=mountRallyPacenoteGuide(scene);
+ assert(g?.notes?.length>=3,id);
+ assert.equal(g.route.loop,false);
+ assert.equal(g.label,undefined);
+ const cue=g.notes.find((n,i)=>n.enter>16&&n.end+10<g.route.length&&(i===0||n.enter-g.notes[i-1].enter>=21));
+ assert(cue,id);
+ proveCue(scene,cue);
+ scene.shutdown();
+ assert.equal(scene._rallyPacenoteGuide,null);
+ console.log('stage',id,g.notes.length);
+}
+const circuits=['karting-tenerife','karting-canarias','karting-canarias-4096','karting-americas','santa-cruz','track01','siete-picos'];
+for(const id of circuits)for(const reverse of [false,true]){
+ const scene=mock(id,read(id),{reverse});
+ assert.equal(pacenoteGuideKind(scene),'circuit');
+ const g=scene._rallyPacenoteGuide=mountRallyPacenoteGuide(scene);
+ assert(g?.notes?.length>=3,[id,reverse]);
+ assert(g.route.loop);
+ const cue=g.notes.find((n,i)=>n.enter>16&&n.end+10<g.route.length&&(i===0||n.enter-g.notes[i-1].enter>=21));
+ assert(cue,[id,reverse]);
+ proveCue(scene,cue);
+ console.log('circuit',id,reverse?'reverse':'authored',g.notes.length);
+}
+// Verify closed-ribbon sampling at its seam and warning for the next lap,
+// versus no next-lap warning at the finish of a real rally time trial.
+const circuit=mock('track01',read('track01'));
+const cg=circuit._rallyPacenoteGuide=mountRallyPacenoteGuide(circuit);
+const first={enter:15,end:73,direction:'left',severity:'tight'};
+assert.equal(upcomingRallyPacenote([first],cg.route.length-10,50,null,cg.route.length)?.note,first);
+assert.equal(upcomingRallyPacenote([first],cg.route.length-10,50),null);
+const a=cg.route.at(cg.route.length+12),b=cg.route.at(12);
+assert(Math.hypot(a.x-b.x,a.y-b.y)<1e-8);
+const leaf=rallyPacenoteArrow(cg.route,{...first,enter:cg.route.length-9,end:cg.route.length+11});
+assert(leaf.line.every(q=>Number.isFinite(q.x)&&Number.isFinite(q.y)));
+for(const _tdrGameMode of ['ghost','online','director','offline-ai','duel','survival','']){
+ assert.equal(mountRallyPacenoteGuide(mock('track01',read('track01'),{_tdrGameMode})),null,_tdrGameMode);
+}
+for(const key of ['_testMode','_tdrEmbeddedReplay','statsEmbeddedReplay','_replayActive','_crafRaceLiveOnlineIntent','_crafRaceLiveRoomId','_crafRaceLiveV2RoomId','_crafRaceDirectorPreview','_offlineFourRace','_jinamarDuel']){
+ assert.equal(mountRallyPacenoteGuide(mock('track01',read('track01'),{[key]:true})),null,key);
+}
+assert.equal(pacenoteGuideKind(mock('track01',read('track01')),true),null);
+assert.equal(pacenoteGuideKind(mock('jinamar-historico-v1',read('track01'))),null);
+console.log(stages.length+' rally tracks and '+circuits.length+' authored/reversed circuit pairs covered. No text, no timer or control effects.');

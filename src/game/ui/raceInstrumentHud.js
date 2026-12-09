@@ -2,6 +2,8 @@ import { rallyReferenceSpeedPxps } from '../tracks/rallyDrivingProfile.js';
 import { loadPlayerStatsPersisted } from '../stats/playerStats.js';
 import { formatOdometerKm } from '../stats/odometerFormat.js';
 import { getLanguage } from '../i18n/index.js';
+import { getTrackPublicName } from '../tracks/trackPublicNames.js';
+import { resolveSessionReportTrackName } from './sessionReportTrackIdentity.js';
 import { CAR_SPECS } from '../cars/carSpecs.js';
 import { IS_PROD_BUILD } from '../buildTarget.js';
 import './raceInstrumentHud.css';
@@ -73,6 +75,7 @@ export function mountRaceInstrumentHud(scene){
   root.dataset.tdrRaceUi='1';
   root.innerHTML=`
     <div class="tdr-race-hud-top">
+      <div class="tdr-race-venue-name" data-track-name></div>
       <div class="tdr-race-lap"><small>${scene._sharedRallyScale?'TRAMO':'VUELTA'}</small><b data-lap>1</b></div>
       <div class="tdr-race-sector"><div class="tdr-race-sector-label">SECTOR <b data-sector>1/3</b></div><div class="tdr-race-sector-bars"><i></i><i></i><i></i></div></div>
       <div class="tdr-race-times"><div class="tdr-race-time"><span>LAST</span><b data-last>--:--.--</b></div><div class="tdr-race-time"><span>BEST</span><b data-best>--:--.--</b></div><div class="tdr-race-time tdr-race-delta"><span>DELTA</span><b data-delta>--</b></div></div>
@@ -83,6 +86,11 @@ export function mountRaceInstrumentHud(scene){
       <div class="tdr-race-speed-wrap"><b class="tdr-race-speed" data-speed>000</b><span class="tdr-race-unit">KM/H</span></div>
       <div class="tdr-race-clock"><small>TIEMPO</small><b data-clock>0:00.00</b></div><div class="tdr-race-pos" data-pos></div>
     </div>`;
+  // The started scene owns the identity, not the last choice in the menu.
+  const venue=resolveSessionReportTrackName(scene,getTrackPublicName);
+  const title=root.querySelector('[data-track-name]');
+  title.textContent=venue;
+  title.title=venue;
   host.appendChild(root);
   scene._raceHudDom=root;
   scene._raceHudRefs={
