@@ -30,7 +30,7 @@ export function makeIsoraAsphaltSections(geom){
     const turn=Math.atan2(x0*y1-y0*x1,x0*x1+y0*y1);
     const inside=i<3||i>n-4||Math.abs(turn)<.23?0:Math.sign(turn);
     const tone=42+Math.round(2*Math.sin(d[i]/470)+1.4*Math.sin(d[i]/1750));
-    return {d:d[i],left:geom.left[i],right:geom.right[i],tone,inside};
+    return {d:d[i],left:geom.left[i],right:geom.right[i],paintLeft:geom.originalEdges?.left[i]??geom.left[i],paintRight:geom.originalEdges?.right[i]??geom.right[i],tone,inside};
   });
   const extend=(atStart)=>{
     const i=atStart?0:n-1,j=atStart?1:n-2,p=geom.center[i],q=geom.center[j],s=road[i];
@@ -39,7 +39,7 @@ export function makeIsoraAsphaltSections(geom){
     const items=[];
     for(let delta=RUNOUT_STEP;delta<=RUNOUT_PX;delta+=RUNOUT_STEP){
       const x=(p.x-q.x)*delta/length,y=(p.y-q.y)*delta/length;
-      items.push({d:s.d+(atStart?-delta:delta),left:offset(s.left,x,y),right:offset(s.right,x,y),tone:s.tone,inside:0});
+      items.push({d:s.d+(atStart?-delta:delta),left:offset(s.left,x,y),right:offset(s.right,x,y),paintLeft:offset(s.paintLeft,x,y),paintRight:offset(s.paintRight,x,y),tone:s.tone,inside:0});
     }
     return atStart?items.reverse():items;
   };
@@ -57,6 +57,10 @@ function strip(g,a,b,l,r,color,alpha=1){
 function clipSection(a,b,d){
   const t=(d-a.d)/(b.d-a.d);
   return {left:mix(a.left,b.left,t),right:mix(a.right,b.right,t)};
+}
+function clipCanonicalSection(a,b,d){
+  const t=(d-a.d)/(b.d-a.d);
+  return {left:mix(a.paintLeft,b.paintLeft,t),right:mix(a.paintRight,b.paintRight,t)};
 }
 function pattern(g,a,b,period,paint){
   if(b.d<=a.d)return;
@@ -78,7 +82,8 @@ export function isoraLaneMarkingRuns(sections){
   let start=-1;
   for(let i=0;i<sections.length;i++){
     const s=sections[i];
-    const width=Math.hypot(s.right[0]-s.left[0],s.right[1]-s.left[1])*METERS_PER_PX;
+    const left=s.paintLeft??s.left,right=s.paintRight??s.right;
+    const width=Math.hypot(right[0]-left[0],right[1]-left[1])*METERS_PER_PX;
     if(start<0&&width>=LANE_MARK_RESUME_METERS)start=i;
     const narrow=width<LANE_MARK_MIN_METERS;
     if(start<0||(!narrow&&i<sections.length-1))continue;
@@ -161,7 +166,7 @@ export function paintIsoraAsphaltChunks(scene,geom,track=null){
         if(dashStart<lane.fromD||dashEnd>lane.toD)return; // Never leave a half dash on a pinch point.
         const end=Math.min(toD,dashEnd);
         if(end<=fromD)return;
-        strip(g,clipSection(a,b,fromD),clipSection(a,b,end),.489,.511,0xb7b7ad,.88);
+        strip(g,clipCanonicalSection(a,b,fromD),clipCanonicalSection(a,b,end),.489,.511,0xb7b7ad,.88);
       });
     }
     scene.uiCam?.ignore(g);

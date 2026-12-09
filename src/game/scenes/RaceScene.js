@@ -1140,16 +1140,20 @@ this._isStage = isStage;
 // Preserve the authored route, including approach and run-off at stage gates.
 this.centerlinePoints = Array.isArray(t01?.centerline) ? t01.centerline : [];
 // Reconstrucción mínima del track runtime a partir del JSON/meta
+const rallyArcadeAssets=IS_PROD_BUILD?null:import.meta.glob('../tracks/library/*/arcade-width.json',{eager:true,import:'default'});
+const arcadeWidth=(this._arafoBrakePilot&&!this._isoraStudioTrack&&!this._testMode&&isPhotoRallyStage(this.trackKey))
+  ?rallyArcadeAssets?.[`../tracks/library/${this.trackKey}/arcade-width.json`]:null;
 const geom = buildTrackRibbon({
   centerline: t01.centerline || [],
   trackWidth: t01.trackWidth,
   grassMargin: t01.grassMargin ?? 0,
   sampleStepPx: t01.sampleStepPx ?? 12,
   cellSize: t01.cellSize ?? 400,
-  closed: t01.closed !== false
+  closed: t01.closed !== false,
+  arcadeWidth
 });
-if(this._isoraStudioTrack) {
-  const widened=widenAllRaceGates(t01,geom);
+if(this._isoraStudioTrack||geom.originalEdges) {
+  const widened=widenAllRaceGates(t01,geom,{preserveCenter:!!geom.originalEdges});
   t01.startLine=widened.startLine;
   t01.finishLine=widened.finishLine;
   t01.checkpoints=widened.checkpoints;

@@ -51,7 +51,7 @@ export function gateRoadCrossings(gate,road){
   return {mid,dir,span,negative,positive};
 }
 
-export function widenGateToRoad(gate,road,{pad=4,trackWidth=80}={}){
+export function widenGateToRoad(gate,road,{pad=4,trackWidth=80,preserveCenter=false}={}){
   const hits=gateRoadCrossings(gate,road);
   if(!hits)return {gate,ok:false,reason:'no matching opposite road edges'};
   const {mid,dir,span,negative,positive}=hits;
@@ -61,7 +61,9 @@ export function widenGateToRoad(gate,road,{pad=4,trackWidth=80}={}){
   if(Math.max(-negative.t,positive.t)>limit)
     return {gate,ok:false,reason:'ambiguous remote edge intersection'};
   const half=span*.5;
-  const from=Math.min(-half,negative.t-pad),to=Math.max(half,positive.t+pad);
+  const symmetricHalf=Math.max(half,-negative.t+pad,positive.t+pad);
+  const from=preserveCenter?-symmetricHalf:Math.min(-half,negative.t-pad);
+  const to=preserveCenter?symmetricHalf:Math.max(half,positive.t+pad);
   if(from>=-half-.001&&to<=half+.001)return {gate,ok:true,extended:false,roadWidth:positive.t-negative.t};
   return {gate:{...gate,
     a:{...gate.a,x:mid.x+dir.x*from,y:mid.y+dir.y*from},
@@ -71,11 +73,11 @@ export function widenGateToRoad(gate,road,{pad=4,trackWidth=80}={}){
 
 // Called once when reading every circuit into the registry. Avoid changing
 // image-native source files because installers deterministically regenerate them.
-export function widenAllRaceGates(track,ribbon){
+export function widenAllRaceGates(track,ribbon,{preserveCenter=false}={}){
   if(!track||!track.finishLine)return track;
   const road=roadGateEdges(track,ribbon);
   const width=Number(track.trackWidth)||80;
-  const widen=gate=>gate?.a&&gate?.b?widenGateToRoad(gate,road,{trackWidth:width}).gate:gate;
+  const widen=gate=>gate?.a&&gate?.b?widenGateToRoad(gate,road,{trackWidth:width,preserveCenter}).gate:gate;
   return {...track,
     finishLine:widen(track.finishLine),
     startLine:widen(track.startLine),

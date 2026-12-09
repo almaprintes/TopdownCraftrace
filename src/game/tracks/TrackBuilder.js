@@ -1,3 +1,4 @@
+import {arcadeSideFractions,ARCADE_RIBBON_GAIN} from './arcadeRibbonWidth.js';
 // src/game/tracks/TrackBuilder.js
 // TrackBuilder: dense smooth visual edges + lightweight collision ribbon.
 
@@ -82,7 +83,7 @@ function boundsOfPoly(poly) {
 }
 function cellKey(cx, cy) { return `${cx},${cy}`; }
 
-export function buildTrackRibbon({ centerline, trackWidth, grassMargin = 0, sampleStepPx = 12, cellSize = 400, closed = true }) {
+export function buildTrackRibbon({ centerline, trackWidth, grassMargin = 0, sampleStepPx = 12, cellSize = 400, closed = true, arcadeWidth = null }) {
   const fallbackWidth = Number(trackWidth) || 80;
   const src = (centerline || []).map((p) => Array.isArray(p)
     ? makePt(Number(p[0]), Number(p[1]), fallbackWidth)
@@ -104,15 +105,23 @@ export function buildTrackRibbon({ centerline, trackWidth, grassMargin = 0, samp
 
   const count = cl.length, margin = Math.max(0, grassMargin);
   const left = [], right = [], grassLeft = [], grassRight = [];
+  const arcade = !closed && arcadeWidth ? arcadeSideFractions(arcadeWidth,cl) : null;
+  const originalEdges = arcade ? {left:[],right:[]} : null;
   for (let i = 0; i < count; i++) {
     const p = cl[i], prev = cl[closed ? (i - 1 + count) % count : Math.max(0, i - 1)], next = cl[closed ? (i + 1) % count : Math.min(count - 1, i + 1)];
     let tx = next.x - prev.x, ty = next.y - prev.y;
     const td = Math.hypot(tx, ty) || 1; tx /= td; ty /= td;
     const nx = -ty, ny = tx, half = ptWidth(p, fallbackWidth) * 0.5;
-    left.push([p.x + nx * half, p.y + ny * half]);
-    right.push([p.x - nx * half, p.y - ny * half]);
-    grassLeft.push([p.x + nx * (half + margin), p.y + ny * (half + margin)]);
-    grassRight.push([p.x - nx * (half + margin), p.y - ny * (half + margin)]);
+    if(arcade){
+      originalEdges.left.push([p.x+nx*half,p.y+ny*half]);
+      originalEdges.right.push([p.x-nx*half,p.y-ny*half]);
+    }
+    const l=arcade ? half*(1+ARCADE_RIBBON_GAIN*arcade.left[i]) : half;
+    const r=arcade ? half*(1+ARCADE_RIBBON_GAIN*arcade.right[i]) : half;
+    left.push([p.x + nx * l, p.y + ny * l]);
+    right.push([p.x - nx * r, p.y - ny * r]);
+    grassLeft.push([p.x + nx * (l + margin), p.y + ny * (l + margin)]);
+    grassRight.push([p.x - nx * (r + margin), p.y - ny * (r + margin)]);
   }
 
   const cells = new Map(), grassCells = new Map();
@@ -144,5 +153,5 @@ export function buildTrackRibbon({ centerline, trackWidth, grassMargin = 0, samp
     ]);
   }
 
-  return { center: cl, left, right, cells, cellSize, grass: { margin, left: grassLeft, right: grassRight, cells: grassCells } };
+  return { center: cl, left, right, cells, cellSize, ...(originalEdges?{originalEdges}:{}), grass: { margin, left: grassLeft, right: grassRight, cells: grassCells } };
 }
