@@ -43,6 +43,23 @@ for(const seat of [A,B]){
   assert.ok(clock.splitMs>0&&clock.elapsedMs>clock.splitMs);
   assert.equal(zSeen,true);
 }
+const guide=JSON.parse(read('src/game/jinamar/roc-jinamar-guide.json'));
+const {deck}=JSON.parse(read('src/game/jinamar/nativeSceneryManifest.json'));
+for(const seat of [A,B])for(const passes of [0,1]){
+  const lane=passes===0?seat.firstLaneId:seat.returnLaneId;
+  const path=venue.paths[lane];
+  const clock=makeJinamarClock(seat);
+  const staleGate=(passes===0?0:seat.gates.findIndex(g=>g.id==='split')+1)+3;
+  clock.passes=passes;clock.next=staleGate;
+  const margin=25;
+  const crossing=path.filter(p=>p.x>=deck.x-margin&&p.x<=deck.x+deck.width+margin
+    &&p.y>=deck.y-margin&&p.y<=deck.y+deck.height+margin);
+  assert.ok(crossing.length>5);
+  for(const p of crossing)assert.equal(routeGrade(venue,clock,p)>=2,lane===guide.bridge.topLeg,
+    `Seat ${seat.id} pass ${passes+1} must render on its own level even with a stale timing checkpoint`);
+  assert.equal(routeGrade(venue,clock,path[0]),0,'No elevated rendering away from the bridge');
+  assert.equal(clock.next,staleGate,'Visual grade must never advance timed checkpoints');
+}
 const selector=read('src/game/scenes/TrackGarageProgressionScene.js');
 assert.match(selector,/scene\.start\('race',\{trackKey:'jinamar-historico-v1',gameMode:'duel'\}\)/);
 assert.doesNotMatch(selector,/duelDialog|makeDuelView/);

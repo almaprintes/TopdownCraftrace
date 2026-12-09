@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {partitionSelectorTracks,rallySelectorGroupId,selectRallyGroupIndex} from '../src/game/tracks/trackSelectorRallyGroups.js';
+import {currentPlayerTrackKey,partitionSelectorTracks,rallySelectorGroupId,selectRallyGroupIndex} from '../src/game/tracks/trackSelectorRallyGroups.js';
 
 const tracks=[
   {key:'karting-tenerife'}, {key:'rally-isora-alcala-playa-san-juan'},
@@ -29,6 +29,18 @@ assert.deepEqual(groups.map(g=>[g.name,g.indices]),[
   ['Rally Isla Tenerife',[13,19,18,14,12]], ['Arafo–Los Loros',[4]],
 ]);
 assert(groups.at(-1).standalone);
+const retiredArafo='rally-arafo-los-loros',islaArafo='rally-isla-arafo-los-loros';
+assert.equal(currentPlayerTrackKey(retiredArafo,false),islaArafo);
+assert.equal(currentPlayerTrackKey(retiredArafo,true),retiredArafo);
+assert.equal(currentPlayerTrackKey(islaArafo,false),islaArafo);
+const devTracks=tracks.filter(track=>{
+  const id=track.key||track.id;
+  return currentPlayerTrackKey(id,false)===id;
+});
+const devGroups=partitionSelectorTracks(devTracks).groups;
+assert.ok(!devGroups.some(g=>g.id==='arafo'),'No standalone Arafo in the DEV selector');
+assert.ok(devGroups.find(g=>g.id==='isla').indices.some(i=>devTracks[i].key===islaArafo));
+
 assert.equal(rallySelectorGroupId({key:'santa-cruz'}),null);
 assert.equal(rallySelectorGroupId({key:'rally-arafo-prototype'}),null);
 assert.equal(partitionSelectorTracks([tracks[4]]).groups.length,1,'Arafo remains available standalone without the DEV rallies');

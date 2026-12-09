@@ -44,7 +44,7 @@ export function makeJinamarTrack(venue){
       id:venue.id,hiddenFromTrackSelect:true,carScale:1,trackWidth:toPx(6.3),raceType:'circuit',closed:true}};
 }
 
-// Use the next gate, not nearest XY, to decide where each car is on the bridge.
+// Timing advances only at the expected gate; the visual grade is separate.
 export function makeJinamarClock(seat){
   return {seat,next:0,passes:0,elapsedMs:null,splitMs:null,px:null,py:null,at:null};
 }
@@ -84,10 +84,7 @@ export function routeGrade(venue,state,point){
     if(d<best){best=d;nearest=p;}
   }
   if(best>toPx(12)**2||!nearest)return 0;
-  // Some sections approach the crossing before reaching their assigned deck.
-  // Limit rendering reorder to progress close to the crossing in that lane.
-  const gate=state.seat.gates[Math.max(0,state.next-1)];
-  if(!gate)return 0;
-  const gap=Math.hypot((gate.a.x+gate.b.x)*.5-nearest.x,(gate.a.y+gate.b.y)*.5-nearest.y);
-  return gap<toPx(40)?nearest.z:0;
+  // At the XY crossing, the active leg identifies the deck. A missed timing
+  // gate must not put a car physically on the upper route behind the deck art.
+  return nearest.z;
 }

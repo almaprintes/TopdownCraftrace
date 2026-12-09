@@ -3,12 +3,15 @@ import { BaseScene } from './BaseScene.js';
 import { createTrack, getTrackKeys } from '../tracks/trackRegistry.js';
 import { isPublishedTrackId, isDevSelectableStage } from '../tracks/trackUnlocks.js';
 import {isCircuitAlternate} from '../tracks/trackReverseVariant.js';
+import {currentPlayerTrackKey} from '../tracks/trackSelectorRallyGroups.js';
+import {IS_PROD_BUILD} from '../buildTarget.js';
 
 function trackKey(track){return String(track?.key||track?.id||'');}
 function selectableKey(key){return key!=='karting-canarias-narrow70'&&(isPublishedTrackId(key)||isDevSelectableStage(key));}
+function selectablePlayerKey(key){return currentPlayerTrackKey(key,IS_PROD_BUILD)===key&&selectableKey(key);}
 function playerVisible(track){
   const key=trackKey(track);
-  return !!key && !isCircuitAlternate(key) && selectableKey(key) &&
+  return !!key && !isCircuitAlternate(key) && selectablePlayerKey(key) &&
     track?.meta?.hiddenFromTrackSelect!==true;
 }
 
@@ -29,7 +32,7 @@ export class TrackGarageScene extends CurrentTrackGarageScene {
     const tracks=[];
     for(const key of getTrackKeys()){
       // Only canonical circuits and explicitly playable DEV stages enter the selector.
-      if(isCircuitAlternate(key)||!selectableKey(key))continue;
+      if(isCircuitAlternate(key)||!selectablePlayerKey(key))continue;
       try{
         const track=createTrack(key);
         if(playerVisible(track))tracks.push(track);
@@ -39,8 +42,13 @@ export class TrackGarageScene extends CurrentTrackGarageScene {
 
     let saved='';
     try{saved=String(localStorage.getItem('tdr2:trackKey')||'');}catch{}
+    const current=currentPlayerTrackKey(saved,IS_PROD_BUILD);
+    if(current!==saved){
+      saved=current;
+      try{localStorage.setItem('tdr2:trackKey',saved);}catch{}
+    }
     // Reject old prototype/legacy selections and use an official circuit instead.
-    if(saved&&!selectableKey(saved)){
+    if(saved&&!selectablePlayerKey(saved)){
       try{localStorage.removeItem('tdr2:trackKey');}catch{}
       try{this.registry.remove?.('selectedTrackKey');this.registry.remove?.('selectedTrack');}catch{}
       saved='';
@@ -76,7 +84,7 @@ export class TrackGarageScene extends CurrentTrackGarageScene {
     if(this._launchingTrackSelection)return;
     const track=this._tracks?.[this._index];
     const key=trackKey(track);
-    if(!key||!selectableKey(key)||!playerVisible(track)||this._lockedTrack(track))return;
+    if(!key||!selectablePlayerKey(key)||!playerVisible(track)||this._lockedTrack(track))return;
 
     this._launchingTrackSelection=true;
     try{localStorage.setItem('tdr2:trackKey',key);}catch{}

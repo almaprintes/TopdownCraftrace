@@ -3,11 +3,13 @@ import { installLobbyDom } from '../ui/LobbyDomUi.js';
 import {beginGarageLiftRise} from '../ui/LobbyGarageLiftTransition.js';
 import { polishLobbyForPublish } from '../ui/LobbyPublishPolish.js';
 import { CANONICAL_TRACK_IDS } from '../tracks/trackIdentity.js';
+import {currentPlayerTrackKey} from '../tracks/trackSelectorRallyGroups.js';
+import {IS_PROD_BUILD} from '../buildTarget.js';
 import '../ui/floating-chrome.css';
 import '../ui/lobby-tablet.css';
 import '../ui/seasonPassBehavior.js';
 
-const canonicalLobbyTrackKey=value=>{const key=String(value||'').trim();return !key||key==='track01'||key==='track1'?CANONICAL_TRACK_IDS.ATLANTICO:key;};
+const canonicalLobbyTrackKey=value=>{const key=String(value||'').trim();return !key||key==='track01'||key==='track1'?CANONICAL_TRACK_IDS.ATLANTICO:currentPlayerTrackKey(key,IS_PROD_BUILD);};
 
 export class MenuScene extends PreviousMenuScene {
   _renderGlobalEventCard() {}
