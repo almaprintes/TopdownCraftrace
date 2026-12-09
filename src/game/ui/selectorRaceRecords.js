@@ -3,6 +3,7 @@
 // No authentication, polling, new profiles, or network request per circuit card.
 import {playerBackendConfig} from '../online/backendConfig.js';
 import {getCircuitRecord} from '../stats/localRaceRecords.js';
+import {rallyStageEdition,rallyStageBest} from '../stats/rallyStageRecords.js';
 
 const TTL=3*60*1000;
 let cachedPromise=null,cachedAt=0;
@@ -44,7 +45,7 @@ export function absoluteRecordsFromSnapshot(payload){
   return result;
 }
 export function getSelectorLocalBest(trackId){
-  try{return goodMs(getCircuitRecord(String(trackId||''))?.bestLapMs);}
+  try{return rallyStageEdition(trackId)?goodMs(rallyStageBest(trackId)?.elapsedMs):goodMs(getCircuitRecord(String(trackId||''))?.bestLapMs);}
   catch{return null;}
 }
 export async function getSelectorGlobalRecords(){
@@ -106,6 +107,15 @@ export function attachSelectorRecordDisplay(root,currentTrackId,lang='es'){
     personal.textContent=formatSelectorLap(own);
     global.textContent='…';
     setDifference(null,null);
+    if(rallyStageEdition(id)){
+      section.setAttribute('aria-label',english?'Stage records':'Récords del tramo');
+      labels[0].textContent=english?'ONLINE RANKING':'CLASIFICACIÓN ONLINE';
+      global.textContent='—';
+      global.title=english?'No verified times published for this stage yet':'Este tramo aún no tiene tiempos verificados publicados';
+      return;
+    }
+    section.setAttribute('aria-label',english?'Circuit lap records':'Récords del circuito');
+    labels[0].textContent=english?'ABSOLUTE RECORD':'RÉCORD ABSOLUTO';
     getSelectorGlobalRecords().then(records=>{
       if(!root.isConnected||section.dataset.trackId!==id)return;
       const hasBoard=records.has(id),value=records.get(id);

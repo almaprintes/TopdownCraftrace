@@ -2,6 +2,8 @@ import {getPilotProfile,setPilotName} from '../social/pilotProfile.js';
 import {getMyCraftStudioAccount,getMyRaceControlProfile,hasSavedRaceControlSession,listAvailableStudioAvatars,chooseMyStudioAvatar} from '../online/raceControlOnline.js';
 import {loadPlayerStatsPersisted} from '../stats/playerStats.js';
 import {readPersonalCircuitRecords} from '../stats/localRaceRecords.js';
+import {rallyStageEdition,readRallyStageBests} from '../stats/rallyStageRecords.js';
+import {partitionSelectorTracks} from '../tracks/trackSelectorRallyGroups.js';
 import {mountLapChallengeShare} from './lapChallengeUi.js';
 import {personalLapDetail} from '../stats/personalLapDetail.js';
 import {carPreviewCandidates,attachCarPreviewFallback} from './carPreviewAssets.js';
@@ -14,7 +16,9 @@ const pad=(n,length=2)=>String(n).padStart(length,'0');
 const timeLabel=ms=>`${Math.floor(ms/60000)}:${pad(Math.floor(ms/1000)%60)}.${pad(ms%1000,3)}`;
 
 function renderLapDetail(card,record,catalog,tx,en){
-  const detail=personalLapDetail(record);
+  const stage=record.stageRecord;
+  const detail=stage?{carId:stage.carId,recordedAt:stage.recordedAt,
+    sectorsMs:[stage.s1,stage.s2-stage.s1,stage.timedMs-stage.s2],penaltyMs:stage.penaltyMs}:personalLapDetail(record);
   const create=(tag,cls,label)=>{
     const el=document.createElement(tag);if(cls)el.className=cls;if(label)el.textContent=label;return el;
   };
@@ -22,7 +26,8 @@ function renderLapDetail(card,record,catalog,tx,en){
   const emblem=create('span',null,'🏁');emblem.setAttribute('aria-hidden','true');
   art.append(emblem);
   const info=create('div','pd-lap-info');
-  info.append(create('p','pd-kicker',tx('VUELTA RÉCORD','PERSONAL BEST LAP')));
+  info.append(create('p','pd-kicker',record.historical?tx('MARCA HISTÓRICA','HISTORICAL TIME'):
+    stage?tx('RÉCORD PERSONAL DE TRAMO','PERSONAL STAGE RECORD'):tx('VUELTA RÉCORD','PERSONAL BEST LAP')));
   const id=detail?.carId;
   const spec=id&&Object.hasOwn(catalog,id)?catalog[id]:null;
   info.append(create('strong',null,spec?.name||id||tx('Coche no guardado','Car not recorded')));
@@ -58,7 +63,11 @@ function renderLapDetail(card,record,catalog,tx,en){
   }
   if(detail?.penaltyMs>0)card.append(create('p','pd-lap-penalty',
     tx('Penalización: +','Penalty: +')+timeLabel(detail.penaltyMs)));
-  mountLapChallengeShare(card,record,detail);
+  if(stage){
+    card.append(create('p','pd-lap-note',record.historical
+      ?tx('Conservada de otra revisión. No se compara con el trazado actual.','Kept from a previous revision. Not compared with the current route.')
+      :tx('Marca personal del trazado actual. No publicada en un ranking.','Personal best on the current route. Not published to a leaderboard.')));
+  }else if(!record.historical)mountLapChallengeShare(card,record,detail);
 }
 
 function portraitSources(account){
@@ -137,12 +146,19 @@ export function openPilotDossier({en=false,trackCatalog={},carCatalog={},onAccou
   updateName(local.name);
   const fmt=new Intl.NumberFormat(en?'en':'es',{maximumFractionDigits:1});
   const stats=loadPlayerStatsPersisted();
-  const records=readPersonalCircuitRecords()
+  const stages=Object.values(trackCatalog).filter(t=>rallyStageEdition(t?.id||t?.key));
+  const {groups:rallies}=partitionSelectorTracks(stages);
+  const rallyName=new Map(rallies.flatMap(rally=>rally.indices.map(i=>[stages[i].id||stages[i].key,rally.name])));
+  const stageBests=readRallyStageBests().map(stage=>({
+    trackId:stage.trackId,bestLapMs:stage.elapsedMs,bestCarId:stage.carId,recordedAt:stage.recordedAt,
+    stageRecord:stage,historical:stage.recordState==='historical',
+  }));
+  const records=[...readPersonalCircuitRecords().map(row=>({...row,historical:!!rallyStageEdition(row.trackId)})),...stageBests]
     .filter(row=>Number.isSafeInteger(row.bestLapMs)&&row.bestLapMs>0&&Object.hasOwn(trackCatalog,row.trackId))
-    .sort((a,b)=>b.recordedAt-a.recordedAt||a.trackId.localeCompare(b.trackId));
+    .sort((a,b)=>Number(a.historical)-Number(b.historical)||b.recordedAt-a.recordedAt||a.trackId.localeCompare(b.trackId));
   q('[data-pd-km]').textContent=fmt.format(stats.totalMeters/1000)+' km';
   q('[data-pd-races]').textContent=fmt.format(Object.values(stats.cars).reduce((n,car)=>n+car.races,0));
-  q('[data-pd-marks]').textContent=fmt.format(records.length);
+  q('[data-pd-marks]').textContent=fmt.format(new Set(records.map(row=>row.trackId)).size);
   q('[data-pd-empty]').hidden=records.length>0;
   const recordList=q('[data-pd-records]');
   let expanded=null;
@@ -151,7 +167,9 @@ export function openPilotDossier({en=false,trackCatalog={},carCatalog={},onAccou
     const car=document.createElement('small'),time=document.createElement('time');
     row.dataset.pdTrack=record.trackId;
     circuit.textContent=trackCatalog[record.trackId]?.name||record.trackId;
-    car.textContent=carCatalog[record.bestCarId]?.name||record.bestCarId||'';
+    const carName=carCatalog[record.bestCarId]?.name||record.bestCarId||'';
+    car.textContent=[rallyName.get(record.trackId),carName,record.historical?tx('Histórica','Historical'):null].filter(Boolean).join(' · ');
+    if(record.stageRecord)row.dataset.pdStageRecord=record.stageRecord.recordState;
     time.textContent=timeLabel(record.bestLapMs);time.dateTime='PT'+record.bestLapMs/1000+'S';
     const button=document.createElement('button'),card=document.createElement('div'),action=document.createElement('span');
     button.type='button';button.className='pd-record-toggle';button.setAttribute('aria-expanded','false');

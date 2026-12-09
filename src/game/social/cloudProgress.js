@@ -2,6 +2,7 @@
 // transient ad claims, developer/admin overrides or device-specific settings.
 import { activateRaceControlOnline, savedGoogleWebIdentity, savedRaceControlIdentity, savedPermanentRaceControlIdentity } from '../online/raceControlOnline.js';
 import { createPlayerProgressRepository } from '../online/playerProgressRepository.js';
+import { isRallyStageProgressKey } from '../stats/rallyStageRecords.js';
 import {Capacitor,registerPlugin} from '@capacitor/core';
 
 const store=createPlayerProgressRepository();
@@ -74,7 +75,7 @@ const RAW_PREFIXES=['tdr2:masterySeen:'];
 // published records/ghosts are in Supabase separately. Never imply that local
 // replays are backed up by this progress snapshot.
 export function allowedProgressKey(key){
-  return JSON_KEYS.has(key)||RAW_KEYS.has(key)||
+  return JSON_KEYS.has(key)||RAW_KEYS.has(key)||isRallyStageProgressKey(key)||
     JSON_PREFIXES.some(prefix=>key.startsWith(prefix)&&key.length>prefix.length)||
     RAW_PREFIXES.some(prefix=>key.startsWith(prefix)&&key.length>prefix.length);
 }
@@ -82,7 +83,7 @@ function rawKey(key){return RAW_KEYS.has(key)||RAW_PREFIXES.some(prefix=>key.sta
 function progressIsMeaningful(data){
   return Boolean(data['tdr2:garageFusion:v1']||data['tdr2:playerStats:v1']||
     data['tdr2:carUnlocks:v1']||data['tdr2:seasonInduction:v1']||data['tdr2:seasonCuper:v1']||
-    Object.keys(data).some(key=>key.startsWith('tdr2:ttHist:')||key.startsWith('tdr2:ttBest:')));
+    Object.keys(data).some(key=>key.startsWith('tdr2:ttHist:')||key.startsWith('tdr2:ttBest:')||isRallyStageProgressKey(key)));
 }
 function canonicalJson(value){
   if(value===null||typeof value!=='object')return JSON.stringify(value);

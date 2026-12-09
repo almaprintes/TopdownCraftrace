@@ -187,8 +187,17 @@ export class RaceScene extends CurrentRaceScene {
     const trackName=resolveSessionReportTrackName(this,getTrackPublicName);
     const avgKmh=(s.elapsed||0)>0?(s.speedIntegral||0)/s.elapsed:0;
     const pct=v=>100*(v||0)/active;
+    const en=getLanguage()==='en';
+    const stageSave=this._savedRallyStageBest,stageResult=this._completedRallyStageRecord;
+    const stageVerdict=stageSave?.improved&&stageSave.saved
+      ? (en?'New personal stage record saved in Personal bests.':'Nuevo récord personal de tramo guardado en Mis marcas.')
+      : stageSave?.saved
+        ? (en?'Your previous personal best still stands.':'Tu récord personal anterior se mantiene.')
+        : stageResult
+          ? (en?'The stage is complete, but this time could not be saved.':'Tramo completado, pero no se pudo guardar la marca.')
+          : (en?'This session does not count towards stage records.':'Esta sesión no puntúa para los récords de tramo.');
     const verdict=this._sharedRallyScale||isPhotoRallyStage(this.trackKey)
-      ? (getLanguage()==='en'?'Stage test: this result is not saved.':'Prueba de tramo: no se guarda este resultado.')
+      ? stageVerdict
       : buildSessionInsight({
       laps,offTrackEvents:s.offTrackEvents||0,offTrackSec:s.offTrackTime||0,
       brakePct:pct(s.brakeTime),coastPct:pct(s.coastTime),
@@ -262,9 +271,14 @@ export class RaceScene extends CurrentRaceScene {
     if(this._arafoBrakePilot){
       const notice=document.createElement('p');
       notice.className='badge';
-      notice.textContent=getLanguage()==='en'
-        ?'RALLY · SESSION TIME ONLY'
-        :'RALLY · TIEMPO SOLO DE ESTA SESIÓN';
+      const stageBest=this._savedRallyStageBest,english=getLanguage()==='en';
+      notice.textContent=stageBest?.saved
+        ? (stageBest.improved
+          ? (english?'NEW STAGE RECORD · SAVED IN PERSONAL BESTS':'NUEVO RÉCORD DE TRAMO · GUARDADO EN MIS MARCAS')
+          : (english?'RALLY · YOUR PERSONAL BEST STILL STANDS':'RALLY · TU RÉCORD PERSONAL SE MANTIENE'))
+        : this._completedRallyStageRecord
+          ? (english?'RALLY · COULD NOT SAVE THE TIME':'RALLY · NO SE PUDO GUARDAR LA MARCA')
+          : (english?'RALLY · SESSION TIME ONLY':'RALLY · TIEMPO SOLO DE ESTA SESIÓN');
       root.querySelector('.report')?.prepend(notice);
       const virtual=this._virtualStageChicane;
       if(virtual?.closed){

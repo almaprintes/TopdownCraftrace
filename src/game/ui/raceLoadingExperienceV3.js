@@ -71,10 +71,10 @@ function lang(){return getLanguage()==='en'?'en':'es';}
 function ls(key,fallback=''){try{return localStorage.getItem(key)||fallback;}catch{return fallback;}}
 function quality(){try{return String(JSON.parse(localStorage.getItem('tdr2:settings')||'{}')?.video?.quality||'high').toUpperCase();}catch{return'HIGH';}}
 function mode(){return ls('tdr2:gameMode','timeattack');}
-function trackKey(scene){return String(scene?.trackKey||ls('tdr2:trackKey','track01')||'track01');}
+function trackKey(scene){return String(scene?._raceEntryData?.rallyCompetitionEntry?.trackId||scene?.trackKey||ls('tdr2:trackKey','track01')||'track01');}
 function carId(scene){return String(scene?.carId||ls('tdr2:carId','avenir_gripline')||'avenir_gripline');}
 function modeName(value,l){return MODES[value]?.[l]||String(value||'').toUpperCase();}
-function trackName(scene,key,l){try{return getTrackPublicName(scene?.track||TRACK_REGISTRY?.[key]||key,l)||String(key).replace(/[-_]+/g,' ').toUpperCase();}catch{return String(key).replace(/[-_]+/g,' ').toUpperCase();}}
+function trackName(scene,key,l){try{const selected=scene?._raceEntryData?.rallyCompetitionEntry?TRACK_REGISTRY?.[key]||key:scene?.track||TRACK_REGISTRY?.[key]||key;return getTrackPublicName(selected,l)||String(key).replace(/[-_]+/g,' ').toUpperCase();}catch{return String(key).replace(/[-_]+/g,' ').toUpperCase();}}
 function carName(scene,id){return String(CAR_SPECS?.[id]?.name||scene?.carName||id).replace(/_/g,' ').toUpperCase();}
 function trackDef(scene,key){return scene?.track||TRACK_REGISTRY?.[key]||null;}
 function surfaceName(scene,key,l){const t=trackDef(scene,key),raw=String(t?.surface||t?.meta?.surface||t?.meta?.trackSurface||'asphalt');const dirt=/dirt|tierra|gravel|grava|offroad/i.test(raw);return dirt?(l==='en'?'DIRT':'TIERRA'):(l==='en'?'ASPHALT':'ASFALTO');}

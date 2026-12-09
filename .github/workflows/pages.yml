@@ -288,6 +288,8 @@ jobs:
           node scripts/studio-avatar-player-smoke.mjs
           node scripts/lobby-studio-avatar-layout-smoke.mjs
           node scripts/pilot-personal-marks-smoke.mjs
+          node scripts/rally-stage-records-smoke.mjs
+          node scripts/rally-competition-smoke.mjs
           node scripts/pilot-lap-detail-smoke.mjs
           node scripts/lap-challenge-smoke.mjs
           node scripts/driver-welcome-smoke.mjs

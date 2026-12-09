@@ -1,0 +1,19 @@
+.tdr-rally-competition{max-width:min(570px,92vw);width:100%;max-height:min(600px,92dvh);margin:auto;color:#f5fbff;background:#0d1925;border:1px solid #477282;border-radius:16px;padding:clamp(12px,2.4vw,25px);box-sizing:border-box;font:500 14px/1.35 system-ui}
+.tdr-rally-competition::backdrop{background:#040b15d9}
+.tdr-rally-competition[open]{display:flex;flex-direction:column}
+.tdr-rally-competition h2{margin:0 0 7px;font-size:clamp(20px,4vw,32px);line-height:1.04}
+.tdr-rally-competition-kicker{font-size:10px;font-weight:900;letter-spacing:.14em;color:#9be9ff;margin:0 0 8px}
+.tdr-rally-competition-body{min-height:0;overflow:auto;overscroll-behavior:contain}
+.tdr-rally-competition-body p{color:#c4d6e5;margin:8px 0}
+.tdr-rally-competition-total,.tdr-rally-competition-list li{display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:center;padding:8px;border-block-end:1px solid #385063}
+.tdr-rally-competition-total{display:flex;justify-content:space-between;font-size:16px;font-weight:900;color:#a6f2d5}
+.tdr-rally-competition-list{padding:0;margin:0;list-style:none}
+.tdr-rally-competition-list [data-next]{background:#102d3a}
+.tdr-rally-competition-list time,.tdr-rally-competition-total strong{font-variant-numeric:tabular-nums}
+.tdr-rally-competition-list small{color:#a7bac9}
+.tdr-rally-competition-status{color:#ffb8a5;margin:0}
+.tdr-rally-competition-status:not(:empty){margin-block:5px}
+.tdr-rally-competition-actions{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.tdr-rally-competition-actions button,.tdr-ts-rally-compete{background:#173449;color:#edfbff;border:1px solid #416984;border-radius:7px;min-height:44px;padding:7px 12px;font:800 13px system-ui}
+.tdr-rally-competition-actions button.primary{background:#a6f2d5;color:#07141e;border-color:#a6f2d5}
+.tdr-ts-rally-compete{width:100%;margin-bottom:6px;border-color:#2b7972;color:#bef5de}

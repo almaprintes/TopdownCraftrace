@@ -1,3 +1,5 @@
+import {rallyStageBest,saveRallyStageBest,stageResultFromRace} from '../stats/rallyStageRecords.js';
+import {showRallyCompetitionFinish} from '../ui/rallyCompetitionUi.js';
 import { mountIsoraBackdrop } from '../tracks/isoraBackdrop.js';
 import {createVirtualStageChicane,advanceVirtualStageChicane,mountVirtualStageChicaneNotice,showVirtualStageChicaneNotice} from '../tracks/virtualStageChicane.js';
 import {pxToMeters,pxpsToKmh} from '../cars/speedUnits.js';
@@ -520,6 +522,14 @@ else this._ttProg.idx = startIdx;
   }
 init(data) {
     this._raceEntryData={...(data||{})};
+    this._openStageFinished=false;
+    this._rallyStageStartCrossed=false;
+    this._completedRallyStageRecord=null;
+    this._savedRallyStageBest=null;
+    const rallyEntry=data?.rallyCompetitionEntry;
+    this._usesRallyCompetitionSpec=!IS_PROD_BUILD&&data?.gameMode==='timeattack'&&!!rallyEntry?.entryId&&
+      rallyEntry.trackId===data.trackKey&&rallyEntry.carId===data.carId&&
+      isPhotoRallyStage(data.trackKey)&&!data.testMode&&!data.factorySpec&&!data.isoraStudioTrack&&!data.lapChallenge;
     this._offlineFourRace=!IS_PROD_BUILD&&data?.gameMode==='offline-ai'?
       makeOfflineFourRace(data.offlineFourRace):null;
     this._offlineFourBridge=null;this._offlineFourError=null;
@@ -544,7 +554,7 @@ init(data) {
     try{
       const selected=JSON.parse(localStorage.getItem('tdr2:settings')||'{}')?.controls?.physicsAB;
       const gameMode=data?.gameMode||localStorage.getItem('tdr2:gameMode')||'timeattack';
-      if(selected==='B'&&!data?.lapChallenge&& !['ghost','survival','duel','online','director','offline-ai'].includes(gameMode))
+      if(selected==='B'&&!this._usesRallyCompetitionSpec&&!data?.lapChallenge&& !['ghost','survival','duel','online','director','offline-ai'].includes(gameMode))
         this._physicsABMode='B';
     }catch{}
     this._physicsABPractice=this._physicsABMode==='B';
@@ -626,11 +636,12 @@ if(!data?.lapChallenge&&data?.directorFromPaddock!==true&&this.trackKey!==JINAMA
     ? `${abPracticePrefix}:laps`
     : `tdr2:ttHist:${this.trackKey}`;
   if(this._arafoBrakePilot)this.ttHistKey=null;
+  if(isPhotoRallyStage(this.trackKey))this.ttHistKey=null;
   if(this.trackKey===JINAMAR_NATIVE_TRACK)this.ttHistKey=null;
   this.ttHistory = [];
 
   try {
-    const raw = localStorage.getItem(this.ttHistKey);
+    const raw = this.ttHistKey?localStorage.getItem(this.ttHistKey):null;
     const parsed = raw ? JSON.parse(raw) : null;
     const arr = parsed?.history;
     if (Array.isArray(arr)) {
@@ -649,12 +660,15 @@ if(!data?.lapChallenge&&data?.directorFromPaddock!==true&&this.trackKey!==JINAMA
     ? `${abPracticePrefix}:best`
     : `tdr2:ttBest:${this.trackKey}`;
   if(this._arafoBrakePilot)this.ttKey=null;
+  if(isPhotoRallyStage(this.trackKey))this.ttKey=null;
   if(this.trackKey===JINAMAR_NATIVE_TRACK)this.ttKey=null;
   this.ttBest = null;
 
   try {
     const raw = this.ttKey ? localStorage.getItem(this.ttKey) : null;
-    const parsed = raw ? JSON.parse(raw) : null;
+    const stageBest=this._arafoBrakePilot&&!this._testMode&&!this._physicsABPractice
+      ?rallyStageBest(this.trackKey):null;
+    const parsed = stageBest?{lapMs:stageBest.elapsedMs,s1:stageBest.s1,s2:stageBest.s2}:raw?JSON.parse(raw):null;
     if (parsed && Number.isFinite(parsed.lapMs) && parsed.lapMs > 1000) {
       this.ttBest = {
         lapMs: parsed.lapMs,
@@ -675,7 +689,7 @@ if(!data?.lapChallenge&&data?.directorFromPaddock!==true&&this.trackKey!==JINAMA
     : (CAR_SPECS[this.carId] || CAR_SPECS.stock);
 // === CAR EDITOR OVERRIDES (localStorage) ===
 // Nota: solo si NO es factorySpec (factory manda)
-if (!this._useFactorySpec) {
+if (!this._useFactorySpec && !this._usesRallyCompetitionSpec) {
   try {
     const raw = localStorage.getItem(`tdr2:carSpecs:${this.carId}`);
     const ov = raw ? JSON.parse(raw) : null;
@@ -690,7 +704,7 @@ if (!this._useFactorySpec) {
   const defaultUpgrades = { engine: 0, brakes: 0, tires: 0 };
   const upgradesKey = `tdr2:upgrades:${this.carId}`;
 
-  if (!this._useFactorySpec) {
+  if (!this._useFactorySpec && !this._usesRallyCompetitionSpec) {
     try {
       this.upgrades = JSON.parse(localStorage.getItem(upgradesKey) || 'null') || defaultUpgrades;
     } catch {
@@ -761,6 +775,7 @@ if (!this._useFactorySpec) {
 
   // Helpers
   this._saveDevTuning = () => {
+    if(this._usesRallyCompetitionSpec)return;
     try { localStorage.setItem(this._devTuneKey, JSON.stringify(this._devTuning)); } catch {}
   };
 
@@ -781,7 +796,7 @@ if (!this._useFactorySpec) {
   // Tuning derivado desde upgrades legacy + Garage Fusion.
   // Garage Fusion es acumulativo y no destruye las mejoras antiguas ya guardadas.
   this.tuningBase = tuningFromUpgrades(this.upgrades);
-  if (!this._useFactorySpec) {
+  if (!this._useFactorySpec && !this._usesRallyCompetitionSpec) {
     const gf = garageTuning(loadGarage());
     this.tuningBase = {
       ...this.tuningBase,
@@ -798,12 +813,12 @@ if (!this._useFactorySpec) {
     };
   }
   // tuning final = progresión + devTuning (dev manda por encima)
-  this.tuning = { ...this.tuningBase, ...this._devTuning };
+  this.tuning = this._usesRallyCompetitionSpec ? this.tuningBase : { ...this.tuningBase, ...this._devTuning };
 
   // Helper para aplicar params al “motor”
   this.applyCarParams = () => {
     // Recalcular tuning final en cada apply (por si cambió devTuning)
-    this.tuning = { ...this.tuningBase, ...this._devTuning };
+    this.tuning = this._usesRallyCompetitionSpec ? this.tuningBase : { ...this.tuningBase, ...this._devTuning };
     // Original physics and tuning for EVERY circuit, including TrackStudio:
     // never adjust car acceleration, yaw, steering, grip or max speed by track.
     this.carParams = resolveCarParams(this.baseSpec, this.tuning);
@@ -828,12 +843,13 @@ if (!this._useFactorySpec) {
 
   // Guardar upgrades (en factorySpec: no persistimos)
   this._saveUpgrades = () => {
-    if (this._useFactorySpec) return;
+    if (this._useFactorySpec || this._usesRallyCompetitionSpec) return;
     try { localStorage.setItem(upgradesKey, JSON.stringify(this.upgrades)); } catch {}
   };
 
   // Comprar upgrades
   this.buyUpgrade = (kind) => {
+    if(this._usesRallyCompetitionSpec)return false;
     const cap = this.UPGRADE_CAPS[kind] ?? 0;
     const cur = this.upgrades[kind] ?? 0;
     if (cur >= cap) return false;
@@ -4259,6 +4275,7 @@ const _crossGate = (gate) => {
 // empieza al cruzar SALIDA en sentido correcto.
 if (this._stageWaitingForStart && this._raceStarted && _crossGate(this.startLine)) {
   this._stageWaitingForStart = false;
+  this._rallyStageStartCrossed = true;
   this._cpState = 0;
   if (this.timing) {
     this.timing.lapStart = performance.now();
@@ -4352,13 +4369,25 @@ const paddockFinishCrossed = physicalCircuitId(this.trackKey) === 'karting-ameri
     {x:this.car.x,y:this.car.y},body.velocity
   );
 const validFinishCrossing = (within && crossed && forward) || paddockFinishCrossed;
-if (!this._jinamarDuel && !this._stageWaitingForStart && validFinishCrossing && this._lapCooldownMs === 0) {
+if (!this._jinamarDuel && !this._stageWaitingForStart && !this._openStageFinished && validFinishCrossing && this._lapCooldownMs === 0) {
   if ((this._cpState || 0) === 2) {
 if (this.timing) {
   const now = performance.now();
   const lapTime = now - this.timing.lapStart;
   const chicanePenaltyMs=this._virtualStageChicane?.penaltyMs??0;
   const resultLapTime=lapTime+chicanePenaltyMs;
+  if(isPhotoRallyStage(this.trackKey)&&!this._completedRallyStageRecord){
+    const stageRecord=stageResultFromRace(this,{
+      timedMs:lapTime,penaltyMs:chicanePenaltyMs,
+      directedFinish:crossesDirectedFinishGate(
+        this.finishLine,{x:x0,y:y0},{x:x1,y:y1},body.velocity
+      )&&(x1-x0)*n.x+(y1-y0)*n.y>0
+    });
+    if(stageRecord){
+      this._completedRallyStageRecord=stageRecord;
+      this._savedRallyStageBest=saveRallyStageBest(stageRecord);
+    }
+  }
   // DEV: comparar el cruce geométrico con la marca real, sin cambiar récords,
   // fantasmas, clasificaciones ni ninguna llamada a Supabase.
   if (!IS_PROD_BUILD) {
@@ -4451,6 +4480,7 @@ if (this.ttHistory && (this.ttHistKey || this._arafoBrakePilot)) {
 
   const isOpenStage=this.track?.closed===false;
   if(isOpenStage){
+    const rallyFinish=this._completedRallyStageRecord;
     this.timing.started=false;
     this.timing.lapStart=null;
     this._raceStarted=false;
@@ -4461,6 +4491,7 @@ if (this.ttHistory && (this.ttHistKey || this._arafoBrakePilot)) {
     // La clase final de RaceScene aporta _finishSessionWithRewards(): botín -> informe -> salir.
     this.time.delayedCall(250,()=>{
       try{
+        if(!IS_PROD_BUILD&&showRallyCompetitionFinish(this,rallyFinish))return;
         if(typeof this._finishSessionWithRewards==='function') this._finishSessionWithRewards();
         else if(typeof this._openSessionReport==='function') this._openSessionReport();
         else this.scene.start('menu');

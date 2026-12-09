@@ -1,3 +1,5 @@
+import {openRallyCompetition} from '../ui/rallyCompetitionUi.js';
+import {getRallyEdition} from '../rally/rallyEditions.mjs';
 import { IS_PROD_BUILD } from '../buildTarget.js';
 import {presentJinamarDuelIntro} from '../ui/jinamarDuelIntro.js';
 import { TrackGarageScene as CurrentTrackGarageScene } from './TrackGarageHideSpecialScene.js';
@@ -61,6 +63,11 @@ export class TrackGarageScene extends CurrentTrackGarageScene {
   _fullTrackAccess(){return this._mode==='admin'||devFullTrackAccessEnabled();}
   _lockedTrack(track){const key=track?.key||track?.id;return !this._fullTrackAccess()&&!isDevSelectableStage(key)&&!isTrackUnlocked(key);}
 
+  init(data={}){
+    super.init(data);
+    this._rallyCompetitionReturn=!IS_PROD_BUILD&&getRallyEdition(data.rallyCompetitionReturn)?data.rallyCompetitionReturn:null;
+  }
+
   create(){
     super.create();
 
@@ -123,6 +130,15 @@ export class TrackGarageScene extends CurrentTrackGarageScene {
   }
 
   _installDomSelector(){
+    if(this._rallyCompetitionReturn){
+      const group=partitionSelectorTracks(this._tracks).groups.find(g=>g.id===this._rallyCompetitionReturn);
+      this._rallyCompetitionReturn=null;
+      if(group){
+        this._trackCategory='rallies';
+        this._trackRallyGroup=group.id;
+        this._index=selectRallyGroupIndex(group,this._index,i=>this._lockedTrack(this._tracks[i]))??this._index;
+      }
+    }
     ensureStyle();
     ensurePhotoStyle();
     try{this._commercial?.setVisible?.(false);}catch{}
@@ -181,8 +197,11 @@ export class TrackGarageScene extends CurrentTrackGarageScene {
           ${categoryTile('rallies',rallyLabel,groups.length?(lang==='en'?'Events, stages and hill climbs':'Rallies, tramos y subidas'):(lang==='en'?'No rallies available':'No hay rallies disponibles'),coverAt(groups.flatMap(g=>g.indices)),!groups.length)}
         </div>`
         :`<div class="tdr-ts-list tdr-ts-event-list"><div class="tdr-ts-rally-grid">${groupCards}</div></div>`;
+      const edition=!IS_PROD_BUILD&&group?getRallyEdition(group.id):null;
+      const rallyAction=edition&&edition.stages.every(stage=>group.indices.some(i=>!this._lockedTrack(this._tracks[i])&&(this._tracks[i]?.key||this._tracks[i]?.id)===stage.trackId))
+        ?'<button class="tdr-ts-rally-compete" data-rally-compete type="button">'+(lang==='en'?'FULL RALLY · '+edition.stages.length+' STAGES':'RALLY COMPLETO · '+edition.stages.length+' TRAMOS')+'</button>':'';
       const list=group
-        ?heading(group.standalone?(lang==='en'?'HILL CLIMB':'SUBIDA'):(lang==='en'?'RALLY STAGES':'TRAMOS DEL RALLY'),'tdr-ts-rally-breadcrumb')+cards
+        ?heading(group.standalone?(lang==='en'?'HILL CLIMB':'SUBIDA'):(lang==='en'?'RALLY STAGES':'TRAMOS DEL RALLY'),'tdr-ts-rally-breadcrumb')+rallyAction+cards
         :cards;
       disposeAppWallets(root);
       root.innerHTML=isCatalog?`<div class="tdr-ts-category-body">${catalog}</div>`:(()=>{
@@ -223,6 +242,7 @@ export class TrackGarageScene extends CurrentTrackGarageScene {
       root.querySelectorAll('[data-track-category]').forEach(btn=>btn.addEventListener('click',()=>this._openTrackCategory(btn.dataset.trackCategory)));
       root.querySelectorAll('[data-rally-group]').forEach(btn=>btn.addEventListener('click',()=>this._openTrackRallyGroup(btn.dataset.rallyGroup)));
       root.querySelectorAll('[data-index]').forEach(btn=>btn.addEventListener('click',(event)=>{const index=clamp(Number(btn.dataset.index)||0,0,this._tracks.length-1);if(typeof this._selectTrackCard==='function'){this._selectTrackCard(index);if(!event.detail)requestAnimationFrame(()=>this._trackSelectorDom?.querySelector(`[data-index="${index}"]`)?.focus?.({preventScroll:true}));return;}this._index=index;render();requestAnimationFrame(()=>root.querySelector(`[data-index="${this._index}"]`)?.scrollIntoView?.({block:'nearest'}));}));
+      root.querySelector('[data-rally-compete]')?.addEventListener('click',()=>openRallyCompetition(this,group.id));
       root.querySelector('.tdr-ts-select')?.addEventListener('click',()=>this._launchSelected());
     };
     render();

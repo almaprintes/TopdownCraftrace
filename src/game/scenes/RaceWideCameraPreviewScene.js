@@ -78,28 +78,32 @@ export class RaceScene extends CurrentRaceScene {
 
     if (requestedTrack && requestedTrack!==JINAMAR_NATIVE_TRACK && hasTrack(requestedTrack)) {
       this.trackKey = requestedTrack;
-      if(!isPhotoRallyStage(requestedTrack))try { localStorage.setItem('tdr2:trackKey', requestedTrack); } catch (_) {}
+      // Canonical rallies keep the versioned PB already read by the base scene.
+      // No legacy time-trial index is reopened for a stage (including previews).
+      if(!isPhotoRallyStage(requestedTrack)){
+        try { localStorage.setItem('tdr2:trackKey', requestedTrack); } catch (_) {}
 
-      this.ttHistKey = this._arafoBrakePilot ? null : `tdr2:ttHist:${requestedTrack}`;
-      this.ttHistory = [];
-      try {
-        const raw = this.ttHistKey ? localStorage.getItem(this.ttHistKey) : null;
-        const parsed = raw ? JSON.parse(raw) : null;
-        if (Array.isArray(parsed?.history)) {
-          this.ttHistory = parsed.history.filter((r) => r && Number.isFinite(r.lapMs)).slice(-500);
-        }
-      } catch (_) {}
+        this.ttHistKey = this._arafoBrakePilot ? null : `tdr2:ttHist:${requestedTrack}`;
+        this.ttHistory = [];
+        try {
+          const raw = this.ttHistKey ? localStorage.getItem(this.ttHistKey) : null;
+          const parsed = raw ? JSON.parse(raw) : null;
+          if (Array.isArray(parsed?.history)) {
+            this.ttHistory = parsed.history.filter((r) => r && Number.isFinite(r.lapMs)).slice(-500);
+          }
+        } catch (_) {}
 
-      // El registro histórico existente continúa siendo el récord ABSOLUTO del circuito.
-      this.ttKey = this._arafoBrakePilot ? null : `tdr2:ttBest:${requestedTrack}`;
-      this.ttBest = this._readTimedRecord(this.ttKey);
+        // El registro histórico existente continúa siendo el récord ABSOLUTO del circuito.
+        this.ttKey = this._arafoBrakePilot ? null : `tdr2:ttBest:${requestedTrack}`;
+        this.ttBest = this._readTimedRecord(this.ttKey);
+      }
     }
 
     try { this._recordCarId = localStorage.getItem('tdr2:carId') || this.carId || 'stock'; }
     catch (_) { this._recordCarId = this.carId || 'stock'; }
 
     const timingTrack = this.trackKey || requestedTrack || 'default';
-    this.ttCarBestKey = this._arafoBrakePilot ? null : `tdr2:ttBestCar:${timingTrack}:${this._recordCarId}`;
+    this.ttCarBestKey = (this._arafoBrakePilot||isPhotoRallyStage(timingTrack)) ? null : `tdr2:ttBestCar:${timingTrack}:${this._recordCarId}`;
     this.ttCarBest = this._readTimedRecord(this.ttCarBestKey);
 
     // Si ya existen vueltas nuevas etiquetadas con coche, reconstruimos el mejor tiempo
@@ -116,7 +120,7 @@ export class RaceScene extends CurrentRaceScene {
 
     // Metadato complementario del récord absoluto: permite saber qué coche lo consiguió
     // sin cambiar la clave histórica tdr2:ttBest:<circuito> que usa la carrera base.
-    this.ttRecordMetaKey = this._arafoBrakePilot ? null : `tdr2:ttRecordMeta:${timingTrack}`;
+    this.ttRecordMetaKey = (this._arafoBrakePilot||isPhotoRallyStage(timingTrack)) ? null : `tdr2:ttRecordMeta:${timingTrack}`;
     this.ttRecordMeta = this._readTimedRecord(this.ttRecordMetaKey);
     if (!this.ttRecordMeta && this.ttBest) {
       this.ttRecordMeta = { ...this.ttBest, carId: this.ttBest.carId || null };
