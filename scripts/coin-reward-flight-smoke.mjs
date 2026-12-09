@@ -147,8 +147,11 @@ assert.match(playerGarage,/disposeAppWallets\(this\._playerGarageDom\)/,'Garage 
 assert.match(playerSelector,/const header=createAppHeader\(/,'live Tracks DOM header');
 assert.match(playerSelector,/classList\.add\('tdr-ts-back'\)/,'Android back target retained');
 assert.match(playerSelector,/disposeAppWallets\(root\)/,'selector refresh cleans wallet');
-assert.match(playerSelector,/onBack:.*_leaveTrackRallyGroup.*scene\.start\('menu'\)/,
-  'Native header Back returns to the rally list before exiting the selector');
+assert.match(playerSelector,/onBack:\(\)=>this\._backTrackCategory\(\)/,'Native header uses the track hierarchy');
+assert.match(playerSelector,/if\(this\._trackRallyGroup\)\{this\._leaveTrackRallyGroup\(\);return;\}/,
+  'Back goes from stages to the rally list');
+assert.match(playerSelector,/if\(category==='home'\)\{this\.scene\.start\('menu'\);return;\}[\s\S]*?this\._trackCategory='home'/,
+  'Back goes from a category to the selector and only exits at the root');
 assert.match(read('src/game/scenes/TrackGarageAndroidTouchScene.js'),/const actionable=.*'\[data-index\],\.tdr-ts-select'/,
   'Keep Android touch handling for stage/select, not a second synthetic Back');
 assert.match(shared,/export const appBackLabel/,'localized back text');
