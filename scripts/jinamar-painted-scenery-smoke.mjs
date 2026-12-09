@@ -38,4 +38,7 @@ for(const p of route.filter((_,i)=>i%20===0)){
 const scene=await read('src/game/scenes/RaceScene.js');
 assert.match(String(scene),/imageNativeVisual = .*_jinamarSceneryActive/,'Painted art replaces the old terrain branch only when loaded');
 assert.doesNotMatch(String(scene),/isImageNativeTrackScene\(this\)\s*\|\|\s*this\._jinamarSceneryActive/, 'Do not opt into native-photo masks or camera limits');
+for(const pass of ['Longitudinal','Refine','GrassBlade','Environment','MaterialBlend']){
+  assert.match(String(await read(`src/game/scenes/RaceSurface${pass}Scene.js`)),/if\(this\._jinamarSceneryActive\)return/);
+}
 console.log('[jinamar-painted-scenery] validated WebP coverage, licenses, exact route pixels and separate alpha deck');

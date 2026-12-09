@@ -2154,9 +2154,9 @@ if (t01.checkpoints && t01.checkpoints.length > 0) {
 
 }
 
-// Debug visual: meta + checkpoints
+// Debug visual: meta + checkpoints. Jinámar paints both gridded lanes in its art.
 const finish = t01.finishLine || t01.finish;
-if (finish?.a && finish?.b) {
+if (!this._jinamarSceneryActive && finish?.a && finish?.b) {
   this.finishGfx?.destroy?.();
   this.finishGfx = this.add.graphics();
 
@@ -2222,8 +2222,10 @@ const _drawGate = (gate, color) => {
 };
 
 // CP1 (amarillo) y CP2 (verde)
-_drawGate(this.checkpoints.cp1, 0xffd400);
-_drawGate(this.checkpoints.cp2, 0x2dff6a);
+if(!this._jinamarSceneryActive){
+  _drawGate(this.checkpoints.cp1, 0xffd400);
+  _drawGate(this.checkpoints.cp2, 0x2dff6a);
+}
 
 // 7) Cámara (FIX: 2ª entrada puede quedarse en (0,0))
 // Set wide framing immediately, rather than showing an enlarged photo for the

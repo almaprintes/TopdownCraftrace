@@ -53,7 +53,7 @@ function reconcile(scene,key){
   const surface=root.querySelector('[data-surface]');
   const map=root.querySelector('[data-map]');
   if(title)title.textContent=getTrackPublicName(track,l)||fresh.replace(/[-_]+/g,' ').toUpperCase();
-  if(surface)surface.textContent=surfaceName(track,l);
+  if(surface)surface.textContent=special?(l==='en'?'ASPHALT / GRAVEL':'ASFALTO / TIERRA'):surfaceName(track,l);
   if(special){
     const mode=root.querySelector('.tdr-rload-sub > span:first-child');
     if(mode)mode.textContent=l==='en'?'DUEL':'DUELO';

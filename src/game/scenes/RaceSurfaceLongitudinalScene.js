@@ -72,6 +72,7 @@ export class RaceScene extends MaterialRaceScene {
     // Keep the rest of the race scene (geometry, timing, physics) untouched.
     if (isImageNativeTrackScene(this)) return;
     if(this._isoraBackdropActive)return; // The tiled orthophoto owns static road art.
+    if(this._jinamarSceneryActive)return; // Jinámar supplies authored surface art.
     this._materialEdgeWear?.destroy?.();
     this._materialEdgeWear = null;
 

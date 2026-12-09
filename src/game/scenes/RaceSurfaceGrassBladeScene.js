@@ -99,6 +99,7 @@ export class RaceScene extends EnvironmentRaceScene {
     // Keep inherited race initialization, skip only this decorative pass.
     if (isImageNativeTrackScene(this)) return;
     if(this._isoraBackdropActive)return; // The tiled orthophoto owns static road art.
+    if(this._jinamarSceneryActive)return; // Jinámar supplies authored surface art.
 
     // Sustituimos la anterior transición de círculos por microfragmentos.
     try {

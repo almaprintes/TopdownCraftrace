@@ -105,6 +105,7 @@ export class RaceScene extends TextureRaceScene {
     // Keep inherited race initialization, skip only this decorative pass.
     if (isImageNativeTrackScene(this)) return;
     if(this._isoraBackdropActive)return; // The tiled orthophoto owns static road art.
+    if(this._jinamarSceneryActive)return; // Jinámar supplies authored surface art.
 
     try {
       const centerRaw = this.track?.geom?.center || [];
