@@ -15,6 +15,7 @@ import {REWARDED_PLACEMENTS,raceControlPublishClaimId,verifiedReward,rewardActio
 // another voluntary ad for a transient network failure.
 
 export function mountNewPersonalBestOffer(scene,root,report){
+  if(scene?._lapChallenge)return null; // Informal comparison, not a leaderboard publication.
   const best=sessionPersonalBest(report,scene?._sessionPreviousPersonalBestMs);
   if(!best)return null;
   const doc=root?.ownerDocument||document;

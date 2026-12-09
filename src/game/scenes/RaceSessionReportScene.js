@@ -276,7 +276,7 @@ export class RaceScene extends CurrentRaceScene {
         notice.after(result);
       }
 
-    }else if(!this._lapChallenge){
+    }else{
       mountNewPersonalBestOffer(this,root,r);
     }
     mountLapChallengeResult(this,root);
