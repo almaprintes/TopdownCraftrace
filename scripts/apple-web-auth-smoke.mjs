@@ -56,7 +56,8 @@ assert.equal(target.searchParams.get('provider'),'apple');
 assert.equal(target.searchParams.get('code_challenge_method'),'s256');
 const redirect=new URL(target.searchParams.get('redirect_to'));
 assert.equal(redirect.origin+redirect.pathname,apple.APPLE_REDIRECT);
-assert.equal(new URLSearchParams(redirect.hash.slice(1)).get('tdr_state'),callback.state);
+assert.equal(redirect.searchParams.get('tdr_state'),callback.state,'Keep the Apple nonce across the server redirect');
+assert.equal(redirect.hash,'');
 const pending=JSON.parse(sessionStorage.getItem(key));
 assert.equal(target.searchParams.get('code_challenge'),
  Buffer.from(await webcrypto.subtle.digest('SHA-256',new TextEncoder().encode(pending.verifier))).toString('base64url'));

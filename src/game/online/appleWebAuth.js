@@ -34,7 +34,7 @@ export async function startAppleWebSignIn(){
   sessionStorage.removeItem('tdr2:googlePkce:v1');
   sessionStorage.setItem(PENDING,pending);
   if(sessionStorage.getItem(PENDING)!==pending)throw new Error(FAILURE);
-  const redirect=new URL(APPLE_REDIRECT);redirect.hash=new URLSearchParams({tdr_state:nonce}).toString();
+  const redirect=new URL(APPLE_REDIRECT);redirect.searchParams.set('tdr_state',nonce);
   const target=new URL(url+(linking?'/auth/v1/user/identities/authorize':'/auth/v1/authorize'));
   target.search=new URLSearchParams({provider:'apple',redirect_to:redirect.href,
     code_challenge:challenge,code_challenge_method:'s256',apikey:key}).toString();

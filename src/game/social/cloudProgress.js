@@ -1,6 +1,6 @@
 // Recoverable player progression. A backup never includes auth credentials,
 // transient ad claims, developer/admin overrides or device-specific settings.
-import { activateRaceControlOnline, savedGoogleWebIdentity } from '../online/raceControlOnline.js';
+import { activateRaceControlOnline, savedGoogleWebIdentity, savedRaceControlIdentity, savedPermanentRaceControlIdentity } from '../online/raceControlOnline.js';
 import { createPlayerProgressRepository } from '../online/playerProgressRepository.js';
 import {Capacitor,registerPlugin} from '@capacitor/core';
 
@@ -10,6 +10,27 @@ export const CLOUD_SAVE_FORMAT=2;
 export const MAX_CLOUD_BYTES=470000;
 // Small, device-local receipt. Never upload it and never treat it as server authentication.
 const CLOUD_RECEIPT='tdr2:cloudConfirmed:v1';
+export const WELCOME_CLOUD_OWNER='tdr2:welcomeCloudOwner:v1';
+export function welcomeCloudOwner(){
+  try{return localStorage.getItem(WELCOME_CLOUD_OWNER)||JSON.parse(localStorage.getItem(CLOUD_RECEIPT)||'null')?.id||null;}catch{return null;}
+}
+export function welcomeHasChosenCloud(id){
+  return !!id&&localStorage.getItem(WELCOME_CLOUD_OWNER)===id;
+}
+function clearWelcomePending(id){
+  for(const key of ['tdr2:cloudLoginPendingRestore:v1','tdr2:socialSavePending:v1']){
+    if(localStorage.getItem(key)===id)localStorage.removeItem(key);
+  }
+}
+export function enableWelcomeCloud(id){
+  if(savedRaceControlIdentity()!==id)throw new Error('Ha cambiado tu cuenta.');
+  localStorage.setItem(WELCOME_CLOUD_OWNER,id);clearWelcomePending(id);
+}
+export function savedAutoSyncIdentity(){
+  const id=savedPermanentRaceControlIdentity();
+  return (id&&welcomeHasChosenCloud(id)?id:null)||savedGoogleWebIdentity();
+}
+
 let cloudWritePending=false;
 function exclusiveCloudWrite(task){
   if(cloudWritePending)throw new Error('Ya se está guardando otra copia. Vuelve a intentarlo.');
@@ -60,8 +81,8 @@ export function allowedProgressKey(key){
 function rawKey(key){return RAW_KEYS.has(key)||RAW_PREFIXES.some(prefix=>key.startsWith(prefix));}
 function progressIsMeaningful(data){
   return Boolean(data['tdr2:garageFusion:v1']||data['tdr2:playerStats:v1']||
-    data['tdr2:carUnlocks:v1']||data['tdr2:seasonInduction:v1']||
-    Object.keys(data).some(key=>key.startsWith('tdr2:ttHist:')));
+    data['tdr2:carUnlocks:v1']||data['tdr2:seasonInduction:v1']||data['tdr2:seasonCuper:v1']||
+    Object.keys(data).some(key=>key.startsWith('tdr2:ttHist:')||key.startsWith('tdr2:ttBest:')));
 }
 function canonicalJson(value){
   if(value===null||typeof value!=='object')return JSON.stringify(value);
@@ -90,9 +111,9 @@ export function inspectLocalProgress(){
     pilotName:String(data['tdr2:pilotProfile:v1']?.name||'').trim(),
     hasGarage:!!data['tdr2:garageFusion:v1'],hasStats:!!data['tdr2:playerStats:v1']};
 }
-export function localProgressSnapshot(){
+export function localProgressSnapshot({allowEmpty=false}={}){
   const data=snapshotData();
-  if(!progressIsMeaningful(data))throw new Error('No hay una partida con progreso suficiente para guardar.');
+  if(!allowEmpty&&!progressIsMeaningful(data))throw new Error('No hay una partida con progreso suficiente para guardar.');
   const snapshot={format:CLOUD_SAVE_FORMAT,createdAt:new Date().toISOString(),data};
   if(new TextEncoder().encode(JSON.stringify(snapshot)).length>MAX_CLOUD_BYTES)
     throw new Error('La partida supera el límite de copia en la nube. No se ha guardado una copia parcial.');
@@ -134,13 +155,14 @@ export async function cloudBackupStatus(){
   return {id:identity.id,existing:!!row,revision:row?.revision||0,
     updatedAt:row?.updatedAt||null};
 }
-async function saveBackup(expectedRevision,{socialAccountId=null}={}){
+async function saveBackup(expectedRevision,{socialAccountId=null,chosenAccountId=null}={}){
   const identity=await cloudIdentity();
+  if(chosenAccountId&&(identity.id!==chosenAccountId||savedRaceControlIdentity()!==chosenAccountId))throw new Error('Ha cambiado tu cuenta.');
   // Never accidentally upload the previous phone's locally cached save into a
   // different account just because authentication changed successfully.
   let pending=null;
   try{pending=localStorage.getItem('tdr2:cloudLoginPendingRestore:v1');}catch{}
-  if(pending&&!(expectedRevision===0&&socialAccountId===identity.id&&pending===identity.id&&localStorage.getItem('tdr2:socialSavePending:v1')===identity.id))throw new Error('Primero recupera la partida de esta cuenta; no se ha sobrescrito la nube.');
+  if(pending&&pending!==chosenAccountId&&!(expectedRevision===0&&socialAccountId===identity.id&&pending===identity.id&&localStorage.getItem('tdr2:socialSavePending:v1')===identity.id))throw new Error('Primero recupera la partida de esta cuenta; no se ha sobrescrito la nube.');
   const snapshot=localProgressSnapshot();
   // A manual tap on a fully verified, unchanged backup must not transmit the
   // whole 125-KB snapshot again. Recheck the remote revision with a tiny GET.
@@ -153,6 +175,7 @@ async function saveBackup(expectedRevision,{socialAccountId=null}={}){
     return {id:identity.id,revision:expectedRevision,keys:Object.keys(snapshot.data).length,
       bytes:0,verified:true,unchanged:true};
   }
+  if(chosenAccountId&&savedRaceControlIdentity()!==chosenAccountId)throw new Error('Ha cambiado tu cuenta.');
   const row=await store.save(identity,snapshot,expectedRevision);
   if(!row?.saved)throw new Error('La copia cambió en otro dispositivo. No se ha sobrescrito. Recarga su estado.');
   // Read back server state before declaring a backup safe for reinstall.
@@ -175,27 +198,32 @@ export async function updateCloudBackup(expectedRevision){
   if(!Number.isSafeInteger(revision)||revision<1)throw new Error('Revisión de copia inválida.');
   return exclusiveCloudWrite(()=>saveBackup(revision));
 }
+// An explicit conflict choice still uses a revision check and full readback.
+export async function chooseLocalWelcomeBackup(id,revision){
+  if(!id||!Number.isSafeInteger(revision)||revision<0)throw new Error('Copia no válida.');
+  return exclusiveCloudWrite(()=>saveBackup(revision,{chosenAccountId:id}));
+}
 // Auto writes are limited to a previously confirmed *same-device* baseline.
 // The RPC performs an atomic revision CAS. Unlike manual saves, no full 125-KB
 // download is needed to read back an already committed PostgreSQL transaction.
 // Any mismatch fails closed; manual recovery keeps its full content verification.
 export async function updateCloudBackupAutomatically(expectedRevision){
   return exclusiveCloudWrite(async()=>{
-    const id=savedGoogleWebIdentity();
+    const id=savedAutoSyncIdentity();
     const receipt=cloudConfirmedMarker(id);
     if(!receipt||receipt.revision!==expectedRevision)
       throw new Error('Confirma primero tu última copia en Cuenta.');
     if(localStorage.getItem('tdr2:cloudLoginPendingRestore:v1'))
       throw new Error('Debes decidir qué partida recuperar antes de sincronizar.');
     const identity=await cloudIdentity();
-    if(identity.id!==id||savedGoogleWebIdentity()!==id)
+    if(identity.id!==id||savedAutoSyncIdentity()!==id)
       throw new Error('Se ha cambiado de cuenta. La nube permanece intacta.');
     const snapshot=localProgressSnapshot();
     const digest=await cloudDataDigest(snapshot.data);
     if(cloudConfirmedMarker(id)?.revision!==expectedRevision)
       throw new Error('Se ha actualizado la copia desde otra operación.');
     if(digest===receipt.digest)return {saved:false,unchanged:true,revision:expectedRevision};
-    if(savedGoogleWebIdentity()!==id)
+    if(savedAutoSyncIdentity()!==id)
       throw new Error('La cuenta cambió durante el guardado.');
     const row=await store.save(identity,snapshot,expectedRevision);
     if(!row?.saved){
@@ -248,9 +276,11 @@ export function restoreLocalProgress(snapshot){
   try{window.dispatchEvent(new CustomEvent('tdr:pilotprofile',{detail:data['tdr2:pilotProfile:v1']||null}));}catch{}
   return {restoredKeys:incomingKeys.length,previousKeys:before.size};
 }
-export async function restoreCloudBackup(){
+export async function restoreCloudBackup({expectedAccountId=null,expectedRevision=null}={}){
   const cloud=await readCloudBackup();
   if(!cloud)throw new Error('Esta cuenta aún no tiene una partida guardada.');
+  if(expectedAccountId&&(cloud.id!==expectedAccountId||savedRaceControlIdentity()!==expectedAccountId||
+    cloud.revision!==expectedRevision))throw new Error('La partida cambió en otro dispositivo. Vuelve a comprobarla.');
   const local=restoreLocalProgress(cloud.snapshot);
   // Clear the inter-account guard only after a successful fully verified
   // restoration. Never clear auth tokens or overwrite other players' saves.

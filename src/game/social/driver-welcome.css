@@ -1,0 +1,35 @@
+html[data-tdr-welcome-required] #tdrStartup,html[data-tdr-welcome-required] #rotateOverlay{display:none!important}
+#tdr-driver-welcome{position:fixed;inset:0;box-sizing:border-box;z-index:36001;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;color:#f5f7fb;background:#0a1322;font:500 14px/1.45 system-ui,-apple-system,sans-serif}
+#tdr-driver-welcome *,#tdr-driver-welcome *:before,#tdr-driver-welcome *:after{box-sizing:border-box}
+#tdr-driver-welcome [hidden]{display:none!important}
+#tdr-driver-welcome .tw-wrap{min-height:100%;display:grid;grid-template-columns:1fr minmax(320px,470px);align-items:center;gap:22px;padding:max(16px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));background:linear-gradient(90deg,#06122638 10%,#081323e8 70%),var(--tw-background) center/cover no-repeat}
+#tdr-driver-welcome .tw-art{display:grid;justify-items:center;gap:12px;text-align:center;padding:12px}
+#tdr-driver-welcome .tw-art img{width:min(84%,360px);height:auto;max-height:28dvh;object-fit:contain;filter:drop-shadow(0 10px 24px #000b)}
+#tdr-driver-welcome .tw-art span,#tdr-driver-welcome .tw-kicker{font-size:11px;letter-spacing:.17em;font-weight:850;color:#ffbb77}
+#tdr-driver-welcome .tw-card{min-width:0;padding:clamp(16px,2.4vw,27px);border:1px solid #495a70;border-radius:17px;background:#101c2fea;box-shadow:0 12px 35px #03081390}
+#tdr-driver-welcome p,#tdr-driver-welcome h1{margin:0}
+#tdr-driver-welcome h1{font-size:clamp(28px,5vw,47px);letter-spacing:-.04em;line-height:1.04;font-weight:950;margin:4px 0}
+#tdr-driver-welcome .tw-intro{margin:6px 0 12px;color:#c3d0e0}
+#tdr-driver-welcome [data-tw-auth],#tdr-driver-welcome form,#tdr-driver-welcome [data-tw-conflict],#tdr-driver-welcome [data-tw-offline]{display:grid;gap:7px}
+#tdr-driver-welcome button,#tdr-driver-welcome input{font:750 14px/1.2 system-ui;min-height:44px;border-radius:8px;border:1px solid #607188}
+#tdr-driver-welcome button{cursor:pointer;touch-action:manipulation;color:#f9fbfe;background:#1f334e;padding:8px 13px}
+#tdr-driver-welcome button:disabled{opacity:.55;cursor:default}
+#tdr-driver-welcome button svg{height:20px;width:20px}
+#tdr-driver-welcome .tw-google,#tdr-driver-welcome .tw-apple{display:flex;align-items:center;justify-content:center;gap:10px}
+#tdr-driver-welcome .tw-google{background:#fff;color:#152337;border-color:#fff}
+#tdr-driver-welcome .tw-google span{font-size:19px;color:#2769d4;font-weight:900}
+#tdr-driver-welcome .tw-apple{background:#05070a}
+#tdr-driver-welcome .tw-text{justify-self:center;min-height:38px;border:0;background:transparent;color:#bfd6f4;text-decoration:underline}
+#tdr-driver-welcome input{display:block;width:100%;padding:7px 10px;color:white;background:#071321;font-size:16px;margin-top:3px}
+#tdr-driver-welcome label{font-size:13px;font-weight:750}
+#tdr-driver-welcome .tw-status{color:#ffd096;margin:7px 0;font-size:13px}
+#tdr-driver-welcome .tw-footer,#tdr-driver-welcome small{color:#bdcbde;font-size:12px}
+#tdr-driver-welcome small{text-align:center}
+#tdr-driver-welcome small:empty,#tdr-driver-welcome .tw-status:empty{display:none}
+#tdr-driver-welcome a{color:#b7d2f8}
+#tdr-driver-welcome :focus-visible{outline:2px solid #ffc480;outline-offset:3px}
+@media(max-width:620px) and (orientation:portrait){
+  #tdr-driver-welcome .tw-wrap{grid-template-columns:1fr;gap:7px;align-content:center;background-position:38% center}
+  #tdr-driver-welcome .tw-art{padding:0 0 5px}
+  #tdr-driver-welcome .tw-art img{width:min(59vw,210px);max-height:18dvh}
+}

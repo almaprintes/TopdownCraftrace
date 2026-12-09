@@ -48,7 +48,15 @@ export async function setPilotName(value,{rankingLocation=null}={}){
     // A later social sign-in must confirm them before enabling online rankings.
     saveLocalRankingLocation(rankingLocation);
   }
+  return rememberVerifiedPilotName(name);
+}
+
+// Used only with the nickname confirmed by the authenticated profile RPC.
+export function rememberVerifiedPilotName(value){
+  const name=cleanName(value);
+  if(name.length<3)throw new Error('Nombre de piloto no válido.');
   const current=getPilotProfile();
+  if(current.name===name)return current;
   const next={...current,name,updatedAt:Date.now()};
   localStorage.setItem(KEY,JSON.stringify(next));
   try{window.dispatchEvent(new CustomEvent('tdr:pilotprofile',{detail:next}));}catch{}
@@ -69,7 +77,7 @@ export async function updatePilotRankingLocation(rankingLocation){
   return rows;
 }
 function mountPrompt(){
-  if(typeof document==='undefined'||document.querySelector('[data-tdr-pilot-prompt]'))return;
+  if(typeof document==='undefined'||document.documentElement.hasAttribute('data-tdr-welcome-required')||document.querySelector('[data-tdr-pilot-prompt]'))return;
   const profile=getPilotProfile();
   if(profile.name)return;
   const en=String(document.documentElement?.lang||'').toLowerCase().startsWith('en');

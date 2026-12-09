@@ -37,11 +37,12 @@ const normalizeSession=s=>{
 };
 const sessionUsable=s=>Boolean(s?.access_token&&s?.user?.id&&Number(s?.expires_at||0)*1000>Date.now()+30000);
 
-async function request(path,{method='GET',body,token,representation=false}={}){
+async function request(path,{method='GET',body,token,representation=false,timeoutMs}={}){
   const {url,key}=cfg();if(!url||!key)throw new Error('Online backend not configured');
   const reqHeaders=headers(key,token);
   if(representation)reqHeaders.Prefer='return=representation';
-  const res=await fetch(`${url}${path}`,{method,headers:reqHeaders,body:body?JSON.stringify(body):undefined});
+  const res=await fetch(`${url}${path}`,{method,headers:reqHeaders,body:body?JSON.stringify(body):undefined,
+    signal:timeoutMs?AbortSignal.timeout(timeoutMs):undefined});
   const data=await res.json().catch(()=>null);
   if(!res.ok){
     const err=new Error(data?.msg||data?.message||data?.error_description||`Online HTTP ${res.status}`);
@@ -145,6 +146,19 @@ const persistAuthSession=(incoming,expectedId=null)=>{
   return session;
 };
 export function savedRaceControlIdentity(){return readSession()?.user?.id||null;}
+export function savedPermanentRaceControlIdentity(){
+  const user=readSession()?.user;
+  return user?.is_anonymous===false&&user.id?user.id:null;
+}
+export async function getRaceControlAuthProviders(){
+  const {url,key}=cfg();
+  const response=await fetch(url+'/auth/v1/settings',{headers:{apikey:key},cache:'no-store',
+    signal:AbortSignal.timeout(8000)});
+  if(!response.ok)throw new Error('No se pudo consultar la disponibilidad de acceso.');
+  const settings=await response.json();
+  return {google:settings?.external?.google===true,apple:settings?.external?.apple===true,email:settings?.external?.email===true};
+}
+
 // Only the web PKCE adapter calls this. Verify server identity before persisting.
 export function savedGoogleWebIdentity(){
   const user=readSession()?.user;
@@ -196,9 +210,9 @@ export async function acceptVerifiedSocialSession(incoming,expectedId=null,
 export async function acceptGoogleWebSession(incoming,expectedId=null,{linking=false,login=false,previousId=null}={}){
   return acceptVerifiedSocialSession(incoming,expectedId,{provider:'google',linking,login,previousId});
 }
-export async function currentRaceControlAccount(){
+export async function currentRaceControlAccount({timeoutMs}={}){
   const s=await activeSession();
-  const user=await request('/auth/v1/user',{token:s.access_token});
+  const user=await request('/auth/v1/user',{token:s.access_token,timeoutMs});
   if(user?.id!==s.user.id)throw new Error('La identidad del jugador no coincide.');
   const names=Array.isArray(user.app_metadata?.providers)
     ?user.app_metadata.providers:[user.app_metadata?.provider];
@@ -399,10 +413,10 @@ export async function getMyRaceControlBadge(){
   });
   return badge==='CREADOR'?'CREADOR':null;
 }
-export async function getMyRaceControlProfile(){
+export async function getMyRaceControlProfile({timeoutMs}={}){
   const session=await activeSession();
   const rows=await request('/rest/v1/rpc/get_my_pilot_profile',{
-    method:'POST',token:session.access_token,body:{}
+    method:'POST',token:session.access_token,body:{},timeoutMs
   });
   return Array.isArray(rows)?rows[0]||null:rows||null;
 }

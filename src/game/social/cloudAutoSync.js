@@ -2,11 +2,10 @@
 // never merges two devices, and never touches the native Android/iOS clients.
 // Local game saves remain synchronous; the server is an optional second copy.
 import {googleWebAvailable} from '../online/googleWebAuth.js';
-import {savedGoogleWebIdentity} from '../online/raceControlOnline.js';
 import {
   cloudConfirmedMarker, cloudDataDigest, localProgressSnapshot,
   cloudBackupStatus, readCloudBackup, markCloudConfirmed,
-  updateCloudBackupAutomatically
+  updateCloudBackupAutomatically,savedAutoSyncIdentity,welcomeHasChosenCloud,createFirstCloudBackup,inspectLocalProgress
 } from './cloudProgress.js';
 
 export const AUTO_CLOUD_MIN_WRITE_MS=5*60*1000;
@@ -22,17 +21,18 @@ export function cloudAutoSyncStatus(){
 }
 async function runCheckpoint(){
   if(inFlight||blocked||!googleWebAvailable()||document.hidden||
-    window.__tdrCloudRaceActive||document.getElementById('tdr-cloud-account-modal'))return;
-  const id=savedGoogleWebIdentity();
+    window.__tdrCloudRaceActive||document.getElementById('tdr-cloud-account-modal')||document.documentElement?.hasAttribute('data-tdr-welcome-required'))return;
+  const id=savedAutoSyncIdentity();
   if(!id)return; // Guests stay local. Never create anonymous identities.
   try{
     if(localStorage.getItem('tdr2:cloudLoginPendingRestore:v1'))return;
   }catch{return;}
   inFlight=true;
   try{
+    if(welcomeHasChosenCloud(id)&&!inspectLocalProgress().meaningful)return;
     const data=localProgressSnapshot().data;
     const digest=await cloudDataDigest(data);
-    if(savedGoogleWebIdentity()!==id)return;
+    if(savedAutoSyncIdentity()!==id)return;
     let receipt=cloudConfirmedMarker(id);
     if(!receipt){
       // First use after updating an old installation: compare one full copy.
@@ -40,6 +40,11 @@ async function runCheckpoint(){
       const status=await cloudBackupStatus();
       if(status.id!==id)return;
       if(!status.existing){
+        if(welcomeHasChosenCloud(id)&&savedAutoSyncIdentity()===id){
+          await createFirstCloudBackup();
+          lastWrite=Date.now();
+          publish('saved','Partida sincronizada automáticamente.');return;
+        }
         blocked='Primero protege tu partida en Cuenta para activar el guardado automático.';
         publish('setup-required',blocked);return;
       }
@@ -60,7 +65,7 @@ async function runCheckpoint(){
       schedule(AUTO_CLOUD_MIN_WRITE_MS-(Date.now()-lastWrite)+1500);
       return;
     }
-    if(savedGoogleWebIdentity()!==id)return;
+    if(savedAutoSyncIdentity()!==id)return;
     const result=await updateCloudBackupAutomatically(receipt.revision);
     if(result.saved){
       lastWrite=Date.now();
@@ -89,7 +94,7 @@ export function installCloudAutoSync(){
   // Explicit first/manual backup or restoration is the only way to unlock
   // a conflict. It emits this event after confirming the server revision.
   window.addEventListener('tdr:cloudsave-confirmed',()=>{
-    const id=savedGoogleWebIdentity();
+    const id=savedAutoSyncIdentity();
     if(!id||!cloudConfirmedMarker(id))return;
     blocked='';
     lastWrite=Date.now();

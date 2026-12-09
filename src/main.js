@@ -3,6 +3,7 @@ import {installAdFreePromoControl} from './game/monetization/adFreeNovember.js';
 import {completeGoogleWebSignIn} from './game/online/googleWebAuth.js';
 import {completeAppleWebSignIn,APPLE_PENDING} from './game/online/appleWebAuth.js';
 import {openCloudAccountUi} from './game/social/cloudAccountUi.js';
+import {requiresDriverWelcome,mountDriverWelcome} from './game/social/driverWelcome.js';
 import {installCloudAutoSync} from './game/social/cloudAutoSync.js';
 import { createGame } from './game/game.js';
 import {archiveRetiredTrackRecords} from './game/stats/archiveRetiredTrackRecords.js';
@@ -46,6 +47,16 @@ window.addEventListener('unhandledrejection', (e) => {
 
 let __game = null;
 let googleAuthReady=false;
+const driverWelcomeRequired=requiresDriverWelcome();
+if(driverWelcomeRequired){
+  document.documentElement.setAttribute('data-tdr-welcome-required','1');
+  window.dispatchEvent(new Event('tdr:entry-wait'));
+}
+function resumeGameAfterAccount(){
+  document.documentElement.removeAttribute('data-tdr-welcome-required');
+  googleAuthReady=true;
+  __tickOrientation();
+}
 // DEV web only; no automatic anonymous login or production/native change.
 installCloudAutoSync();
 const googleCallback=window.__tdrGoogleCallback;
@@ -55,11 +66,16 @@ delete window.__tdrGoogleCallback;
 const completeStudioSocialSignIn=()=>googleCallback&&sessionStorage.getItem(APPLE_PENDING)
   ?completeAppleWebSignIn(googleCallback)
   :completeGoogleWebSignIn(googleCallback);
-void completeStudioSocialSignIn().then(result=>{
-  googleAuthReady=true;
-  __tickOrientation();
+const finishSocialBoot=result=>{
+  if(driverWelcomeRequired){
+    mountDriverWelcome({callbackResult:result,onReady:resumeGameAfterAccount});
+    return;
+  }
+  resumeGameAfterAccount();
   if(result)openCloudAccountUi({initialNotice:result.message});
-});
+};
+void Promise.resolve().then(completeStudioSocialSignIn).then(finishSocialBoot,
+  ()=>finishSocialBoot({ok:false,message:'No se pudo completar el acceso.'}));
 
 let __tdrLocalTrackArchiveReady=false;
 let __tdrPausedForRewarded = false;
@@ -439,7 +455,7 @@ function __installRaceControlVisuals() {
 
 function __tickOrientation() {
   const landscape = __isLandscape();
-  __setOverlayVisible(!landscape);
+  __setOverlayVisible(!landscape&&!(driverWelcomeRequired&&!googleAuthReady));
 
   if (landscape && !__game) {
     // Never let a race scene read retired PB/replay keys before the one-time
@@ -447,6 +463,7 @@ function __tickOrientation() {
     // the original records and proceed without erasing anything.
     if(!__tdrLocalTrackArchiveReady)return;
     if(!googleAuthReady)return;
+    if(driverWelcomeRequired)window.dispatchEvent(new Event('tdr:entry-resume'));
     window.__tdrStartupMark?.('phaser-start');
     __game = createGame('app');
     window.__tdrStartupMark?.('phaser-created');

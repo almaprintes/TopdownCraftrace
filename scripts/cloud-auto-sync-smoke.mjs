@@ -48,7 +48,8 @@ const mock={
 globalThis.__cloudTest=mock;
 const prefix=`
 const googleWebAvailable=()=>true;
-const savedGoogleWebIdentity=()=>globalThis.__cloudTest.id;
+const savedAutoSyncIdentity=()=>globalThis.__cloudTest.id;
+const welcomeHasChosenCloud=()=>false;
 const cloudConfirmedMarker=id=>globalThis.__cloudTest.receipt?.id===id?globalThis.__cloudTest.receipt:null;
 const cloudDataDigest=async data=>JSON.stringify(data);
 const localProgressSnapshot=()=>({data:{...globalThis.__cloudTest.local}});
