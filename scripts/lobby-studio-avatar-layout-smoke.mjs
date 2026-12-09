@@ -12,7 +12,15 @@ assert.match(ui,/data-lobby-avatar-image/);
 assert.match(ui,/data-lobby-avatar-fallback/);
 assert.match(ui,/studioAvatarRaw\+file/);
 assert.match(ui,/studioAvatarBase/);
-assert.match(ui,/avatarButton\?\.addEventListener\('click',openStudioAccount\)/);
+const dossier=fs.readFileSync('src/game/ui/pilotDossier.js','utf8');
+assert.match(ui,/avatarButton\?\.addEventListener\('click',async/);
+assert.match(ui,/openPilotDossier\(\{/,'Avatar opens the dedicated driver page');
+assert.match(ui,/accountButton\?\.addEventListener\('click',openStudioAccount\)/,
+  'Account settings remain a separate action');
+assert.match(dossier,/dialog\.showModal\(\)/,'Driver page blocks background interaction');
+assert.match(dossier,/getMyCraftStudioAccount/,'Use the existing authenticated identity');
+assert.match(dossier,/readPersonalCircuitRecords/,'Read genuine local marks');
+assert.match(dossier,/Palmarés/,'The honors section is present');
 assert.match(ui,/root\.querySelector\('\.tdr-lobby-right'\)\?\.prepend\(helpButton\)/);
 assert.match(ui,/root\.querySelector\('\.tdr-lobby-right'\)\?\.append\(createAppWallet/);
 assert.doesNotMatch(ui,/top\.append\(helpButton\)/);

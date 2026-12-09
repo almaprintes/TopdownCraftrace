@@ -1,0 +1,195 @@
+import {getPilotProfile,setPilotName} from '../social/pilotProfile.js';
+import {getMyCraftStudioAccount,getMyRaceControlProfile,hasSavedRaceControlSession,listAvailableStudioAvatars,chooseMyStudioAvatar} from '../online/raceControlOnline.js';
+import {loadPlayerStatsPersisted} from '../stats/playerStats.js';
+import {readPersonalCircuitRecords} from '../stats/localRaceRecords.js';
+import './pilot-dossier.css';
+
+const ID='tdr-pilot-dossier';
+const catalogBase='https://almaprintes.github.io/TopdownCraftrace/studio-assets/avatars/';
+const rawBase='https://raw.githubusercontent.com/almaprintes/TopdownCraftrace/main/studio/assets/avatars/';
+const pad=(n,length=2)=>String(n).padStart(length,'0');
+const timeLabel=ms=>`${Math.floor(ms/60000)}:${pad(Math.floor(ms/1000)%60)}.${pad(ms%1000,3)}`;
+
+function portraitSources(account){
+  const filename=account?.catalogUrl?.startsWith(catalogBase)?account.catalogUrl.slice(catalogBase.length):'';
+  if(/^(?:avatar_[0-9]{2,4}|founder_[a-z0-9_]+)\.webp$/.test(filename))return [rawBase+filename,catalogBase+filename];
+  if(['webp','png','jpg'].some(ext=>account?.avatarPath===account?.id+'/pilot.'+ext))
+    return ['https://juukbnkjboiazqggqcyv.supabase.co/storage/v1/object/public/craft-avatars/'+account.avatarPath];
+  return [];
+}
+
+export function openPilotDossier({en=false,trackCatalog={},carCatalog={},onAccount,onStats,onReturn}={}){
+  const existing=document.getElementById(ID);
+  if(existing?.open)return ()=>existing.close();
+  const tx=(es,eng)=>en?eng:es;
+  const dialog=document.createElement('dialog');
+  dialog.id=ID;dialog.setAttribute('aria-labelledby','tdr-pilot-dossier-title');
+  dialog.innerHTML=`
+    <div class="pd-shell">
+      <header class="pd-top">
+        <button type="button" data-pd-back autofocus>‹ <span>${tx('Volver','Back')}</span></button>
+        <span class="pd-wordmark">TOP DOWN <b>RACE</b></span>
+        <button type="button" data-pd-account>${tx('Ajustes de cuenta','Account settings')}</button>
+      </header>
+      <main class="pd-content">
+        <div class="pd-hero">
+          <div class="pd-portrait">
+            <img data-pd-image hidden alt="">
+            <svg data-pd-crest viewBox="0 0 64 64" aria-hidden="true"><path d="M32 5 54 13V34c0 11-10 19-22 26C20 53 10 45 10 34V13z" fill="#19283a" stroke="#f8ae60" stroke-width="2"/><path d="M23 44V20m0 1c6-6 12 6 21 0v15c-9 6-15-6-21 0" fill="none" stroke="#ffba72" stroke-width="2.4" stroke-linecap="round"/><path d="M24 24h6v5h-6m6 0h6v5h-6m6-10h6v5h-6" fill="#ffba72"/></svg>
+          </div>
+          <div class="pd-identity">
+            <p class="pd-kicker">${tx('CARNÉ DE PILOTO','DRIVER CARD')}</p>
+            <h1 id="tdr-pilot-dossier-title" data-pd-name>${tx('Mi piloto','My driver')}</h1>
+            <p class="pd-status" data-pd-state role="status"></p>
+            <div class="pd-actions">
+              <button type="button" data-pd-edit aria-expanded="false" aria-controls="pd-name-form">${tx('Editar nombre','Edit name')}</button>
+              <button type="button" data-pd-avatar hidden aria-expanded="false" aria-controls="pd-avatar-panel">${tx('Cambiar avatar','Change avatar')}</button>
+            </div>
+            <form id="pd-name-form" data-pd-form hidden>
+              <label for="pd-name-input">${tx('Nombre de piloto','Driver name')}</label>
+              <div><input id="pd-name-input" maxlength="16" minlength="3" required autocomplete="nickname">
+                <button type="submit">${tx('Guardar','Save')}</button></div>
+              <p data-pd-edit-status role="status"></p>
+            </form>
+          </div>
+        </div>
+        <section id="pd-avatar-panel" class="pd-panel" data-pd-avatar-panel hidden>
+          <h2>${tx('Avatares','Avatars')}</h2><p data-pd-avatar-status role="status"></p><div class="pd-avatars" data-pd-avatars></div>
+        </section>
+        <section aria-label="${tx('Progreso en este dispositivo','Progress on this device')}" class="pd-metrics">
+          <div><strong data-pd-km>—</strong><span>${tx('Kilómetros recorridos','Kilometers driven')}</span></div>
+          <div><strong data-pd-races>—</strong><span>${tx('Carreras iniciadas','Races started')}</span></div>
+          <div><strong data-pd-marks>—</strong><span>${tx('Pistas con marca','Tracks with a time')}</span></div>
+        </section>
+        <div class="pd-panels">
+          <section class="pd-panel pd-marks">
+            <header><div><p class="pd-kicker">${tx('EN ESTE DISPOSITIVO','ON THIS DEVICE')}</p><h2>${tx('Mis marcas','Personal bests')}</h2></div>
+              <button type="button" data-pd-stats>${tx('Ver estadísticas','See statistics')}</button></header>
+            <ul data-pd-records></ul><p data-pd-empty hidden>${tx('Tus mejores tiempos aparecerán aquí al registrar una marca válida.','Your best times appear here when you record a valid run.')}</p>
+          </section>
+          <section class="pd-panel pd-honors">
+            <p class="pd-kicker">${tx('RETOS Y CAMPEONATOS','CHALLENGES AND CHAMPIONSHIPS')}</p>
+            <h2>${tx('Palmarés','Honors')}</h2>
+            <p>${tx('Aquí quedarán tus victorias, podios y clasificaciones oficiales. Los retos con colegas aún no están disponibles.','Your official wins, podiums, and standings will live here. Challenges with friends are not available yet.')}</p>
+          </section>
+        </div>
+      </main>
+    </div>`;
+  const q=(sel)=>dialog.querySelector(sel);
+  const local=getPilotProfile();
+  const name=q('[data-pd-name]'),state=q('[data-pd-state]'),img=q('[data-pd-image]'),crest=q('[data-pd-crest]');
+  const back=q('[data-pd-back]'),form=q('[data-pd-form]'),input=q('#pd-name-input'),edit=q('[data-pd-edit]');
+  const avatarButton=q('[data-pd-avatar]'),avatarPanel=q('[data-pd-avatar-panel]'),avatarStatus=q('[data-pd-avatar-status]');
+  let account=null, avatarRequest=0, linked=false, disposed=false, changingAvatar=false, edited=false;
+  const open=()=>dialog.isConnected&&dialog.open;
+  const updateName=value=>{name.textContent=value||tx('Mi piloto','My driver');input.value=value||'';};
+  updateName(local.name);
+  const fmt=new Intl.NumberFormat(en?'en':'es',{maximumFractionDigits:1});
+  const stats=loadPlayerStatsPersisted();
+  const records=readPersonalCircuitRecords()
+    .filter(row=>Number.isSafeInteger(row.bestLapMs)&&row.bestLapMs>0&&Object.hasOwn(trackCatalog,row.trackId))
+    .sort((a,b)=>b.recordedAt-a.recordedAt||a.trackId.localeCompare(b.trackId));
+  q('[data-pd-km]').textContent=fmt.format(stats.totalMeters/1000)+' km';
+  q('[data-pd-races]').textContent=fmt.format(Object.values(stats.cars).reduce((n,car)=>n+car.races,0));
+  q('[data-pd-marks]').textContent=fmt.format(records.length);
+  q('[data-pd-empty]').hidden=records.length>0;
+  const recordList=q('[data-pd-records]');
+  for(const record of records.slice(0,5)){
+    const row=document.createElement('li'),labels=document.createElement('div'),circuit=document.createElement('strong');
+    const car=document.createElement('small'),time=document.createElement('time');
+    circuit.textContent=trackCatalog[record.trackId]?.name||record.trackId;
+    car.textContent=carCatalog[record.bestCarId]?.name||record.bestCarId||'';
+    time.textContent=timeLabel(record.bestLapMs);time.dateTime='PT'+record.bestLapMs/1000+'S';
+    labels.append(circuit,car);row.append(labels,time);recordList.append(row);
+  }
+  function showPortrait(){
+    img.hidden=true;crest.hidden=false;img.removeAttribute('src');
+    const sources=portraitSources(account);
+    img.onload=()=>{img.hidden=false;crest.hidden=true;};
+    img.onerror=()=>{if(sources.length)img.src=sources.shift();else {img.hidden=true;crest.hidden=false;}};
+    if(sources.length)img.src=sources.shift();
+  }
+  const close=()=>{if(dialog.open)dialog.close();dispose();};
+  function dispose(){
+    if(disposed)return;disposed=true;avatarRequest++;dialog.remove();onReturn?.();
+  }
+  back.addEventListener('click',close);
+  dialog.addEventListener('close',dispose);
+  q('[data-pd-account]').addEventListener('click',()=>{close();onAccount?.();});
+  q('[data-pd-stats]').addEventListener('click',()=>{close();onStats?.();});
+  function hideAvatars(){
+    avatarRequest++;avatarPanel.hidden=true;avatarButton.setAttribute('aria-expanded','false');
+  }
+  edit.addEventListener('click',()=>{
+    form.hidden=!form.hidden;edit.setAttribute('aria-expanded',String(!form.hidden));
+    if(!form.hidden){hideAvatars();input.focus();}
+  });
+  form.addEventListener('submit',async event=>{
+    event.preventDefault();
+    const label=q('[data-pd-edit-status]'),save=form.querySelector('button');
+    if(save.disabled)return;
+    save.disabled=true;label.textContent='';
+    try{
+      edited=true;const updated=await setPilotName(input.value);
+      if(!open())return;
+      updateName(updated.name);form.hidden=true;edit.setAttribute('aria-expanded','false');edit.focus();
+    }catch(error){if(open())label.textContent=en?'The name could not be saved. Check it and try again.':String(error?.message||'No se pudo guardar el nombre.');}
+    finally{save.disabled=false;}
+  });
+  async function loadAvatars(){
+    const token=++avatarRequest;
+    const list=q('[data-pd-avatars]');
+    list.replaceChildren();avatarStatus.textContent=tx('Cargando avatares…','Loading avatars…');
+    try{
+      const models=await listAvailableStudioAvatars();
+      if(!open()||token!==avatarRequest)return;
+      avatarStatus.textContent='';
+      for(const model of [{id:null,label:tx('Sin avatar','No avatar')},...models]){
+        const tile=document.createElement('button');tile.type='button';
+        tile.setAttribute('aria-pressed',String((account?.avatarId||null)===model.id));
+        if(model.image_url){
+          const icon=document.createElement('img');icon.alt='';icon.loading='lazy';icon.src=model.image_url;
+          icon.addEventListener('error',()=>{icon.src=rawBase+model.image_url.split('/').pop();},{once:true});tile.append(icon);
+        }
+        const label=document.createElement('span');label.textContent=model.label;tile.append(label);
+        tile.addEventListener('click',async()=>{
+          if(changingAvatar)return;
+          changingAvatar=true;list.querySelectorAll('button').forEach(button=>button.disabled=true);
+          avatarStatus.textContent=tx('Guardando avatar…','Saving avatar…');
+          try{
+            await chooseMyStudioAvatar(model.id);
+            window.dispatchEvent(new CustomEvent('tdr:studio-avatar-selected'));
+            if(!open())return;
+            account={...account,avatarId:model.id,catalogUrl:model.image_url||null,avatarPath:null};
+            showPortrait();hideAvatars();avatarButton.focus();
+          }catch{if(open())avatarStatus.textContent=tx('No se pudo cambiar el avatar. Inténtalo otra vez.','Could not update the avatar. Try again.');}
+          finally{changingAvatar=false;list.querySelectorAll('button').forEach(button=>button.disabled=false);}
+        });
+        list.append(tile);
+      }
+    }catch{
+      if(open()&&token===avatarRequest)avatarStatus.textContent=tx('No se pudo cargar el catálogo. Vuelve a abrirlo para reintentar.','Could not load avatars. Reopen to try again.');
+    }
+  }
+  avatarButton.addEventListener('click',()=>{
+    if(!linked)return;
+    if(!avatarPanel.hidden){hideAvatars();return;}
+    form.hidden=true;edit.setAttribute('aria-expanded','false');
+    avatarPanel.hidden=false;avatarButton.setAttribute('aria-expanded','true');void loadAvatars();
+  });
+  document.body.append(dialog);dialog.showModal();
+  const hasSession=hasSavedRaceControlSession();
+  state.textContent=hasSession?tx('Comprobando identidad…','Checking account…'):tx('Piloto local','Local driver');
+  if(hasSession) void getMyCraftStudioAccount().then(studio=>{
+    if(!open())return;
+    if(!studio){state.textContent=tx('Piloto local','Local driver');return;}
+    account=studio;linked=true;avatarButton.hidden=false;
+    state.textContent='CraftRace Studio';
+    if(!edited&&form.hidden&&!getPilotProfile().name)updateName(studio.nickname);
+    showPortrait();
+    void getMyRaceControlProfile().then(profile=>{
+      if(open()&&!edited&&form.hidden&&profile?.nick)updateName(profile.nick);
+    }).catch(()=>{});
+  }).catch(()=>{if(open())state.textContent=tx('No se pudo comprobar la cuenta','Could not check the account');});
+  return close;
+}

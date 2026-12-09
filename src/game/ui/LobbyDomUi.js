@@ -202,7 +202,7 @@ export function installLobbyDom(scene) {
   hideLegacyLobbyControls(scene); let root = scene._lobbyDomRoot;
   if (!root?.isConnected) {
     const host = scene.game?.canvas?.parentElement || document.getElementById('app') || document.body; host.classList.add('tdr-lobby-host'); root = document.createElement('div'); root.className = 'tdr-lobby-dom';
-    root.style.backgroundImage = `url("${BASE}assets/ui/lobby/lobby_background_topdown_garage.webp")`; root.style.backgroundSize='cover'; root.style.backgroundPosition='center'; root.style.backgroundRepeat='no-repeat'; root.innerHTML = `<header class="tdr-lobby-header"><div class="tdr-lobby-profile"><button type="button" class="tdr-lobby-brand" aria-label="Top Down Race"><img src="${BASE}assets/logo.webp" alt="Top Down Race" draggable="false"></button><button type="button" class="tdr-lobby-avatar" data-lobby-avatar aria-label="Abrir mi perfil y avatar" title="Cuenta CraftRace Studio"><img data-lobby-avatar-image alt="" hidden draggable="false"><span data-lobby-avatar-fallback aria-hidden="true">🏁</span></button><div class="tdr-lobby-pilot" data-pilot-header><small class="tdr-lobby-pilot-label">${tr("lobby.driver")}</small><strong data-pilot-header-name>—</strong><button type="button" data-cloud-account title="Cuenta y copia de seguridad">ID · … ☁</button></div></div><nav class="tdr-lobby-top-actions"></nav><div class="tdr-lobby-right"></div></header><img class="tdr-lobby-car-platform" src="${BASE}assets/ui/lobby/car_platform.webp" alt="" aria-hidden="true" draggable="false"><img class="tdr-lobby-car-preview" data-lobby-car alt="" draggable="false"><main class="tdr-lobby-cards"><section class="tdr-lobby-card tdr-event-card" data-event-card></section><section class="tdr-lobby-card tdr-car-card" data-car-card></section><section class="tdr-lobby-card tdr-track-card" data-track-card></section></main><div class="tdr-lobby-play-slot"></div><nav class="tdr-lobby-bottom-actions"></nav>`;
+    root.style.backgroundImage = `url("${BASE}assets/ui/lobby/lobby_background_topdown_garage.webp")`; root.style.backgroundSize='cover'; root.style.backgroundPosition='center'; root.style.backgroundRepeat='no-repeat'; root.innerHTML = `<header class="tdr-lobby-header"><div class="tdr-lobby-profile"><button type="button" class="tdr-lobby-brand" aria-label="Top Down Race"><img src="${BASE}assets/logo.webp" alt="Top Down Race" draggable="false"></button><button type="button" class="tdr-lobby-avatar" data-lobby-avatar aria-label="${getLanguage()==='en'?'Open driver profile':'Abrir mi perfil de piloto'}" title="${getLanguage()==='en'?'Driver profile':'Perfil de piloto'}"><img data-lobby-avatar-image alt="" hidden draggable="false"><span data-lobby-avatar-fallback aria-hidden="true">🏁</span></button><div class="tdr-lobby-pilot" data-pilot-header><small class="tdr-lobby-pilot-label">${tr("lobby.driver")}</small><strong data-pilot-header-name>—</strong><button type="button" data-cloud-account title="Cuenta y copia de seguridad">ID · … ☁</button></div></div><nav class="tdr-lobby-top-actions"></nav><div class="tdr-lobby-right"></div></header><img class="tdr-lobby-car-platform" src="${BASE}assets/ui/lobby/car_platform.webp" alt="" aria-hidden="true" draggable="false"><img class="tdr-lobby-car-preview" data-lobby-car alt="" draggable="false"><main class="tdr-lobby-cards"><section class="tdr-lobby-card tdr-event-card" data-event-card></section><section class="tdr-lobby-card tdr-car-card" data-car-card></section><section class="tdr-lobby-card tdr-track-card" data-track-card></section></main><div class="tdr-lobby-play-slot"></div><nav class="tdr-lobby-bottom-actions"></nav>`;
     const header=root.querySelector('.tdr-lobby-header');header?.classList.add('tdr-app-header');if(header)header.dataset.tdrAppHeader='1';root.querySelector('.tdr-lobby-right')?.append(createAppWallet({className:'tdr-lobby-wallet',amountAttribute:'coins',label:tr('lobby.coins')}));host.appendChild(root); scene._lobbyDomRoot = root;
     const disposeBlackFriday=installBlackFridayPromoUi(root);
     const disposeCommunications=installLiveCommunicationsUi(root);
@@ -250,7 +250,19 @@ export function installLobbyDom(scene) {
       window.__tdrSettingsAccountRequested=true;
       scene.scene.start('SettingsScene');
     };
-    avatarButton?.addEventListener('click',openStudioAccount);
+    let closePilotDossier=null;
+    avatarButton?.addEventListener('click',async()=>{
+      try{
+        const {openPilotDossier}=await import('./pilotDossier.js');
+        if(!root.isConnected)return;
+        closePilotDossier=openPilotDossier({
+          en:getLanguage()==='en',trackCatalog:TRACK_REGISTRY,carCatalog:CAR_SPECS,
+          onAccount:openStudioAccount,onStats:()=>scene.scene.start('StatsScene',{statsView:'overview'}),
+          onReturn:()=>{closePilotDossier=null;avatarButton.focus();}
+        });
+      }catch(error){console.warn('[pilot-dossier] unavailable',error);if(root.isConnected)openStudioAccount();}
+    });
+    scene.events.once('shutdown',()=>closePilotDossier?.());
     const studioAvatarBase='https://almaprintes.github.io/TopdownCraftrace/studio-assets/avatars/';
     const studioAvatarRaw='https://raw.githubusercontent.com/almaprintes/TopdownCraftrace/main/studio/assets/avatars/';
     const loadStudioAvatar=async()=>{

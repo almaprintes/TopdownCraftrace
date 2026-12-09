@@ -23,6 +23,8 @@ function discoverTrackIds(){const ids=new Set();try{for(let i=0;i<localStorage.l
 export function rebuildLocalRaceRecords(){purgeLegacyTrackRecords();const state=empty();for(const trackId of discoverTrackIds())state.tracks[trackId]=buildTrack(trackId);state.updatedAt=Date.now();const previous=readJson(KEY,null);if(previous?.cloud)state.cloud={...state.cloud,...previous.cloud};writeJson(KEY,state);return state;}
 export function loadLocalRaceRecords({rebuild=true}={}){if(rebuild)return rebuildLocalRaceRecords();purgeLegacyTrackRecords();const raw=readJson(KEY,null);return raw&&raw.version===1?raw:rebuildLocalRaceRecords();}
 export function getCircuitRecord(trackId){return loadLocalRaceRecords().tracks?.[String(trackId||'')]||null;}
+// Profile reads should not rebuild the cache or purge historical local keys.
+export function readPersonalCircuitRecords(){return discoverTrackIds().map(buildTrack);}
 export function getPersonalCircuitRecords(){return Object.values(loadLocalRaceRecords().tracks||{}).sort((a,b)=>(a.bestLapMs?0:1)-(b.bestLapMs?0:1)||(a.bestLapMs||Infinity)-(b.bestLapMs||Infinity));}
 export function cloudSnapshotPolicy(trackId){const state=loadLocalRaceRecords({rebuild:false});const cached=readJson(`tdr2:leaderboardSnapshot:${raceControlServerTrackId(trackId)}`,null);const ttl=Math.max(60000,Number(state.cloud?.snapshotTtlMs)||30*60*1000);const age=cached?.fetchedAt?Math.max(0,Date.now()-Number(cached.fetchedAt)):Infinity;return{trackId:String(trackId||''),ttlMs:ttl,ageMs:age,fresh:age<ttl,cached};}
 export function saveCloudSnapshot(trackId,payload){const snapshot={version:1,trackId:String(trackId||''),fetchedAt:Date.now(),payload};writeJson(`tdr2:leaderboardSnapshot:${raceControlServerTrackId(trackId)}`,snapshot);return snapshot;}
