@@ -23,7 +23,8 @@ clearPendingLapChallenge(href+'&x=1',storage,{state:null,replaceState:(_s,_t,u)=
 assert.equal(replaced,'/TopdownCraftrace/dev/?x=1');
 assert.equal(pendingLapChallenge(CHALLENGE_HOME,storage,1001),null);
 assert.equal(bestLapForChallenge([{lapMs:27100,t:999},{lapMs:28000,t:1001},{lapMs:22000,t:1002,valid:false},
- {lapMs:20000,t:1003,tdrCleanLap:false}],1000),28000);
+ {lapMs:20000,t:1003,invalid:true}],1000),28000);
+assert.equal(bestLapForChallenge([{lapMs:28000,t:1001,tdrCleanLap:false}],1000),28000,'A non-clean but valid time-trial lap can match a personal-mark challenge');
 assert.equal(bestLapForChallenge([],1000),null);
 const ui=readFileSync('src/game/ui/lapChallengeUi.js','utf8');
 assert.match(ui,/navigator\.share\(\{title,text,url\}\)/);

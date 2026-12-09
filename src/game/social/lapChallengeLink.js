@@ -60,9 +60,11 @@ export function clearPendingLapChallenge(href=globalThis.location.href,storage=g
     history.replaceState(history.state,'',url.pathname+url.search+url.hash);
   }
 }
+// Use the same validity as the recorded personal best. Clean-lap bonuses
+// are separate from validity in ordinary time trial.
 export function bestLapForChallenge(rows,since){
   const times=(Array.isArray(rows)?rows:[]).filter(row=>Number(row?.t??row?.timestamp)>=since&&
-    row.valid!==false&&row.invalid!==true&&row.tdrCleanLap!==false).map(row=>Math.round(Number(row.lapMs)));
+    row.valid!==false&&row.invalid!==true).map(row=>Math.round(Number(row.lapMs)));
   const valid=times.filter(n=>Number.isSafeInteger(n)&&n>=1000&&n<=7200000);
   return valid.length?Math.min(...valid):null;
 }
