@@ -102,6 +102,14 @@ globalThis.__cloudMock={
  read:async()=>({revision:1,snapshot:savedSnapshot})
 };
 source=read('src/game/social/cloudProgress.js').replace(/^import .*;$/gm,'');
+const rallyModule=new URL('../src/game/stats/rallyStageRecords.js',import.meta.url);
+source='import {isRallyStageProgressKey} from '+JSON.stringify(rallyModule.href)+';\n'+source;
+const {saveRallyStageBest,RALLY_STAGE_RULES_REVISION,rallyStageEdition}=await import(rallyModule.href);
+const trackId='rally-isora-aripe-chio';
+const stage={trackId,stageRevision:rallyStageEdition(trackId),rulesRevision:RALLY_STAGE_RULES_REVISION,carId:'helix_spark',
+ elapsedMs:150000,timedMs:150000,penaltyMs:0,s1:43000,s2:96000,recordedAt:Date.now()};
+assert.equal(saveRallyStageBest(stage,localStorage).saved,true);
+localStorage.setItem('tdr2:rallyStageBest:v1:not-a-course','{}');
 source="const registerPlugin=()=>({});const activateRaceControlOnline=async()=>({session:{user:{id:'google-id'},access_token:'access'}});const createPlayerProgressRepository=()=>globalThis.__cloudMock;\n"+source;
 const cloud=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
 await assert.rejects(cloud.createFirstCloudBackup());
@@ -112,4 +120,6 @@ assert.equal((await cloud.createFirstCloudBackup({socialAccountId:'google-id'}))
 assert.equal(writeCount,1);
 assert.ok(!Object.keys(savedSnapshot.data).some(k=>/Session|Pending|Pkce/.test(k)));
 assert.equal(savedSnapshot.data['tdr2:garageFusion:v1'].coins,750);
+assert.deepEqual(savedSnapshot.data['tdr2:rallyStageBest:v1:'+trackId].best,[stage]);
+assert.equal(Object.hasOwn(savedSnapshot.data,'tdr2:rallyStageBest:v1:not-a-course'),false);
 console.log('PASS cloud guard: pending Google login blocks updates and wrong UUID; explicit revision-zero backup verifies readback without exporting tokens.');
