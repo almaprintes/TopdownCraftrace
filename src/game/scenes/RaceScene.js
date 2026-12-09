@@ -621,7 +621,8 @@ if(data?.directorFromPaddock!==true&&this.trackKey!==JINAMAR_NATIVE_TRACK&&!isPh
   this.ttHistKey = this._crafRaceLiveV2RoomId ? null : this._offlineFourRace ? null : this._crafRaceDirectorPreview ? null : this._physicsABPractice
     ? `${abPracticePrefix}:laps`
     : `tdr2:ttHist:${this.trackKey}`;
-  if(this._arafoBrakePilot||this.trackKey===JINAMAR_NATIVE_TRACK)this.ttHistKey=null;
+  if(this._arafoBrakePilot)this.ttHistKey=null;
+  if(this.trackKey===JINAMAR_NATIVE_TRACK)this.ttHistKey=null;
   this.ttHistory = [];
 
   try {
@@ -643,7 +644,8 @@ if(data?.directorFromPaddock!==true&&this.trackKey!==JINAMAR_NATIVE_TRACK&&!isPh
   this.ttKey = this._crafRaceLiveV2RoomId ? null : this._offlineFourRace ? null : this._crafRaceDirectorPreview ? null : this._physicsABPractice
     ? `${abPracticePrefix}:best`
     : `tdr2:ttBest:${this.trackKey}`;
-  if(this._arafoBrakePilot||this.trackKey===JINAMAR_NATIVE_TRACK)this.ttKey=null;
+  if(this._arafoBrakePilot)this.ttKey=null;
+  if(this.trackKey===JINAMAR_NATIVE_TRACK)this.ttKey=null;
   this.ttBest = null;
 
   try {
