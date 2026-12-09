@@ -132,10 +132,12 @@ export function paintIsoraAsphaltChunks(scene,geom,track=null){
       const b=sections[i+1],tone=a.tone;
       // Narrow shoulder and a dark, completely opaque road, no photo bleed.
       if(formerEdge){
+        const original=s=>({left:s.paintLeft,right:s.paintRight});
+        const ca=original(a),cb=original(b);
         const widthAt=s=>Math.hypot(s.right[0]-s.left[0],s.right[1]-s.left[1]);
-        const margin=formerEdge/Math.max(1,Math.min(widthAt(a),widthAt(b)));
-        strip(g,a,b,-margin*1.14,1+margin*1.14,0x80735e,.42);
-        strip(g,a,b,-margin,1+margin,0x827866,.94);
+        const margin=formerEdge/Math.max(1,Math.min(widthAt(ca),widthAt(cb)));
+        strip(g,ca,cb,-margin*1.14,1+margin*1.14,0x80735e,.42);
+        strip(g,ca,cb,-margin,1+margin,0x827866,.94);
       }
       strip(g,a,b,-.021,1.021,0x8c8170);
       strip(g,a,b,0,1,gray(tone-5));
