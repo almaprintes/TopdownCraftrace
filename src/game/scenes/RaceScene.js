@@ -1141,7 +1141,7 @@ this._isStage = isStage;
 this.centerlinePoints = Array.isArray(t01?.centerline) ? t01.centerline : [];
 // Reconstrucción mínima del track runtime a partir del JSON/meta
 const rallyArcadeAssets=IS_PROD_BUILD?null:import.meta.glob('../tracks/library/*/arcade-width.json',{eager:true,import:'default'});
-const arcadeWidth=(this._arafoBrakePilot&&!this._isoraStudioTrack&&!this._testMode&&isPhotoRallyStage(this.trackKey))
+const arcadeWidth=(!IS_PROD_BUILD&&this._arafoBrakePilot&&!this._isoraStudioTrack&&!this._testMode&&isPhotoRallyStage(this.trackKey))
   ?rallyArcadeAssets?.[`../tracks/library/${this.trackKey}/arcade-width.json`]:null;
 const geom = buildTrackRibbon({
   centerline: t01.centerline || [],
