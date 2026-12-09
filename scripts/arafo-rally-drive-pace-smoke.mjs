@@ -63,15 +63,18 @@ assert.deepEqual([track.worldW,track.worldH],[1882,3344]);
 assert.equal(track.checkpoints.length,2);
 for(const key of ['startLine','finishLine'])assert.ok(track[key]?.a&&track[key]?.b);
 const src=readFileSync('src/game/scenes/RaceScene.js','utf8');
+const drivetrain=readFileSync('src/game/cars/playerDrivetrain.js','utf8');
+assert.match(src,/import \{ stepPlayerDrivetrain \} from '\.\.\/cars\/playerDrivetrain\.js';/);
+assert.match(src,/stepPlayerDrivetrain\.call\(this, body, dt, up, down, left, right, t, dirX, dirY, speed\);/);
 const brake=readFileSync('src/game/scenes/RaceProgressiveBrakeScene.js','utf8');
-assert.match(src,/const rallyProfile = getRallyDrivingProfile\(this\.trackKey, this\.track\?\.meta, this\._arafoBrakePilot\)/);
-assert.match(src,/this\._rallyThrottleHeldSeconds = nextRallyThrottleHeld\(/);
-assert.match(src,/const rallyDrive = applyRallyDriveProfile\(/);
-assert.match(src,/if \(rallyProfile\) turnFactor \*= rallyProfile\.steering;/);
-assert.match(src,/if \(!rallyProfile && \(this\.track\?\.meta\?\.closed === false/);
+assert.match(drivetrain,/const rallyProfile = getRallyDrivingProfile\(this\.trackKey, this\.track\?\.meta, this\._arafoBrakePilot\)/);
+assert.match(drivetrain,/this\._rallyThrottleHeldSeconds = nextRallyThrottleHeld\(/);
+assert.match(drivetrain,/const rallyDrive = applyRallyDriveProfile\(/);
+assert.match(drivetrain,/if \(rallyProfile\) turnFactor \*= rallyProfile\.steering;/);
+assert.match(drivetrain,/if \(!rallyProfile && \(this\.track\?\.meta\?\.closed === false/);
 assert.match(brake,/getRallyDrivingProfile\(this\.trackKey, this\.track\?\.meta, this\._arafoBrakePilot\)/);
 assert.match(brake,/\(rallyProfile\?\.brakeForce \?\? 1\)/);
-assert.match(src,/if \(newSpeed > maxSpeed\)/);
+assert.match(drivetrain,/if \(newSpeed > maxSpeed\)/);
 console.log('RALLY smoke OK: physics, legacy shim, individual cars, 30-120fps, opt-in and Arafo geometry.');
 
 const {useArafoBrakePilot,arafoBrakeDeceleration,brakeArafoForwardSpeed,arafoBrakeLongitudinalDragScale,
@@ -150,6 +153,6 @@ for(const held of [0,.10,.18,.22,.62,1]){
     close(aNext/scale,iNext);
   }
 }
-assert.match(src,/fwdSpeedNow>0.5\*worldScale/);
-assert.match(src,/yawSpeedMin = S.yawSpeedMin \* worldScale/);
+assert.match(drivetrain,/fwdSpeedNow>0.5\*worldScale/);
+assert.match(drivetrain,/yawSpeedMin = S.yawSpeedMin \* worldScale/);
 console.log('PASS Aripe/Arafo: equal relative throttle, steering, coast scale and pedal response; legacy records isolated.');

@@ -1,3 +1,4 @@
+import { IS_PROD_BUILD } from '../buildTarget.js';
 import { TrackGarageScene as CurrentTrackGarageScene } from './TrackGarageHideSpecialScene.js';
 import { isTrackUnlocked, isDevSelectableStage, devFullTrackAccessEnabled } from '../tracks/trackUnlocks.js';
 import { getLanguage } from '../i18n/index.js';
@@ -149,6 +150,22 @@ export class TrackGarageScene extends CurrentTrackGarageScene {
           <span class="tdr-ts-hero-caption">${publicName(track)}</span><span class="tdr-ts-route-mark">${trackSvg(track,false)}</span>`;
       disposeAppWallets(root);
       root.innerHTML=`<div class="tdr-ts-body"><div class="tdr-ts-list">${list}</div><section class="tdr-ts-hero ${selectorTrackKind(track,locked)==='RALLY'?'is-rally':''}"><div class="tdr-ts-hero-head"><div class="tdr-ts-hero-kicker">${lang==='en'?'SELECTED TRACK':'CIRCUITO SELECCIONADO'}</div><div class="tdr-ts-hero-name">${locked?'???':publicName(track)}</div></div><div class="tdr-ts-preview ${heroPhoto?'has-photo':''}">${hero}</div><div class="tdr-ts-footer"><div class="tdr-ts-stats"><div class="tdr-ts-stat"><small>${lang==='en'?'LENGTH':'LONGITUD'}</small><strong>${locked?'—':`${lengthM(track)} m`}</strong></div><div class="tdr-ts-stat"><small>${lang==='en'?'SECTORS':'SECTORES'}</small><strong>${locked?'—':sectors(track)}</strong></div><div class="tdr-ts-stat"><small>${lang==='en'?'SURFACE':'SUPERFICIE'}</small><strong>${locked?'—':surface(track)}</strong></div></div><button class="tdr-ts-select" type="button" ${locked?'disabled':''}>${locked?(lang==='en'?'LOCKED':'BLOQUEADO'):(lang==='en'?'SELECT TRACK':'SELECCIONAR')}</button></div></section></div>`;
+      // Standalone DEV duel: not a selectable solo/record track ID.
+      if(!IS_PROD_BUILD&&root.dataset.rallyView==='home'){
+        const card=document.createElement('button');
+        card.type='button';card.className='tdr-ts-rally-group';card.dataset.jinamarDuel='1';
+        card.innerHTML='<span class="tdr-ts-rally-icon" aria-hidden="true">›</span><span class="tdr-ts-rally-name">Circuito Islas Canarias · Jinámar</span><span class="tdr-ts-rally-count">'+(lang==='en'?'DEV · OFFLINE VS CPU':'DEV · DUELO SIN CONEXIÓN')+'</span>';
+        (root.querySelector('.tdr-ts-rally-grid')||root.querySelector('.tdr-ts-list'))?.prepend(card);
+        card.addEventListener('click',async()=>{
+          if(card.disabled)return;
+          card.disabled=true;
+          try{
+            const {openJinamarDuel}=await import('../jinamar/duelDialog.js');
+            if(card.isConnected)openJinamarDuel(this,card,lang);
+          }catch(error){console.warn('[jinamar-dev] duel initialization failed',error);}
+          finally{card.disabled=false;}
+        });
+      }
       const rail=root.querySelector('.tdr-ts-list');
       if(rail)rail.scrollTop=scrollY;
       root.querySelectorAll('img.tdr-ts-photo').forEach(img=>img.addEventListener('error',()=>{

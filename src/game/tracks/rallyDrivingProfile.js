@@ -68,7 +68,12 @@ export function rallyReferenceSpeedPxps(scene,speed) {
   return speed/(scene?._sharedRallyScale??1);
 }
 const ARAFO_ISORA_PROFILE=Object.freeze({...ISORA_PROFILE,worldScale:ARAFO_ISORA_WORLD_SCALE});
+// Historical closed-channel duel, separate from the photo-rally asset catalogue.
+export const JINAMAR_DUEL_TRACK_ID='roc-circuito-islas-canarias-jinamar';
+export const JINAMAR_DUEL_PROFILE_ID='JINAMAR_DUEL';
 export function getRallyDrivingProfile(trackKey,meta,useMatchingArafo=false) {
+  if(trackKey===JINAMAR_DUEL_TRACK_ID&&meta?.closed===false&&meta?.raceType==='duel'&&
+     meta?.drivingProfile===JINAMAR_DUEL_PROFILE_ID)return ISORA_PROFILE;
   if(isPhotoRallyStage(trackKey)&&meta?.closed===false&&meta?.raceType==='stage')return ISORA_PROFILE;
   if(trackKey===ARAFO_RALLY_TRACK_ID)return useMatchingArafo&&meta?.closed===false&&meta?.raceType==='stage'
     ? ARAFO_ISORA_PROFILE : RALLY_DRIVING_PROFILE;

@@ -795,6 +795,8 @@ steeringProfile: 'DIRECT',
 // - Aquí los aplicamos sobre CAR_SPECS en runtime.
 // =========================
 
+export const FACTORY_JINAMAR_SPARK=Object.freeze({...CAR_SPECS.helix_spark});
+
 /**
  * Aplica overrides (parches) SOBRE CAR_SPECS.
  * - Merge superficial (top-level).
