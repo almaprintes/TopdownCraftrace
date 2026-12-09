@@ -16,7 +16,7 @@ export function compileJinamarRoutes(guide){
     const dx=j.x-h.x, dy=j.y-h.y, l=Math.hypot(dx,dy), w=p.width/2;
     if(!l) throw new RangeError('Degenerate gate tangent '+id);
     return {id,a:{x:p.x-dy/l*w,y:p.y+dx/l*w},b:{x:p.x+dy/l*w,y:p.y-dx/l*w},
-      normal:{x:dx/l,y:dy/l},traversal:seg};
+      normal:{x:dx/l,y:dy/l},s:p.s,traversal:seg};
   }
   function checks(traversal,prefix){
     const l=paths[traversal];

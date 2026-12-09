@@ -1,9 +1,11 @@
 import { TRACK_REGISTRY, CANONICAL_TRACK_IDS, canonicalTrackId } from './trackIdentity.js';
+import {JINAMAR_NATIVE_TRACK} from '../jinamar/nativeVenue.mjs';
 import '../ui/sessionEngineerTrendRuntime.js';
 import '../social/pilotProfile.js';
 import '../scenes/statsTesterExchangePatch.js';
 
 const PUBLIC_TRACK_NAMES=Object.freeze({
+  [JINAMAR_NATIVE_TRACK]:'CIRCUITO ISLAS CANARIAS · JINÁMAR',
   [CANONICAL_TRACK_IDS.ATLANTICO]:'CIRCUITO ATLÁNTICO',
   'circuito-atlantico-inverso':'CIRCUITO ATLÁNTICO INVERSO',
   'santa-cruz':'SANTA CRUZ',

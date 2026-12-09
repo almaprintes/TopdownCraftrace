@@ -4,7 +4,7 @@ import { jinamarSceneryPlan } from '../jinamar/nativeSceneryManifest.js';
 import { jinamarSceneryAvailable, mountJinamarScenery } from '../jinamar/nativeScenery.mjs';
 import {makeJinamarClock,stepJinamarClock,routeGrade,jinamarDuelTiming,JINAMAR_NATIVE_TRACK} from '../jinamar/nativeVenue.mjs';
 import { hideRaceUi } from '../ui/raceUiVisibility.js';
-import {dressResultPanel,resultHero,resultAvatarUrl} from '../ui/raceResultsPresentation.js';
+import {dressResultPanel,resultHero} from '../ui/raceResultsPresentation.js';
 import {selectJinamarPilot,jinamarPilotPlan} from '../ai/jinamarPilot.js';
 import {AI_ELO_PILOTS} from '../ai/craftraceAiEloLeague.js';
 import {presentJinamarDuelIntro} from '../ui/jinamarDuelIntro.js';
@@ -102,12 +102,12 @@ export class RaceScene extends CurrentRaceScene {
       :null;
     this._jinamarPilotPlan=this._jinamarPilot?jinamarPilotPlan(this._jinamarPilot):null;
     this._jinamarSceneryActive=!!this._jinamarDuel&&jinamarSceneryAvailable(this,jinamarSceneryPlan);
-    this._jinamarClocks=this._jinamarDuel?{player:makeJinamarClock(this._jinamarDuel.seats.A),cpu:makeJinamarClock(this._jinamarDuel.seats.B),elapsed:0}:null;
+    this._jinamarClocks=this._jinamarDuel?{player:makeJinamarClock(this._jinamarDuel.seats.A,{recoverEdge:true}),cpu:makeJinamarClock(this._jinamarDuel.seats.B,{recoverEdge:true}),elapsed:0}:null;
     this._duelLapTarget=this._jinamarDuel?1:this._duelStandalone?readDuelLaps():0;
     this._duelBot=null;
     this._duelProfile=null;
     this._duelTrackModel=null;
-    this._duelFinished=false;this._jinamarOutcome=null;this._jinamarWaitingDom=null;
+    this._duelFinished=false;this._jinamarOutcome=null;this._jinamarHudError=null;
     this._duelResultDom=null;
     this._duelHud=null;
     this._duelPlayer={armed:false,laps:0,lastLapAt:0,lapTimes:[],distance:0,prevX:null,prevY:null,lastProgress:null};
@@ -182,36 +182,17 @@ export class RaceScene extends CurrentRaceScene {
   }
 
   _createStandaloneDuelHud(){
-    if(this._duelHud?.scene)return;
+    if(this._jinamarDuel||this._duelHud?.scene)return;
     const c=this.add.container(this.scale.width/2,14).setDepth(7200).setScrollFactor(0);
     const bg=this.add.rectangle(0,0,370,44,0x101720,.90).setOrigin(.5,0).setStrokeStyle(1,0xff9f43,.82);
     const title=this.add.text(0,6,`🏎️ DUELO · TÚ VS ${this._duelRivalName()}`,{fontFamily:'system-ui,-apple-system,Segoe UI,Arial',fontSize:'11px',fontStyle:'bold',color:'#ffc27a'}).setOrigin(.5,0);
     const state=this.add.text(0,24,this._jinamarDuel?'PARRILLA · DOS PASADAS':`PARRILLA · ${this._duelLapTarget} VUELTAS`,{fontFamily:'system-ui,-apple-system,Segoe UI,Arial',fontSize:'8px',color:'#d9e4ed'}).setOrigin(.5,0);
     c.add([bg,title,state]);c._state=state;c._title=title;this._duelHud=c;
-    if(this._jinamarPilot)this._installJinamarPilotPortrait(c);
-  }
-
-  _installJinamarPilotPortrait(hud){
-    const id=this._jinamarPilot?.id;
-    const url=id&&resultAvatarUrl({aiId:id});
-    if(!url)return;
-    const key='jinamar-pilot-'+id,loader=this.load,events=this.events;
-    const done=`filecomplete-image-${key}`;
-    const add=()=>{
-      if(this._duelHud!==hud||!hud?.scene||!this.textures?.exists?.(key))return;
-      hud.add(this.add.image(-152,22,key).setDisplaySize(32,32));
-    };
-    if(this.textures?.exists?.(key)){add();return;}
-    if(!loader?.image)return;
-    const cleanup=()=>{loader.off(done,ready);loader.off('loaderror',failed);events?.off?.('shutdown',cleanup);};
-    const ready=()=>{cleanup();add();};
-    const failed=file=>{if(file?.key===key)cleanup();};
-    loader.once(done,ready);loader.on('loaderror',failed);events?.once?.('shutdown',cleanup);
-    loader.image(key,url);if(!loader.isLoading())loader.start();
   }
 
   _showDuelInitError(message){
     if(this._duelFinished)return;
+    if(this._jinamarDuel)this._jinamarHudError=message;
     this._duelFinished=true;
     try{this.physics?.world?.pause?.();}catch{}
     this._createStandaloneDuelHud();
@@ -243,7 +224,6 @@ export class RaceScene extends CurrentRaceScene {
   _finishStandaloneDuel(winner,outcome=null){
     if(this._duelFinished)return;
     this._duelFinished=true;this._duelWinner=winner;this._jinamarOutcome=outcome;
-    this._jinamarWaitingDom?.remove();this._jinamarWaitingDom=null;
     try{this.physics?.world?.pause?.();}catch{}
     this._duelHud?._title?.setText?.(winner==='unclassified'?'DUELO · SIN CLASIFICAR':winner==='player'?'🏆 DUELO · VICTORIA':`🏎️ DUELO · ${this._duelRivalName()} GANA`);
     this._duelHud?._state?.setText?.(this._jinamarDuel?(winner==='unclassified'?'CONTROL PENDIENTE':'2/2 PASADAS · FIN'):`${this._duelLapTarget}/${this._duelLapTarget} VUELTAS · FIN`);
@@ -304,7 +284,6 @@ export class RaceScene extends CurrentRaceScene {
     try{this._duelBot?.plannerBody?.destroy?.();}catch{}
     try{this._duelHud?.destroy?.(true);}catch{}
     try{this._duelResultDom?.remove?.();}catch{}
-    this._jinamarWaitingDom?.remove();this._jinamarWaitingDom=null;
     this._duelBot=null;this._duelHud=null;this._duelResultDom=null;
   }
 
@@ -357,16 +336,7 @@ export class RaceScene extends CurrentRaceScene {
       cpu.setVelocity?.(0,0);
       if(cpu.body)cpu.body.moves=false;
     }
-    if(outcome.status==='waiting'){
-      const label=`Has terminado · esperando a ${this._duelRivalName()} (${Math.ceil(outcome.remainingMs/1000)} s)`;
-      this._duelHud?._state?.setText?.(label);
-      if(!this._jinamarWaitingDom&&typeof document!=='undefined'){
-        const wait=document.createElement('p');wait.dataset.jinamarWaiting='';
-        wait.style.cssText='position:fixed;left:50%;top:24%;transform:translateX(-50%);z-index:90;width:max-content;max-width:90vw;padding:9px 14px;border:1px solid #ffc789;border-radius:10px;color:#fff4df;background:#12243a;font:700 14px system-ui;pointer-events:none;';
-        wait.setAttribute('role','status');document.body.append(wait);this._jinamarWaitingDom=wait;
-      }
-      if(this._jinamarWaitingDom&&this._jinamarWaitingDom.textContent!==label)this._jinamarWaitingDom.textContent=label;
-    }else if(outcome.status==='invalid')this._finishStandaloneDuel('unclassified',outcome);
+    if(outcome.status==='invalid')this._finishStandaloneDuel('unclassified',outcome);
     else if(outcome.status==='finished')this._finishStandaloneDuel(outcome.winner,outcome);
   }
 

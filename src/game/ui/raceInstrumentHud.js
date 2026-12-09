@@ -6,6 +6,8 @@ import { getTrackPublicName } from '../tracks/trackPublicNames.js';
 import { resolveSessionReportTrackName } from './sessionReportTrackIdentity.js';
 import { CAR_SPECS } from '../cars/carSpecs.js';
 import { IS_PROD_BUILD } from '../buildTarget.js';
+import {resultPortrait} from './raceResultsPresentation.js';
+import {JINAMAR_NATIVE_TRACK,JINAMAR_AI_FINISH_GRACE_MS} from '../jinamar/nativeVenue.mjs';
 import './raceInstrumentHud.css';
 
 const BASE=import.meta.env.BASE_URL||'/';
@@ -87,13 +89,16 @@ export function mountRaceInstrumentHud(scene){
       <div class="tdr-race-clock"><small>TIEMPO</small><b data-clock>0:00.00</b></div><div class="tdr-race-pos" data-pos></div>
     </div>`;
   // The started scene owns the identity, not the last choice in the menu.
-  const venue=resolveSessionReportTrackName(scene,getTrackPublicName);
+  const jinamar=!!scene._jinamarDuel;
+  const venue=jinamar?getTrackPublicName(JINAMAR_NATIVE_TRACK):resolveSessionReportTrackName(scene,getTrackPublicName);
   const title=root.querySelector('[data-track-name]');
   title.textContent=venue;
   title.title=venue;
+  const duel=jinamar?mountJinamarDuelInfo(scene,root):null;
   host.appendChild(root);
   scene._raceHudDom=root;
   scene._raceHudRefs={
+    duel,
     lap:root.querySelector('[data-lap]'),sector:root.querySelector('[data-sector]'),last:root.querySelector('[data-last]'),best:root.querySelector('[data-best]'),
     delta:root.querySelector('[data-delta]'),speed:root.querySelector('[data-speed]'),odometer:root.querySelector('[data-odometer]'),clock:root.querySelector('[data-clock]'),pos:root.querySelector('[data-pos]'),
     sectorBars:Array.from(root.querySelectorAll('.tdr-race-sector-bars i')),speedBars:Array.from(root.querySelectorAll('.tdr-race-speedbar i'))
@@ -133,12 +138,38 @@ export function mountRaceInstrumentHud(scene){
   return root;
 }
 
+function mountJinamarDuelInfo(scene,root){
+  root.classList.add('tdr-race-hud--jinamar');
+  const row=document.createElement('div');row.className='tdr-race-jinamar-info';
+  const rival=document.createElement('span');rival.className='tdr-race-jinamar-rival';
+  const name=document.createElement('strong');name.dataset.jinamarRivalName='';
+  name.textContent=scene._jinamarPilot?.name||'Rival';
+  if(scene._jinamarPilot)rival.append(resultPortrait({name:name.textContent,aiId:scene._jinamarPilot.id}));
+  rival.append(name);
+  const state=document.createElement('b');state.dataset.jinamarPass='';state.textContent='Pasada 1/2';
+  row.append(rival,state);root.querySelector('.tdr-race-hud-top')?.append(row);
+  return state;
+}
+function updateJinamarDuelInfo(scene,state){
+  if(!state)return;
+  const c=scene._jinamarClocks,a=c?.player;
+  const remaining=a?.elapsedMs!=null
+    ?Math.max(0,Math.ceil((JINAMAR_AI_FINISH_GRACE_MS-(c.elapsed-a.elapsedMs))/1000)):0;
+  let next='Pasada '+(a?.passes>=1?'2/2':'1/2');
+  if(scene._jinamarHudError)next='Rival no disponible';
+  else if(scene._duelFinished)next='Duelo terminado';
+  else if(a?.elapsedMs!=null)next=`Meta · esperando (${remaining} s)`;
+  else if(a?.missedGate||a?.firstPassIssue)next+=' · Control pendiente';
+  if(state.textContent!==next)state.textContent=next;
+}
+
 export function updateRaceInstrumentHud(scene,delta=0){
   const root=scene?._raceHudDom,refs=scene?._raceHudRefs;
   if(!root?.isConnected||!refs)return;
   scene._raceHudAccum=(Number(scene._raceHudAccum)||0)+Math.max(0,Number(delta)||0);
   if(scene._raceHudAccum<80)return;
   scene._raceHudAccum=0;
+  updateJinamarDuelInfo(scene,refs.duel);
 
   const now=performance.now();
   const body=scene.carBody?.body;
@@ -172,7 +203,7 @@ export function updateRaceInstrumentHud(scene,delta=0){
   if(!scene._tdrOdometerAbOff){
     if(refs.odometer)refs.odometer.textContent=formatOdometerKm(mileageReading(scene),getLanguage());
   }
-  refs.clock.textContent=fmtLap(elapsed);
+  refs.clock.textContent=fmtLap(scene._jinamarClocks?.player?.elapsedMs??elapsed);
   refs.pos.innerHTML=pos&&pos.total>1?`POS <b>${pos.pos}/${pos.total}</b>`:'';
   for(let i=0;i<refs.sectorBars.length;i++)refs.sectorBars[i].classList.toggle('on',i<sector);
   const fill=Math.max(0,Math.min(18,Math.round(kmh/200*18)));

@@ -36,10 +36,15 @@ for(const seat of Object.values(venue.seats)){
   const i=pts.reduce((a,p,i)=>Math.hypot(p.x-gCenter.x,p.y-gCenter.y)<Math.hypot(pts[a].x-gCenter.x,pts[a].y-gCenter.y)?i:a,0);
   assert.ok(sign(pts[i-2],gate)<0&&sign(pts[i+2],gate)>0);
   const detour=Math.hypot(gate.b.x-gate.a.x,gate.b.y-gate.a.y)/2+1/METERS_PER_PX;
-  let sawHint=false;
+  let sawHint=false,sawSecondPass=false;
   const missed=run(seat,[...pts.slice(0,i-1),atGate(gate,-30,detour),atGate(gate,30,detour),...pts.slice(i+2)],
-    makeJinamarClock(seat),c=>{sawHint ||= c.missedGate?.id===gate.id;});
+    makeJinamarClock(seat),c=>{
+      sawHint ||= c.missedGate?.id===gate.id;
+      if(c.passes===1){sawSecondPass=true;assert.equal(c.invalid,null);}
+    });
   assert.equal(sawHint,true);
+  assert.equal(sawSecondPass,true,'The first terminal starts the second pass despite an incomplete timing line');
+  assert.equal(missed.passes,2,'Only the second terminal ends this attempt');
   assert.equal(missed.elapsedMs,null);
   assert.equal(missed.invalid?.gateId,gate.id);
   assert.equal(missed.invalid?.terminal,'split');
@@ -67,3 +72,39 @@ for(const seat of Object.values(venue.seats)){
   assert.deepEqual(jinamarDuelTiming(clean,{...clean,elapsedMs:done-1},done),{status:'finished',winner:'cpu1'});
 }
 console.log('PASS: Jinámar completes both native routes, reports missed control, accepts a double physics step and closes AI wait.');
+
+for(const seat of Object.values(venue.seats)){
+  const end=seat.raceCenterline.at(-1),fin=seat.gates.at(-1);
+  const pts=[seat.spawn,...seat.raceCenterline,{x:end.x+20*fin.normal.x,y:end.y+20*fin.normal.y}];
+  const clean=run(seat,pts,makeJinamarClock(seat,{recoverEdge:true}));
+  assert.equal(clean.invalid,null);
+  assert.equal(clean.passes,2);
+  assert.ok(clean.elapsedMs>clean.splitMs);
+  for(const id of ['out-36','back-36']){
+    const gate=seat.gates.find(g=>g.id===id),gCenter=middle(gate);
+    const i=pts.reduce((a,p,i)=>Math.hypot(p.x-gCenter.x,p.y-gCenter.y)<Math.hypot(pts[a].x-gCenter.x,pts[a].y-gCenter.y)?i:a,0);
+    for(const direction of [-1,1]){
+      const bypass=m=>{const off=direction*(Math.hypot(gate.b.x-gate.a.x,gate.b.y-gate.a.y)/2+m/METERS_PER_PX);return [...pts.slice(0,i-1),atGate(gate,-15,off),atGate(gate,15,off),...pts.slice(i+2)];};
+      const recovered=run(seat,bypass(.5),makeJinamarClock(seat,{recoverEdge:true}),c=>{
+        if(c.recoveredGates.length)assert.ok(c.next>seat.gates.indexOf(gate)+1);
+      });
+      assert.equal(recovered.recoveredGates[0]?.id,id);
+      assert.ok(recovered.elapsedMs>recovered.splitMs);
+      for(const [distance,recoverEdge] of [[.5,false],[1.3,true]]){
+        let sawSplit=false;
+        const missed=run(seat,bypass(distance),makeJinamarClock(seat,{recoverEdge}),c=>{
+          if(c.passes===1&&!sawSplit){
+            sawSplit=true;
+            assert.equal(jinamarDuelTiming(c,clean,c.at).status,'racing');
+            if(id==='out-36')assert.equal(c.firstPassIssue?.gateId,id);
+          }
+        });
+        assert.ok(sawSplit);
+        assert.equal(missed.elapsedMs,null);
+        assert.equal(missed.invalid?.gateId,id);
+        assert.equal(missed.recoveredGates.length,0);
+      }
+    }
+  }
+}
+console.log('PASS: actual out/back-36 on both seats, both edges; strict route evidence, no early result.');

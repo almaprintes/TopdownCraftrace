@@ -6,6 +6,8 @@ export const JINAMAR_NATIVE_TRACK='jinamar-historico-v1';
 // vehicle scaling, speed multiplier, or camera convention lives in this adapter.
 const frame=Object.freeze({x:-70,y:-185,w:570,h:404});
 const toPx=metres=>metres/METERS_PER_PX;
+const edgeRecoveryM=.85;
+const acceptsEdgeRecovery=id=>id==='out-36'||id==='back-36';
 export const JINAMAR_ART_FRAME=Object.freeze({
   x:0,y:0,width:toPx(frame.w),height:toPx(frame.h)
 });
@@ -19,7 +21,13 @@ export function createJinamarVenue(guide){
   const paths=Object.fromEntries(Object.entries(guide.legs).map(([id,leg])=>[id,path(leg)]));
   const seats=Object.fromEntries(rules.map(rule=>{
     const lead=paths[rule.firstLaneId],tail=paths[rule.returnLaneId];
-    const gates=rule.gates.map(worldGate);
+    const gates=rule.gates.map((raw,i)=>{
+      const gate=worldGate(raw),successor=rule.gates[i+1];
+      if(acceptsEdgeRecovery(raw.id)&&successor?.traversal===raw.traversal){
+        gate.edgeCorridor=paths[raw.traversal].filter(p=>p.s>=raw.s-3&&p.s<=(successor.s??paths[raw.traversal].at(-1).s)+3);
+      }
+      return gate;
+    });
     const heading=rule.gates[0].normal;
     const spawn={...project(rule.spawn),r:Math.atan2(heading.y,heading.x)};
     const raceCenterline=stitch(lead,tail);
@@ -46,10 +54,11 @@ export function makeJinamarTrack(venue){
 
 // Timing advances only at the expected gate; the visual grade is separate.
 export const JINAMAR_AI_FINISH_GRACE_MS=25000;
-export function makeJinamarClock(seat){
+export function makeJinamarClock(seat,{recoverEdge=false}={}){
   const splitIndex=seat.gates.findIndex(g=>g.id==='split');
   return {seat,next:0,passes:0,elapsedMs:null,splitMs:null,px:null,py:null,at:null,
-    splitIndex,finishIndex:seat.gates.length-1,missedGate:null,invalid:null};
+    splitIndex,finishIndex:seat.gates.length-1,missedGate:null,invalid:null,
+    recoverEdge,pendingRecovery:null,recoveredGates:[],firstPassIssue:null};
 }
 function signed(p,g){return (p.x-g.a.x)*g.normal.x+(p.y-g.a.y)*g.normal.y;}
 function gateIntersection(a,b,g){
@@ -61,6 +70,17 @@ function gateIntersection(a,b,g){
   const outside=Math.max(0,-span,span-1)*width;
   return {t,span,outside};
 }
+function inEdgeRecoveryCorridor(point,gate){
+  if(signed(point,gate)<-toPx(edgeRecoveryM))return false;
+  const path=gate.edgeCorridor;
+  return path.slice(1).some((b,i)=>{
+    const a=path[i],dx=b.x-a.x,dy=b.y-a.y,len2=dx*dx+dy*dy;
+    if(!len2)return false;
+    const t=Math.max(0,Math.min(1,((point.x-a.x)*dx+(point.y-a.y)*dy)/len2));
+    return Math.hypot(point.x-a.x-t*dx,point.y-a.y-t*dy)<=
+      (a.width+(b.width-a.width)*t)/2+toPx(edgeRecoveryM);
+  });
+}
 export function stepJinamarClock(state,point,at,dt,maxSpeed,motionDtMs=0){
   if(state.elapsedMs!==null||state.invalid||!point||![point.x,point.y,at,dt,maxSpeed].every(Number.isFinite))return;
   const a=state.px===null?state.seat.spawn:{x:state.px,y:state.py};
@@ -70,35 +90,63 @@ export function stepJinamarClock(state,point,at,dt,maxSpeed,motionDtMs=0){
   // to its fixed-step accumulator. Only the local physics scene supplies
   // motionDtMs: it is neither the race time nor remote telemetry.
   const actualMs=Number.isFinite(motionDtMs)?Math.max(0,Math.min(250,motionDtMs)):0;
-  if(Math.hypot(point.x-a.x,point.y-a.y)>maxSpeed*Math.max(.017,dt/1000,actualMs/1000)*1.5+4)return;
+  if(Math.hypot(point.x-a.x,point.y-a.y)>maxSpeed*Math.max(.017,dt/1000,actualMs/1000)*1.5+4){state.pendingRecovery=null;return;}
   // Capture the active pass before gate processing: an accepted split changes
   // the route, but the segment that crossed it still belongs to the old pass.
   const terminalIndex=state.passes===0?state.splitIndex:state.finishIndex;
   // Gates are typically 35 metres apart. The loop also handles adjacent
   // auxiliary bridge checkpoints without counting any gate out of order.
-  for(let last=-1;state.next<state.seat.gates.length;){
+  let last=-1;
+  function recoverWithSuccessor(){
+    const pending=state.pendingRecovery,g=state.seat.gates[state.next];
+    if(!pending)return;
+    if(!g||pending.id!==g.id||!inEdgeRecoveryCorridor(point,g)){
+      state.pendingRecovery=null;return;
+    }
+    const confirmation=gateIntersection(a,point,state.seat.gates[state.next+1]);
+    if(!confirmation||confirmation.outside>0||confirmation.t<=last)return;
+    state.recoveredGates.push({id:g.id,at:pending.at,confirmedAt:prevAt+confirmation.t*(at-prevAt)});
+    state.pendingRecovery=null;state.missedGate=null;++state.next;
+  }
+  recoverWithSuccessor();
+  for(;state.next<state.seat.gates.length;){
     const g=state.seat.gates[state.next];
     const hit=gateIntersection(a,point,g);
     if(!hit||hit.t<=last)break;
     if(hit.span<0||hit.span>1){
       // Hint only; do not make a nearby off-track pass count as a checkpoint.
       if(hit.outside<=toPx(2))state.missedGate={id:g.id,index:state.next};
+      if(state.recoverEdge&&g.edgeCorridor&&hit.outside<=toPx(edgeRecoveryM)&&inEdgeRecoveryCorridor(point,g)){
+        state.pendingRecovery={id:g.id,at:prevAt+hit.t*(at-prevAt)};
+        last=hit.t;
+        const before=state.next;
+        recoverWithSuccessor();
+        if(state.next!==before)continue;
+      }
       break;
     }
     const stamp=prevAt+hit.t*(at-prevAt);
-    ++state.next;last=hit.t;
+    ++state.next;last=hit.t;state.pendingRecovery=null;
     if(state.missedGate&&state.missedGate.index<state.next)state.missedGate=null;
     if(g.id==='split'){state.passes=1;state.splitMs=stamp;}
-    if(g.id==='finish'&&state.passes===1){state.passes=2;state.elapsedMs=stamp;}
+    if(g.id==='finish'&&state.passes===1){
+      state.passes=2;
+      if(state.firstPassIssue)state.invalid={...state.firstPassIssue,finishAt:stamp};
+      else state.elapsedMs=stamp;
+    }
   }
   if(terminalIndex>=0&&state.next<terminalIndex){
     const terminal=state.seat.gates[terminalIndex];
     const hit=gateIntersection(a,point,terminal);
     if(hit&&hit.span>=0&&hit.span<=1){
-      // A real terminal was crossed with an earlier required control missing.
-      // End explicitly, but never upgrade that passage into a valid time.
-      state.invalid={reason:'missed-checkpoint',at:prevAt+hit.t*(at-prevAt),
+      const issue={reason:'missed-checkpoint',at:prevAt+hit.t*(at-prevAt),
         terminal:terminal.id,gateId:state.seat.gates[state.next].id};
+      // The first terminal changes lanes, it is not the final finish. A
+      // missed control may stop classification but must not end pass one.
+      if(terminal.id==='split'){
+        state.firstPassIssue=issue;state.passes=1;state.splitMs=issue.at;
+        state.next=terminalIndex+1;state.pendingRecovery=null;state.missedGate=null;
+      }else state.invalid=state.firstPassIssue??issue;
     }
   }
 }

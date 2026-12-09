@@ -64,3 +64,14 @@ body:has(.tdr-race-hud) #tdr-handbrake{
 body:has(.tdr-race-hud) #tdr-handbrake.active{opacity:.89}
 body:has(.tdr-race-hud) #tdr-steering-wheel{opacity:.58}
 body:has(.tdr-race-hud) #tdr-steering-wheel.active{opacity:.87}
+
+/* The native duel stays in the normal HUD. Do not create a second camera-space panel. */
+.tdr-race-hud--jinamar .tdr-race-lap,
+.tdr-race-hud--jinamar .tdr-race-sector,
+.tdr-race-hud--jinamar .tdr-race-times{display:none}
+.tdr-race-jinamar-info{grid-column:1/-1;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:1px 5px 0;color:#eafaff;font-size:clamp(10px,1.3vw,13px)}
+.tdr-race-jinamar-info [data-jinamar-pass]{flex:0 0 auto;color:#ffca80;font-weight:850;font-variant-numeric:tabular-nums}
+.tdr-race-jinamar-rival{min-width:0;display:flex;align-items:center;gap:5px}
+.tdr-race-jinamar-rival strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tdr-race-jinamar-rival .tdr-result-portrait{display:grid;place-items:center;position:relative;flex:0 0 20px;width:20px;height:20px;border-radius:4px;overflow:hidden;background:#1a4554}
+.tdr-race-jinamar-rival .tdr-result-portrait img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
