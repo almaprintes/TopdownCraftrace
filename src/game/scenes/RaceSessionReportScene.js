@@ -1,3 +1,6 @@
+import {mountLapChallengeResult} from '../ui/lapChallengeUi.js';
+import {bestLapForChallenge,makeLapChallenge} from '../social/lapChallengeLink.js';
+import {IS_PROD_BUILD} from '../buildTarget.js';
 import { isPhotoRallyStage, rallyReferenceSpeedPxps } from '../tracks/rallyDrivingProfile.js';
 import {dressResultPanel,resultPortrait} from '../ui/raceResultsPresentation.js';
 import {ghostReplayCompatibility} from '../tracks/ghostTrackCompatibility.js';
@@ -47,6 +50,12 @@ export class RaceScene extends CurrentRaceScene {
 
   create(data){
     super.create(data);
+    // Legacy create() layers do not forward launch parameters; init() keeps them.
+    const entry=this._raceEntryData||data;
+    this._lapChallenge=!IS_PROD_BUILD&&entry?.gameMode==='timeattack'&&
+      entry?.lapChallenge?.trackId===this.trackKey?makeLapChallenge(entry.lapChallenge):null;
+    this._lapChallengeSince=Date.now();
+    this._lapChallengeLapCount=0;
     this._sessionReportOpen=false;
     this._sessionReportLeaving=false;
     this._sessionReportHudState=null;
@@ -101,6 +110,13 @@ export class RaceScene extends CurrentRaceScene {
     if(this._sessionReportOpen) return;
     super.update(time,delta);
     this._sampleSession(delta);
+    if(this._lapChallenge&&this.track?.closed!==false&&this.lapCount>this._lapChallengeLapCount){
+      this._lapChallengeLapCount=this.lapCount;
+      this.time.delayedCall(150,()=>{
+        if(this._sessionFinalizing||this._sessionReportOpen)return;
+        if(bestLapForChallenge(this.ttHistory,this._lapChallengeSince)!=null)this._finishSessionWithRewards?.();
+      });
+    }
   }
 
   _sampleSession(delta){
@@ -260,9 +276,10 @@ export class RaceScene extends CurrentRaceScene {
         notice.after(result);
       }
 
-    }else{
+    }else if(!this._lapChallenge){
       mountNewPersonalBestOffer(this,root,r);
     }
+    mountLapChallengeResult(this,root);
     // Developer diagnostic is a local dry run. It never writes a record,
     // requests an ad or sends anything to Supabase.
     const testButton=document.createElement('button');

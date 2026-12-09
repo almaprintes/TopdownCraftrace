@@ -1,0 +1,23 @@
+.tdr-challenge-dialog{box-sizing:border-box;width:min(92vw,460px);max-height:calc(100dvh - 24px);overflow:auto;border:1px solid #576d87;border-radius:17px;padding:clamp(16px,3vw,26px);color:#f5f7fb;background:radial-gradient(ellipse at 75% 0%,#343346,#101c2c 68%);font:500 14px/1.4 system-ui,-apple-system,sans-serif}
+.tdr-challenge-dialog::backdrop{background:#050a14d9}
+.tdr-challenge-dialog p,.tdr-challenge-dialog h1{margin:0 0 7px}
+.tdr-challenge-dialog h1{font-size:clamp(21px,5vw,32px);line-height:1.04}
+.tdr-challenge-kicker{color:#ffba7d;font-size:10px;font-weight:850;letter-spacing:.11em}
+.tdr-challenge-dialog .tdr-challenge-target{font-weight:950;font-size:clamp(25px,6vw,41px);color:#ffc991;font-variant-numeric:tabular-nums}
+.tdr-challenge-dialog .tdr-challenge-note{font-size:12px;color:#c5d0e1}
+.tdr-challenge-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}
+.tdr-challenge-dialog button,.tdr-challenge-result button{min-height:44px;border:1px solid #56697f;border-radius:8px;color:#f5f8ff;background:#21334b;padding:7px 12px;font-weight:800;cursor:pointer;touch-action:manipulation}
+.tdr-challenge-dialog .tdr-challenge-primary,#tdr-pilot-dossier .pd-lap-share .tdr-challenge-primary{background:#f9bc80;color:#142238;border-color:#ffcda0}
+#tdr-pilot-dossier .pd-lap-share{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin-top:9px}
+#tdr-pilot-dossier .tdr-challenge-share-status{color:#c3d6ed;font-size:11px}
+#tdr-pilot-dossier .tdr-challenge-fallback{flex:1 1 100%;min-width:0}
+#tdr-pilot-dossier .tdr-challenge-fallback textarea{box-sizing:border-box;width:100%;min-height:60px;border:1px solid #53677d;border-radius:6px;padding:7px;background:#0b1524;color:#fff;font-size:16px}
+.tdr-challenge-result{border:1px solid #785f4a;border-radius:10px;background:#1a2131;padding:10px 12px;margin:10px 0;color:#e8f1ff}
+.tdr-challenge-result p{margin:2px 0 5px}
+.tdr-challenge-result button{margin-top:5px}
+.tdr-challenge-result .pd-lap-share{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin:6px 0}
+.tdr-challenge-result .tdr-challenge-primary{background:#f9bc80;color:#142238;border-color:#ffcda0}
+.tdr-challenge-result .tdr-challenge-fallback{flex:1 1 100%;min-width:0}
+.tdr-challenge-result .tdr-challenge-fallback textarea{box-sizing:border-box;width:100%;min-height:60px;background:#0b1524;color:#fff;border:1px solid #53677d;border-radius:6px;font-size:16px}
+
+.tdr-challenge-result .tdr-challenge-banter{color:#ffd2a9;font-weight:650}

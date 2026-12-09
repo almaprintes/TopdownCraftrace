@@ -1,4 +1,6 @@
 import './style.css';
+import {rememberIncomingLapChallenge} from './game/social/lapChallengeLink.js';
+try{rememberIncomingLapChallenge(location.href);}catch{}
 import {installAdFreePromoControl} from './game/monetization/adFreeNovember.js';
 import {completeGoogleWebSignIn} from './game/online/googleWebAuth.js';
 import {completeAppleWebSignIn,APPLE_PENDING} from './game/online/appleWebAuth.js';

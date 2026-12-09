@@ -544,7 +544,7 @@ init(data) {
     try{
       const selected=JSON.parse(localStorage.getItem('tdr2:settings')||'{}')?.controls?.physicsAB;
       const gameMode=data?.gameMode||localStorage.getItem('tdr2:gameMode')||'timeattack';
-      if(selected==='B'&& !['ghost','survival','duel','online','director','offline-ai'].includes(gameMode))
+      if(selected==='B'&&!data?.lapChallenge&& !['ghost','survival','duel','online','director','offline-ai'].includes(gameMode))
         this._physicsABMode='B';
     }catch{}
     this._physicsABPractice=this._physicsABMode==='B';
@@ -612,7 +612,7 @@ this._sharedRallyScale=sharedRallyWorldScale(this.trackKey,this._arafoBrakePilot
 
 // Preserve the existing player-facing circuit card after a variant race;
 // the variant's own trackKey still keys all lap, ghost and leaderboard data.
-if(data?.directorFromPaddock!==true&&this.trackKey!==JINAMAR_NATIVE_TRACK&&!isPhotoRallyStage(this.trackKey))
+if(!data?.lapChallenge&&data?.directorFromPaddock!==true&&this.trackKey!==JINAMAR_NATIVE_TRACK&&!isPhotoRallyStage(this.trackKey))
   localStorage.setItem('tdr2:trackKey', physicalCircuitId(this.trackKey));
   // ========================================
   // Time Trial: histórico de vueltas (por pista) — máx 500

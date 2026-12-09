@@ -2,6 +2,7 @@ import {getPilotProfile,setPilotName} from '../social/pilotProfile.js';
 import {getMyCraftStudioAccount,getMyRaceControlProfile,hasSavedRaceControlSession,listAvailableStudioAvatars,chooseMyStudioAvatar} from '../online/raceControlOnline.js';
 import {loadPlayerStatsPersisted} from '../stats/playerStats.js';
 import {readPersonalCircuitRecords} from '../stats/localRaceRecords.js';
+import {mountLapChallengeShare} from './lapChallengeUi.js';
 import {personalLapDetail} from '../stats/personalLapDetail.js';
 import {carPreviewCandidates,attachCarPreviewFallback} from './carPreviewAssets.js';
 import './pilot-dossier.css';
@@ -57,6 +58,7 @@ function renderLapDetail(card,record,catalog,tx,en){
   }
   if(detail?.penaltyMs>0)card.append(create('p','pd-lap-penalty',
     tx('Penalización: +','Penalty: +')+timeLabel(detail.penaltyMs)));
+  mountLapChallengeShare(card,record,detail);
 }
 
 function portraitSources(account){
@@ -119,7 +121,7 @@ export function openPilotDossier({en=false,trackCatalog={},carCatalog={},onAccou
           <section class="pd-panel pd-honors">
             <p class="pd-kicker">${tx('RETOS Y CAMPEONATOS','CHALLENGES AND CHAMPIONSHIPS')}</p>
             <h2>${tx('Palmarés','Honors')}</h2>
-            <p>${tx('Aquí quedarán tus victorias, podios y clasificaciones oficiales. Los retos con colegas aún no están disponibles.','Your official wins, podiums, and standings will live here. Challenges with friends are not available yet.')}</p>
+            <p>${tx('Aquí quedarán tus victorias, podios y clasificaciones oficiales cuando estén disponibles los campeonatos.','Your official wins, podiums and standings will appear here when championships are available.')}</p>
           </section>
         </div>
       </main>

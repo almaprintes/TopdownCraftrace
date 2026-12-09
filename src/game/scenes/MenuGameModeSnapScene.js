@@ -1,3 +1,4 @@
+import {mountIncomingLapChallenge} from '../ui/lapChallengeUi.js';
 import { ISORA_RALLY_TRACK_ID, isSoloRallyTrack } from '../tracks/rallyDrivingProfile.js';
 import '../ui/offlineAiSetup.css';
 import {createTrack,hasTrack} from '../tracks/trackRegistry.js';
@@ -35,6 +36,7 @@ export class MenuScene extends CurrentMenuScene {
       }));
     }catch{}
     this._mountAripePilotLauncher();
+    mountIncomingLapChallenge(this);
     this.events?.once?.('shutdown',()=>this._closeGameModeModal());
     this.events?.once?.('destroy',()=>this._closeGameModeModal());
   }
