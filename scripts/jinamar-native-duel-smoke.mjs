@@ -1,3 +1,4 @@
+import './jinamar-timing-smoke.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createJinamarVenue,makeJinamarTrack,makeJinamarClock,stepJinamarClock,routeGrade} from '../src/game/jinamar/nativeVenue.mjs';
@@ -44,24 +45,33 @@ for(const seat of [A,B]){
   assert.equal(zSeen,true);
 }
 const guide=JSON.parse(read('src/game/jinamar/roc-jinamar-guide.json'));
-const {deck}=JSON.parse(read('src/game/jinamar/nativeSceneryManifest.json'));
-for(const seat of [A,B])for(const passes of [0,1]){
-  const lane=passes===0?seat.firstLaneId:seat.returnLaneId;
-  const path=venue.paths[lane];
-  const clock=makeJinamarClock(seat);
-  const staleGate=(passes===0?0:seat.gates.findIndex(g=>g.id==='split')+1)+3;
-  clock.passes=passes;clock.next=staleGate;
-  const margin=25;
-  const crossing=path.filter(p=>p.x>=deck.x-margin&&p.x<=deck.x+deck.width+margin
-    &&p.y>=deck.y-margin&&p.y<=deck.y+deck.height+margin);
-  assert.ok(crossing.length>5);
-  for(const p of crossing)assert.equal(routeGrade(venue,clock,p)>=2,lane===guide.bridge.topLeg,
-    `Seat ${seat.id} pass ${passes+1} must render on its own level even with a stale timing checkpoint`);
-  assert.equal(routeGrade(venue,clock,path[0]),0,'No elevated rendering away from the bridge');
-  assert.equal(clock.next,staleGate,'Visual grade must never advance timed checkpoints');
+const deck=JSON.parse(read('src/game/jinamar/nativeSceneryManifest.json')).deck;
+for(const seat of [A,B]){
+  for(const [lane,path] of Object.entries(venue.paths)){
+    const station=venue.bridgeStations[lane];
+    for(const offsetM of [-3.4,0,3.4]){
+      const clock=makeJinamarClock(seat);
+      clock.passes=lane===seat.firstLaneId?1:0; // intentionally wrong physical pass
+      clock.next=3;
+      let deckSamples=0;
+      for(let i=1;i<path.length;i++){
+        const a=path[i-1],p=path[i];
+        if(Math.abs(p.s-station)>45)continue;
+        const rotation=Math.atan2(p.y-a.y,p.x-a.x),offset=offsetM/METERS_PER_PX;
+        const x=p.x-Math.sin(rotation)*offset,y=p.y+Math.cos(rotation)*offset;
+        const grade=routeGrade(venue,clock,{x,y,rotation});
+        if(x<deck.x-25||x>deck.x+deck.width+25||y<deck.y-25||y>deck.y+deck.height+25)continue;
+        deckSamples++;
+        assert.equal(grade>=2,lane===guide.bridge.topLeg,`${seat.id} ${lane} @ ${p.s} offset=${offsetM} z=${grade}`);
+      }
+      assert.ok(deckSamples>6);
+      assert.equal(clock.next,3); assert.equal(clock.passes,lane===seat.firstLaneId?1:0);
+      assert.equal(routeGrade(venue,clock,path[0]),0);
+    }
+  }
 }
 const selector=read('src/game/scenes/TrackGarageProgressionScene.js');
-assert.match(selector,/scene\.start\('race',\{trackKey:'jinamar-historico-v1',gameMode:'duel'\}\)/);
+assert.match(selector,/scene\.start\('race',\{trackKey:'jinamar-historico-v1',gameMode:'duel',jinamarPilotId:pilot\.id\}\)/);
 assert.doesNotMatch(selector,/duelDialog|makeDuelView/);
 const scene=read('src/game/scenes/RaceDuelStandaloneScene.js');
 assert.match(scene,/visualCarSprite\(this\)/);

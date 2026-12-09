@@ -16,10 +16,10 @@ for(const p of AI_ELO_PILOTS){
 }
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const race=read('src/game/scenes/RaceDuelStandaloneScene.js');
-assert.match(race,/this\._jinamarDuel\?selectJinamarPilot/);
+assert.match(race,/AI_ELO_PILOTS\.find\(p=>p\.id===introPilotId\)/);
 assert.match(race,/live4GDriverSkill:this\._jinamarPilotPlan\?\.cornerSkill/);
 assert.match(race,/name:rivalName,aiId:this\._jinamarPilot\?\.id/);
-assert.match(race,/jinamarPreviousPilotId:this\._jinamarPilot\?\.id/);
+assert.match(race,/previousId:this\._jinamarPilot\?\.id/);
 const map=read('src/game/scenes/RaceStaticMinimapScene.js');
 assert.match(map,/this\._jinamarDuel && this\._duelStandalone \? svgEl\('circle'/);
 assert.match(map,/this\._duelBot\?\.plannerBody/);

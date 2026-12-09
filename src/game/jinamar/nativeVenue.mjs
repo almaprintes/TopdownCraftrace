@@ -45,46 +45,135 @@ export function makeJinamarTrack(venue){
 }
 
 // Timing advances only at the expected gate; the visual grade is separate.
+export const JINAMAR_AI_FINISH_GRACE_MS=25000;
 export function makeJinamarClock(seat){
-  return {seat,next:0,passes:0,elapsedMs:null,splitMs:null,px:null,py:null,at:null};
+  const splitIndex=seat.gates.findIndex(g=>g.id==='split');
+  return {seat,next:0,passes:0,elapsedMs:null,splitMs:null,px:null,py:null,at:null,
+    splitIndex,finishIndex:seat.gates.length-1,missedGate:null,invalid:null};
 }
 function signed(p,g){return (p.x-g.a.x)*g.normal.x+(p.y-g.a.y)*g.normal.y;}
-function crossing(a,b,g){
+function gateIntersection(a,b,g){
   const u=signed(a,g),v=signed(b,g);
   if(u>0||v<=0||v-u<1e-8)return null;
-  const t=-u/(v-u),dx=g.b.x-g.a.x,dy=g.b.y-g.a.y;
-  const span=((a.x+(b.x-a.x)*t-g.a.x)*dx+(a.y+(b.y-a.y)*t-g.a.y)*dy)/(dx*dx+dy*dy);
-  return span>=0&&span<=1?t:null;
+  const t=-u/(v-u),dx=g.b.x-g.a.x,dy=g.b.y-g.a.y,width=Math.hypot(dx,dy);
+  if(width<=1e-8)return null;
+  const span=((a.x+(b.x-a.x)*t-g.a.x)*dx+(a.y+(b.y-a.y)*t-g.a.y)*dy)/(width*width);
+  const outside=Math.max(0,-span,span-1)*width;
+  return {t,span,outside};
 }
-export function stepJinamarClock(state,point,at,dt,maxSpeed){
-  if(state.elapsedMs!==null||!point||![point.x,point.y,at,dt,maxSpeed].every(Number.isFinite))return;
+export function stepJinamarClock(state,point,at,dt,maxSpeed,motionDtMs=0){
+  if(state.elapsedMs!==null||state.invalid||!point||![point.x,point.y,at,dt,maxSpeed].every(Number.isFinite))return;
   const a=state.px===null?state.seat.spawn:{x:state.px,y:state.py};
   const prevAt=state.at??Math.max(0,at-dt);
   state.px=point.x;state.py=point.y;state.at=at;
-  if(Math.hypot(point.x-a.x,point.y-a.y)>maxSpeed*Math.max(.017,dt/1000)*1.5+4)return;
+  // Actual Arcade substeps can be longer than the current render frame due
+  // to its fixed-step accumulator. Only the local physics scene supplies
+  // motionDtMs: it is neither the race time nor remote telemetry.
+  const actualMs=Number.isFinite(motionDtMs)?Math.max(0,Math.min(250,motionDtMs)):0;
+  if(Math.hypot(point.x-a.x,point.y-a.y)>maxSpeed*Math.max(.017,dt/1000,actualMs/1000)*1.5+4)return;
+  // Capture the active pass before gate processing: an accepted split changes
+  // the route, but the segment that crossed it still belongs to the old pass.
+  const terminalIndex=state.passes===0?state.splitIndex:state.finishIndex;
   // Gates are typically 35 metres apart. The loop also handles adjacent
   // auxiliary bridge checkpoints without counting any gate out of order.
   for(let last=-1;state.next<state.seat.gates.length;){
     const g=state.seat.gates[state.next];
-    const t=crossing(a,point,g);
-    if(t===null||t<=last)break;
-    const stamp=prevAt+t*(at-prevAt);
-    ++state.next;last=t;
+    const hit=gateIntersection(a,point,g);
+    if(!hit||hit.t<=last)break;
+    if(hit.span<0||hit.span>1){
+      // Hint only; do not make a nearby off-track pass count as a checkpoint.
+      if(hit.outside<=toPx(2))state.missedGate={id:g.id,index:state.next};
+      break;
+    }
+    const stamp=prevAt+hit.t*(at-prevAt);
+    ++state.next;last=hit.t;
+    if(state.missedGate&&state.missedGate.index<state.next)state.missedGate=null;
     if(g.id==='split'){state.passes=1;state.splitMs=stamp;}
     if(g.id==='finish'&&state.passes===1){state.passes=2;state.elapsedMs=stamp;}
   }
+  if(terminalIndex>=0&&state.next<terminalIndex){
+    const terminal=state.seat.gates[terminalIndex];
+    const hit=gateIntersection(a,point,terminal);
+    if(hit&&hit.span>=0&&hit.span<=1){
+      // A real terminal was crossed with an earlier required control missing.
+      // End explicitly, but never upgrade that passage into a valid time.
+      state.invalid={reason:'missed-checkpoint',at:prevAt+hit.t*(at-prevAt),
+        terminal:terminal.id,gateId:state.seat.gates[state.next].id};
+    }
+  }
+}
+
+export function jinamarDuelTiming(player,cpu,at){
+  if(player.invalid)return {status:'invalid',reason:player.invalid};
+  if(player.elapsedMs===null)return {status:'racing'};
+  if(cpu.elapsedMs!==null)return {status:'finished',winner:player.elapsedMs<=cpu.elapsedMs?'player':'cpu1'};
+  if(cpu.invalid||at-player.elapsedMs>=JINAMAR_AI_FINISH_GRACE_MS)
+    return {status:'finished',winner:'player',rivalDnf:true};
+  return {status:'waiting',remainingMs:Math.max(0,JINAMAR_AI_FINISH_GRACE_MS-(at-player.elapsedMs))};
+}
+
+const bridgeSegmentsByVenue=new WeakMap();
+function bridgeSegments(venue){
+  let rows=bridgeSegmentsByVenue.get(venue);
+  if(rows)return rows;
+  rows=Object.entries(venue.paths).map(([lane,path])=>{
+    const station=venue.bridgeStations[lane],segments=[];
+    for(let i=1;i<path.length;i++){
+      const a=path[i-1],b=path[i];
+      if(b.s<station-48||a.s>station+48)continue;
+      const dx=b.x-a.x,dy=b.y-a.y,len2=dx*dx+dy*dy;
+      if(len2>0)segments.push({a,b,dx,dy,len2});
+    }
+    return {lane,segments};
+  });
+  bridgeSegmentsByVenue.set(venue,rows);
+  return rows;
+}
+function nearestBridgeSegment(segments,point){
+  let result=null,best2=Infinity;
+  for(const seg of segments){
+    const {a,b,dx,dy,len2}=seg;
+    const t=Math.max(0,Math.min(1,((point.x-a.x)*dx+(point.y-a.y)*dy)/len2));
+    const distance2=(point.x-a.x-dx*t)**2+(point.y-a.y-dy*t)**2;
+    if(distance2<best2){
+      best2=distance2;
+      result={distance:Math.sqrt(distance2),z:a.z+(b.z-a.z)*t,dx,dy,length:Math.sqrt(len2)};
+    }
+  }
+  return result;
 }
 export function routeGrade(venue,state,point){
-  const first=state.passes===0,lane=first?state.seat.firstLaneId:state.seat.returnLaneId;
-  const path=venue.paths[lane],station=venue.bridgeStations[lane];
-  let nearest=null,best=Infinity;
-  for(const p of path){
-    if(Math.abs(p.s-station)>22)continue;
-    const d=(p.x-point.x)**2+(p.y-point.y)**2;
-    if(d<best){best=d;nearest=p;}
+  if(!point||![point.x,point.y].every(Number.isFinite))return 0;
+  // Rendering tracks the physical approach; a missed split can leave race
+  // passes stale. Do not use any of the clock's gate or pass state here.
+  const visual=state.bridgeVisual??={lane:null,x:null,y:null};
+  let vx=visual.x===null?0:point.x-visual.x,vy=visual.y===null?0:point.y-visual.y;
+  visual.x=point.x;visual.y=point.y;
+  let movement=Math.hypot(vx,vy);
+  if(movement>toPx(12))visual.lane=null;
+  if(movement<toPx(.07)||movement>toPx(12)){
+    vx=Number.isFinite(point.rotation)?Math.cos(point.rotation):0;
+    vy=Number.isFinite(point.rotation)?Math.sin(point.rotation):0;
+    movement=Math.hypot(vx,vy);
   }
-  if(best>toPx(12)**2||!nearest)return 0;
-  // At the XY crossing, the active leg identifies the deck. A missed timing
-  // gate must not put a car physically on the upper route behind the deck art.
-  return nearest.z;
+  const nearby=bridgeSegments(venue).flatMap(({lane,segments})=>{
+    const match=nearestBridgeSegment(segments,point);
+    return match&&match.distance<=toPx(12)?[{lane,...match}]:[];
+  }).sort((a,b)=>a.distance-b.distance);
+  if(!nearby.length){visual.lane=null;return 0;}
+  const [closest,other]=nearby;
+  let selected=closest;
+  if(other&&other.distance-closest.distance<=toPx(4.5)){
+    // Stay on the approach at the crossing. If initialized at the exact
+    // overlap, use the geometry of the travel heading, in either direction.
+    selected=nearby.find(p=>p.lane===visual.lane);
+    if(!selected&&movement){
+      const alignment=p=>Math.abs(p.dx*vx+p.dy*vy)/(p.length*movement);
+      if(Math.abs(alignment(closest)-alignment(other))>.12)
+        selected=alignment(closest)>alignment(other)?closest:other;
+    }
+    selected??=nearby.find(p=>p.lane===state.seat?.firstLaneId)??closest;
+  }
+  visual.lane=selected.lane;
+  return selected.z;
 }

@@ -1,4 +1,5 @@
 import { IS_PROD_BUILD } from '../buildTarget.js';
+import {presentJinamarDuelIntro} from '../ui/jinamarDuelIntro.js';
 import { TrackGarageScene as CurrentTrackGarageScene } from './TrackGarageHideSpecialScene.js';
 import { isTrackUnlocked, isDevSelectableStage, devFullTrackAccessEnabled } from '../tracks/trackUnlocks.js';
 import { getLanguage } from '../i18n/index.js';
@@ -196,13 +197,17 @@ export class TrackGarageScene extends CurrentTrackGarageScene {
       if(!IS_PROD_BUILD&&category==='circuits'){
         const card=document.createElement('button');
         card.type='button';card.className='tdr-ts-rally-group tdr-ts-circuit-special';card.dataset.jinamarDuel='1';
-        card.innerHTML='<span class="tdr-ts-rally-icon" aria-hidden="true">›</span><span class="tdr-ts-rally-name">Circuito Islas Canarias · Jinámar</span><span class="tdr-ts-rally-count">'+(lang==='en'?'DUEL VS CPU · TWO LANES':'DUELO CONTRA LA IA · DOS CARRILES')+'</span>';
+        card.innerHTML='<span class="tdr-ts-rally-icon" aria-hidden="true">›</span><span class="tdr-ts-rally-name">Circuito Islas Canarias · Jinámar</span><span class="tdr-ts-rally-count">'+(lang==='en'?'DUEL VS AI · TWO LANES':'DUELO CONTRA LA IA · DOS CARRILES')+'</span>';
         root.querySelector('.tdr-ts-circuit-rail')?.prepend(card);
         card.addEventListener('click',()=>{
-          if(card.disabled)return;
-          card.disabled=true;
-          this.scene.start('race',{trackKey:'jinamar-historico-v1',gameMode:'duel'});
-        },{once:true});
+          if(card.disabled||document.querySelector('.tdr-jinamar-intro'))return;
+          const dismiss=presentJinamarDuelIntro({onContinue:pilot=>{
+            if(!root.isConnected)return;
+            card.disabled=true;
+            this.scene.start('race',{trackKey:'jinamar-historico-v1',gameMode:'duel',jinamarPilotId:pilot.id});
+          }});
+          this.events?.once?.('shutdown',dismiss);
+        });
       }
       const rail=root.querySelector('.tdr-ts-list');
       if(rail)rail.scrollTop=scrollY;

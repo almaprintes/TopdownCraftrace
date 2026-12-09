@@ -2,10 +2,12 @@ import {IS_PROD_BUILD} from '../buildTarget.js';
 import {getJinamarVenue} from '../jinamar/nativeVenueData.js';
 import { jinamarSceneryPlan } from '../jinamar/nativeSceneryManifest.js';
 import { jinamarSceneryAvailable, mountJinamarScenery } from '../jinamar/nativeScenery.mjs';
-import {makeJinamarClock,stepJinamarClock,routeGrade,JINAMAR_NATIVE_TRACK} from '../jinamar/nativeVenue.mjs';
+import {makeJinamarClock,stepJinamarClock,routeGrade,jinamarDuelTiming,JINAMAR_NATIVE_TRACK} from '../jinamar/nativeVenue.mjs';
 import { hideRaceUi } from '../ui/raceUiVisibility.js';
 import {dressResultPanel,resultHero,resultAvatarUrl} from '../ui/raceResultsPresentation.js';
 import {selectJinamarPilot,jinamarPilotPlan} from '../ai/jinamarPilot.js';
+import {AI_ELO_PILOTS} from '../ai/craftraceAiEloLeague.js';
+import {presentJinamarDuelIntro} from '../ui/jinamarDuelIntro.js';
 import { RaceScene as CurrentRaceScene } from './RaceKartingTenerifePitReportScene.js';
 import { buildTrackRacingLineModel } from '../ai/trackRacingLinePlanner.js';
 import { buildTrackSpeedProfile } from '../ai/trackSpeedProfilePlanner.js';
@@ -66,6 +68,20 @@ function segIntersect(ax,ay,bx,by,cx,cy,dx,dy){
   const qpx=cx-ax,qpy=cy-ay,t=(qpx*sY-qpy*sX)/den,u=(qpx*rY-qpy*rX)/den;
   return t>=0&&t<=1&&u>=0&&u<=1;
 }
+const jinamarGateLabel=id=>{
+  const numbered=/^(out|back)-(\d+)$/.exec(id||'');
+  return numbered?`control ${Number(numbered[2])+1} de la ${numbered[1]==='out'?'primera':'segunda'} pasada`:
+    id==='start'?'la salida':id==='split'?'el cambio de carril':'un control del trazado';
+};
+// Match the advance Phaser applies to the car sprite during World.postUpdate.
+// Timing must use the visible chassis anchor, not an offset collision circle.
+function duelTimingPoint(obj,world){
+  const b=obj?.body;
+  if(!world?.stepsLastFrame||!b?.moves||!b.position||!b.prevFrame)return obj;
+  const dx=b.position.x-b.prevFrame.x,dy=b.position.y-b.prevFrame.y;
+  const mx=b.deltaMax?.x||0,my=b.deltaMax?.y||0;
+  return {x:obj.x+(mx?clamp(dx,-mx,mx):dx),y:obj.y+(my?clamp(dy,-my,my):dy)};
+}
 function fmtLap(ms){
   ms=Number(ms);if(!Number.isFinite(ms)||ms<=0)return'--:--.--';
   const m=Math.floor(ms/60000),s=(ms-m*60000)/1000;
@@ -79,7 +95,11 @@ export class RaceScene extends CurrentRaceScene {
     // The new AI competition owns its roster and HUD, including capacity 2.
     this._duelStandalone=requested==='duel'&&!data?.offlineFourRace;
     this._jinamarDuel=!IS_PROD_BUILD&&this._duelStandalone&&(data?.trackKey||entry.trackKey)===JINAMAR_NATIVE_TRACK?getJinamarVenue():null;
-    this._jinamarPilot=this._jinamarDuel?selectJinamarPilot({previousId:data?.jinamarPreviousPilotId||entry.jinamarPreviousPilotId}):null;
+    const introPilotId=data?.jinamarPilotId||entry.jinamarPilotId;
+    this._jinamarPilot=this._jinamarDuel
+      ?AI_ELO_PILOTS.find(p=>p.id===introPilotId)||
+        selectJinamarPilot({previousId:data?.jinamarPreviousPilotId||entry.jinamarPreviousPilotId})
+      :null;
     this._jinamarPilotPlan=this._jinamarPilot?jinamarPilotPlan(this._jinamarPilot):null;
     this._jinamarSceneryActive=!!this._jinamarDuel&&jinamarSceneryAvailable(this,jinamarSceneryPlan);
     this._jinamarClocks=this._jinamarDuel?{player:makeJinamarClock(this._jinamarDuel.seats.A),cpu:makeJinamarClock(this._jinamarDuel.seats.B),elapsed:0}:null;
@@ -87,7 +107,7 @@ export class RaceScene extends CurrentRaceScene {
     this._duelBot=null;
     this._duelProfile=null;
     this._duelTrackModel=null;
-    this._duelFinished=false;
+    this._duelFinished=false;this._jinamarOutcome=null;this._jinamarWaitingDom=null;
     this._duelResultDom=null;
     this._duelHud=null;
     this._duelPlayer={armed:false,laps:0,lastLapAt:0,lapTimes:[],distance:0,prevX:null,prevY:null,lastProgress:null};
@@ -220,12 +240,13 @@ export class RaceScene extends CurrentRaceScene {
     if(state.laps>=this._duelLapTarget)this._finishStandaloneDuel(isPlayer?'player':'cpu1');
   }
 
-  _finishStandaloneDuel(winner){
+  _finishStandaloneDuel(winner,outcome=null){
     if(this._duelFinished)return;
-    this._duelFinished=true;this._duelWinner=winner;
+    this._duelFinished=true;this._duelWinner=winner;this._jinamarOutcome=outcome;
+    this._jinamarWaitingDom?.remove();this._jinamarWaitingDom=null;
     try{this.physics?.world?.pause?.();}catch{}
-    this._duelHud?._title?.setText?.(winner==='player'?'🏆 DUELO · VICTORIA':`🏎️ DUELO · ${this._duelRivalName()} GANA`);
-    this._duelHud?._state?.setText?.(this._jinamarDuel?'2/2 PASADAS · FIN':`${this._duelLapTarget}/${this._duelLapTarget} VUELTAS · FIN`);
+    this._duelHud?._title?.setText?.(winner==='unclassified'?'DUELO · SIN CLASIFICAR':winner==='player'?'🏆 DUELO · VICTORIA':`🏎️ DUELO · ${this._duelRivalName()} GANA`);
+    this._duelHud?._state?.setText?.(this._jinamarDuel?(winner==='unclassified'?'CONTROL PENDIENTE':'2/2 PASADAS · FIN'):`${this._duelLapTarget}/${this._duelLapTarget} VUELTAS · FIN`);
     this.time?.delayedCall?.(450,()=>this._showStandaloneDuelResult());
   }
 
@@ -240,11 +261,21 @@ export class RaceScene extends CurrentRaceScene {
     const root=document.createElement('div');root.dataset.tdrRaceUi='1';
     root.innerHTML=`<style>.duel-v{position:fixed;inset:0;z-index:15000;background:#02060cd9;display:flex;align-items:center;justify-content:center;font-family:system-ui,-apple-system,Segoe UI,sans-serif}.duel-c{width:min(88vw,500px);background:#091722;border:2px solid #ff9f43;padding:22px;color:white}.duel-k{font-size:9px;font-weight:900;letter-spacing:.16em;color:#ffb45f}.duel-t{font-size:27px;font-weight:950;margin:5px 0 16px}.duel-g{display:grid;grid-template-columns:1fr 1fr;gap:9px}.duel-s{background:#111f2b;border:1px solid #314353;padding:12px;text-align:center}.duel-s small{display:block;color:#8fa2b4;font-size:8px;font-weight:900;margin-bottom:5px}.duel-s b{font-size:18px}.duel-a{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:16px}.duel-a button{height:44px;border:1px solid #526b7d;background:#122536;color:white;font:900 10px system-ui}.duel-a .p{border-color:#ff9f43;background:#4a2b10}</style><div class="duel-v"><div class="duel-c"><div class="duel-k">DUELO · ${this._jinamarDuel?'DOS PASADAS':`${this._duelLapTarget} VUELTAS`}</div><div class="duel-t"></div><div class="duel-g"><div class="duel-s"><small>${this._jinamarDuel?'TU TIEMPO':'TU MEJOR VUELTA'}</small><b>${fmtLap(pb)}</b></div><div class="duel-s"><small></small><b>${fmtLap(cb)}</b></div></div><div class="duel-a"><button class="p" data-a="again">OTRO DUELO</button><button data-a="menu">MENÚ</button></div></div></div>`;
     const card=root.querySelector('.duel-c');dressResultPanel(card);
-    card.querySelector('.duel-t').textContent=this._duelWinner==='player'?'🏆 VICTORIA':rivalName+' GANA';
+    const invalid=this._duelWinner==='unclassified';
+    card.querySelector('.duel-t').textContent=invalid?'Sin clasificar':this._duelWinner==='player'?'🏆 VICTORIA':rivalName+' GANA';
+    if(invalid||this._jinamarOutcome?.rivalDnf){
+      const reason=document.createElement('p');reason.style.cssText='color:#ffdcab;font:600 13px/1.35 system-ui;margin:2px 0 12px';
+      reason.textContent=invalid
+        ? `No quedó registrado ${jinamarGateLabel(this._jinamarOutcome?.reason?.gateId)}. El crono no cuenta.`
+        : rivalName+' no completó las dos pasadas dentro del tiempo de espera.';
+      card.querySelector('.duel-t').after(reason);
+    }
+    if(invalid)root.querySelector('[data-a="again"]').textContent='VOLVER A CORRER';
     card.querySelectorAll('.duel-s small')[1].textContent=this._jinamarDuel?'TIEMPO · '+rivalName:'MEJOR CPU1';
+    if(this._jinamarOutcome?.rivalDnf)card.querySelectorAll('.duel-s b')[1].textContent='No finalizó';
     const drivers=[{name:'TÚ',human:true,time:p.length>=this._duelLapTarget?fmtLap(p.reduce((a,b)=>a+b,0)):'—'},{name:rivalName,aiId:this._jinamarPilot?.id||'generic-cpu',time:c.length>=this._duelLapTarget?fmtLap(c.reduce((a,b)=>a+b,0)):'—'}];
-    if(this._duelWinner!=='player')drivers.reverse();
-    card.insertBefore(resultHero(drivers),card.querySelector('.duel-g'));
+    if(this._duelWinner==='cpu1')drivers.reverse();
+    card.insertBefore(invalid?resultHero([drivers[0]],{solo:true}):resultHero(drivers),card.querySelector('.duel-g'));
     if(this._jinamarSceneryActive){
       const credit=document.createElement('a');
       credit.href=`${jinamarSceneryPlan.root}credits.txt`;
@@ -254,7 +285,17 @@ export class RaceScene extends CurrentRaceScene {
       card.appendChild(credit);
     }
     document.body.appendChild(root);this._duelResultDom=root;
-    root.querySelector('[data-a="again"]')?.addEventListener('click',()=>{try{root.remove();}catch{}this._duelResultDom=null;try{this.physics?.world?.resume?.();}catch{}this.scene.restart({carId:this.carId||this.selectedCarId,trackKey:this.trackKey,gameMode:'duel',jinamarPreviousPilotId:this._jinamarPilot?.id});});
+    root.querySelector('[data-a="again"]')?.addEventListener('click',()=>{
+      const restart=(pilot)=>{
+        root.remove();this._duelResultDom=null;
+        try{this.physics?.world?.resume?.();}catch{}
+        this.scene.restart({carId:this.carId||this.selectedCarId,trackKey:this.trackKey,gameMode:'duel',jinamarPilotId:pilot?.id});
+      };
+      if(!this._jinamarDuel){restart();return;}
+      if(document.querySelector('.tdr-jinamar-intro'))return;
+      const dismiss=presentJinamarDuelIntro({previousId:this._jinamarPilot?.id,onContinue:restart});
+      this.events?.once?.('shutdown',dismiss);
+    });
     root.querySelector('[data-a="menu"]')?.addEventListener('click',()=>{try{root.remove();}catch{}this._duelResultDom=null;try{this.physics?.world?.resume?.();}catch{}this.scene.start('menu');});
   }
 
@@ -263,6 +304,7 @@ export class RaceScene extends CurrentRaceScene {
     try{this._duelBot?.plannerBody?.destroy?.();}catch{}
     try{this._duelHud?.destroy?.(true);}catch{}
     try{this._duelResultDom?.remove?.();}catch{}
+    this._jinamarWaitingDom?.remove();this._jinamarWaitingDom=null;
     this._duelBot=null;this._duelHud=null;this._duelResultDom=null;
   }
 
@@ -286,11 +328,13 @@ export class RaceScene extends CurrentRaceScene {
 
   _updateJinamarDuel(player,bot,delta,maxFwd){
     const c=this._jinamarClocks,v=this._jinamarDuel,dt=clamp(Number(delta||16.667),0,100);
+    const world=this.physics?.world;
+    const motionMs=world?.fixedStep&&world.fps>0 ? (world.stepsLastFrame||0)*1000/world.fps : dt;
     c.elapsed+=dt;
     const cpu=bot.plannerBody;
     for(const [id,obj,visual] of [['player',player,this.carRig||this.car],['cpu',cpu,bot.sprite]]){
       const p=c[id];
-      stepJinamarClock(p,obj,c.elapsed,dt,maxFwd);
+      stepJinamarClock(p,duelTimingPoint(obj,world),c.elapsed,dt,maxFwd,motionMs);
       const above=routeGrade(v,p,obj)>=2;
       if(visual?.setDepth){
         if(p.baseDepth==null)p.baseDepth=visual.depth;
@@ -299,10 +343,31 @@ export class RaceScene extends CurrentRaceScene {
       }
     }
     const a=c.player,b=c.cpu;
-    this._duelHud?._state?.setText?.(`PASADAS · TÚ ${a.passes}/2 · ${this._duelRivalName()} ${b.passes}/2`);
-    if(a.elapsedMs!==null){this._duelPlayer.laps=1;this._duelPlayer.lapTimes=[a.elapsedMs];player.setVelocity?.(0,0);player.body?.setVelocity?.(0,0);}
-    if(b.elapsedMs!==null){this._duelCpu.laps=1;this._duelCpu.lapTimes=[b.elapsedMs];cpu.setVelocity?.(0,0);}
-    if(a.elapsedMs!==null&&b.elapsedMs!==null)this._finishStandaloneDuel(a.elapsedMs<=b.elapsedMs?'player':'cpu1');
+    const outcome=jinamarDuelTiming(a,b,c.elapsed);
+    const state=a.missedGate?`PENDIENTE · ${jinamarGateLabel(a.missedGate.id)}`:
+      `PASADAS · TÚ ${a.passes}/2 · ${this._duelRivalName()} ${b.passes}/2`;
+    this._duelHud?._state?.setText?.(state);
+    if(a.elapsedMs!==null){
+      this._duelPlayer.laps=1;this._duelPlayer.lapTimes=[a.elapsedMs];
+      player.setVelocity?.(0,0);
+      if(player.body)player.body.moves=false;
+    }
+    if(b.elapsedMs!==null||b.invalid){
+      if(b.elapsedMs!==null){this._duelCpu.laps=1;this._duelCpu.lapTimes=[b.elapsedMs];}
+      cpu.setVelocity?.(0,0);
+      if(cpu.body)cpu.body.moves=false;
+    }
+    if(outcome.status==='waiting'){
+      const label=`Has terminado · esperando a ${this._duelRivalName()} (${Math.ceil(outcome.remainingMs/1000)} s)`;
+      this._duelHud?._state?.setText?.(label);
+      if(!this._jinamarWaitingDom&&typeof document!=='undefined'){
+        const wait=document.createElement('p');wait.dataset.jinamarWaiting='';
+        wait.style.cssText='position:fixed;left:50%;top:24%;transform:translateX(-50%);z-index:90;width:max-content;max-width:90vw;padding:9px 14px;border:1px solid #ffc789;border-radius:10px;color:#fff4df;background:#12243a;font:700 14px system-ui;pointer-events:none;';
+        wait.setAttribute('role','status');document.body.append(wait);this._jinamarWaitingDom=wait;
+      }
+      if(this._jinamarWaitingDom&&this._jinamarWaitingDom.textContent!==label)this._jinamarWaitingDom.textContent=label;
+    }else if(outcome.status==='invalid')this._finishStandaloneDuel('unclassified',outcome);
+    else if(outcome.status==='finished')this._finishStandaloneDuel(outcome.winner,outcome);
   }
 
   update(time,delta){
@@ -319,7 +384,8 @@ export class RaceScene extends CurrentRaceScene {
     }
 
     const maxFwd=Math.max(80,Number(this.maxFwd||this.carParams?.maxFwd||420));
-    const control=updateDuelPhysicalBot(bot,this._duelProfile,{
+    const cpuClock=this._jinamarClocks?.cpu;
+    const control=cpuClock&&(cpuClock.elapsedMs!==null||cpuClock.invalid)?null:updateDuelPhysicalBot(bot,this._duelProfile,{
       dt:clamp(Number(delta||16.67)/1000,.001,.05),
       spacing:Number(this._duelTrackModel?.spacing||10),
       maxFwd:maxFwd*.88,
