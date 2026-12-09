@@ -94,9 +94,10 @@ export function openPilotDossier({en=false,trackCatalog={},carCatalog={},onAccou
   q('[data-pd-marks]').textContent=fmt.format(records.length);
   q('[data-pd-empty]').hidden=records.length>0;
   const recordList=q('[data-pd-records]');
-  for(const record of records.slice(0,5)){
+  for(const record of records){
     const row=document.createElement('li'),labels=document.createElement('div'),circuit=document.createElement('strong');
     const car=document.createElement('small'),time=document.createElement('time');
+    row.dataset.pdTrack=record.trackId;
     circuit.textContent=trackCatalog[record.trackId]?.name||record.trackId;
     car.textContent=carCatalog[record.bestCarId]?.name||record.bestCarId||'';
     time.textContent=timeLabel(record.bestLapMs);time.dateTime='PT'+record.bestLapMs/1000+'S';
