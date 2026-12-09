@@ -1,3 +1,5 @@
+import { getJinamarVenue } from '../jinamar/nativeVenueData.js';
+import { JINAMAR_NATIVE_TRACK, makeJinamarTrack } from '../jinamar/nativeVenue.mjs';
 import { isPhotoRallyStage } from './rallyDrivingProfile.js';
 import { buildTrackRibbon } from './TrackBuilder.js';
 import { METERS_PER_PX } from '../cars/speedUnits.js';
@@ -112,6 +114,6 @@ function buildRegistry(){
   return out;
 }
 export const TRACK_REGISTRY=buildRegistry();
-export function createTrack(trackId){const track=TRACK_REGISTRY[trackId];if(!track)throw new Error(`Track no encontrado: ${trackId}`);return clone(track);}
+export function createTrack(trackId){if(!IS_PROD_BUILD&&trackId===JINAMAR_NATIVE_TRACK)return makeJinamarTrack(getJinamarVenue());const track=TRACK_REGISTRY[trackId];if(!track)throw new Error(`Track no encontrado: ${trackId}`);return clone(track);}
 export function getTrackKeys(){return Object.keys(TRACK_REGISTRY);}
-export function hasTrack(trackId){return !!TRACK_REGISTRY[trackId];}
+export function hasTrack(trackId){return (!IS_PROD_BUILD&&trackId===JINAMAR_NATIVE_TRACK)||!!TRACK_REGISTRY[trackId];}

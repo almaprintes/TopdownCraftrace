@@ -1,3 +1,6 @@
+import {IS_PROD_BUILD} from '../buildTarget.js';
+import {getJinamarVenue} from '../jinamar/nativeVenueData.js';
+import {makeJinamarClock,stepJinamarClock,routeGrade,JINAMAR_NATIVE_TRACK} from '../jinamar/nativeVenue.mjs';
 import {dressResultPanel,resultHero} from '../ui/raceResultsPresentation.js';
 import { RaceScene as CurrentRaceScene } from './RaceKartingTenerifePitReportScene.js';
 import { buildTrackRacingLineModel } from '../ai/trackRacingLinePlanner.js';
@@ -67,10 +70,13 @@ function fmtLap(ms){
 
 export class RaceScene extends CurrentRaceScene {
   create(data={}){
-    const requested=String(data?.gameMode||(()=>{try{return localStorage.getItem('tdr2:gameMode')||'timeattack';}catch{return'timeattack';}})());
+    const entry=this._raceEntryData||{};
+    const requested=String(data?.gameMode||entry.gameMode||(()=>{try{return localStorage.getItem('tdr2:gameMode')||'timeattack';}catch{return'timeattack';}})());
     // The new AI competition owns its roster and HUD, including capacity 2.
     this._duelStandalone=requested==='duel'&&!data?.offlineFourRace;
-    this._duelLapTarget=this._duelStandalone?readDuelLaps():0;
+    this._jinamarDuel=!IS_PROD_BUILD&&this._duelStandalone&&(data?.trackKey||entry.trackKey)===JINAMAR_NATIVE_TRACK?getJinamarVenue():null;
+    this._jinamarClocks=this._jinamarDuel?{player:makeJinamarClock(this._jinamarDuel.seats.A),cpu:makeJinamarClock(this._jinamarDuel.seats.B),elapsed:0}:null;
+    this._duelLapTarget=this._jinamarDuel?1:this._duelStandalone?readDuelLaps():0;
     this._duelBot=null;
     this._duelProfile=null;
     this._duelTrackModel=null;
@@ -95,7 +101,7 @@ export class RaceScene extends CurrentRaceScene {
 
   _initStandaloneDuel(){
     if(!this._duelStandalone||this._duelBot||this._duelFinished)return;
-    const cl=centerline(this),visual=visualCarSprite(this),player=this.carBody;
+    const cl=this._jinamarDuel?.seats.B.raceCenterline||centerline(this),visual=visualCarSprite(this),player=this.carBody;
     if(cl.length<4||!visual?.texture?.key||!player?.scene)return;
 
     const trackWidth=Math.max(80,Number(this.track?.meta?.trackWidth||this.track?.trackWidth||140));
@@ -108,11 +114,11 @@ export class RaceScene extends CurrentRaceScene {
     // Start CPU1 beside the player on the same grid row and heading.
     // Derive the lateral axis from the player's physical heading and never add
     // a longitudinal offset: Duel should read as a true side-by-side start.
-    const rot=Number(player.rotation||0),fx=Math.cos(rot),fy=Math.sin(rot),rx=-fy,ry=fx;
+    const cpuStart=this._jinamarDuel?.seats.B.spawn,rot=cpuStart?.r??Number(player.rotation||0),fx=Math.cos(rot),fy=Math.sin(rot),rx=-fy,ry=fx;
     const playerVisualWidth=Math.min(Number(visual.displayWidth||28),Number(visual.displayHeight||48));
     const sideGap=Math.max(26,Math.min(trackWidth*.24,playerVisualWidth*1.15));
-    const startX=Number(player.x)+rx*sideGap;
-    const startY=Number(player.y)+ry*sideGap;
+    const startX=cpuStart?.x??Number(player.x)+rx*sideGap;
+    const startY=cpuStart?.y??Number(player.y)+ry*sideGap;
     const sprite=this.add.image(startX,startY,visual.texture.key)
       .setOrigin(visual.originX??.5,visual.originY??.5)
       .setScale(Number(visual.scaleX||1),Number(visual.scaleY||1))
@@ -141,6 +147,7 @@ export class RaceScene extends CurrentRaceScene {
     this._duelPlayer.prevX=Number(player.x);this._duelPlayer.prevY=Number(player.y);
     this._duelPlayer.lastProgress=nearestProgress(cl,Number(player.x),Number(player.y));
     this._createStandaloneDuelHud();
+    if(this._jinamarDuel)this._installJinamarDeck();
   }
 
   _createStandaloneDuelHud(){
@@ -148,7 +155,7 @@ export class RaceScene extends CurrentRaceScene {
     const c=this.add.container(this.scale.width/2,14).setDepth(7200).setScrollFactor(0);
     const bg=this.add.rectangle(0,0,370,44,0x101720,.90).setOrigin(.5,0).setStrokeStyle(1,0xff9f43,.82);
     const title=this.add.text(0,6,'🏎️ DUELO · TÚ VS CPU1',{fontFamily:'system-ui,-apple-system,Segoe UI,Arial',fontSize:'11px',fontStyle:'bold',color:'#ffc27a'}).setOrigin(.5,0);
-    const state=this.add.text(0,24,`PARRILLA · ${this._duelLapTarget} VUELTAS`,{fontFamily:'system-ui,-apple-system,Segoe UI,Arial',fontSize:'8px',color:'#d9e4ed'}).setOrigin(.5,0);
+    const state=this.add.text(0,24,this._jinamarDuel?'PARRILLA · DOS PASADAS':`PARRILLA · ${this._duelLapTarget} VUELTAS`,{fontFamily:'system-ui,-apple-system,Segoe UI,Arial',fontSize:'8px',color:'#d9e4ed'}).setOrigin(.5,0);
     c.add([bg,title,state]);c._state=state;c._title=title;this._duelHud=c;
   }
 
@@ -187,7 +194,7 @@ export class RaceScene extends CurrentRaceScene {
     this._duelFinished=true;this._duelWinner=winner;
     try{this.physics?.world?.pause?.();}catch{}
     this._duelHud?._title?.setText?.(winner==='player'?'🏆 DUELO · VICTORIA':'🏎️ DUELO · CPU1 GANA');
-    this._duelHud?._state?.setText?.(`${this._duelLapTarget}/${this._duelLapTarget} VUELTAS · FIN`);
+    this._duelHud?._state?.setText?.(this._jinamarDuel?'2/2 PASADAS · FIN':`${this._duelLapTarget}/${this._duelLapTarget} VUELTAS · FIN`);
     this.time?.delayedCall?.(450,()=>this._showStandaloneDuelResult());
   }
 
@@ -195,7 +202,7 @@ export class RaceScene extends CurrentRaceScene {
     if(typeof document==='undefined'||this._duelResultDom)return;
     const p=this._duelPlayer.lapTimes,c=this._duelCpu.lapTimes,pb=p.length?Math.min(...p):null,cb=c.length?Math.min(...c):null;
     const root=document.createElement('div');root.dataset.tdrRaceUi='1';
-    root.innerHTML=`<style>.duel-v{position:fixed;inset:0;z-index:15000;background:#02060cd9;display:flex;align-items:center;justify-content:center;font-family:system-ui,-apple-system,Segoe UI,sans-serif}.duel-c{width:min(88vw,500px);background:#091722;border:2px solid #ff9f43;padding:22px;color:white}.duel-k{font-size:9px;font-weight:900;letter-spacing:.16em;color:#ffb45f}.duel-t{font-size:27px;font-weight:950;margin:5px 0 16px}.duel-g{display:grid;grid-template-columns:1fr 1fr;gap:9px}.duel-s{background:#111f2b;border:1px solid #314353;padding:12px;text-align:center}.duel-s small{display:block;color:#8fa2b4;font-size:8px;font-weight:900;margin-bottom:5px}.duel-s b{font-size:18px}.duel-a{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:16px}.duel-a button{height:44px;border:1px solid #526b7d;background:#122536;color:white;font:900 10px system-ui}.duel-a .p{border-color:#ff9f43;background:#4a2b10}</style><div class="duel-v"><div class="duel-c"><div class="duel-k">DUELO · ${this._duelLapTarget} VUELTAS</div><div class="duel-t">${this._duelWinner==='player'?'🏆 VICTORIA':'CPU1 GANA'}</div><div class="duel-g"><div class="duel-s"><small>TU MEJOR VUELTA</small><b>${fmtLap(pb)}</b></div><div class="duel-s"><small>MEJOR CPU1</small><b>${fmtLap(cb)}</b></div></div><div class="duel-a"><button class="p" data-a="again">OTRO DUELO</button><button data-a="menu">MENÚ</button></div></div></div>`;
+    root.innerHTML=`<style>.duel-v{position:fixed;inset:0;z-index:15000;background:#02060cd9;display:flex;align-items:center;justify-content:center;font-family:system-ui,-apple-system,Segoe UI,sans-serif}.duel-c{width:min(88vw,500px);background:#091722;border:2px solid #ff9f43;padding:22px;color:white}.duel-k{font-size:9px;font-weight:900;letter-spacing:.16em;color:#ffb45f}.duel-t{font-size:27px;font-weight:950;margin:5px 0 16px}.duel-g{display:grid;grid-template-columns:1fr 1fr;gap:9px}.duel-s{background:#111f2b;border:1px solid #314353;padding:12px;text-align:center}.duel-s small{display:block;color:#8fa2b4;font-size:8px;font-weight:900;margin-bottom:5px}.duel-s b{font-size:18px}.duel-a{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:16px}.duel-a button{height:44px;border:1px solid #526b7d;background:#122536;color:white;font:900 10px system-ui}.duel-a .p{border-color:#ff9f43;background:#4a2b10}</style><div class="duel-v"><div class="duel-c"><div class="duel-k">DUELO · ${this._jinamarDuel?'DOS PASADAS':`${this._duelLapTarget} VUELTAS`}</div><div class="duel-t">${this._duelWinner==='player'?'🏆 VICTORIA':'CPU1 GANA'}</div><div class="duel-g"><div class="duel-s"><small>${this._jinamarDuel?'TU TIEMPO':'TU MEJOR VUELTA'}</small><b>${fmtLap(pb)}</b></div><div class="duel-s"><small>${this._jinamarDuel?'TIEMPO CPU1':'MEJOR CPU1'}</small><b>${fmtLap(cb)}</b></div></div><div class="duel-a"><button class="p" data-a="again">OTRO DUELO</button><button data-a="menu">MENÚ</button></div></div></div>`;
     const card=root.querySelector('.duel-c');dressResultPanel(card);
     const drivers=[{name:'TÚ',human:true,time:p.length>=this._duelLapTarget?fmtLap(p.reduce((a,b)=>a+b,0)):'—'},{name:'CPU1',aiId:'generic-cpu',time:c.length>=this._duelLapTarget?fmtLap(c.reduce((a,b)=>a+b,0)):'—'}];
     if(this._duelWinner!=='player')drivers.reverse();
@@ -213,6 +220,44 @@ export class RaceScene extends CurrentRaceScene {
     this._duelBot=null;this._duelHud=null;this._duelResultDom=null;
   }
 
+  _installJinamarDeck(){
+    // Draw the deck in normal Phaser world space; the lower car is occluded
+    // while the actual upper-lane car is drawn above it.
+    const v=this._jinamarDuel;
+    const lane=Object.keys(v.paths).find(id=>v.paths[id].some(p=>p.z>=3));
+    const centre=v.bridgeStations[lane];
+    const points=v.paths[lane].filter(p=>Math.abs(p.s-centre)<=10);
+    if(points.length<2)return;
+    const deck=this.add.graphics().setDepth(37);
+    const stroke=(width,color)=>{deck.lineStyle(width,color,1);deck.strokePoints(points,false,false);};
+    stroke(v.paths[lane][0].width*1.35,0x353947);
+    stroke(v.paths[lane][0].width*1.27,0xd4c2a3);
+    stroke(v.paths[lane][0].width*1.0,0x4d5058);
+    this.uiCam?.ignore?.(deck);
+    this._jinamarDeck=deck;
+  }
+
+  _updateJinamarDuel(player,bot,delta,maxFwd){
+    const c=this._jinamarClocks,v=this._jinamarDuel,dt=clamp(Number(delta||16.667),0,100);
+    c.elapsed+=dt;
+    const cpu=bot.plannerBody;
+    for(const [id,obj,visual] of [['player',player,this.carRig||this.car],['cpu',cpu,bot.sprite]]){
+      const p=c[id];
+      stepJinamarClock(p,obj,c.elapsed,dt,maxFwd);
+      const above=routeGrade(v,p,obj)>=2;
+      if(visual?.setDepth){
+        if(p.baseDepth==null)p.baseDepth=visual.depth;
+        const depth=above?Math.max(38,p.baseDepth):Math.min(36,p.baseDepth);
+        if(visual.depth!==depth)visual.setDepth(depth);
+      }
+    }
+    const a=c.player,b=c.cpu;
+    this._duelHud?._state?.setText?.(`PASADAS · TÚ ${a.passes}/2 · CPU1 ${b.passes}/2`);
+    if(a.elapsedMs!==null){this._duelPlayer.laps=1;this._duelPlayer.lapTimes=[a.elapsedMs];player.setVelocity?.(0,0);player.body?.setVelocity?.(0,0);}
+    if(b.elapsedMs!==null){this._duelCpu.laps=1;this._duelCpu.lapTimes=[b.elapsedMs];cpu.setVelocity?.(0,0);}
+    if(a.elapsedMs!==null&&b.elapsedMs!==null)this._finishStandaloneDuel(a.elapsedMs<=b.elapsedMs?'player':'cpu1');
+  }
+
   update(time,delta){
     const result=super.update?.(time,delta);
     if(!this._duelStandalone||this._duelFinished)return result;
@@ -222,7 +267,7 @@ export class RaceScene extends CurrentRaceScene {
 
     if(!this._raceStarted){
       body.setVelocity(0,0);
-      this._duelHud?._state?.setText?.(`PARRILLA · ${this._duelLapTarget} VUELTAS`);
+      this._duelHud?._state?.setText?.(this._jinamarDuel?'PARRILLA · DOS PASADAS':`PARRILLA · ${this._duelLapTarget} VUELTAS`);
       return result;
     }
 
@@ -243,6 +288,7 @@ export class RaceScene extends CurrentRaceScene {
     bot.sprite.rotation=Number(body.rotation||0)+Number(this._carVisualRotOffset||0);
     bot.sprite.setVisible(true).setAlpha(1);
 
+    if(this._jinamarDuel){this._updateJinamarDuel(player,bot,delta,maxFwd);return result;}
     const cl=centerline(this),g=gate(this);
     const px=Number(player.x),py=Number(player.y),cx=Number(body.x),cy=Number(body.y);
     this._updateProgressState(this._duelPlayer,px,py,cl);

@@ -75,7 +75,7 @@ export class RaceScene extends CurrentRaceScene{
   }
 
   _syncDuelPlayerFromCanonicalRace(){
-    if(!this._duelStandalone||!this._duelPlayer)return;
+    if(this._jinamarDuel||!this._duelStandalone||!this._duelPlayer)return;
 
     const canonicalLaps=Math.max(0,Number(this.lapCount||0));
     const history=Array.isArray(this.ttHistory)?this.ttHistory:[];

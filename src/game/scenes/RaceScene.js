@@ -12,6 +12,7 @@ import {estimateDirectedGateCrossing} from '../timing/subframeGateClock.js';
 import {raceCarLookTexture} from '../visual/raceCarLook.js';
 import Phaser from 'phaser';
 import { createTrack } from '../tracks/trackRegistry.js';
+import { JINAMAR_NATIVE_TRACK } from '../jinamar/nativeVenue.mjs';
 import { buildTrackRibbon } from '../tracks/TrackBuilder.js';
 import { getLocalKartingPreview, LOCAL_KARTING_PREVIEW_KEY, LOCAL_STUDIO_VECTOR_PREVIEW_KEY } from '../tracks/localKartingPreview.js';
 import { isImageNativeTrackScene } from '../tracks/imageNativeTrackIdentity.js';
@@ -607,7 +608,7 @@ this._sharedRallyScale=sharedRallyWorldScale(this.trackKey,this._arafoBrakePilot
 
 // Preserve the existing player-facing circuit card after a variant race;
 // the variant's own trackKey still keys all lap, ghost and leaderboard data.
-if(data?.directorFromPaddock!==true&&!isPhotoRallyStage(this.trackKey))
+if(data?.directorFromPaddock!==true&&this.trackKey!==JINAMAR_NATIVE_TRACK&&!isPhotoRallyStage(this.trackKey))
   localStorage.setItem('tdr2:trackKey', physicalCircuitId(this.trackKey));
   // ========================================
   // Time Trial: histórico de vueltas (por pista) — máx 500
@@ -620,7 +621,7 @@ if(data?.directorFromPaddock!==true&&!isPhotoRallyStage(this.trackKey))
   this.ttHistKey = this._crafRaceLiveV2RoomId ? null : this._offlineFourRace ? null : this._crafRaceDirectorPreview ? null : this._physicsABPractice
     ? `${abPracticePrefix}:laps`
     : `tdr2:ttHist:${this.trackKey}`;
-  if(this._arafoBrakePilot)this.ttHistKey=null;
+  if(this._arafoBrakePilot||this.trackKey===JINAMAR_NATIVE_TRACK)this.ttHistKey=null;
   this.ttHistory = [];
 
   try {
@@ -642,7 +643,7 @@ if(data?.directorFromPaddock!==true&&!isPhotoRallyStage(this.trackKey))
   this.ttKey = this._crafRaceLiveV2RoomId ? null : this._offlineFourRace ? null : this._crafRaceDirectorPreview ? null : this._physicsABPractice
     ? `${abPracticePrefix}:best`
     : `tdr2:ttBest:${this.trackKey}`;
-  if(this._arafoBrakePilot)this.ttKey=null;
+  if(this._arafoBrakePilot||this.trackKey===JINAMAR_NATIVE_TRACK)this.ttKey=null;
   this.ttBest = null;
 
   try {
@@ -3655,7 +3656,7 @@ if (this.ttHud) {
 
   // Tiempo: si no ha empezado la carrera, se queda en 0
   const nowMs = performance.now();
-  const elapsedMs = started ? Math.max(0, nowMs - this.timing.lapStart) : 0;
+  const elapsedMs = this._jinamarClocks ? (this._jinamarClocks.player.elapsedMs??this._jinamarClocks.elapsed) : started ? Math.max(0, nowMs - this.timing.lapStart) : 0;
 
   this.ttHud.elapsedMs = elapsedMs; // dejamos el valor coherente
 
@@ -4339,7 +4340,7 @@ const paddockFinishCrossed = physicalCircuitId(this.trackKey) === 'karting-ameri
     {x:this.car.x,y:this.car.y},body.velocity
   );
 const validFinishCrossing = (within && crossed && forward) || paddockFinishCrossed;
-if (!this._stageWaitingForStart && validFinishCrossing && this._lapCooldownMs === 0) {
+if (!this._jinamarDuel && !this._stageWaitingForStart && validFinishCrossing && this._lapCooldownMs === 0) {
   if ((this._cpState || 0) === 2) {
 if (this.timing) {
   const now = performance.now();

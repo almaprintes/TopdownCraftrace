@@ -1,3 +1,4 @@
+import { JINAMAR_NATIVE_TRACK } from '../jinamar/nativeVenue.mjs';
 import { isPhotoRallyStage } from '../tracks/rallyDrivingProfile.js';
 import { RaceScene as CurrentRaceScene } from './RaceForgeSurfaceScene.js';
 import { hasTrack } from '../tracks/trackRegistry.js';
@@ -75,7 +76,7 @@ export class RaceScene extends CurrentRaceScene {
 
     super.init(data);
 
-    if (requestedTrack && hasTrack(requestedTrack)) {
+    if (requestedTrack && requestedTrack!==JINAMAR_NATIVE_TRACK && hasTrack(requestedTrack)) {
       this.trackKey = requestedTrack;
       if(!isPhotoRallyStage(requestedTrack))try { localStorage.setItem('tdr2:trackKey', requestedTrack); } catch (_) {}
 

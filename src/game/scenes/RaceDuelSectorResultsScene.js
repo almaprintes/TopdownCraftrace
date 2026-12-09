@@ -104,7 +104,7 @@ export class RaceScene extends CurrentRaceScene {
     super._showStandaloneDuelResult?.();
 
     const root=this._duelResultDom;
-    if(!root||typeof document==='undefined')return;
+    if(!root||this._jinamarDuel||typeof document==='undefined')return;
     const card=root.querySelector?.('.duel-c'),actions=root.querySelector?.('.duel-a');
     if(!card||!actions||card.querySelector?.('[data-duel-sector-tables="1"]'))return;
 

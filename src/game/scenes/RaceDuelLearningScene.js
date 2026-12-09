@@ -38,7 +38,7 @@ export class RaceScene extends CurrentRaceScene {
   }
 
   _ensureDuelLearner(){
-    if(this._duelLearner||!this._duelStandalone)return this._duelLearner;
+    if(this._jinamarDuel||this._duelLearner||!this._duelStandalone)return this._duelLearner;
     const base=this._duelProfile,model=this._duelTrackModel;
     if(!base?.valid||!Array.isArray(base.samples)||!model?.valid)return null;
 
