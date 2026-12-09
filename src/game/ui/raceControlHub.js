@@ -7,6 +7,7 @@ const labels = {
     subtitle:'CENTRO DE COMPETICIÓN ONLINE',
     multiplayer:'MULTIJUGADOR', multiplayerSub:'CARRERAS EN DIRECTO · SALAS PRIVADAS',
     beta:'BETA · EN PRUEBAS', tryLive:'ENTRAR EN DIRECTO',
+    livePaused:'EN PAUSA', liveNext:'DUELO ONLINE EN JINÁMAR · EN PREPARACIÓN', livePausedAbout:'LAS CLASIFICACIONES Y LOS FANTASMAS SIGUEN DISPONIBLES.',
     rankings:'CLASIFICACIONES', rankingsSub:'MUNDIAL · CONTINENTE · NACIONAL · REGIONAL',
     ghosts:'RIVALES Y FANTASMAS', ghostsSub:'DESAFÍA A PILOTOS DE TU NIVEL',
     versus:'VS GHOST', challenge:'DESAFÍOS',
@@ -23,6 +24,7 @@ const labels = {
     subtitle:'ONLINE COMPETITION CENTER',
     multiplayer:'MULTIPLAYER', multiplayerSub:'LIVE RACING · PRIVATE ROOMS',
     beta:'BETA TEST', tryLive:'PLAY LIVE',
+    livePaused:'PAUSED', liveNext:'JINÁMAR ONLINE DUEL · IN DEVELOPMENT', livePausedAbout:'LEADERBOARDS AND GHOSTS ARE STILL AVAILABLE.',
     rankings:'LEADERBOARDS', rankingsSub:'WORLD · CONTINENT · COUNTRY · REGION',
     ghosts:'RIVALS AND GHOSTS', ghostsSub:'CHALLENGE DRIVERS AT YOUR LEVEL',
     versus:'VS GHOST', challenge:'CHALLENGES',
@@ -55,7 +57,7 @@ const panel = ({type,photo,title,sub,body='',disabled=false,action='',descriptio
  * Mounts a standalone illustrated lobby inside the existing Statistics scene root.
  * Only callbacks change the view: no background polling, no realtime subscription.
  */
-export function mountRaceControlHub(root,{onAction,onExit,language='es'}={}) {
+export function mountRaceControlHub(root,{onAction,onExit,language='es',legacyLiveEnabled=true}={}) {
   if(!root) return ()=>{};
   const l=labels[language==='en'?'en':'es'];
   // Actual TDR gameplay captures and track artwork (cropped for these cards).
@@ -76,9 +78,9 @@ export function mountRaceControlHub(root,{onAction,onExit,language='es'}={}) {
     </header>
     <main class="rc2-board">
       <div class="rc2-col rc2-col-left">
-        ${panel({type:'multiplayer',photo:art.multiplayer,title:l.multiplayer,sub:l.multiplayerSub,
-          action:'multiplayer',descriptionId:'rc2-live-beta',
-          body:`<div class="rc2-live-callout"><strong class="rc2-beta" id="rc2-live-beta">${l.beta}</strong><span class="rc2-live-cta">${l.tryLive}</span></div>`})}
+        ${panel({type:'multiplayer',photo:art.multiplayer,title:l.multiplayer,sub:legacyLiveEnabled?l.multiplayerSub:l.liveNext,
+          action:'multiplayer',disabled:!legacyLiveEnabled,descriptionId:'rc2-live-beta',
+          body:`<div class="rc2-live-callout"><strong class="rc2-beta" id="rc2-live-beta">${legacyLiveEnabled?l.beta:l.livePaused}</strong>${legacyLiveEnabled?`<span class="rc2-live-cta">${l.tryLive}</span>`:''}</div>`})}
         ${panel({type:'rankings',photo:art.rankings,title:l.rankings,sub:l.rankingsSub,action:'rankings'})}
       </div>
       <div class="rc2-col rc2-col-mid">
@@ -95,7 +97,7 @@ export function mountRaceControlHub(root,{onAction,onExit,language='es'}={}) {
         ${panel({type:'seasons',photo:art.seasons,title:l.seasons,sub:l.seasonsSub,action:'seasons'})}
       </div>
     </main>
-    <footer class="rc2-footer"><span class="rc2-footer-id">◈ TOP DOWN RACE · CRAFTRACE</span><span class="rc2-footer-note">${l.about}</span><button type="button" data-rc2-action="exit">‹ ${l.exit}</button></footer>
+    <footer class="rc2-footer"><span class="rc2-footer-id">◈ TOP DOWN RACE · CRAFTRACE</span><span class="rc2-footer-note">${legacyLiveEnabled?l.about:l.livePausedAbout}</span><button type="button" data-rc2-action="exit">‹ ${l.exit}</button></footer>
   </div>`;
   const handleClick=event=>{
     const button=event.target.closest?.('[data-rc2-action]');

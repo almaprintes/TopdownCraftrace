@@ -52,7 +52,10 @@ assert.doesNotMatch(lobby,/tdr-lobby-live-entry|LIVE LAB|openCrafRaceLiveLobby/,
 assert.doesNotMatch(lobbyCss,/tdr-lobby-live-entry/,'Remove unused lobby header CSS');
 assert.match(lobby,/liveCarId:scene.selectedCarId/,'Selected car carried into hub');
 assert.match(lobby,/liveTrackId:selectedCircuitRaceId/,'Exact normal or inverse variant carried into hub');
-assert.doesNotMatch(hub,/disabled:true,action:'multiplayer'/,'Enable the existing multiplayer panel');
+assert.match(scene,/const legacyLiveEnabled=false/,'Other DEV online circuits remain paused while Jinámar is prepared');
+assert.match(scene,/if\(legacyLiveEnabled&&onlineEntry&&data\?\.live4RematchRoom\?\.id\)/,'No new legacy room through a remembered rematch');
+assert.match(hub,/action:'multiplayer',disabled:!legacyLiveEnabled/,'Disabled panel cannot open an unrelated live grid');
+assert.match(scene,/if\(action==='multiplayer'\)\{\s*if\(!legacyLiveEnabled\)return/,'Guard the callback as well as the panel');
 assert.match(hub,/BETA · EN PRUEBAS/,'Disclose the beta before opening the lobby');
 assert.match(hub,/descriptionId:'rc2-live-beta'/,'Include beta status in the accessible description');
 assert.match(hub,/BETA TEST/,'Keep the English disclosure');

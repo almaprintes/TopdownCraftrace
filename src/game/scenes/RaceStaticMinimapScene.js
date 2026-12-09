@@ -95,6 +95,13 @@ export class RaceScene extends CurrentRaceScene {
       }
     }
 
+    // Both lanes use the same world coordinates; keep the player above the rival
+    // dot so an overlap at the bridge remains readable.
+    const rival = this._jinamarDuel && this._duelStandalone ? svgEl('circle', {
+      'data-jinamar-rival': '', cx: 0, cy: 0, r: 6.5,
+      fill: '#ffae45', stroke: '#081621', 'stroke-width': 1.5, display: 'none'
+    }) : null;
+    if (rival) svg.appendChild(rival);
     const marker = svgEl('g');
     marker.appendChild(svgEl('circle', { cx: 0, cy: 0, r: 5, fill: '#05131c', 'fill-opacity': '0.95' }));
     marker.appendChild(svgEl('circle', { cx: 0, cy: 0, r: 4, fill: 'none', stroke: '#ffffff', 'stroke-opacity': '0.95', 'stroke-width': 2 }));
@@ -104,7 +111,7 @@ export class RaceScene extends CurrentRaceScene {
     root.appendChild(svg);
     (this.game?.canvas?.parentElement || document.body).appendChild(root);
 
-    this._tdrStaticMinimap = { root, svg, marker, fitScale, ox, oy, frameW: FRAME_W, frameH: FRAME_H };
+    this._tdrStaticMinimap = { root, svg, marker, rival, fitScale, ox, oy, frameW: FRAME_W, frameH: FRAME_H };
 
     this._layoutStaticDomMinimap = () => {
       const ui = this._tdrStaticMinimap;
@@ -133,6 +140,16 @@ export class RaceScene extends CurrentRaceScene {
       const y = ui.oy + py * ui.fitScale;
       const deg = Number(body.rotation || 0) * 180 / Math.PI;
       ui.marker.setAttribute('transform', `translate(${x} ${y}) rotate(${deg})`);
+      if (ui.rival) {
+        const rivalBody = this._duelBot?.plannerBody;
+        const showRival = rivalBody?.scene === this &&
+          Number.isFinite(rivalBody.x) && Number.isFinite(rivalBody.y);
+        ui.rival.setAttribute('display', showRival ? 'inline' : 'none');
+        if (showRival) {
+          ui.rival.setAttribute('cx', String(ui.ox + rivalBody.x * ui.fitScale));
+          ui.rival.setAttribute('cy', String(ui.oy + rivalBody.y * ui.fitScale));
+        }
+      }
       const active = !!this.sys?.isActive?.();
       const hiddenByReport = !!this._sessionReportOpen;
       ui.root.style.display = active && !hiddenByReport ? 'block' : 'none';

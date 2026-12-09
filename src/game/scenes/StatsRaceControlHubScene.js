@@ -6,6 +6,11 @@ import { getLanguage } from '../i18n/index.js';
 import { mountRaceControlHub } from '../ui/raceControlHub.js';
 import { mountRaceControlDirectory } from '../ui/raceControlDirectory.js';
 
+// Do not offer ordinary LIVE/LIVE4 grids while the playable online scope is
+// being restricted to Jinámar's two opposing routes. Records stay available.
+const legacyLiveEnabled=false;
+
+
 export class StatsScene extends PreviousStatsScene {
   create(data) {
     // The main lobby always supplies raceControlTrackId to jump directly into
@@ -24,7 +29,7 @@ export class StatsScene extends PreviousStatsScene {
     // Revancha returns to RACE CONTROL with a NEW authorized waiting room.
     // This runs only on explicit host proposal or human acceptance; no auto
     // consent and no reuse of the previous locked grid/result rows.
-    if(onlineEntry&&data?.live4RematchRoom?.id){
+    if(legacyLiveEnabled&&onlineEntry&&data?.live4RematchRoom?.id){
       const next=data.live4RematchRoom;
       void import('../ui/craftraceLiveV2Lobby.js').then(({openCrafRaceLiveV2Lobby})=>{
         if(!this.scene?.isActive?.()||!this._root?.isConnected)return;
@@ -60,10 +65,11 @@ export class StatsScene extends PreviousStatsScene {
     this._rc2Visited=true;
     this._rc2FromProfile=false;
     this._rc2Dispose=mountRaceControlHub(this._root,{
-      language:getLanguage(),
+      language:getLanguage(),legacyLiveEnabled,
       onExit:()=>this._onlineFromLobby?this.scene.start('menu'):this._renderCars(),
       onAction:action=>{
         if(action==='multiplayer'){
+          if(!legacyLiveEnabled)return;
           // Keep the hub mounted beneath the dialog. Closing LIVE must return
           // to a fully working Race Control panel, not an inert preview.
           if(this._rc2LiveOpening)return;
