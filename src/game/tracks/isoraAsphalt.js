@@ -108,6 +108,11 @@ export function isoraAuthorLaneMarkings(sections,geom,track){
 export function paintIsoraAsphaltChunks(scene,geom,track=null){
   const sections=makeIsoraAsphaltSections(geom);
   const laneRuns=isoraAuthorLaneMarkings(sections,geom,track);
+  // The rally’s baked backdrop retains the surveyed ribbon. Feather a narrow
+  // gravel shoulder over previous edge paint when a curve is locally eased.
+  // This strip is visual: no collision, extra asphalt, or gate widening.
+  const blendM=Number(track?.meta?.curveBlend?.edgeBlendM);
+  const formerEdge=Number.isFinite(blendM)&&blendM>0?Math.min(.9,blendM)/METERS_PER_PX:0;
   const chunks=[];
   for(let from=0;from<sections.length-1;from+=CHUNK_SEGMENTS){
     const to=Math.min(sections.length-1,from+CHUNK_SEGMENTS);
@@ -121,6 +126,12 @@ export function paintIsoraAsphaltChunks(scene,geom,track=null){
       if(i===to)continue;
       const b=sections[i+1],tone=a.tone;
       // Narrow shoulder and a dark, completely opaque road, no photo bleed.
+      if(formerEdge){
+        const widthAt=s=>Math.hypot(s.right[0]-s.left[0],s.right[1]-s.left[1]);
+        const margin=formerEdge/Math.max(1,Math.min(widthAt(a),widthAt(b)));
+        strip(g,a,b,-margin*1.14,1+margin*1.14,0x80735e,.42);
+        strip(g,a,b,-margin,1+margin,0x827866,.94);
+      }
       strip(g,a,b,-.021,1.021,0x8c8170);
       strip(g,a,b,0,1,gray(tone-5));
       strip(g,a,b,.065,.935,gray(tone));
