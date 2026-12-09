@@ -27,3 +27,40 @@
 @media (orientation:landscape) and (min-width:640px) and (max-width:980px){
   .tdr-race-hud-top{left:min(50%,calc(100% - 300px - max(140px,20vw)))}
 }
+
+/* Compact race view: the road remains visible through the bottom of the screen. */
+.tdr-race-hud .tdr-race-hud-bottom{
+  bottom:max(6px,env(safe-area-inset-bottom,0px));
+  display:flex;align-items:baseline;justify-content:center;gap:clamp(10px,1.8vw,20px);
+  width:max-content;min-width:0;height:auto;padding:0;
+  background:none;clip-path:none;white-space:nowrap;
+  text-shadow:0 1px 2px #07111a,0 1px 5px #07111a,0 0 7px #07111a;
+}
+.tdr-race-hud-bottom>.tdr-race-car-id,.tdr-race-hud-bottom>.tdr-race-speedbar{display:none}
+.tdr-race-hud-bottom .tdr-race-speed-wrap{align-items:baseline;gap:4px}
+.tdr-race-hud-bottom .tdr-race-speed{font-size:clamp(20px,3vw,27px);line-height:1;text-shadow:inherit}
+.tdr-race-hud-bottom .tdr-race-unit{font-size:8px;color:#e3edf3;margin:0}
+.tdr-race-hud-bottom .tdr-race-clock{font-size:clamp(13px,1.8vw,17px)}
+.tdr-race-hud-bottom .tdr-race-clock small{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.tdr-race-hud-bottom .tdr-race-pos{position:static;color:#d4e5ee;order:1}
+.tdr-race-hud-bottom .tdr-race-pos:empty{display:none}
+
+/* Only paint changes; the input DOM rectangles, gesture and button handlers
+   remain at the player's saved positions and original sizes. */
+body:has(.tdr-race-hud) #tdr-race-controls .tdr-stick{opacity:.57}
+body:has(.tdr-race-hud) #tdr-race-controls .tdr-stick.is-active{opacity:.84}
+body:has(.tdr-race-hud) #tdr-race-controls .tdr-stick-ring{width:63%;height:63%;border-width:2px}
+body:has(.tdr-race-hud) #tdr-race-controls .tdr-stick-energy{width:49%;height:49%}
+body:has(.tdr-race-hud) #tdr-race-controls .tdr-stick-knob{
+  width:clamp(32px,3.8vw,42px);height:clamp(32px,3.8vw,42px)
+}
+body:has(.tdr-race-hud) #tdr-race-controls .tdr-pedal{
+  background-size:auto 68%!important;background-position:center!important;opacity:.65
+}
+body:has(.tdr-race-hud) #tdr-race-controls .tdr-pedal.is-active{opacity:.89}
+body:has(.tdr-race-hud) #tdr-handbrake{
+  --tdr-lever-art-size:72%;opacity:.65
+}
+body:has(.tdr-race-hud) #tdr-handbrake.active{opacity:.89}
+body:has(.tdr-race-hud) #tdr-steering-wheel{opacity:.58}
+body:has(.tdr-race-hud) #tdr-steering-wheel.active{opacity:.87}

@@ -65,6 +65,6 @@ globalThis.document={getElementById:id=>id==='tdr-handbrake'?handbrake:null};
 applyDomControlLayout();
 assert.deepEqual(applied.get('width'),['78px','important']);
 assert.ok(parseFloat(applied.get('height')[0])<94);
-assert.equal(applied.get('background-size')[0],'100% 100%');
+assert.equal(applied.get('background-size')[0],'var(--tdr-lever-art-size,100%) var(--tdr-lever-art-size,100%)');
 assert.equal(handbrake.dataset.tdrLayoutBaseWidth,undefined);
 console.log('Handbrake: bounded explicit geometry, stale measurements ignored, works independently of pedal root.');

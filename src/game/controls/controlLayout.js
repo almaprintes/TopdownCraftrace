@@ -157,7 +157,7 @@ function placeHandbrake(el,point){
     transform:'translate(-50%,-50%)','box-sizing':'border-box',
     width:g.width+'px',height:g.height+'px',
     'min-width':'0','min-height':'0','max-width':g.width+'px','max-height':g.height+'px',
-    'background-size':'100% 100%'
+    'background-size':'var(--tdr-lever-art-size,100%) var(--tdr-lever-art-size,100%)'
   };
   for(const [key,value] of Object.entries(properties))el.style.setProperty(key,value,'important');
   el.dataset.tdrLayoutScale=String(g.scale);

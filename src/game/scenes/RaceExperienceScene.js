@@ -169,6 +169,7 @@ export class RaceScene extends CurrentRaceScene {
     try{this.physics?.world?.pause?.();}catch{}
     if(!this._experienceHiddenUi)this._experienceHiddenUi=hideRaceUi(this);
     const ui=mountRacePauseUi({
+      carBadge:this._raceHudDom?.querySelector('.tdr-race-car-id'),
       onContinue:()=>this._closePauseMenu(true),
       onCaptureWorld:()=>this._runPauseCapture('world'),
       onCaptureTechnical:()=>this._runPauseCapture('technical'),

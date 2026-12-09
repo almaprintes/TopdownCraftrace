@@ -363,7 +363,7 @@ export class RaceScene extends CurrentRaceScene {
         width:clamp(78px,8vw,102px);aspect-ratio:859/1024;
         touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
         pointer-events:auto;filter:drop-shadow(0 7px 15px rgba(0,0,0,.42));
-        background:center/100% 100% no-repeat url("assets/ui/tdr_handbrake_idle.webp?v=3");
+        background:center/var(--tdr-lever-art-size,100%) var(--tdr-lever-art-size,100%) no-repeat url("assets/ui/tdr_handbrake_idle.webp?v=3");
       }
       #tdr-handbrake.active{
         background-image:url("assets/ui/tdr_handbrake_pulled.webp?v=3");
