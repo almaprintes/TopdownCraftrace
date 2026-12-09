@@ -14,14 +14,16 @@ const tracks=[
   {key:'rally-norte-san-juan-de-la-rambla',meta:{eventStage:'TC4/7'}},
   {key:'rally-isla-la-esperanza-casas-altas',meta:{eventStage:'TC7/9'}},
   {key:'rally-isla-tabaiba-igueste',meta:{eventStage:'TC1'}},
+  {key:'rally-isla-arafo-los-loros',meta:{eventStage:'TC6/8'}},
   {key:'rally-isla-icor-fasnia',meta:{eventStage:'TC3/5'}},
+  {key:'rally-isla-poris-arico-viejo',meta:{eventStage:'TC2/4'}},
 ];
 const {groups,circuitIndices}=partitionSelectorTracks(tracks);
 assert.deepEqual(circuitIndices,[0,7]);
 assert.deepEqual(groups.map(g=>[g.name,g.indices]),[
   ['Rally Guía de Isora',[6,10,1]],['Rally Villa de Granadilla',[8,3]],
   ['Rally Ciudad de La Laguna',[5,9,2]],['Rally Orvecame Norte',[11]],
-  ['Rally Isla Tenerife',[13,14,12]], ['Arafo–Los Loros',[4]],
+  ['Rally Isla Tenerife',[13,16,15,14,12]], ['Arafo–Los Loros',[4]],
 ]);
 assert(groups.at(-1).standalone);
 assert.equal(rallySelectorGroupId({key:'santa-cruz'}),null);
