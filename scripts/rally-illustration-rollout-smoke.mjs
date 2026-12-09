@@ -73,6 +73,17 @@ for(const id of [ARAFO_RALLY_TRACK_ID,...PHOTO_RALLY_STAGE_IDS]){
       }
     }
   }
+  if(id==='rally-norte-la-corona-montefrio-llanito-perera'){
+    // Keep major corners readable without flattening the two real turnarounds.
+    const {center,left,right}=buildTrackRibbon(track);
+    for(let i=1;i<center.length;i++){
+      const dx=center[i].x-center[i-1].x,dy=center[i].y-center[i-1].y,len=Math.hypot(dx,dy);
+      for(const edge of [left,right]){
+        const advance=(edge[i][0]-edge[i-1][0])*dx+(edge[i][1]-edge[i-1][1])*dy;
+        assert.ok(advance>=-5*len,'La Corona: sharp backwards road edge at '+i);
+      }
+    }
+  }
   const c=track.centerline,cum=[0];
   for(let i=1;i<c.length;i++)cum.push(cum.at(-1)+Math.hypot(c[i].x-c[i-1].x,c[i].y-c[i-1].y));
   const stageFrom=isoraGateDistance(c,cum,track.startLine),stageTo=isoraGateDistance(c,cum,track.finishLine);
