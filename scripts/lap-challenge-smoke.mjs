@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {paintLapChallengeCard} from '../src/game/social/lapChallengeCard.js';
 import {readFileSync} from 'node:fs';
 import {lapChallengeUrl,makeLapChallenge,encodeLapChallenge,decodeLapChallenge,challengeFromUrl,
   rememberIncomingLapChallenge,pendingLapChallenge,clearPendingLapChallenge,formatChallengeTime,bestLapForChallenge,CHALLENGE_HOME} from '../src/game/social/lapChallengeLink.js';
@@ -27,8 +28,19 @@ assert.equal(bestLapForChallenge([{lapMs:27100,t:999},{lapMs:28000,t:1001},{lapM
 assert.equal(bestLapForChallenge([{lapMs:28000,t:1001,tdrCleanLap:false}],1000),28000,'A non-clean but valid time-trial lap can match a personal-mark challenge');
 assert.equal(bestLapForChallenge([],1000),null);
 const ui=readFileSync('src/game/ui/lapChallengeUi.js','utf8');
-assert.match(ui,/navigator\.share\(\{title,text,url\}\)/);
-assert.match(ui,/navigator\.clipboard\.writeText/);
+assert.match(ui,/navigator\.share\(\{files:\[file\],text:caption\}\)/);
+assert.match(ui,/const caption=text\+'\\n'\+url/);
+assert.match(ui,/navigator\.clipboard\.writeText\(url\)/);
+assert.match(ui,/download\.download=filename/);
+const labels=[], moves=[], pictures=[];
+const ctx=new Proxy({createLinearGradient:()=>({addColorStop(){}}),measureText:t=>({width:t.length*9}),
+ fillText:text=>labels.push(text),lineTo:(x,y)=>moves.push([x,y]),drawImage:(...args)=>pictures.push(args)},
+ {get:(target,key)=>target[key]??(()=>{})});
+paintLapChallengeCard(ctx,{track:'Karting Américas · Inverso',time:'0:28.586',car:'AVENIR Gripline',
+ points:[{x:0,y:20},{x:30,y:0},{x:60,y:30}],image:{naturalWidth:200,naturalHeight:150}});
+assert.ok(labels.includes('0:28.586')&&labels.includes('Karting Américas · Inverso')&&labels.includes('AVENIR Gripline'));
+assert.ok(moves.slice(-2).every(p=>p.every(Number.isFinite)));
+assert.equal(pictures.length,1);
 assert.match(ui,/if\(delta<0\)mountLapChallengeShare/);
 assert.match(ui,/Te gané 😏 Hice/);
 assert.match(ui,/¿Te atreves otra vez\?/);
