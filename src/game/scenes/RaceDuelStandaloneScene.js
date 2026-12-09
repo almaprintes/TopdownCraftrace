@@ -1,5 +1,7 @@
 import {IS_PROD_BUILD} from '../buildTarget.js';
 import {getJinamarVenue} from '../jinamar/nativeVenueData.js';
+import { jinamarSceneryPlan } from '../jinamar/nativeSceneryManifest.js';
+import { jinamarSceneryAvailable, mountJinamarScenery } from '../jinamar/nativeScenery.mjs';
 import {makeJinamarClock,stepJinamarClock,routeGrade,JINAMAR_NATIVE_TRACK} from '../jinamar/nativeVenue.mjs';
 import { hideRaceUi } from '../ui/raceUiVisibility.js';
 import {dressResultPanel,resultHero} from '../ui/raceResultsPresentation.js';
@@ -76,6 +78,7 @@ export class RaceScene extends CurrentRaceScene {
     // The new AI competition owns its roster and HUD, including capacity 2.
     this._duelStandalone=requested==='duel'&&!data?.offlineFourRace;
     this._jinamarDuel=!IS_PROD_BUILD&&this._duelStandalone&&(data?.trackKey||entry.trackKey)===JINAMAR_NATIVE_TRACK?getJinamarVenue():null;
+    this._jinamarSceneryActive=!!this._jinamarDuel&&jinamarSceneryAvailable(this,jinamarSceneryPlan);
     this._jinamarClocks=this._jinamarDuel?{player:makeJinamarClock(this._jinamarDuel.seats.A),cpu:makeJinamarClock(this._jinamarDuel.seats.B),elapsed:0}:null;
     this._duelLapTarget=this._jinamarDuel?1:this._duelStandalone?readDuelLaps():0;
     this._duelBot=null;
@@ -90,6 +93,7 @@ export class RaceScene extends CurrentRaceScene {
     // Important: pass DUEL through unchanged. RaceSurvivalModeScene only enables
     // itself for the literal 'survival', so none of its grid/elimination code runs.
     const result=super.create(data);
+    if(this._jinamarSceneryActive)this._jinamarScenery=mountJinamarScenery(this,jinamarSceneryPlan);
     if(this._duelStandalone){
       this._tdrGameMode='duel';
       this.time?.delayedCall?.(300,()=>this._initStandaloneDuel());
@@ -212,6 +216,14 @@ export class RaceScene extends CurrentRaceScene {
     const drivers=[{name:'TÚ',human:true,time:p.length>=this._duelLapTarget?fmtLap(p.reduce((a,b)=>a+b,0)):'—'},{name:'CPU1',aiId:'generic-cpu',time:c.length>=this._duelLapTarget?fmtLap(c.reduce((a,b)=>a+b,0)):'—'}];
     if(this._duelWinner!=='player')drivers.reverse();
     card.insertBefore(resultHero(drivers),card.querySelector('.duel-g'));
+    if(this._jinamarSceneryActive){
+      const credit=document.createElement('a');
+      credit.href=`${jinamarSceneryPlan.root}credits.txt`;
+      credit.target='_blank';credit.rel='noopener';
+      credit.textContent='Base cartográfica: PNOA 2005 (IGN) · CC BY 4.0';
+      credit.style.cssText='display:block;color:#a8bed0;text-align:center;margin-top:8px;font-size:9px';
+      card.appendChild(credit);
+    }
     document.body.appendChild(root);this._duelResultDom=root;
     root.querySelector('[data-a="again"]')?.addEventListener('click',()=>{try{root.remove();}catch{}this._duelResultDom=null;try{this.physics?.world?.resume?.();}catch{}this.scene.restart({carId:this.carId||this.selectedCarId,trackKey:this.trackKey,gameMode:'duel'});});
     root.querySelector('[data-a="menu"]')?.addEventListener('click',()=>{try{root.remove();}catch{}this._duelResultDom=null;try{this.physics?.world?.resume?.();}catch{}this.scene.start('menu');});
@@ -226,6 +238,7 @@ export class RaceScene extends CurrentRaceScene {
   }
 
   _installJinamarDeck(){
+    if(this._jinamarDeck?.scene)return;
     // Draw the deck in normal Phaser world space; the lower car is occluded
     // while the actual upper-lane car is drawn above it.
     const v=this._jinamarDuel;

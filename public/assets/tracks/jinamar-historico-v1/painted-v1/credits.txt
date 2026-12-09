@@ -1,0 +1,6 @@
+Circuito Islas Canarias · Jinámar — ilustración de Top Down RACE.
+Adaptación 2D de la Ortoimagen del PNOA 2005, Instituto Geográfico Nacional / Sistema Cartográfico Nacional.
+Licencia de la fuente: Creative Commons Atribución 4.0 Internacional, https://creativecommons.org/licenses/by/4.0/
+Servicio original y datos de atribución:
+https://www.ign.es/wms/pnoa-historico?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetCapabilities
+Cambios: recorte, reproyección y reconstrucción ilustrada del terreno, las dos calzadas, las marcas y el puente.

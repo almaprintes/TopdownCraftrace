@@ -2,7 +2,8 @@ import {trackPreviewSvgPath} from '../tracks/trackPreviewPath.js';
 import { installRaceLoadingExperience as installV5 } from './raceLoadingExperienceV5.js';
 import { getLanguage } from '../i18n/index.js';
 import { getTrackPublicName } from '../tracks/trackPublicNames.js';
-import { TRACK_REGISTRY } from '../tracks/trackRegistry.js';
+import { TRACK_REGISTRY, createTrack } from '../tracks/trackRegistry.js';
+import { JINAMAR_NATIVE_TRACK } from '../jinamar/nativeVenue.mjs';
 
 const ROOT_ID='tdr-race-loading-experience';
 
@@ -11,6 +12,7 @@ function persistedTrackKey(){
 }
 
 function selectedKey(scene){
+  if(scene?._raceEntryData?.trackKey===JINAMAR_NATIVE_TRACK&&scene._raceEntryData?.gameMode==='duel')return JINAMAR_NATIVE_TRACK;
   if(scene?._tdrTrackStudioTest===true)return String(scene?.trackKey||scene?.track?.key||scene?.track?.id||'track01').trim();
   return persistedTrackKey()||String(scene?.trackKey||scene?.selectedTrackKey||scene?.track?.key||scene?.track?.id||'track01').trim();
 }
@@ -43,7 +45,8 @@ function reconcile(scene,key){
   const root=document.getElementById(ROOT_ID);
   if(!root?.isConnected)return;
   const fresh=String(key||selectedKey(scene)||'track01').trim();
-  const track=TRACK_REGISTRY?.[fresh];
+  const special=fresh===JINAMAR_NATIVE_TRACK;
+  const track=special?createTrack(fresh):TRACK_REGISTRY?.[fresh];
   if(!track)return;
   const l=getLanguage()==='en'?'en':'es';
   const title=root.querySelector('[data-track-name]');
@@ -51,6 +54,10 @@ function reconcile(scene,key){
   const map=root.querySelector('[data-map]');
   if(title)title.textContent=getTrackPublicName(track,l)||fresh.replace(/[-_]+/g,' ').toUpperCase();
   if(surface)surface.textContent=surfaceName(track,l);
+  if(special){
+    const mode=root.querySelector('.tdr-rload-sub > span:first-child');
+    if(mode)mode.textContent=l==='en'?'DUEL':'DUELO';
+  }
   if(map)map.innerHTML=svg(points(track),track.closed!==false);
   root.dataset.trackKey=fresh;
 }

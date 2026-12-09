@@ -13,6 +13,8 @@ import {raceCarLookTexture} from '../visual/raceCarLook.js';
 import Phaser from 'phaser';
 import { createTrack } from '../tracks/trackRegistry.js';
 import { JINAMAR_NATIVE_TRACK } from '../jinamar/nativeVenue.mjs';
+import { jinamarSceneryPlan } from '../jinamar/nativeSceneryManifest.js';
+import { queueJinamarScenery } from '../jinamar/nativeScenery.mjs';
 import { buildTrackRibbon } from '../tracks/TrackBuilder.js';
 import { getLocalKartingPreview, LOCAL_KARTING_PREVIEW_KEY, LOCAL_STUDIO_VECTOR_PREVIEW_KEY } from '../tracks/localKartingPreview.js';
 import { isImageNativeTrackScene } from '../tracks/imageNativeTrackIdentity.js';
@@ -120,6 +122,7 @@ function isPointOnTrackWorld(px, py, geom) {
 export class RaceScene extends BaseScene {
 preload() {
   this.load.image('banner-inferior', 'assets/ui/banner-inferior.webp');
+  if(!IS_PROD_BUILD&&this.trackKey===JINAMAR_NATIVE_TRACK&&this._raceEntryData?.gameMode==='duel')queueJinamarScenery(this,jinamarSceneryPlan);
 }
   constructor() {
     super('race');
@@ -1178,7 +1181,7 @@ if (this.physics.world.debugGraphic) {
   this.physics.world.debugGraphic = null;
 }
 const isoraPilot = !IS_PROD_BUILD && isPhotoRallyStage(this.trackKey);
-const imageNativeVisual = isImageNativeTrackScene(this)||isoraPilot;
+const imageNativeVisual = isImageNativeTrackScene(this)||isoraPilot||this._jinamarSceneryActive===true;
 // A published/photo-authored road is already rendered by GPU WebP tiles.
 // Procedural grass/off/asphalt and its wear overlays are invisible here.
 // Building them anyway allocates extra canvases/textures and warms WebKit up
@@ -3974,7 +3977,7 @@ try {
   const geom = this.track?.geom;
   const cells = geom?.cells;
 
-  if (!isImageNativeTrackScene(this) && cells && this.car && !isPhotoRallyStage(this.trackKey) && (!this._iosStaticTrackRender || !this._iosStaticTrackPrepared)) {
+  if (!isImageNativeTrackScene(this) && cells && this.car && !this._jinamarSceneryActive && !isPhotoRallyStage(this.trackKey) && (!this._iosStaticTrackRender || !this._iosStaticTrackPrepared)) {
     const cellSize = geom.cellSize;
     const cx = Math.floor(this.car.x / cellSize);
     const cy = Math.floor(this.car.y / cellSize);
