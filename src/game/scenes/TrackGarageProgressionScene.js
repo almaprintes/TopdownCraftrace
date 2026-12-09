@@ -74,7 +74,21 @@ export class TrackGarageScene extends CurrentTrackGarageScene {
     if(this._mode!=='admin')this._installDomSelector();
   }
 
+  _openTrackCategory(category){
+    const {groups,circuitIndices}=partitionSelectorTracks(this._tracks);
+    if(category==='circuits'){
+      if(!circuitIndices.includes(this._index)){
+        this._index=selectRallyGroupIndex({indices:circuitIndices},this._lastCircuitIndex,i=>this._lockedTrack(this._tracks[i]))??this._index;
+      }
+    }else if(category!=='rallies'||!groups.length)return;
+    this._trackCategory=category;
+    this._trackRallyGroup=null;
+    this._installDomSelector();
+    requestAnimationFrame(()=>this._trackSelectorDom?.querySelector('[data-index].active,[data-rally-group]')?.focus?.({preventScroll:true}));
+  }
+
   _openTrackRallyGroup(id){
+    if(this._trackCategory!=='rallies')return;
     const group=partitionSelectorTracks(this._tracks).groups.find(g=>g.id===id);
     if(!group)return;
     const initial=this._index;
@@ -87,17 +101,24 @@ export class TrackGarageScene extends CurrentTrackGarageScene {
 
   _leaveTrackRallyGroup(){
     const id=this._trackRallyGroup;
-    const {circuitIndices}=partitionSelectorTracks(this._tracks);
     (this._rallyGroupLast??={})[id]=this._index;
     this._trackRallyGroup=null;
-    this._index=circuitIndices.includes(this._lastCircuitIndex)?this._lastCircuitIndex
-      :(circuitIndices.find(i=>!this._lockedTrack(this._tracks[i]))??circuitIndices[0]??this._index);
     this._installDomSelector();
     requestAnimationFrame(()=>{
       const card=this._trackSelectorDom?.querySelector(`[data-rally-group="${id}"]`);
       card?.scrollIntoView?.({block:'nearest'});
       card?.focus?.({preventScroll:true});
     });
+  }
+
+  _backTrackCategory(){
+    if(this._trackRallyGroup){this._leaveTrackRallyGroup();return;}
+    const category=this._trackCategory;
+    if(category==='home'){this.scene.start('menu');return;}
+    if(category==='circuits')this._lastCircuitIndex=this._index;
+    this._trackCategory='home';
+    this._installDomSelector();
+    requestAnimationFrame(()=>this._trackSelectorDom?.querySelector(`[data-track-category="${category}"]`)?.focus?.({preventScroll:true}));
   }
 
   _installDomSelector(){
@@ -113,10 +134,12 @@ export class TrackGarageScene extends CurrentTrackGarageScene {
       const lang=getLanguage()==='en'?'en':'es',track=this._tracks?.[this._index],locked=this._lockedTrack(track);
       const scrollY=root.querySelector('.tdr-ts-list')?.scrollTop||0;
       const {groups,circuitIndices}=partitionSelectorTracks(this._tracks);
-      const group=groups.find(g=>g.id===this._trackRallyGroup);
-      root.dataset.rallyView=group?.id??'home';
+      const category=this._trackCategory??'home';
+      const group=category==='rallies'?groups.find(g=>g.id===this._trackRallyGroup):null;
+      const isCatalog=category==='home'||(category==='rallies'&&!group);
+      root.dataset.rallyView=group?.id??category;
       root.classList.toggle('has-rally-groups',groups.length>0);
-      const cards=(group?.indices??circuitIndices).map((i,ordinal)=>{
+      const cards=(isCatalog?[]:group?.indices??circuitIndices).map((i,ordinal)=>{
         const t=this._tracks[i];
         const l=this._lockedTrack(t),kind=selectorTrackKind(t,l),name=l?'???':publicName(t);
         const tag=selectorKindLabel(t,l,lang);
@@ -130,7 +153,7 @@ export class TrackGarageScene extends CurrentTrackGarageScene {
       let saved='';
       try{saved=localStorage.getItem('tdr2:trackKey');}catch{}
       const selectedGroup=rallySelectorGroupId({key:saved});
-      const groupCards=!group?groups.map(g=>{
+      const groupCards=category==='rallies'&&!group?groups.map(g=>{
         const coverIndex=g.indices.find(i=>(this._tracks[i]?.key||this._tracks[i]?.id)===g.coverId&&!this._lockedTrack(this._tracks[i]))
           ??g.indices.find(i=>!this._lockedTrack(this._tracks[i]));
         const cover=coverIndex===undefined?'':selectorPhoto(this._tracks[coverIndex],false);
@@ -139,23 +162,42 @@ export class TrackGarageScene extends CurrentTrackGarageScene {
         return `<button class="tdr-ts-rally-group ${g.id===selectedGroup?'has-selected':''}" data-rally-group="${g.id}" type="button">${cover}<span class="tdr-ts-rally-icon" aria-hidden="true">›</span><span class="tdr-ts-rally-name">${g.name}</span><span class="tdr-ts-rally-count">${count}</span></button>`;
       }).join(''):'';
       const heading=(text,type='')=>`<h2 class="tdr-ts-group-heading ${type}">${text}</h2>`;
+      const circuitLabel=lang==='en'?'Circuits':'Circuitos';
+      const rallyLabel='Rallies';
+      const coverAt=indices=>indices.find(i=>!this._lockedTrack(this._tracks[i]));
+      const categoryTile=(id,title,copy,index,disabled=false)=>{
+        const cover=index===undefined?'':selectorPhoto(this._tracks[index],false,true);
+        const icon=id==='circuits'?'◉':'▲';
+        return `<button class="tdr-ts-category tdr-ts-category--${id}" data-track-category="${id}" type="button" aria-label="${title}" ${disabled?'disabled':''}>${cover}
+          <span class="tdr-ts-category-icon" aria-hidden="true">${icon}</span>
+          <span class="tdr-ts-category-copy"><strong>${title}</strong><span>${copy}</span></span>
+          <span class="tdr-ts-category-arrow" aria-hidden="true">›</span>
+        </button>`;
+      };
+      const catalog=category==='home'
+        ?`<div class="tdr-ts-category-grid">
+          ${categoryTile('circuits',circuitLabel,lang==='en'?'Closed tracks and duels':'Pistas cerradas y duelos',coverAt(circuitIndices),!circuitIndices.length&&IS_PROD_BUILD)}
+          ${categoryTile('rallies',rallyLabel,groups.length?(lang==='en'?'Events, stages and hill climbs':'Rallies, tramos y subidas'):(lang==='en'?'No rallies available':'No hay rallies disponibles'),coverAt(groups.flatMap(g=>g.indices)),!groups.length)}
+        </div>`
+        :`<div class="tdr-ts-list tdr-ts-event-list"><div class="tdr-ts-rally-grid">${groupCards}</div></div>`;
       const list=group
         ?heading(group.standalone?(lang==='en'?'HILL CLIMB':'SUBIDA'):(lang==='en'?'RALLY STAGES':'TRAMOS DEL RALLY'),'tdr-ts-rally-breadcrumb')+cards
-        :groups.length?heading(lang==='en'?'RALLIES & HILL CLIMBS':'RALLIES Y SUBIDAS')+`<div class="tdr-ts-rally-grid">${groupCards}</div>`+(circuitIndices.length?heading(lang==='en'?'CIRCUITS':'CIRCUITOS')+cards:'')
-          :cards;
-      const heroPhoto=selectorPhoto(track,locked,true);
-      const hero=locked
-        ?`<div class="tdr-ts-locked-hero">🔒<strong>???</strong><span>${lang==='en'?'TRACK LOCKED · DISCOVER IT BY PLAYING':'CIRCUITO BLOQUEADO · DESCÚBRELO JUGANDO'}</span></div>`
-        :`${trackSvg(track,false)}${heroPhoto}<span class="tdr-ts-hero-badge">${selectorTrackKind(track)==='RALLY'?'⛰ ':'🏁 '}${selectorKindLabel(track,false,lang)}</span>
-          <span class="tdr-ts-hero-caption">${publicName(track)}</span><span class="tdr-ts-route-mark">${trackSvg(track,false)}</span>`;
+        :cards;
       disposeAppWallets(root);
-      root.innerHTML=`<div class="tdr-ts-body"><div class="tdr-ts-list">${list}</div><section class="tdr-ts-hero ${selectorTrackKind(track,locked)==='RALLY'?'is-rally':''}"><div class="tdr-ts-hero-head"><div class="tdr-ts-hero-kicker">${lang==='en'?'SELECTED TRACK':'CIRCUITO SELECCIONADO'}</div><div class="tdr-ts-hero-name">${locked?'???':publicName(track)}</div></div><div class="tdr-ts-preview ${heroPhoto?'has-photo':''}">${hero}</div><div class="tdr-ts-footer"><div class="tdr-ts-stats"><div class="tdr-ts-stat"><small>${lang==='en'?'LENGTH':'LONGITUD'}</small><strong>${locked?'—':`${lengthM(track)} m`}</strong></div><div class="tdr-ts-stat"><small>${lang==='en'?'SECTORS':'SECTORES'}</small><strong>${locked?'—':sectors(track)}</strong></div><div class="tdr-ts-stat"><small>${lang==='en'?'SURFACE':'SUPERFICIE'}</small><strong>${locked?'—':surface(track)}</strong></div></div><button class="tdr-ts-select" type="button" ${locked?'disabled':''}>${locked?(lang==='en'?'LOCKED':'BLOQUEADO'):(lang==='en'?'SELECT TRACK':'SELECCIONAR')}</button></div></section></div>`;
+      root.innerHTML=isCatalog?`<div class="tdr-ts-category-body">${catalog}</div>`:(()=>{
+        const heroPhoto=selectorPhoto(track,locked,true);
+        const hero=locked
+          ?`<div class="tdr-ts-locked-hero">🔒<strong>???</strong><span>${lang==='en'?'TRACK LOCKED · DISCOVER IT BY PLAYING':'CIRCUITO BLOQUEADO · DESCÚBRELO JUGANDO'}</span></div>`
+          :`${trackSvg(track,false)}${heroPhoto}<span class="tdr-ts-hero-badge">${selectorTrackKind(track)==='RALLY'?'⛰ ':'🏁 '}${selectorKindLabel(track,false,lang)}</span>
+            <span class="tdr-ts-hero-caption">${publicName(track)}</span><span class="tdr-ts-route-mark">${trackSvg(track,false)}</span>`;
+        return `<div class="tdr-ts-body">${!IS_PROD_BUILD&&category==='circuits'?'<div class="tdr-ts-circuit-rail">':''}<div class="tdr-ts-list">${list}</div>${!IS_PROD_BUILD&&category==='circuits'?'</div>':''}<section class="tdr-ts-hero ${selectorTrackKind(track,locked)==='RALLY'?'is-rally':''}"><div class="tdr-ts-hero-head"><div class="tdr-ts-hero-kicker">${lang==='en'?'SELECTED TRACK':'CIRCUITO SELECCIONADO'}</div><div class="tdr-ts-hero-name">${locked?'???':publicName(track)}</div></div><div class="tdr-ts-preview ${heroPhoto?'has-photo':''}">${hero}</div><div class="tdr-ts-footer"><div class="tdr-ts-stats"><div class="tdr-ts-stat"><small>${lang==='en'?'LENGTH':'LONGITUD'}</small><strong>${locked?'—':`${lengthM(track)} m`}</strong></div><div class="tdr-ts-stat"><small>${lang==='en'?'SECTORS':'SECTORES'}</small><strong>${locked?'—':sectors(track)}</strong></div><div class="tdr-ts-stat"><small>${lang==='en'?'SURFACE':'SUPERFICIE'}</small><strong>${locked?'—':surface(track)}</strong></div></div><button class="tdr-ts-select" type="button" ${locked?'disabled':''}>${locked?(lang==='en'?'LOCKED':'BLOQUEADO'):(lang==='en'?'SELECT TRACK':'SELECCIONAR')}</button></div></section></div>`;
+      })();
       // Enter the same Phaser race as every other circuit. Only format and route differ.
-      if(!IS_PROD_BUILD&&root.dataset.rallyView==='home'){
+      if(!IS_PROD_BUILD&&category==='circuits'){
         const card=document.createElement('button');
-        card.type='button';card.className='tdr-ts-rally-group';card.dataset.jinamarDuel='1';
+        card.type='button';card.className='tdr-ts-rally-group tdr-ts-circuit-special';card.dataset.jinamarDuel='1';
         card.innerHTML='<span class="tdr-ts-rally-icon" aria-hidden="true">›</span><span class="tdr-ts-rally-name">Circuito Islas Canarias · Jinámar</span><span class="tdr-ts-rally-count">'+(lang==='en'?'DUEL VS CPU · TWO LANES':'DUELO CONTRA LA IA · DOS CARRILES')+'</span>';
-        (root.querySelector('.tdr-ts-rally-grid')||root.querySelector('.tdr-ts-list'))?.prepend(card);
+        root.querySelector('.tdr-ts-circuit-rail')?.prepend(card);
         card.addEventListener('click',()=>{
           if(card.disabled)return;
           card.disabled=true;
@@ -169,15 +211,15 @@ export class TrackGarageScene extends CurrentTrackGarageScene {
         img.remove();
         holder?.classList.remove('has-photo');
       }));
-      const header=createAppHeader({title:group?.name||(lang==='en'?'TRACK SELECTOR':'SELECTOR DE CIRCUITOS'),onBack:()=>group?this._leaveTrackRallyGroup():this.scene.start('menu')});
+      const header=createAppHeader({title:group?.name||(category==='circuits'?circuitLabel:category==='rallies'?rallyLabel:lang==='en'?'TRACK SELECTOR':'SELECTOR DE PISTAS'),onBack:()=>this._backTrackCategory()});
       header.classList.remove('tdr-store-header');header.classList.add('tdr-ts-top');
       header.querySelector('.tdr-app-back')?.classList.add('tdr-ts-back');
       root.prepend(header);
+      root.querySelectorAll('[data-track-category]').forEach(btn=>btn.addEventListener('click',()=>this._openTrackCategory(btn.dataset.trackCategory)));
       root.querySelectorAll('[data-rally-group]').forEach(btn=>btn.addEventListener('click',()=>this._openTrackRallyGroup(btn.dataset.rallyGroup)));
       root.querySelectorAll('[data-index]').forEach(btn=>btn.addEventListener('click',(event)=>{const index=clamp(Number(btn.dataset.index)||0,0,this._tracks.length-1);if(typeof this._selectTrackCard==='function'){this._selectTrackCard(index);if(!event.detail)requestAnimationFrame(()=>this._trackSelectorDom?.querySelector(`[data-index="${index}"]`)?.focus?.({preventScroll:true}));return;}this._index=index;render();requestAnimationFrame(()=>root.querySelector(`[data-index="${this._index}"]`)?.scrollIntoView?.({block:'nearest'}));}));
       root.querySelector('.tdr-ts-select')?.addEventListener('click',()=>this._launchSelected());
     };
-    if(this._trackRallyGroup===undefined)this._trackRallyGroup=rallySelectorGroupId(this._tracks?.[this._index]);
     render();
     if(!this._trackSelectorCleanupInstalled){
       this._trackSelectorCleanupInstalled=true;

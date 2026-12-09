@@ -40,3 +40,44 @@
   scroll-snap-type:none;
 }
 #tdr-track-selector-dom .tdr-ts-back{touch-action:manipulation}
+
+/* The first screen is a choice, not a scrollable mix of tracks and events. */
+#tdr-track-selector-dom .tdr-ts-category-body{
+  min-height:0;overflow:auto;overscroll-behavior:contain;
+  display:grid;max-width:1120px;width:100%;margin:0 auto;
+  padding:clamp(10px,3vw,24px) max(16px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
+}
+#tdr-track-selector-dom .tdr-ts-category-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(10px,2.4vw,25px);min-height:180px}
+#tdr-track-selector-dom .tdr-ts-category{
+  position:relative;isolation:isolate;overflow:hidden;text-align:left;cursor:pointer;min-width:0;
+  display:grid;align-content:space-between;justify-items:start;
+  padding:clamp(12px,2.2vw,25px);border:1px solid var(--ts-accent);border-radius:16px;
+  color:#fff;background:linear-gradient(140deg,#164049,#07151e 75%);
+  font-family:inherit;touch-action:manipulation;--ts-accent:#6ee6ff;
+}
+#tdr-track-selector-dom .tdr-ts-category--rallies{--ts-accent:#ffcc6d;background:linear-gradient(140deg,#594128,#1e1817 75%)}
+#tdr-track-selector-dom .tdr-ts-category:before{
+  content:'';position:absolute;inset:0;z-index:-1;
+  background:linear-gradient(0deg,#071019 5%,rgba(7,16,25,.72) 42%,rgba(7,16,25,.18) 100%);
+}
+#tdr-track-selector-dom .tdr-ts-category .tdr-ts-photo{z-index:-2}
+#tdr-track-selector-dom .tdr-ts-category-copy{display:grid;gap:4px;position:relative}
+#tdr-track-selector-dom .tdr-ts-category-copy strong{font-size:clamp(21px,4.2vw,48px);font-weight:950;line-height:1;letter-spacing:-.03em}
+#tdr-track-selector-dom .tdr-ts-category-copy>span{font-size:clamp(11px,1.65vw,15px);font-weight:700;color:#e3edf2}
+#tdr-track-selector-dom .tdr-ts-category-icon,#tdr-track-selector-dom .tdr-ts-category-arrow{
+  display:grid;place-items:center;width:34px;height:34px;border-radius:50%;border:1px solid #ffffff73;
+  background:#07111bc9;color:var(--ts-accent);font-size:14px;line-height:1;
+}
+#tdr-track-selector-dom .tdr-ts-category-arrow{position:absolute;top:clamp(12px,2.2vw,25px);right:clamp(12px,2.2vw,25px);font-size:24px}
+#tdr-track-selector-dom .tdr-ts-category:hover{box-shadow:inset 0 0 0 1px var(--ts-accent)}
+#tdr-track-selector-dom .tdr-ts-category:focus-visible{outline:2px solid #fff;outline-offset:-4px}
+#tdr-track-selector-dom .tdr-ts-category:disabled{opacity:.5;cursor:default}
+#tdr-track-selector-dom .tdr-ts-event-list{padding:0;scroll-snap-type:none;overflow:visible}
+#tdr-track-selector-dom .tdr-ts-event-list .tdr-ts-rally-grid{
+  grid-template-columns:repeat(auto-fit,minmax(min(158px,100%),1fr));gap:clamp(8px,1.5vw,16px);
+}
+#tdr-track-selector-dom .tdr-ts-event-list .tdr-ts-rally-group{min-height:clamp(78px,25vh,140px);padding:10px}
+#tdr-track-selector-dom .tdr-ts-event-list .tdr-ts-rally-name{font-size:clamp(12px,1.9vw,17px)}
+#tdr-track-selector-dom .tdr-ts-circuit-rail{min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr);gap:8px}
+#tdr-track-selector-dom .tdr-ts-circuit-special{width:100%;min-height:55px}
+@media(max-height:520px){#tdr-track-selector-dom .tdr-ts-category-body{padding-top:10px}}

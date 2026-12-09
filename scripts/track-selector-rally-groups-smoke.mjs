@@ -38,8 +38,14 @@ assert.equal(selectRallyGroupIndex(groups[2],2,()=>true),5,'All locked still sho
 const progression=readFileSync('src/game/scenes/TrackGarageProgressionScene.js','utf8');
 const touch=readFileSync('src/game/scenes/TrackGarageAndroidTouchScene.js','utf8');
 assert.match(progression,/group\?\.indices\?\?circuitIndices/);
-assert.match(progression,/this\._trackRallyGroup===undefined.*rallySelectorGroupId/);
-assert.match(progression,/onBack:.*_leaveTrackRallyGroup.*scene\.start\('menu'\)/);
+assert.match(touch,/this\._trackCategory='home'/,'Every selector entry starts at the two categories');
+assert.match(progression,/categoryTile\('circuits',circuitLabel/);
+assert.match(progression,/categoryTile\('rallies',rallyLabel/);
+assert.match(progression,/const groupCards=category==='rallies'&&!group/);
+assert.match(progression,/if\(!IS_PROD_BUILD&&category==='circuits'\)/,'Jinámar is a circuit, not a rally or home tile');
+assert.match(progression,/onBack:\(\)=>this\._backTrackCategory\(\)/);
+assert.match(progression,/if\(this\._trackRallyGroup\)\{this\._leaveTrackRallyGroup\(\);return;\}/);
+assert.match(progression,/if\(category==='home'\)\{this\.scene\.start\('menu'\);return;\}/);
 assert.match(touch,/Number\(card\.dataset\.index\)/);
 assert.match(touch,/const index=railIndices\[ordinal\]/);
 assert.match(touch,/const actionable=.*'\[data-index\],\.tdr-ts-select'/,'Only legacy stage/select actions synthesize touches; Back stays a native button');

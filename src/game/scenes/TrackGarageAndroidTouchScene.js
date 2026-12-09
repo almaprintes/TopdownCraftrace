@@ -17,7 +17,8 @@ function syncCanonicalLengths(root,tracks,index){if(!root)return;root.querySelec
 
 export class TrackGarageScene extends CurrentTrackGarageScene {
   create(...args){
-    this._trackRallyGroup=undefined;
+    this._trackCategory='home';
+    this._trackRallyGroup=null;
     this._lastCircuitIndex=undefined;
     this._rallyGroupLast={};
     this._trackRailScroll=new Map();
@@ -44,7 +45,8 @@ export class TrackGarageScene extends CurrentTrackGarageScene {
     const previous=this._centeredTrackRail;
     const oldRoot=this._trackSelectorDom;
     const oldView=oldRoot?.dataset.rallyView;
-    if(oldView)this._trackRailScroll?.set(oldView,oldRoot.querySelector('.tdr-ts-list')?.scrollTop||0);
+    const oldList=oldRoot?.querySelector('.tdr-ts-list');
+    if(oldView&&oldList)this._trackRailScroll?.set(oldView,oldList.scrollTop);
     previous?.destroy();
     this._centeredTrackRail=null;
     const behavior=this._nextRailBehavior||'instant';
@@ -67,8 +69,8 @@ export class TrackGarageScene extends CurrentTrackGarageScene {
     const selected=this._tracks?.[this._index];
     const base=selected?.key;
     // One compact record panel; different timing IDs per normal/reverse route.
-    const records=attachSelectorRecordDisplay(root,()=>selectedCircuitRaceId(base,localStorage),
-      document.documentElement.lang==='en'?'en':'es');
+    const records=root.querySelector('.tdr-ts-hero')?attachSelectorRecordDisplay(root,()=>selectedCircuitRaceId(base,localStorage),
+      document.documentElement.lang==='en'?'en':'es'):null;
     const spec=circuitVariantFor(base);
     if(spec&&!root.querySelector('.tdr-ts-locked-hero')){
       const header=root.querySelector('.tdr-ts-hero-head');
@@ -119,7 +121,7 @@ export class TrackGarageScene extends CurrentTrackGarageScene {
     const oldTop=this._trackRailScroll?.get(view);
     const railIndices=Array.from(root.querySelectorAll('.tdr-ts-card'),card=>Number(card.dataset.index));
     this._trackRailIndices=railIndices;
-    const groupedHome=root.classList.contains('has-rally-groups')&&view==='home';
+    const groupedHome=view==='home'||view==='rallies';
     this._centeredTrackRail=groupedHome?null:attachCenteredSelectionRail(root,{
       listSelector:'.tdr-ts-list',
       itemSelector:'.tdr-ts-card',
@@ -134,12 +136,11 @@ export class TrackGarageScene extends CurrentTrackGarageScene {
     const rail=this._centeredTrackRail;
     if(Number.isFinite(oldTop)){
       if(rail)rail.restore(oldTop);
-      else root.querySelector('.tdr-ts-list').scrollTop=oldTop;
+      else{const list=root.querySelector('.tdr-ts-list');if(list)list.scrollTop=oldTop;}
     }
     requestAnimationFrame(()=>{
       if(root!==this._trackSelectorDom)return;
       if(rail&&rail===this._centeredTrackRail)rail.center(railIndices.indexOf(this._index),behavior);
-      else if(groupedHome&&behavior==='smooth')root.querySelector(`[data-index="${this._index}"]`)?.scrollIntoView?.({block:'nearest'});
     });
     if(root.__tdrPointerTapInstalled)return;
     root.__tdrPointerTapInstalled=true;
