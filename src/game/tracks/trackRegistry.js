@@ -1,6 +1,7 @@
 import { getJinamarVenue } from '../jinamar/nativeVenueData.js';
 import { JINAMAR_NATIVE_TRACK, makeJinamarTrack } from '../jinamar/nativeVenue.mjs';
 import { isPhotoRallyStage } from './rallyDrivingProfile.js';
+import {surveyedRallyCurveAnchors} from './rallyCurveContinuity.js';
 import { buildTrackRibbon } from './TrackBuilder.js';
 import { METERS_PER_PX } from '../cars/speedUnits.js';
 import { IS_PROD_BUILD } from '../buildTarget.js';
@@ -103,6 +104,7 @@ function buildRegistry(){
     // Use the actual photographed Bézier sides, or the procedural ribbon,
     // for FINISH/START and every CP. Preserve authored midpoints/directions.
     out[slug]=widenAllRaceGates(out[slug],geom);
+    if(isPhotoRallyStage(slug))out[slug].rallyCurveAnchors=surveyedRallyCurveAnchors(json);
   }
   // Pilot: a distinct official lap/ghost/leaderboard identity without cloning
   // Tenerife's photo assets, surface/collision masks or source .tdrtrack.

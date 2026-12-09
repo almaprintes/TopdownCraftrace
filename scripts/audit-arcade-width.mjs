@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import {buildTrackRibbon} from '../src/game/tracks/TrackBuilder.js';
-import {arcadeRibbonKey, ARCADE_RIBBON_VERSION} from '../src/game/tracks/arcadeRibbonWidth.js';
+import {prepareRallyCurveTrack} from '../src/game/tracks/rallyCurveContinuity.js';
+import {arcadePortableKeys, arcadeRibbonKey, ARCADE_RIBBON_VERSION} from '../src/game/tracks/arcadeRibbonWidth.js';
 import {METERS_PER_PX} from '../src/game/cars/speedUnits.js';
 import {PHOTO_RALLY_STAGE_IDS, photoRallyAssetTrackId} from '../src/game/tracks/rallyDrivingProfile.js';
 import {makeIsoraAsphaltSections,isoraAuthorLaneMarkings} from '../src/game/tracks/isoraAsphalt.js';
@@ -90,11 +91,12 @@ const check=process.argv.includes('--check');
 const chosen=process.argv.slice(2).filter(s=>!s.startsWith('--'));
 const stages=chosen.length?chosen:PHOTO_RALLY_STAGE_IDS;
 for(const id of stages){
-  const t=read(id+'/track.json');
+  const sourceTrack=read(id+'/track.json');
+  const t=prepareRallyCurveTrack(sourceTrack);
   assert(t.closed===false&&(!t.trackShape||t.meta?.stageArcadeRibbon===true),id+' is not an audited open ribbon');
   const g=buildTrackRibbon(t), d=[0];
   for(let i=1;i<g.center.length;i++)d.push(d[i-1]+hypot(xy(g.center[i]),xy(g.center[i-1])));
-  const profile={version:ARCADE_RIBBON_VERSION,ribbonKey:arcadeRibbonKey(g.center),left:[],right:[]};
+  const profile={version:ARCADE_RIBBON_VERSION,ribbonKey:arcadeRibbonKey(g.center),portableKeys:arcadePortableKeys(g.center),left:[],right:[]};
   const full=buildTrackRibbon({...t,arcadeWidth:profile});
   const old=quads(g),wide=quads(full),nearRoad=index(wide,mergeSafety);
   const hits=obstacles(id),nearHits=index(hits,Math.max(paintSafety,...hits.map(z=>z.buffer)));
@@ -132,6 +134,12 @@ for(const id of stages){
   for(const a of after)for(const b of final(a.q)){
     if(b.i<=a.i||d[b.i]-d[a.i+1]<15/METERS_PER_PX||!intersects(a.q,b.q,true,mergeSafety))continue;
     if(!intersects(old[a.i].q,old[b.i].q,true,mergeSafety))newJoin++;
+  }
+  if(t!==sourceTrack&&hits.length){
+    const baseline=quads(buildTrackRibbon(sourceTrack)), before=index(baseline,paintSafety);
+    const added=hits.filter(z=>[...final(z.q)].some(q=>intersects(q.q,z.q,z.closed,0))
+      &&![...before(z.q)].some(q=>intersects(q.q,z.q,z.closed,0)));
+    assert.deepEqual(Array.from(new Set(added.map(z=>z.id))),[],id+' newly overlaps placed scenery');
   }
   assert.equal(newObstacle,0,`${id} new shoulder/solid intersection`);
   assert.equal(newJoin,0,`${id} new ribbon joins`);

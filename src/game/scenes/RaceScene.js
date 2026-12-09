@@ -16,6 +16,7 @@ import { JINAMAR_NATIVE_TRACK } from '../jinamar/nativeVenue.mjs';
 import { jinamarSceneryPlan } from '../jinamar/nativeSceneryManifest.js';
 import { queueJinamarScenery } from '../jinamar/nativeScenery.mjs';
 import { buildTrackRibbon } from '../tracks/TrackBuilder.js';
+import { prepareRallyCurveTrack } from '../tracks/rallyCurveContinuity.js';
 import { getLocalKartingPreview, LOCAL_KARTING_PREVIEW_KEY, LOCAL_STUDIO_VECTOR_PREVIEW_KEY } from '../tracks/localKartingPreview.js';
 import { isImageNativeTrackScene } from '../tracks/imageNativeTrackIdentity.js';
 import {physicalCircuitId} from '../tracks/trackReverseVariant.js';
@@ -1123,7 +1124,8 @@ if (!meta) {
   meta = this._resolveTrackMeta(this.trackKey);
 }
 
-const t01 = meta;
+const arcadeRally=(!IS_PROD_BUILD&&this._arafoBrakePilot&&!this._isoraStudioTrack&&!this._testMode&&isPhotoRallyStage(this.trackKey));
+const t01 = arcadeRally ? prepareRallyCurveTrack(meta) : meta;
 // Topología canónica: los tracks que declaran una puerta de SALIDA
 // distinta de META son tramos abiertos. No dependemos únicamente de raceType.
 const hasIndependentStageStart = !!(
@@ -1137,12 +1139,11 @@ if (t01?.raceType === 'stage' || t01?.closed === false || hasIndependentStageSta
 const isStage = t01?.raceType === 'stage' || t01?.closed === false;
 this._isStage = isStage;
 
-// Preserve the authored route, including approach and run-off at stage gates.
+// Keep the full approach and run-off; the arcade working copy is used for both road and surface.
 this.centerlinePoints = Array.isArray(t01?.centerline) ? t01.centerline : [];
 // Reconstrucción mínima del track runtime a partir del JSON/meta
 const rallyArcadeAssets=IS_PROD_BUILD?null:import.meta.glob('../tracks/library/*/arcade-width.json',{eager:true,import:'default'});
-const arcadeWidth=(!IS_PROD_BUILD&&this._arafoBrakePilot&&!this._isoraStudioTrack&&!this._testMode&&isPhotoRallyStage(this.trackKey))
-  ?rallyArcadeAssets?.[`../tracks/library/${this.trackKey}/arcade-width.json`]:null;
+const arcadeWidth=arcadeRally ? rallyArcadeAssets?.[`../tracks/library/${this.trackKey}/arcade-width.json`]:null;
 const geom = buildTrackRibbon({
   centerline: t01.centerline || [],
   trackWidth: t01.trackWidth,

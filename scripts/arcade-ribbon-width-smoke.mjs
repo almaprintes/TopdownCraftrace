@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {buildTrackRibbon} from '../src/game/tracks/TrackBuilder.js';
-import {arcadeRibbonKey, ARCADE_RIBBON_VERSION} from '../src/game/tracks/arcadeRibbonWidth.js';
+import {arcadePortableKeys, arcadeRibbonKey, arcadeSideFractions, ARCADE_RIBBON_VERSION} from '../src/game/tracks/arcadeRibbonWidth.js';
 import {makeIsoraAsphaltSections,isoraAuthorLaneMarkings} from '../src/game/tracks/isoraAsphalt.js';
 import {widenAllRaceGates} from '../src/game/tracks/raceGateWidth.js';
 
@@ -28,5 +28,11 @@ for(const arcadeWidth of [{...opts,ribbonKey:'stale'},{...opts,left:[[0,999999,0
   assert.deepEqual(built.left,a.left);
   assert.deepEqual(built.right,a.right);
 }
+const portableProfile={...opts,portableKeys:arcadePortableKeys(a.center)};
+const fewUlps=a.center.map(p=>({...p,x:p.x+1e-10}));
+assert.notEqual(arcadeRibbonKey(fewUlps),portableProfile.ribbonKey);
+assert.ok(arcadeSideFractions(portableProfile,fewUlps),'width survives cross-engine float jitter');
+const moved=a.center.map((p,i)=>i===8?{...p,x:p.x+1}:p);
+assert.equal(arcadeSideFractions(portableProfile,moved),null,'reject a changed ribbon');
 assert.equal(buildTrackRibbon({...t,closed:true,arcadeWidth:opts}).originalEdges,undefined);
 console.log('Arcade width: one-sided protection, physics, lane paint, gate center and stale-data fallback OK');

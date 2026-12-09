@@ -13,8 +13,26 @@ export function arcadeRibbonKey(center){
   return (h>>>0).toString(16).padStart(8,'0')+':'+center.length;
 }
 
+// Width profiles use stable coordinates instead of full binary doubles as a
+// fallback on WebKit, where Math.hypot can round a sample a few ULPs differently.
+// Include the sample count and use two staggered quantizers to handle ties.
+export function arcadePortableKeys(center){
+  return [0.19,0.61].map(shift=>{
+    let h=2166136261;
+    const add=p=>{
+      for(const v of [p.x,p.y,p.width]) h=Math.imul(h^Math.floor(v*4+shift),16777619);
+    };
+    for(let i=0;i<center.length;i++)add(center[i]);
+    return (h>>>0).toString(16).padStart(8,'0')+':'+center.length;
+  });
+}
+
 export function arcadeSideFractions(profile,center){
-  if(profile?.version!==ARCADE_RIBBON_VERSION||profile.ribbonKey!==arcadeRibbonKey(center))return null;
+  if(profile?.version!==ARCADE_RIBBON_VERSION)return null;
+  if(profile.ribbonKey!==arcadeRibbonKey(center)){
+    if(!Array.isArray(profile.portableKeys)||profile.portableKeys.length!==2||
+       !arcadePortableKeys(center).some((key,i)=>key===profile.portableKeys[i]))return null;
+  }
   const parse=runs=>{
     if(!Array.isArray(runs))return null;
     const out=new Float64Array(center.length).fill(1);
