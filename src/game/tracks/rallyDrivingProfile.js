@@ -14,10 +14,11 @@ export const LAGUNA_STAGE_IDS=Object.freeze([
   'rally-laguna-valle-guerra','rally-laguna-tacoronte-rosario','rally-laguna-candelaria',
 ]);
 export const ADEJE_STAGE_IDS=Object.freeze(["rally-adeje-costa-adeje","rally-adeje-arona-san-miguel-vilaflor","rally-adeje-atogo","rally-adeje-granadilla-vilaflor","rally-adeje-guia-de-isora-repsol"]);
-const RALLY_SHARED_ATLAS=Object.freeze({"rally-adeje-atogo":"rally-granadilla-atogo","rally-adeje-granadilla-vilaflor":"rally-granadilla-fronton-martela"});
+const RALLY_SHARED_ATLAS=Object.freeze({"rally-isla-la-esperanza-casas-altas":"rally-laguna-tacoronte-rosario","rally-adeje-atogo":"rally-granadilla-atogo","rally-adeje-granadilla-vilaflor":"rally-granadilla-fronton-martela"});
 export const photoRallyAssetTrackId=id=>RALLY_SHARED_ATLAS[id]??id;
 export const NORTE_STAGE_IDS=Object.freeze(["rally-norte-los-realejos-aguamansa","rally-norte-la-corona-montefrio-llanito-perera","rally-norte-el-amparo-la-montaneta-el-tanque","rally-norte-san-juan-de-la-rambla"]);
-export const PHOTO_RALLY_STAGE_IDS=Object.freeze([...ISORA_STAGE_IDS,...GRANADILLA_STAGE_IDS,...LAGUNA_STAGE_IDS,...ADEJE_STAGE_IDS,...NORTE_STAGE_IDS]);
+export const ISLA_STAGE_IDS=Object.freeze(["rally-isla-la-esperanza-casas-altas"]);
+export const PHOTO_RALLY_STAGE_IDS=Object.freeze([...ISORA_STAGE_IDS,...GRANADILLA_STAGE_IDS,...LAGUNA_STAGE_IDS,...ADEJE_STAGE_IDS,...NORTE_STAGE_IDS,...ISLA_STAGE_IDS]);
 export const isPhotoRallyStage=id=>PHOTO_RALLY_STAGE_IDS.includes(id);
 export const isSoloRallyTrack=id=>id===ARAFO_RALLY_TRACK_ID||isPhotoRallyStage(id);
 
