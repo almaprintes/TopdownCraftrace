@@ -14,18 +14,15 @@ html[data-tdr-welcome-required] #tdrStartup,html[data-tdr-welcome-required] #rot
 #tdr-driver-welcome button,#tdr-driver-welcome input{font:750 14px/1.2 system-ui;min-height:44px;border-radius:8px;border:1px solid #607188}
 #tdr-driver-welcome button{cursor:pointer;touch-action:manipulation;color:#f9fbfe;background:#1f334e;padding:8px 13px}
 #tdr-driver-welcome button:disabled{opacity:.55;cursor:default}
-#tdr-driver-welcome button svg{height:20px;width:20px}
-#tdr-driver-welcome .tw-google,#tdr-driver-welcome .tw-apple{display:flex;align-items:center;justify-content:center;gap:10px}
+#tdr-driver-welcome .tw-google{display:flex;align-items:center;justify-content:center;gap:10px}
 #tdr-driver-welcome .tw-google{background:#fff;color:#152337;border-color:#fff}
 #tdr-driver-welcome .tw-google span{font-size:19px;color:#2769d4;font-weight:900}
-#tdr-driver-welcome .tw-apple{background:#05070a}
 #tdr-driver-welcome .tw-text{justify-self:center;min-height:38px;border:0;background:transparent;color:#bfd6f4;text-decoration:underline}
 #tdr-driver-welcome input{display:block;width:100%;padding:7px 10px;color:white;background:#071321;font-size:16px;margin-top:3px}
 #tdr-driver-welcome label{font-size:13px;font-weight:750}
 #tdr-driver-welcome .tw-status{color:#ffd096;margin:7px 0;font-size:13px}
-#tdr-driver-welcome .tw-footer,#tdr-driver-welcome small{color:#bdcbde;font-size:12px}
-#tdr-driver-welcome small{text-align:center}
-#tdr-driver-welcome small:empty,#tdr-driver-welcome .tw-status:empty{display:none}
+#tdr-driver-welcome .tw-footer{color:#bdcbde;font-size:12px}
+#tdr-driver-welcome .tw-status:empty{display:none}
 #tdr-driver-welcome a{color:#b7d2f8}
 #tdr-driver-welcome :focus-visible{outline:2px solid #ffc480;outline-offset:3px}
 @media(max-width:620px) and (orientation:portrait){

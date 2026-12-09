@@ -1,5 +1,4 @@
 import {googleWebAvailable,startGoogleWebSignIn} from '../online/googleWebAuth.js';
-import {appleWebAvailable,startAppleWebSignIn} from '../online/appleWebAuth.js';
 import {currentRaceControlAccount,getMyRaceControlProfile,savedRaceControlIdentity,getRaceControlAuthProviders,switchRaceControlAccount} from '../online/raceControlOnline.js';
 import {getPilotProfile,setPilotName,rememberVerifiedPilotName} from './pilotProfile.js';
 import {getLanguage} from '../i18n/index.js';
@@ -9,7 +8,7 @@ import {welcomeProgressPlan} from './welcomeProgressPlan.js';
 import {IS_PROD_BUILD} from '../buildTarget.js';
 import './driver-welcome.css';
 
-export const requiresDriverWelcome=()=>!IS_PROD_BUILD&&(googleWebAvailable()||appleWebAvailable());
+export const requiresDriverWelcome=()=>!IS_PROD_BUILD&&googleWebAvailable();
 
 export function mountDriverWelcome({callbackResult,onReady}={}){
   const en=getLanguage()==='en',t=(es,english)=>en?english:es;
@@ -23,8 +22,6 @@ export function mountDriverWelcome({callbackResult,onReady}={}){
         <p class="tw-intro">${t('Una cuenta para tu perfil y tu progreso.','One account for your driver and your progress.')}</p>
         <div data-tw-auth>
           <button type="button" class="tw-google" data-tw-google><span aria-hidden="true">G</span>${t('Continuar con Google','Continue with Google')}</button>
-          <button type="button" class="tw-apple" data-tw-apple disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" d="M17.1 12.2c0-2 1.6-3 1.7-3.1-.9-1.4-2.4-1.6-2.9-1.7-1.2-.1-2.4.7-3 .7-.7 0-1.7-.7-2.7-.6-1.4 0-2.7.8-3.4 2.1-1.5 2.5-.4 6.2 1.1 8.3.7 1 1.5 2.1 2.6 2 1.1 0 1.5-.7 2.8-.7 1.3 0 1.7.7 2.9.7s1.9-1 2.6-2c.8-1.1 1.1-2.2 1.1-2.3-.1 0-2.8-1.1-2.8-3.4ZM15.2 6.2c.6-.7 1-1.6.9-2.5-.8.1-1.8.6-2.4 1.2-.6.6-1 1.6-.9 2.4.9.1 1.8-.4 2.4-1.1Z"/></svg>${t('Continuar con Apple','Continue with Apple')}</button>
-          <small data-tw-apple-note>${t('Comprobando Apple…','Checking Apple…')}</small>
           <button type="button" class="tw-text" data-tw-recovery>${t('Ya tengo una cuenta con correo','I already have an email account')}</button>
         </div>
         <form data-tw-email hidden>
@@ -48,14 +45,14 @@ export function mountDriverWelcome({callbackResult,onReady}={}){
       </section>
     </div>`;
   const q=(s)=>root.querySelector('[data-tw-'+s+']');
-  const auth=q('auth'),email=q('email'),name=q('name'),conflict=q('conflict'),google=q('google'),apple=q('apple'),status=q('status'),retry=q('retry');
-  let providers={google:googleWebAvailable(),apple:false},busy=false,finished=false,decision=null,offlineAccount=null;
+  const auth=q('auth'),email=q('email'),name=q('name'),conflict=q('conflict'),google=q('google'),status=q('status'),retry=q('retry');
+  let googleEnabled=googleWebAvailable(),busy=false,finished=false,decision=null,offlineAccount=null;
   function show(stage){for(const [key,el] of Object.entries({auth,email,name,conflict,offline:q('offline')}))el.hidden=stage!==key;}
   function tell(value){status.textContent=value||'';}
   function block(value){
     busy=value;root.setAttribute('aria-busy',String(value));
     for(const button of root.querySelectorAll('button'))button.disabled=value;
-    google.disabled=value||!providers.google;apple.disabled=value||!providers.apple;
+    google.disabled=value||!googleEnabled;
   }
   function finish(id,nick){
     if(finished)return;
@@ -125,7 +122,6 @@ export function mountDriverWelcome({callbackResult,onReady}={}){
     catch{block(false);tell(t('No se pudo abrir el acceso. Reintenta; tu partida no ha cambiado.','Sign-in could not open. Try again; your progress is unchanged.'));}
   }
   google.addEventListener('click',()=>void start(startGoogleWebSignIn));
-  apple.addEventListener('click',()=>void start(startAppleWebSignIn));
   retry.addEventListener('click',()=>void checkAccount());
   q('recovery').addEventListener('click',()=>{show('email');tell('');email.elements.email.focus();});
   q('back').addEventListener('click',()=>{show('auth');tell('');google.focus();});
@@ -181,8 +177,7 @@ export function mountDriverWelcome({callbackResult,onReady}={}){
     void checkAccount({initial:true});
   }
   void getRaceControlAuthProviders().then(value=>{
-    providers={google:value.google&&googleWebAvailable(),apple:value.apple&&appleWebAvailable()};block(busy);
-    q('apple-note').textContent=providers.apple?'':t('Apple aún no está disponible.','Apple is not available yet.');
-    if(!providers.google&&!providers.apple&&!savedRaceControlIdentity())tell(t('El acceso con Google o Apple no está disponible.','Google and Apple sign-in are unavailable.'));
-  }).catch(()=>{q('apple-note').textContent=t('Apple aún no está disponible.','Apple is not available yet.');});
+    googleEnabled=value.google&&googleWebAvailable();block(busy);
+    if(!googleEnabled&&!savedRaceControlIdentity())tell(t('El acceso con Google no está disponible.','Google sign-in is unavailable.'));
+  }).catch(()=>{});
 }
