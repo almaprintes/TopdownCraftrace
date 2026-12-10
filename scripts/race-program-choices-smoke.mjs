@@ -38,7 +38,16 @@ const launch=runInNewContext(src+'\nmountRaceProgram;',{
   circuitVariantParent:id=>id==='back'?'base':null,circuitVariantFor:id=>id==='base',
   saveCircuitDirection:(store,id,direction)=>store.setItem('direction:'+id,direction),
   selectedCircuitRaceId:(id,store)=>id==='base'&&store.getItem('direction:base')==='inverse'?'back':id,
-  readDuels:()=>({pending:null,history:[]}),mountDuelVenueCard:()=>({root:new Node(),update(){}})
+  readDuels:()=>({pending:null,history:[]}),mountDuelVenueCard:()=>({root:new Node(),update(){}}),
+  AI_ELO_PILOTS:[{id:'comet',name:'Vera Cometa'}],RALLY_EDITIONS:[{name:'Rally Guía de Isora'}],
+  currentAiCareerScope:()=> 'active-pilot',
+  readAiRaceHistory:scope=>{
+    assert.equal(scope,'active-pilot');
+    const player={id:'human',position:2,elapsedMs:62000,gapMs:2000};
+    return [{id:'rally-test',track:'Rally Guía de Isora',at:1700000000000,player,
+      standings:[{id:'comet',position:1,elapsedMs:60000,gapMs:0},player]}];
+  },
+  resultPortrait:()=>new Node(),formatRaceResultTime:ms=>ms/1000+'s',formatRaceResultGap:ms=>'+'+ms/1000+'s'
 });
 let action;
 const lobby=new Node(),play=new Node(),scene={selectedTrackKey:'base',events:{once(){},off(){}},
@@ -63,4 +72,14 @@ open();kind('duel').click();assert.ok(tree(body).some(n=>n.tag==='h1'&&n.textCon
 byLabel('Volver').click();byLabel('Palmarés · Duelos por turnos').click();
 assert.ok(tree(body).some(n=>n.tag==='h1'&&n.textContent==='Palmarés'));
 byLabel('Volver').click();byLabel('Volver').click();assert.equal(lobby.inert,false);
+open();byLabel('Mis carreras IA').click();
+assert.ok(tree(body).some(n=>n.tag==='h1'&&n.textContent==='Mis carreras IA'));
+const race=tree(body).find(n=>n.className==='tdr-ai-archive-row');assert.ok(race);
+assert.ok(tree(race).some(n=>n.textContent==='P2 / 2'));race.click();
+assert.ok(tree(body).some(n=>n.tag==='h1'&&n.textContent==='Rally Guía de Isora'));
+assert.ok(tree(body).some(n=>n.textContent==='Vera Cometa'));
+assert.ok(tree(body).some(n=>n.textContent==='+2s'));byLabel('Volver').click();
+assert.ok(tree(body).find(n=>n.textContent==='Mis carreras IA'));
+byLabel('Volver').click();kind('ai').click();byLabel('Mis carreras IA').click();byLabel('Volver').click();
+assert.ok(tree(body).find(n=>n.textContent==='Contra la IA'));
 console.log('PASS race programme: four choices, unlocked practice and reverse, classics, AI circuit/rally, local duel, archive and blocked online.');

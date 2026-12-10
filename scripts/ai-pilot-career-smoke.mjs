@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {aiCareerKey,readAiCareer,saveAiCareerRace,buildAiPilotCareers} from '../src/game/ai/aiPilotCareer.js';
+import {aiCareerKey,readAiCareer,saveAiCareerRace,buildAiPilotCareers,readAiRaceHistory} from '../src/game/ai/aiPilotCareer.js';
 const db=new Map(),storage={getItem:k=>db.get(k),setItem:(k,v)=>db.set(k,v)};
 const a=aiCareerKey('account-a','local'),b=aiCareerKey('account-b','local'),guest=aiCareerKey(null,'local');
 const trial={id:'race-1',at:Date.UTC(2026,11,10),track:'Karting Canarias',finishers:[
@@ -21,6 +21,14 @@ assert.equal(saveAiCareerRace(a,duel,storage),true);
 assert.equal(byId('nova').elo,previous);assert.equal(byId('nova').wins,2);
 assert.equal(byId('nova').results[1].rated,false);
 assert.equal(buildAiPilotCareers(readAiCareer(b,storage))[0].elo,1800);
+assert.deepEqual(readAiRaceHistory(b,storage),[]);
+const late={...trial,id:'later',at:trial.at+1000,finishers:[
+ {id:'human',elapsedMs:61000},{id:'nova',elapsedMs:60000},{id:'falcon',elapsedMs:61000},{id:'grip',elapsedMs:64000}]};
+assert.equal(saveAiCareerRace(a,late,storage),true);
+const before=storage.getItem(a),history=readAiRaceHistory(a,storage);
+assert.equal(history[0].id,'later');assert.equal(history[0].player.position,2);
+assert.deepEqual(history[0].standings.map(r=>[r.position,r.gapMs]),[[1,0],[2,1000],[2,1000],[4,4000]]);
+assert.equal(storage.getItem(a),before);
 const src=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 assert.doesNotMatch(src('src/game/social/cloudProgress.js'),/aiGarageCareer/);
 assert.match(src('src/game/ai/offlineFourRaceBridge.js'),/if\(allFinished\)[\s\S]{0,150}saveAiCareerRace/);

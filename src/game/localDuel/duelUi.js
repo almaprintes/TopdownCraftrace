@@ -9,6 +9,12 @@ import {getPilotProfile} from '../social/pilotProfile.js';
 import {DUEL_CAR,clock,formatGap,rankDuel,readDuels,duelTurn,createDuel,cancelDuel,saveDuelFinish,launchSavedDuel} from './duelState.js';
 import {mountDuelVenueCard} from './duelGrid.js';
 import {mountPhotoFinish} from './photoFinish.js';
+import {AI_ELO_PILOTS} from '../ai/craftraceAiEloLeague.js';
+import {readAiRaceHistory} from '../ai/aiPilotCareer.js';
+import {currentAiCareerScope} from '../ai/aiPilotCareerScope.js';
+import {RALLY_EDITIONS} from '../rally/rallyEditions.mjs';
+import {resultPortrait} from '../ui/raceResultsPresentation.js';
+import {formatRaceResultTime,formatRaceResultGap} from '../ui/raceResultTime.js';
 import './duelUi.css';
 
 const BASE=import.meta.env?.BASE_URL||'/';
@@ -26,6 +32,12 @@ const el=(tag,value='',cls='')=>{
 const button=(value,call,cls='')=>{
   const b=el('button',value,cls);b.type='button';b.addEventListener('click',call);return b;
 };
+const opponentNames=new Map(AI_ELO_PILOTS.map(p=>[p.id,p.name]));
+const fullRallies=new Set(RALLY_EDITIONS.map(e=>e.name));
+const archiveKind=r=>r.id.startsWith('rally-')?
+  fullRallies.has(r.track)?msg('Rally completo','Full rally'):msg('Tramo puntuable','Rated stage'):
+  r.standings.length===2?msg('Duelo IA','AI duel'):msg('Carrera IA','AI race');
+const raceStamp=at=>new Intl.DateTimeFormat(en()?'en':'es',{dateStyle:'medium',timeStyle:'short'}).format(at);
 const logo=()=>{const n=el('img');n.src=BASE+'assets/logo.webp';n.alt='';return n;};
 const trackRaceData=turn=>({gameMode:'timeattack',trackKey:turn.track,carId:DUEL_CAR,localDuelTurn:turn});
 function sheet(host,title,label,back,focusFrom){
@@ -82,8 +94,9 @@ export function mountRaceProgram(scene,lobby,openOriginal,play){
       msg('Jinámar en directo aún no está disponible','Live Jinámar is not available yet'),'online');
     const foot=el('div','','tdr-program-footer');
     const history=button(msg('Palmarés · Duelos por turnos','History · Pass-and-play'),archive);
-    foot.append(history);card.append(foot);
-    const target=previous==='history'?history:previous?grid.querySelector(`[data-kind="${previous}"]`):practice;
+    const aiHistory=button(msg('Mis carreras IA','My AI races'),()=>aiArchive(()=>arena('ai-history')));
+    foot.append(aiHistory,history);card.append(foot);
+    const target=previous==='ai-history'?aiHistory:previous==='history'?history:previous?grid.querySelector(`[data-kind="${previous}"]`):practice;
     target?.focus({preventScroll:true});
   }
   function practise(){
@@ -136,7 +149,7 @@ export function mountRaceProgram(scene,lobby,openOriginal,play){
     layout.append(venue.root,options);card.append(layout);
     select.focus({preventScroll:true});
   }
-  function versusAi(){
+  function versusAi(previous){
     host.replaceChildren();
     const {card}=sheet(host,msg('Contra la IA','Against AI'),msg('COMPETICIÓN LOCAL','LOCAL COMPETITION'),()=>arena('ai'));
     const grid=raceTiles(card,true);
@@ -149,7 +162,57 @@ export function mountRaceProgram(scene,lobby,openOriginal,play){
       msg('Corre un tramo suelto o el rally completo','Race a single stage or the full rally'),'duel',()=>{
         close();scene.scene.start('TrackGarageScene',{mode:'player',localAiRallyMode:true});
       });
-    circuits.focus({preventScroll:true});
+    const aiHistory=button(msg('Mis carreras IA','My AI races'),()=>aiArchive(()=>versusAi('ai-history')));
+    const foot=el('div','','tdr-program-footer');foot.append(aiHistory);card.append(foot);
+    (previous==='ai-history'?aiHistory:circuits).focus({preventScroll:true});
+  }
+  function aiArchive(returnTo,restore=null){
+    host.replaceChildren();
+    const title=msg('Mis carreras IA','My AI races');
+    const {root,card}=sheet(host,title,msg('HISTORIAL · ESTE DISPOSITIVO','HISTORY · THIS DEVICE'),returnTo);
+    const races=readAiRaceHistory(currentAiCareerScope());
+    if(!races.length){
+      card.append(el('p',msg('Aún no hay resultados guardados en esta partida. Aquí aparecen las carreras, duelos y rallies completados contra la IA.',
+        'There are no saved results in this game yet. Completed races, duels and rallies against AI appear here.')));
+      card.querySelector('button')?.focus({preventScroll:true});return;
+    }
+    const list=el('ol','','tdr-ai-archive');
+    const sliceSize=25;
+    let visible=0,restoreButton=null;
+    const more=button(msg('Ver anteriores','Show older races'),()=>paint(visible+sliceSize));
+    function paint(limit){
+      for(const race of races.slice(visible,limit)){
+        const li=el('li');
+        const open=button('',()=>aiResult(race,returnTo,{id:race.id,scroll:root.scrollTop,visible}),'tdr-ai-archive-row');
+        const summary=el('span','','tdr-ai-race-summary');
+        summary.append(el('small',archiveKind(race)+' · '+raceStamp(race.at)),el('strong',race.track));
+        open.append(el('b','P'+race.player.position+' / '+race.standings.length),
+          summary,el('time',formatRaceResultTime(race.player.elapsedMs)),el('span','›','tdr-ai-archive-arrow'));
+        open.lastElementChild?.setAttribute('aria-hidden','true');
+        if(race.id===restore?.id)restoreButton=open;
+        li.append(open);list.append(li);
+      }
+      visible=Math.min(limit,races.length);
+      more.hidden=visible>=races.length;
+    }
+    card.append(list,more);paint(restore?.visible||sliceSize);
+    if(restoreButton){restoreButton.focus({preventScroll:true});root.scrollTop=restore.scroll;}
+    else list.querySelector('button')?.focus({preventScroll:true});
+  }
+  function aiResult(race,returnTo,restore){
+    host.replaceChildren();
+    const {card}=sheet(host,race.track,archiveKind(race)+' · '+raceStamp(race.at),()=>aiArchive(returnTo,restore));
+    const list=el('ol','','tdr-ai-archive tdr-ai-archive-result');
+    list.setAttribute('aria-label',msg('Clasificación completa','Full standings'));
+    for(const entry of race.standings){
+      const human=entry.id==='human',name=human?msg('Tú','You'):opponentNames.get(entry.id);
+      const li=el('li');li.dataset.human=human?'1':'0';
+      li.append(el('b','P'+entry.position),resultPortrait({human,name,aiId:human?null:entry.id}),
+        el('strong',name),el('time',formatRaceResultTime(entry.elapsedMs)),
+        el('small',entry.gapMs?formatRaceResultGap(entry.gapMs):'—'));
+      list.append(li);
+    }
+    card.append(list);card.querySelector('button')?.focus({preventScroll:true});
   }
   function setup(){
     host.replaceChildren();

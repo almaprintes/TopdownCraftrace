@@ -40,6 +40,24 @@ export function saveAiCareerRace(scope,value,storage=globalThis.localStorage){
     storage.setItem(scope,JSON.stringify([...rows,row]));return true;
   }catch{return false;}
 }
+// A read-only view over the same archive that drives each AI pilot's Elo.
+export function readAiRaceHistory(scope,storage=globalThis.localStorage){
+  const knownIds=new Set(),races=[];
+  for(const race of readAiCareer(scope,storage).sort((a,b)=>b.at-a.at)){
+    if(knownIds.has(race.id))continue;
+    knownIds.add(race.id);
+    const sorted=race.finishers.slice().sort((a,b)=>a.elapsedMs-b.elapsedMs);
+    const best=sorted[0].elapsedMs;
+    let position=0,last=null;
+    const standings=sorted.map((f,i)=>{
+      if(f.elapsedMs!==last)position=i+1;
+      last=f.elapsedMs;
+      return {...f,position,gapMs:f.elapsedMs-best};
+    });
+    races.push({...race,standings,player:standings.find(f=>f.id==='human')});
+  }
+  return races;
+}
 export function buildAiPilotCareers(races=[],roster=AI_ELO_PILOTS){
   let league=roster.map(p=>({...p}));
   const archive=new Map(roster.map(p=>[p.id,{...p,initialElo:p.elo,results:[]}]));
