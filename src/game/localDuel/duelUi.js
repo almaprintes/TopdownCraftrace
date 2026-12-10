@@ -6,6 +6,7 @@ import {JINAMAR_NATIVE_TRACK} from '../jinamar/nativeVenue.mjs';
 import {getLanguage} from '../i18n/index.js';
 import {getPilotProfile} from '../social/pilotProfile.js';
 import {DUEL_CAR,clock,formatGap,rankDuel,readDuels,duelTurn,createDuel,cancelDuel,saveDuelFinish} from './duelState.js';
+import {mountDuelVenueCard} from './duelGrid.js';
 import {mountPhotoFinish} from './photoFinish.js';
 import './duelUi.css';
 
@@ -71,7 +72,10 @@ export function mountRaceProgram(scene,lobby,openOriginal,play){
   }
   function setup(){
     host.replaceChildren();
-    const {card}=sheet(host,msg('Duelo por turnos','Pass-and-play'),msg('CARA A CARA','HEAD TO HEAD'),arena);
+    const {root,card}=sheet(host,msg('Duelo por turnos','Pass-and-play'),msg('CRAFTRACE · CARA A CARA','CRAFTRACE · HEAD TO HEAD'),arena);
+    root.classList.add('tdr-grid-shell');
+    const venue=mountDuelVenueCard({name:course,photo:trackArt,english:en()});
+    const cockpit=el('section','','tdr-grid-cockpit');
     const error=el('p','','tdr-duel-error');error.setAttribute('role','alert');
     let entry;
     try{entry=readDuels().pending;}catch{
@@ -80,7 +84,8 @@ export function mountRaceProgram(scene,lobby,openOriginal,play){
     const turn=duelTurn(entry);
     if(turn){
       const available=isDuelCourse(turn.track);
-      const roster=driverOrder(entry,turn);
+      venue.update(turn.track);
+      const roster=driverOrder(entry,turn,{compact:true});
       const go=button(msg('Tomar la salida','Start this turn'),()=>{
         if(!isDuelCourse(turn.track))return;
         close();scene.scene.start('race',trackRaceData(turn));
@@ -97,22 +102,28 @@ export function mountRaceProgram(scene,lobby,openOriginal,play){
           }),button(msg('Conservar','Keep it'),()=>{confirm.replaceChildren();cancel.focus();}));
         confirm.querySelector('button')?.focus();
       });
-      const actions=el('div','','tdr-duel-actions');actions.append(go,cancel);
-      card.append(roster,actions,confirm,error);go.focus({preventScroll:true});
+      const actions=el('div','','tdr-grid-actions');actions.append(go,cancel);
+      const layout=el('div','','tdr-grid-layout');layout.append(venue.root,cockpit);
+      cockpit.append(roster,actions,confirm,error);
+      card.append(layout);go.focus({preventScroll:true});
       return;
     }
-    card.append(el('p',msg('Mismo coche de serie, misma pista y un turno por piloto. Solo cuentan para el Palmarés local.',
-      'Same stock car, same track and one turn each. The result only counts in local duel history.')));
-    const form=el('form','','tdr-duel-form');
-    function nameField(label,value){
-      const wrapper=el('label',label),input=el('input');input.type='text';input.value=value;
-      input.maxLength=20;input.minLength=3;input.required=true;input.autocomplete='off';wrapper.append(input);form.append(wrapper);return input;
+    const form=el('form','','tdr-duel-form tdr-grid-form');
+    form.append(venue.root,cockpit);cockpit.append(el('h2',msg('Parrilla de salida','Starting grid')));
+    function nameField(label,value,seat){
+      const wrapper=el('label','','tdr-grid-driver'),input=el('input');input.type='text';input.value=value;
+      const number=el('i',seat);number.setAttribute('aria-hidden','true');
+      input.setAttribute('aria-label',label);
+      if(!value)input.placeholder=msg('Nombre del rival','Rival name');
+      input.maxLength=20;input.minLength=3;input.required=true;input.autocomplete='off';
+      wrapper.append(number,el('span',label),input);cockpit.append(wrapper);return input;
     }
     let pilot='';
     try{pilot=getPilotProfile().name||'';}catch{}
-    const a=nameField(msg('Piloto 1','Driver 1'),pilot);
-    const b=nameField(msg('Piloto 2','Driver 2'),'');
-    const pick=el('label',msg('Pista','Track')), select=el('select');
+    const a=nameField(msg('Piloto 1','Driver 1'),pilot,'01');
+    const b=nameField(msg('Piloto 2','Driver 2'),'','02');
+    const pick=el('label','','tdr-grid-track'), select=el('select');
+    select.setAttribute('aria-label',msg('Pista','Track'));
     const {circuits,rallies}=duelTrackGroups();
     function options(label,ids){
       const group=el('optgroup');group.label=label;
@@ -126,8 +137,11 @@ export function mountRaceProgram(scene,lobby,openOriginal,play){
       const startTrack=isCircuitAlternate(selected)?selected:selectedCircuitRaceId(selected,localStorage);
       if(isDuelCourse(startTrack))select.value=startTrack;
     }catch{}
-    pick.append(select);form.append(pick);
-    const start=el('button',msg('Preparar duelo','Set up duel'),'is-primary');start.type='submit';form.append(start);
+    pick.append(el('span',msg('Pista','Track')),select);cockpit.append(pick);
+    venue.update(select.value);
+    select.addEventListener('change',()=>venue.update(select.value));
+    const start=el('button',msg('Preparar duelo','Set up duel'),'is-primary');start.type='submit';
+    cockpit.append(start,el('small',msg('Dos pilotos · Un dispositivo · Palmarés local','Two drivers · One device · Local duel history')),error);
     form.addEventListener('submit',e=>{
       e.preventDefault();
       try{
@@ -135,7 +149,7 @@ export function mountRaceProgram(scene,lobby,openOriginal,play){
         else error.textContent=msg('Escribe dos nombres distintos de al menos tres caracteres.','Enter two different names with at least three characters.');
       }catch{error.textContent=msg('No se pudo guardar el duelo en este dispositivo.','Could not save the duel on this device.');}
     });
-    card.append(form,error);
+    card.append(form);
   }
   function archive(){
     host.replaceChildren();
@@ -168,9 +182,9 @@ export function mountRaceProgram(scene,lobby,openOriginal,play){
   arena();
 }
 
-function driverOrder(entry,turn){
-  const box=el('section','','tdr-duel-staging');box.dataset.course=entry.tracks[0];
-  dressCourse(box,turn.track);
+function driverOrder(entry,turn,{compact=false}={}){
+  const box=el('section','',compact?'tdr-grid-turn':'tdr-duel-staging');box.dataset.course=entry.tracks[0];
+  if(!compact)dressCourse(box,turn.track);
   box.append(el('h2',msg('Le toca a '+turn.driver,turn.driver+' is up')),
     el('p',course(turn.track)+' · '+msg('Hélix Spark de serie','Stock Hélix Spark')+
       (turn.track===JINAMAR_NATIVE_TRACK?msg(' · Dos pasadas',' · Two passes'):'')));

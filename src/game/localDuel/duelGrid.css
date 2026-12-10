@@ -1,0 +1,104 @@
+.tdr-duel-sheet.tdr-grid-shell{
+  --grid-hot:#f24833;--grid-paper:#fffaf0;--grid-gold:#ffc56b;--grid-ink:#121315;
+  background:radial-gradient(ellipse at 9% 5%,#302120 0,transparent 58%),linear-gradient(135deg,#181a1d,#0c0e12 65%,#191414);
+}
+.tdr-grid-shell .tdr-duel-page{width:min(100%,1170px);padding-bottom:2px}
+.tdr-grid-shell .tdr-duel-top{min-height:44px;padding-bottom:5px;border-bottom-color:#5a4944}
+.tdr-grid-shell .tdr-duel-brand span{color:var(--grid-gold)}
+.tdr-grid-shell .tdr-duel-top button,.tdr-grid-shell .tdr-grid-actions>button:not(.is-primary){
+  padding-inline:16px;background:linear-gradient(#2c2d31,#17181b 50%);border-color:#5b5452;border-radius:4px;
+  box-shadow:inset 0 1px #ffffff18,0 3px 4px #0005;font-size:13px;font-weight:850;
+}
+.tdr-grid-shell .tdr-duel-page h1{font-size:clamp(28px,8.2vh,61px);text-transform:uppercase;font-weight:1000;margin:6px 0 9px;color:var(--grid-paper)}
+.tdr-duel-form.tdr-grid-form{
+  grid-template-columns:minmax(0,1.58fr) minmax(0,1fr);align-items:stretch;gap:clamp(7px,1.5vw,16px);
+}
+.tdr-grid-layout{display:grid;grid-template-columns:minmax(0,1.58fr) minmax(0,1fr);gap:clamp(7px,1.5vw,16px)}
+.tdr-grid-venue{
+  position:relative;overflow:hidden;isolation:isolate;min-width:0;
+  min-height:clamp(230px,64vh,490px);background:#22262b;border:1px solid #6c524a;border-bottom:3px solid var(--grid-hot);
+}
+.tdr-grid-venue:after{
+  content:'';position:absolute;top:0;right:0;width:63px;height:7px;transform:skewX(-31deg) translateX(4px);
+  background:repeating-linear-gradient(90deg,var(--grid-hot) 0 7px,transparent 7px 12px);z-index:3;
+}
+.tdr-grid-photo,.tdr-grid-veil{position:absolute;inset:0;width:100%;height:100%}
+.tdr-grid-photo{object-fit:cover;filter:saturate(1.16) contrast(1.02)}
+.tdr-grid-veil{
+  background:linear-gradient(180deg,#0b0c10d1 0%,#10141817 47%,#08090dd9 87%,#090a0d 100%),
+    linear-gradient(90deg,#090b10bd 0%,#06070a35 53%,transparent 100%);
+}
+.tdr-grid-venue-head{position:relative;z-index:2;display:grid!important;gap:4px;min-width:0;padding:10px clamp(10px,2vw,24px)}
+.tdr-grid-venue-head .tdr-grid-venue-label{
+  width:max-content;max-width:100%;box-sizing:border-box;color:#fff4ea;background:#221611e8;border-left:3px solid var(--grid-hot);
+  padding:4px 8px;letter-spacing:.11em;font:850 clamp(10px,1.5vw,14px) system-ui;
+}
+.tdr-grid-venue-head h2{
+  color:#fff9ed;font:1000 italic clamp(20px,min(3.9vw,8vh),48px)/.98 system-ui;letter-spacing:-.04em;
+  margin:2px 0 0;max-width:95%;text-wrap:balance;text-shadow:0 3px 12px #000;
+}
+.tdr-grid-car{
+  position:absolute;z-index:1;left:2%;bottom:14%;width:79%;height:55%;object-fit:contain;object-position:center bottom;
+  filter:drop-shadow(3px 8px 8px #000e);pointer-events:none;
+}
+.tdr-grid-venue-foot{position:absolute;display:flex;align-items:end;justify-content:space-between;gap:5px;left:0;right:0;bottom:0;padding:7px 12px;z-index:2}
+.tdr-grid-spec{display:grid;text-shadow:0 1px 5px #000}
+.tdr-grid-spec span{font-size:10px;font-weight:850;letter-spacing:.10em;color:#ffd9a1}
+.tdr-grid-spec strong{font:950 italic clamp(15px,2.4vw,27px)/1.04 system-ui;white-space:nowrap;color:#fffaf0}
+.tdr-grid-map{width:clamp(68px,13vw,135px);height:auto;padding:3px;background:#0b0c10b8;outline:1px solid #ffffff34;filter:drop-shadow(0 3px 6px #0009)}
+.tdr-grid-map :is(.tdr-grid-map-line,.tdr-grid-map-edge){fill:none;stroke-linecap:round;stroke-linejoin:round;stroke:#ffd488;stroke-width:2.4}
+.tdr-grid-map .tdr-grid-map-edge{stroke:#251508;stroke-width:5.5}
+.tdr-grid-cockpit{
+  min-width:0;margin:0;padding:clamp(7px,1.3vw,16px);
+  display:flex;flex-direction:column;justify-content:center;gap:7px;
+  border:1px solid #4f4846;border-top:1px solid #9a6c58;background:linear-gradient(150deg,#26282d 0%,#14161a 33%,#111217 100%);
+  box-shadow:inset 0 1px #ffffff14,0 8px 21px #0006;
+}
+.tdr-grid-cockpit>h2{font:950 italic clamp(15px,2.5vw,24px)/1 system-ui;margin:0;color:var(--grid-paper);text-transform:uppercase}
+.tdr-grid-cockpit .tdr-grid-driver{--seat:#9af3df;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:2px 8px}
+.tdr-grid-cockpit .tdr-grid-driver:nth-of-type(2){--seat:#ffc386}
+.tdr-grid-driver i{
+  grid-row:1/3;align-self:stretch;display:grid;align-content:center;padding:0 6px;min-width:25px;border-left:3px solid var(--seat);
+  background:#08090bc7;font:950 italic clamp(17px,2.8vw,28px)/1 system-ui;color:var(--seat);
+}
+.tdr-grid-driver>span,.tdr-grid-track>span{font:850 11px/1 system-ui;letter-spacing:.09em;color:#dbd1c9;text-transform:uppercase}
+.tdr-grid-shell .tdr-grid-cockpit :is(input,select){
+  min-width:0;min-height:37px;padding:2px 7px;border-radius:3px;border-color:#554a45;color:#fff9ed;background:#0c0f13;
+  box-shadow:inset 0 2px 3px #0009;font-size:16px;
+}
+.tdr-grid-track{grid-template-columns:auto minmax(0,1fr);align-items:center;gap:6px}
+.tdr-grid-shell .tdr-grid-track select{padding-inline:7px;text-overflow:ellipsis}
+.tdr-grid-shell .tdr-grid-cockpit .is-primary{
+  align-self:stretch;min-height:44px;
+  background:linear-gradient(#ffd689,#ffb052 56%,#ef8e3f);color:#281608;border:1px solid #fbdcb1;
+  box-shadow:inset 0 1px #fff3,0 4px #59371c;font-size:clamp(13px,1.8vw,16px);text-transform:uppercase;letter-spacing:.045em;font-weight:950;
+}
+.tdr-grid-shell .tdr-grid-cockpit small{font-size:11px;color:#cfc5bd}
+.tdr-grid-cockpit .tdr-duel-roster{margin:0}
+.tdr-grid-cockpit .tdr-duel-roster li{background:#0d0f15;gap:6px}
+.tdr-grid-cockpit .tdr-duel-roster strong{overflow-wrap:anywhere}
+.tdr-grid-cockpit .tdr-duel-roster li time{font-size:clamp(16px,2.7vw,32px)}
+.tdr-grid-actions{display:grid;gap:5px;margin:0}
+@media (orientation:portrait){
+  .tdr-duel-form.tdr-grid-form,.tdr-grid-layout{grid-template-columns:1fr}
+  .tdr-grid-venue{min-height:clamp(210px,37vh,325px)}
+  .tdr-grid-venue-head h2{font-size:clamp(23px,6.3vw,40px)}
+  .tdr-grid-map{width:88px}
+}
+
+@media (orientation:landscape) and (max-height:440px){
+  .tdr-grid-shell .tdr-duel-page{padding-inline:clamp(1px,1.3vw,12px)}
+  .tdr-grid-shell .tdr-duel-page h1{margin:4px 0 6px;font-size:clamp(25px,7.3vh,33px)}
+  .tdr-grid-venue{min-height:clamp(200px,60vh,247px)}
+  .tdr-grid-cockpit{padding:7px;gap:4px}
+  .tdr-grid-cockpit .tdr-grid-driver{gap:1px 5px}
+  .tdr-grid-cockpit small{line-height:1.04}
+  .tdr-grid-venue-foot{padding-block:5px}
+}
+@media (orientation:landscape) and (max-height:440px){
+  .tdr-grid-actions{grid-template-columns:1.15fr 1fr}
+  .tdr-grid-shell .tdr-grid-actions>button{padding-inline:6px;line-height:1.05;font-size:12px}
+  .tdr-grid-turn h2{font-size:clamp(16px,4.4vh,24px);margin:0 0 2px}
+  .tdr-grid-turn p{font-size:12px;margin:2px 0 4px}
+  .tdr-grid-turn .tdr-duel-roster li{padding-block:3px}
+}

@@ -13,5 +13,13 @@ try{
   assert.ok([...circuits,...stages].every(isDuelCourse));
   for(const id of ['rally-arafo-los-loros','roc-circuito-islas-canarias-jinamar','karting-canarias-narrow70','track01','import:my-track'])
     assert.equal(isDuelCourse(id),false,id);
+  const {duelRoutePath}=await server.ssrLoadModule('/src/game/localDuel/duelGrid.js');
+  const {TRACK_REGISTRY}=await server.ssrLoadModule('/src/game/tracks/trackRegistry.js');
+  const {getJinamarVenue}=await server.ssrLoadModule('/src/game/jinamar/nativeVenueData.js');
+  for(const id of [...circuits,...stages]){
+    const source=TRACK_REGISTRY[id]?.raceCenterline??getJinamarVenue().seats.A.raceCenterline;
+    assert.match(duelRoutePath(source),/^M[\d.]+ [\d.]+L[\d.]+ [\d.]+/,id);
+  }
+  assert.equal(duelRoutePath([{x:0,y:0},{x:NaN,y:2}]),'');
   console.log(`Duelo: ${circuits.length} trazados de circuito, incluidas variantes y Jinámar, y ${stages.length} tramos en ${rallies.length} rallies.`);
 }finally{await server.close();}
