@@ -43,6 +43,23 @@ export function matchTurn(request,track,car,storage=globalThis.localStorage){
   const turn=duelTurn(readDuels(storage).pending);
   return turn&&turn.track===track&&request.id===turn.id&&request.track===turn.track&&request.leg===turn.leg?turn:null;
 }
+// Keep the grid mounted while the lazy race code becomes available.
+export async function launchSavedDuel(turn,{warmRace,isCurrent,start,storage,timeoutMs=12000}){
+  let timer;
+  try{
+    const warmed=await Promise.race([
+      Promise.resolve().then(()=>warmRace?.()),
+      new Promise(resolve=>{timer=setTimeout(()=>resolve(false),timeoutMs);})
+    ]);
+    if(!isCurrent())return 'left';
+    if(warmed!==true)return 'unavailable';
+    const current=matchTurn(turn,turn.track,DUEL_CAR,storage);
+    if(!current)return 'changed';
+    start({gameMode:'timeattack',trackKey:current.track,carId:DUEL_CAR,localDuelTurn:current});
+    return 'started';
+  }catch{return isCurrent()?'unavailable':'left';}
+  finally{clearTimeout(timer);}
+}
 export function saveDuelFinish(request,{track,car,ms},storage=globalThis.localStorage){
   const value=Math.round(ms);
   if(!validTime(value)||!matchTurn(request,track,car,storage))return null;

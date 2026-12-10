@@ -5,7 +5,7 @@ import {selectorPhotoPath} from '../tracks/trackSelectorPhotos.js';
 import {JINAMAR_NATIVE_TRACK} from '../jinamar/nativeVenue.mjs';
 import {getLanguage} from '../i18n/index.js';
 import {getPilotProfile} from '../social/pilotProfile.js';
-import {DUEL_CAR,clock,formatGap,rankDuel,readDuels,duelTurn,createDuel,cancelDuel,saveDuelFinish} from './duelState.js';
+import {DUEL_CAR,clock,formatGap,rankDuel,readDuels,duelTurn,createDuel,cancelDuel,saveDuelFinish,launchSavedDuel} from './duelState.js';
 import {mountDuelVenueCard} from './duelGrid.js';
 import {mountPhotoFinish} from './photoFinish.js';
 import './duelUi.css';
@@ -86,9 +86,24 @@ export function mountRaceProgram(scene,lobby,openOriginal,play){
       const available=isDuelCourse(turn.track);
       venue.update(turn.track);
       const roster=driverOrder(entry,turn,{compact:true});
-      const go=button(msg('Tomar la salida','Start this turn'),()=>{
-        if(!isDuelCourse(turn.track))return;
-        close();scene.scene.start('race',trackRaceData(turn));
+      const go=button(msg('Tomar la salida','Start this turn'),async()=>{
+        if(go.disabled||!isDuelCourse(turn.track))return;
+        go.disabled=true;cancel.disabled=true;confirm.replaceChildren();
+        const isCurrent=()=>root.isConnected&&scene.sys?.isActive?.()!==false;
+        go.textContent=msg('Preparando pista…','Preparing track…');
+        error.textContent='';
+        const result=await launchSavedDuel(turn,{
+          warmRace:()=>globalThis.__tdrWarmRaceScene?.(),
+          isCurrent,
+          // Phaser's shutdown event takes down the grid after navigation.
+          start:data=>scene.scene.start('race',data)
+        });
+        if(!isCurrent()||result==='started')return;
+        go.disabled=false;cancel.disabled=false;
+        go.textContent=msg('Reintentar salida','Retry start');
+        error.textContent=result==='changed'
+          ?msg('El turno cambió. Vuelve a abrir el duelo.','The turn changed. Reopen the duel.')
+          :msg('No se pudo cargar la carrera. Tu turno sigue guardado.','Could not load the race. Your turn is still saved.');
       },'is-primary');
       go.disabled=!available;
       if(!available)error.textContent=msg('Esta pista ya no está disponible. Puedes cancelar el duelo sin perder el Palmarés.',

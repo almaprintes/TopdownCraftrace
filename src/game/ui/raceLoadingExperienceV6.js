@@ -12,6 +12,8 @@ function persistedTrackKey(){
 }
 
 function selectedKey(scene){
+  const duelKey=scene?._localDuelIsolation&&scene?._raceEntryData?.trackKey;
+  if(duelKey)return duelKey;
   if(scene?._raceEntryData?.trackKey===JINAMAR_NATIVE_TRACK&&scene._raceEntryData?.gameMode==='duel')return JINAMAR_NATIVE_TRACK;
   if(scene?._tdrTrackStudioTest===true)return String(scene?.trackKey||scene?.track?.key||scene?.track?.id||'track01').trim();
   return persistedTrackKey()||String(scene?.trackKey||scene?.selectedTrackKey||scene?.track?.key||scene?.track?.id||'track01').trim();

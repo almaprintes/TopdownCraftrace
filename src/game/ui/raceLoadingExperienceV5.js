@@ -11,6 +11,8 @@ function ls(key,fallback=''){
 }
 
 function selectedTrackKey(scene){
+  const duelKey=scene?._localDuelIsolation&&scene?._raceEntryData?.trackKey;
+  if(duelKey)return duelKey;
   const runtime=String(scene?.trackKey||'').trim();
   const persisted=String(ls('tdr2:trackKey','')).trim();
   // Track Studio can launch a temporary/custom circuit that must stay authoritative.

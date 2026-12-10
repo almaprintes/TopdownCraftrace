@@ -7,7 +7,9 @@ export const JINAMAR_NATIVE_TRACK='jinamar-historico-v1';
 const frame=Object.freeze({x:-70,y:-185,w:570,h:404});
 const toPx=metres=>metres/METERS_PER_PX;
 const edgeRecoveryM=.85;
-const acceptsEdgeRecovery=id=>id==='out-36'||id==='back-36';
+// Control 13 on the return lane can graze an authored timing endpoint.
+// Retain the same bounded corridor and require the next directed gate.
+const acceptsEdgeRecovery=id=>id==='out-36'||id==='back-36'||id==='back-12';
 export const JINAMAR_ART_FRAME=Object.freeze({
   x:0,y:0,width:toPx(frame.w),height:toPx(frame.h)
 });

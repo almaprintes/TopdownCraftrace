@@ -80,7 +80,7 @@ for(const seat of Object.values(venue.seats)){
   assert.equal(clean.invalid,null);
   assert.equal(clean.passes,2);
   assert.ok(clean.elapsedMs>clean.splitMs);
-  for(const id of ['out-36','back-36']){
+  for(const id of ['out-36','back-36','back-12']){
     const gate=seat.gates.find(g=>g.id===id),gCenter=middle(gate);
     const i=pts.reduce((a,p,i)=>Math.hypot(p.x-gCenter.x,p.y-gCenter.y)<Math.hypot(pts[a].x-gCenter.x,pts[a].y-gCenter.y)?i:a,0);
     for(const direction of [-1,1]){
@@ -107,4 +107,4 @@ for(const seat of Object.values(venue.seats)){
     }
   }
 }
-console.log('PASS: actual out/back-36 on both seats, both edges; strict route evidence, no early result.');
+console.log('PASS: actual out/back-36 and second-pass control 13 on both seats, both edges; strict route evidence, no early result.');
