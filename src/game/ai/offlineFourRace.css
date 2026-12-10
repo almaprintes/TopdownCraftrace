@@ -33,3 +33,4 @@
 @media(max-height:350px){.tdr-offline-hud{padding:5px 7px}.tdr-offline-hud-row{line-height:1.45}.tdr-offline-hud-head b{font-size:18px}}
 
 .tdr-offline-reward-preview{display:grid;grid-template-columns:1fr auto;align-items:center;gap:3px 10px;margin:6px 0;padding:7px 9px;border:1px solid #be9b5966;border-radius:6px;background:#d9ae3910;color:#ffdd94;font:800 12px system-ui}.tdr-offline-reward-preview small{font-size:10px;color:#c8d6df}.tdr-offline-reward-preview small:last-child{grid-column:1/-1;color:#a8b7c6;font-weight:600}@media(max-height:460px){.tdr-offline-reward-preview{padding:4px 6px;margin:4px 0}}
+.tdr-offline-results .cr4-result-list .tdr-ai-elo-badge{font:700 12px/1.35 system-ui;color:#cee3ec}

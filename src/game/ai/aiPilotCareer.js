@@ -1,5 +1,8 @@
 import {AI_ELO_PILOTS,calculateAiRaceElo} from './craftraceAiEloLeague.js';
 
+export const LOCAL_AI_PLAYER_START_ELO=1350;
+export const LOCAL_AI_ELO_RULE=1;
+const HUMAN='human';
 const known=new Set(AI_ELO_PILOTS.map(p=>p.id));
 const key=value=>typeof value==='string'&&/^[a-zA-Z0-9_-]{1,100}$/.test(value);
 export const aiCareerKey=(accountId,guestId)=>
@@ -19,7 +22,7 @@ function cleanRace(value){
     seen.add(id);finishers.push({id,elapsedMs:f.elapsedMs});
   }
   if(!seen.has('human'))return null;
-  return {id:value.id,at:value.at,track:value.track,finishers};
+  return {id:value.id,at:value.at,track:value.track,finishers,...(value.eloRule===LOCAL_AI_ELO_RULE?{eloRule:LOCAL_AI_ELO_RULE}:{})};
 }
 export function readAiCareer(scope,storage=globalThis.localStorage){
   if(!scope)return [];
@@ -40,10 +43,24 @@ export function saveAiCareerRace(scope,value,storage=globalThis.localStorage){
     storage.setItem(scope,JSON.stringify([...rows,row]));return true;
   }catch{return false;}
 }
+// Only verified local competition finishes opt into a new rules epoch.
+export function saveRatedAiCareerRace(scope,value,storage=globalThis.localStorage){
+  return saveAiCareerRace(scope,{...value,eloRule:LOCAL_AI_ELO_RULE},storage);
+}
+export function localAiEloChange(before,after){
+  if(!Number.isFinite(before)||!Number.isFinite(after))return null;
+  const from=Math.round(before),to=Math.round(after);
+  return {before:from,after:to,delta:to-from};
+}
+export function readAiRaceElo(scope,id,storage=globalThis.localStorage){
+  return buildAiCareerLedger(readAiCareer(scope,storage)).results.get(id)??null;
+}
 // A read-only view over the same archive that drives each AI pilot's Elo.
 export function readAiRaceHistory(scope,storage=globalThis.localStorage){
   const knownIds=new Set(),races=[];
-  for(const race of readAiCareer(scope,storage).sort((a,b)=>b.at-a.at)){
+  const rows=readAiCareer(scope,storage);
+  const {results}=buildAiCareerLedger(rows);
+  for(const race of rows.sort((a,b)=>b.at-a.at)){
     if(knownIds.has(race.id))continue;
     knownIds.add(race.id);
     const sorted=race.finishers.slice().sort((a,b)=>a.elapsedMs-b.elapsedMs);
@@ -52,32 +69,46 @@ export function readAiRaceHistory(scope,storage=globalThis.localStorage){
     const standings=sorted.map((f,i)=>{
       if(f.elapsedMs!==last)position=i+1;
       last=f.elapsedMs;
-      return {...f,position,gapMs:f.elapsedMs-best};
+      return {...f,position,gapMs:f.elapsedMs-best,elo:results.get(race.id)?.get(f.id)??null};
     });
     races.push({...race,standings,player:standings.find(f=>f.id==='human')});
   }
   return races;
 }
-export function buildAiPilotCareers(races=[],roster=AI_ELO_PILOTS){
-  let league=roster.map(p=>({...p}));
+function buildAiCareerLedger(races,roster=AI_ELO_PILOTS){
+  let league=[...roster.map(p=>({...p})),{id:HUMAN,elo:LOCAL_AI_PLAYER_START_ELO}];
   const archive=new Map(roster.map(p=>[p.id,{...p,initialElo:p.elo,results:[]}]));
-  const seen=new Set();
-  for(const race of races.slice().sort((a,b)=>(a?.at||0)-(b?.at||0))){
+  const results=new Map();
+  // Preserve the exact old bot-only timeline. Once pilot Elo starts, use
+  // append order so clock adjustments cannot reshuffle rated races. Late
+  // imports are archival only and never move already-shown Elo.
+  const epoch=races.findIndex(r=>r?.eloRule===LOCAL_AI_ELO_RULE);
+  const legacy=races.slice(0,epoch<0?races.length:epoch).sort((a,b)=>(a?.at||0)-(b?.at||0));
+  const ordered=legacy.concat(epoch<0?[]:races.slice(epoch));
+  for(const [index,race] of ordered.entries()){
     const r=cleanRace(race);
-    if(!r||seen.has(r.id))continue;
-    seen.add(r.id);
+    if(!r||results.has(r.id))continue;
     const sorted=r.finishers.slice().sort((a,b)=>a.elapsedMs-b.elapsedMs);
-    const opponents=sorted.filter(f=>f.id!=='human');
-    // Keep the player's Elo and online account out of this local AI league.
-    const scores=calculateAiRaceElo(league,opponents);
+    const participants=r.eloRule===LOCAL_AI_ELO_RULE?sorted:sorted.filter(f=>f.id!==HUMAN);
     const before=new Map(league.map(p=>[p.id,p.elo]));
+    const scores=epoch>=0&&index>=legacy.length&&!r.eloRule?{updated:false}:calculateAiRaceElo(league,participants,r.eloRule===LOCAL_AI_ELO_RULE
+      ?{k:24,ratingDifferenceCap:400}:{});
     if(scores.updated)league=scores.league;
-    const after=new Map(league.map(p=>[p.id,p.elo]));
-    for(const f of opponents)archive.get(f.id)?.results.push({id:r.id,track:r.track,at:r.at,
-      position:1+sorted.findIndex(x=>x.elapsedMs===f.elapsedMs),total:sorted.length,
-      elapsedMs:f.elapsedMs,before:before.get(f.id),after:after.get(f.id),rated:scores.updated});
+    const after=new Map(league.map(p=>[p.id,p.elo])),changes=new Map();
+    for(const f of participants){
+      const initial=before.get(f.id),final=after.get(f.id);
+      if(scores.updated)changes.set(f.id,localAiEloChange(initial,final));
+      archive.get(f.id)?.results.push({id:r.id,track:r.track,at:r.at,
+        position:1+sorted.findIndex(x=>x.elapsedMs===f.elapsedMs),total:sorted.length,
+        elapsedMs:f.elapsedMs,before:initial,after:final,rated:scores.updated});
+    }
+    results.set(r.id,changes);
   }
-  return league.map(p=>{
+  return {results,league,archive};
+}
+export function buildAiPilotCareers(races=[],roster=AI_ELO_PILOTS){
+  const {league,archive}=buildAiCareerLedger(races,roster);
+  return league.filter(p=>p.id!==HUMAN).map(p=>{
     const a=archive.get(p.id);
     return {...a,elo:p.elo,wins:a.results.filter(r=>r.position===1).length,
       podiums:a.results.filter(r=>r.position<=3&&r.total>=4).length};

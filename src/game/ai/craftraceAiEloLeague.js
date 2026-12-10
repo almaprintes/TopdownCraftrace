@@ -36,13 +36,13 @@ export function rollEloAiDie(elo,rng=Math.random){
  for(let i=0;i<6;i++){cumulative+=probabilities[i];if(r<cumulative)return i+1;}
  return 6;
 }
-const expected=(a,b)=>1/(1+10**((b-a)/400));
+const expected=(a,b,cap)=>1/(1+10**(Math.max(-cap,Math.min(cap,b-a))/400));
 // The calculation is shared; the calling mode decides what can be recorded.
 export function updateAiEloRace(league,finishers,{homologated=false,k=24}={}){
  if(!homologated)return{updated:false,reason:'unvalidated-race',league};
  return calculateAiRaceElo(league,finishers,{k});
 }
-export function calculateAiRaceElo(league,finishers,{k=24}={}){
+export function calculateAiRaceElo(league,finishers,{k=24,ratingDifferenceCap=Infinity}={}){
  if(!Array.isArray(finishers)||finishers.length<2||
    finishers.some(p=>!p||!p.id||!Number.isFinite(p.elapsedMs)||p.elapsedMs<=0))
   return{updated:false,reason:'unvalidated-race',league};
@@ -58,7 +58,7 @@ export function calculateAiRaceElo(league,finishers,{k=24}={}){
  for(let i=0;i<scored.length;i++)for(let j=i+1;j<scored.length;j++){
   const a=scored[i],b=scored[j];
   const score=a.elapsedMs===b.elapsedMs?0.5:(a.elapsedMs<b.elapsedMs?1:0);
-  const change=unit*(score-expected(a.elo,b.elo));
+  const change=unit*(score-expected(a.elo,b.elo,ratingDifferenceCap));
   delta.set(a.id,delta.get(a.id)+change);
   delta.set(b.id,delta.get(b.id)-change);
  }

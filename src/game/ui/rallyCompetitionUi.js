@@ -5,9 +5,10 @@ import {getTrackPublicName} from '../tracks/trackPublicNames.js';
 import {getLanguage} from '../i18n/index.js';
 import {AI_ELO_PILOTS} from '../ai/craftraceAiEloLeague.js';
 import {currentAiCareerScope} from '../ai/aiPilotCareerScope.js';
-import {buildAiPilotCareers,readAiCareer,saveAiCareerRace} from '../ai/aiPilotCareer.js';
+import {buildAiPilotCareers,readAiCareer,saveAiCareerRace,saveRatedAiCareerRace,readAiRaceElo} from '../ai/aiPilotCareer.js';
 import {timedRallyAiLine,simulateLocalRallyGrid,localRallyFinishers} from '../rally/localRallyAi.js';
 import {resultPortrait} from './raceResultsPresentation.js';
+import {aiRaceEloBadge} from './aiRaceEloBadge.js';
 import './rallyCompetition.css';
 
 const T=(es,en)=>getLanguage()==='en'?en:es;
@@ -136,14 +137,14 @@ export function openRallyCompetition(scene,rallyId,options={}){
 function careerRecord(edition,attempt){
   return {id:'rally-'+attempt.id,at:attempt.completedAt,track:edition.name,finishers:localRallyFinishers(attempt)};
 }
-function syncCareer(edition,attempt){
+function syncCareer(edition,attempt,rate=false){
   const scope=currentAiCareerScope();
   if(!attempt.completed||!attempt.rated)return false;
   const record=careerRecord(edition,attempt);
   if(readAiCareer(scope).some(r=>r.id===record.id))return true;
-  return saveAiCareerRace(scope,record);
+  return (rate?saveRatedAiCareerRace:saveAiCareerRace)(scope,record);
 }
-function rivalBoard(attempt){
+function rivalBoard(attempt,elo=null){
   const list=node('ol','','tdr-rally-competition-list tdr-rally-rival-board');
   const finishers=localRallyFinishers(attempt);
   const roster=new Map(AI_ELO_PILOTS.map(p=>[p.id,p.name]));
@@ -152,7 +153,9 @@ function rivalBoard(attempt){
     if(human)item.dataset.next='';
     const name=human?T('Tú','You'):roster.get(row.id);
     const position=1+finishers.findIndex(x=>x.elapsedMs===row.elapsedMs);
-    item.append(resultPortrait({name,human,aiId:human?null:row.id}),node('strong',position+'. '+name),
+    const driver=node('strong',position+'. '+name),change=aiRaceEloBadge(elo?.get(row.id));
+    if(change)driver.append(change);
+    item.append(resultPortrait({name,human,aiId:human?null:row.id}),driver,
       node('time',clock(row.elapsedMs)));
     list.append(item);
   }
@@ -185,12 +188,13 @@ export function showRallyCompetitionFinish(scene,finish){
     if(attempt.completed){
       ui.kicker.textContent=opts.rated?T('CLASIFICACIÓN FINAL · IA','FINAL STANDINGS · AI'):T('RALLY COMPLETADO','RALLY COMPLETE');
       if(opts.rated){
-        const saved=syncCareer(edition,attempt),rows=localRallyFinishers(attempt);
+        const saved=syncCareer(edition,attempt,true),rows=localRallyFinishers(attempt);
+        const elo=saved?readAiRaceElo(currentAiCareerScope(),careerRecord(edition,attempt).id):null;
         const human=rows.find(row=>row.id==='human');
         const rank=1+rows.findIndex(row=>row.elapsedMs===human?.elapsedMs);
         if(human)ui.body.append(node('p',T('TU PUESTO · ','YOUR POSITION · ')+rank+' / '+rows.length,'tdr-rally-competition-total'));
         ui.body.append(node('p',saved?T('Palmarés y Elo local actualizados.','Local honours and Elo updated.'):
-          T('Resultado guardado. Abre el historial para reintentar el guardado del Elo.','Result saved. Reopen history to retry saving Elo.')),rivalBoard(attempt));
+          T('Resultado guardado, pero no se pudo registrar el cambio de Elo.','Result saved, but the Elo change could not be recorded.')),rivalBoard(attempt,elo));
       }
       const best=comp.listResults(edition.id,{currentOnly:true})[0];
       ui.body.append(node('p',best?.id===attempt.id?T('Tu mejor rally en este dispositivo.','Your best rally on this device.'):

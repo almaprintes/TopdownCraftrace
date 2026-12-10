@@ -1,4 +1,5 @@
-import {newAiRaceId,saveAiCareerRace} from './aiPilotCareer.js';
+import {newAiRaceId,saveRatedAiCareerRace,readAiRaceElo} from './aiPilotCareer.js';
+import {aiRaceEloBadge} from '../ui/aiRaceEloBadge.js';
 import {currentAiCareerScope} from './aiPilotCareerScope.js';
 import {getTrackPublicName} from '../tracks/trackPublicNames.js';
 import {competitionRewardPreview} from './offlineCompetitionRewards.js';
@@ -18,7 +19,7 @@ import {formatRaceResultTime as fmt,formatRaceResultGap as gapFmt} from '../ui/r
 export function attachOfflineFourRace(scene,config){
   const roster=offlineFourRoster(config.difficulty,config.humanSeat,config.capacity),hostId='local-player';
   const seed=config.seed,careerScope=currentAiCareerScope(),careerId=newAiRaceId();
-  let careerSaved=false;
+  let careerSaved=false,careerElo=null;
   const en=getLanguage()==='en',tr=(es,eng)=>en?eng:es;
   const guided=isLive4GuidedGSupported({trackId:config.trackKey,dev:true,aiDifficulty:config.difficulty})||(config.difficulty===3&&matchesAtlanticoAuthorWorld(scene.track?.meta));
   const full=config.capacity===17,aiPilotIds=full?offlineFullPilotIds(roster,seed):null;
@@ -104,8 +105,8 @@ export function attachOfflineFourRace(scene,config){
     if(allFinished){
       if(!careerSaved){
         careerSaved=true;
-        saveAiCareerRace(careerScope,{id:careerId,at:Date.now(),track:getTrackPublicName(config.trackKey),
-          finishers:rows.map(r=>({id:r.human?'human':r.aiId,elapsedMs:Math.round(r.elapsedMs)}))});
+        if(saveRatedAiCareerRace(careerScope,{id:careerId,at:Date.now(),track:getTrackPublicName(config.trackKey),
+          finishers:rows.map(r=>({id:r.human?'human':r.aiId,elapsedMs:Math.round(r.elapsedMs)}))}))careerElo=readAiRaceElo(careerScope,careerId);
       }
       body.append(resultHero(rows.map(r=>({...r,time:fmt(r.elapsedMs)}))));
       const preview=competitionRewardPreview(config,rows,route.metrics.total);
@@ -120,7 +121,9 @@ export function attachOfflineFourRace(scene,config){
     const list=element('ol','cr4-result-list');
     for(const [i,row] of rows.entries()){
       const li=element('li');li.dataset.human=row.seat===config.humanSeat?'1':'0';
-      const driver=element('div','tdr-result-name-with-avatar');driver.append(resultPortrait(row),element('strong','',row.name));
+      const driver=element('div','tdr-result-name-with-avatar');const driverName=element('strong','',row.name);driver.append(resultPortrait(row),driverName);
+      const change=aiRaceEloBadge(careerElo?.get(row.human?'human':row.aiId));
+      if(change)driverName.append(change);
       li.append(element('b','',row.elapsedMs==null?'—':String(i+1)+'º'),driver,element('span','',fmt(row.elapsedMs)));
       if(allFinished)li.append(element('span','tdr-offline-gap',i===0?tr('GANADOR','WINNER'):gapFmt(row.elapsedMs-rows[0].elapsedMs)));
       list.append(li);

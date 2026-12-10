@@ -93,3 +93,6 @@
 .tdr-ai-archive-result .tdr-result-portrait{width:26px;height:26px}
 .tdr-ai-archive-result small{color:#b4d7e4;text-align:right}
 @media(max-width:500px){.tdr-duel-page .tdr-ai-archive-row{grid-template-columns:52px minmax(0,1fr) max-content 8px;gap:5px}}
+.tdr-ai-elo-legacy,.tdr-ai-elo-rules{color:#b4d7e4;font-size:12px}
+.tdr-ai-elo-rules summary{cursor:pointer;padding:7px 0}
+.tdr-ai-elo-rules p{line-height:1.55;max-width:65ch}

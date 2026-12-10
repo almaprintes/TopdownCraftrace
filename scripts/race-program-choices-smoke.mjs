@@ -40,10 +40,12 @@ const launch=runInNewContext(src+'\nmountRaceProgram;',{
   selectedCircuitRaceId:(id,store)=>id==='base'&&store.getItem('direction:base')==='inverse'?'back':id,
   readDuels:()=>({pending:null,history:[]}),mountDuelVenueCard:()=>({root:new Node(),update(){}}),
   AI_ELO_PILOTS:[{id:'comet',name:'Vera Cometa'}],RALLY_EDITIONS:[{name:'Rally Guía de Isora'}],
+  LOCAL_AI_PLAYER_START_ELO:1350,
+  aiRaceEloBadge:change=>change?Object.assign(new Node('span'),{textContent:'Elo '+change.before+' → '+change.after+' (+'+change.delta+')'}):null,
   currentAiCareerScope:()=> 'active-pilot',
   readAiRaceHistory:scope=>{
     assert.equal(scope,'active-pilot');
-    const player={id:'human',position:2,elapsedMs:62000,gapMs:2000};
+    const player={id:'human',position:2,elapsedMs:62000,gapMs:2000,elo:{before:1350,after:1354,delta:4}};
     return [{id:'rally-test',track:'Rally Guía de Isora',at:1700000000000,player,
       standings:[{id:'comet',position:1,elapsedMs:60000,gapMs:0},player]}];
   },
@@ -78,6 +80,7 @@ const race=tree(body).find(n=>n.className==='tdr-ai-archive-row');assert.ok(race
 assert.ok(tree(race).some(n=>n.textContent==='P2 / 2'));race.click();
 assert.ok(tree(body).some(n=>n.tag==='h1'&&n.textContent==='Rally Guía de Isora'));
 assert.ok(tree(body).some(n=>n.textContent==='Vera Cometa'));
+assert.ok(tree(body).some(n=>n.textContent==='Elo 1350 → 1354 (+4)'));
 assert.ok(tree(body).some(n=>n.textContent==='+2s'));byLabel('Volver').click();
 assert.ok(tree(body).find(n=>n.textContent==='Mis carreras IA'));
 byLabel('Volver').click();kind('ai').click();byLabel('Mis carreras IA').click();byLabel('Volver').click();

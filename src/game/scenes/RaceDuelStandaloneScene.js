@@ -1,4 +1,5 @@
-import {newAiRaceId,saveAiCareerRace} from '../ai/aiPilotCareer.js';
+import {newAiRaceId,saveRatedAiCareerRace,readAiRaceElo} from '../ai/aiPilotCareer.js';
+import {aiRaceEloBadge} from '../ui/aiRaceEloBadge.js';
 import {currentAiCareerScope} from '../ai/aiPilotCareerScope.js';
 import {IS_PROD_BUILD} from '../buildTarget.js';
 import {getJinamarVenue} from '../jinamar/nativeVenueData.js';
@@ -112,6 +113,7 @@ export class RaceScene extends CurrentRaceScene {
     this._duelProfile=null;
     this._duelTrackModel=null;
     this._duelFinished=false;this._jinamarOutcome=null;this._jinamarHudError=null;
+    this._jinamarCareerElo=null;
     this._jinamarCareerScope=this._jinamarPilot?currentAiCareerScope():null;
     this._jinamarCareerId=this._jinamarCareerScope?newAiRaceId():null;
     this._duelResultDom=null;
@@ -234,11 +236,11 @@ export class RaceScene extends CurrentRaceScene {
     const clocks=this._jinamarClocks;
     if(this._jinamarCareerScope&&this._jinamarPilot&&outcome?.status==='finished'&&!outcome.rivalDnf&&
        Number.isFinite(clocks?.player?.elapsedMs)&&Number.isFinite(clocks?.cpu?.elapsedMs)){
-      saveAiCareerRace(this._jinamarCareerScope,{id:this._jinamarCareerId,at:Date.now(),
+      if(saveRatedAiCareerRace(this._jinamarCareerScope,{id:this._jinamarCareerId,at:Date.now(),
         track:'Circuito Islas Canarias · Jinámar',finishers:[
           {id:'human',elapsedMs:Math.round(clocks.player.elapsedMs)},
           {id:this._jinamarPilot.id,elapsedMs:Math.round(clocks.cpu.elapsedMs)}
-        ]});
+        ]}))this._jinamarCareerElo=readAiRaceElo(this._jinamarCareerScope,this._jinamarCareerId);
     }
     try{this.physics?.world?.pause?.();}catch{}
     this._duelHud?._title?.setText?.(winner==='unclassified'?'DUELO · SIN CLASIFICAR':winner==='player'?'🏆 DUELO · VICTORIA':`🏎️ DUELO · ${this._duelRivalName()} GANA`);
@@ -265,6 +267,10 @@ export class RaceScene extends CurrentRaceScene {
         ? `No quedó registrado ${jinamarGateLabel(this._jinamarOutcome?.reason?.gateId)}. El crono no cuenta.`
         : rivalName+' no completó las dos pasadas dentro del tiempo de espera.';
       card.querySelector('.duel-t').after(reason);
+    }
+    const ratingCards=card.querySelectorAll('.duel-s');
+    for(const [index,id] of ['human',this._jinamarPilot?.id].entries()){
+      const change=aiRaceEloBadge(this._jinamarCareerElo?.get(id));if(change)ratingCards[index]?.append(change);
     }
     if(invalid)root.querySelector('[data-a="again"]').textContent='VOLVER A CORRER';
     card.querySelectorAll('.duel-s small')[1].textContent=this._jinamarDuel?'TIEMPO · '+rivalName:'MEJOR CPU1';

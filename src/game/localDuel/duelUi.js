@@ -10,11 +10,12 @@ import {DUEL_CAR,clock,formatGap,rankDuel,readDuels,duelTurn,createDuel,cancelDu
 import {mountDuelVenueCard} from './duelGrid.js';
 import {mountPhotoFinish} from './photoFinish.js';
 import {AI_ELO_PILOTS} from '../ai/craftraceAiEloLeague.js';
-import {readAiRaceHistory} from '../ai/aiPilotCareer.js';
+import {LOCAL_AI_PLAYER_START_ELO,readAiRaceHistory} from '../ai/aiPilotCareer.js';
 import {currentAiCareerScope} from '../ai/aiPilotCareerScope.js';
 import {RALLY_EDITIONS} from '../rally/rallyEditions.mjs';
 import {resultPortrait} from '../ui/raceResultsPresentation.js';
 import {formatRaceResultTime,formatRaceResultGap} from '../ui/raceResultTime.js';
+import {aiRaceEloBadge} from '../ui/aiRaceEloBadge.js';
 import './duelUi.css';
 
 const BASE=import.meta.env?.BASE_URL||'/';
@@ -195,7 +196,11 @@ export function mountRaceProgram(scene,lobby,openOriginal,play){
       visible=Math.min(limit,races.length);
       more.hidden=visible>=races.length;
     }
-    card.append(list,more);paint(restore?.visible||sliceSize);
+    const rules=el('details','','tdr-ai-elo-rules');
+    rules.append(el('summary',msg('Cómo funciona el Elo','How Elo works')),el('p',msg(
+      'Empiezas con '+LOCAL_AI_PLAYER_START_ELO+' puntos. Cada rival cuenta como una victoria, un empate o una derrota. Se promedia la diferencia entre el resultado real y el esperado y se multiplica por 24. La diferencia de Elo se limita a 400 puntos al hacer el cálculo. Solo cuentan pruebas completas contra la IA. Un rally completo puntúa una sola vez. No afecta al Elo online.',
+      'Start with '+LOCAL_AI_PLAYER_START_ELO+' points. Each opponent counts as a win, draw or loss. The actual minus expected score is averaged, then multiplied by 24. Rating differences are capped at 400 for the calculation. Only completed races against AI count. A full rally counts once. Online Elo is unaffected.')));
+    card.append(list,more,rules);paint(restore?.visible||sliceSize);
     if(restoreButton){restoreButton.focus({preventScroll:true});root.scrollTop=restore.scroll;}
     else list.querySelector('button')?.focus({preventScroll:true});
   }
@@ -207,8 +212,12 @@ export function mountRaceProgram(scene,lobby,openOriginal,play){
     for(const entry of race.standings){
       const human=entry.id==='human',name=human?msg('Tú','You'):opponentNames.get(entry.id);
       const li=el('li');li.dataset.human=human?'1':'0';
+      const driver=el('div','','tdr-ai-race-summary');
+      driver.append(el('strong',name));
+      const change=aiRaceEloBadge(entry.elo);if(change)driver.append(change);
+      else if(human)driver.append(el('span',msg('Sin Elo de jugador en esta carrera','No player Elo for this race'),'tdr-ai-elo-legacy'));
       li.append(el('b','P'+entry.position),resultPortrait({human,name,aiId:human?null:entry.id}),
-        el('strong',name),el('time',formatRaceResultTime(entry.elapsedMs)),
+        driver,el('time',formatRaceResultTime(entry.elapsedMs)),
         el('small',entry.gapMs?formatRaceResultGap(entry.gapMs):'—'));
       list.append(li);
     }
