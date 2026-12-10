@@ -143,7 +143,7 @@ function mountJinamarDuelInfo(scene,root){
   const row=document.createElement('div');row.className='tdr-race-jinamar-info';
   const rival=document.createElement('span');rival.className='tdr-race-jinamar-rival';
   const name=document.createElement('strong');name.dataset.jinamarRivalName='';
-  name.textContent=scene._jinamarPilot?.name||'Rival';
+  name.textContent=scene._jinamarLocal?(scene._localDuelTurn?.driver||'Piloto'):scene._jinamarPilot?.name||'Rival';
   if(scene._jinamarPilot)rival.append(resultPortrait({name:name.textContent,aiId:scene._jinamarPilot.id}));
   rival.append(name);
   const state=document.createElement('b');state.dataset.jinamarPass='';state.textContent='Pasada 1/2';

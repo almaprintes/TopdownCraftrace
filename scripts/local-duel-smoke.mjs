@@ -11,7 +11,7 @@ assert.equal(duelEnabled(true,info),false);
 assert.equal(duelEnabled(false,info,{isNativePlatform:()=>true}),false);
 assert.equal(duelEnabled(false,{pathname:'/TopdownCraftrace/'}),false);
 assert.equal(createDuel(['Juan',' JUAN '],'karting-tenerife',storage),null);
-assert.equal(createDuel(['Juan','Lucía'],'jinamar',storage),null);
+assert.equal(createDuel(['Juan','Lucía'],'../jinamar',storage),null);
 const actualGateTurn=(turn,ms,closed)=>{
   const finish={_cpState:2,_raceStarted:true,_lapCooldownMs:0,track:{closed},timing:{started:true,lapStart:100},
     _completeLocalDuelLap:time=>{finish.result=saveDuelFinish(turn,{track:turn.track,car:DUEL_CAR,ms:time},storage);}};
@@ -23,15 +23,15 @@ const actualGateTurn=(turn,ms,closed)=>{
   assert.equal(finish.lapCount,undefined);
   return finish.result;
 };
-for(const track of ['karting-tenerife','rally-isora-aripe-chio']){
+for(const track of ['karting-tenerife','karting-americas-inverso','rally-isora-aripe-chio','jinamar-historico-v1']){
   const entry=createDuel(['Juan','Lucía'],track,storage);
   const old=duelTurn(entry);
   assert.equal(saveDuelFinish(old,{track,car:'stock',ms:40513},storage),null);
-  const r=actualGateTurn(old,40513,track==='karting-tenerife');
+  const r=actualGateTurn(old,40513,!track.startsWith('rally-'));
   assert.equal(r.next.driver,'Lucía');
   assert.equal(readDuels(storage).pending.times[0],40513);
   assert.equal(saveDuelFinish(old,{track,car:DUEL_CAR,ms:40513},storage),null);
-  assert.equal(actualGateTurn(duelTurn(readDuels(storage).pending),40418,track==='karting-tenerife').next,null);
+  assert.equal(actualGateTurn(duelTurn(readDuels(storage).pending),40418,!track.startsWith('rally-')).next,null);
   assert.equal(readDuels(storage).pending,null);
   assert.deepEqual(rankDuel(readDuels(storage).history[0]).map(x=>[x.name,x.rank,x.gap]),[['Lucía',1,0],['Juan',2,95]]);
 }
@@ -40,13 +40,22 @@ const turn=duelTurn(extra);
 const t=saveDuelFinish(turn,{track:turn.track,car:DUEL_CAR,ms:41023},storage);
 assert.equal(saveDuelFinish(t.next,{track:turn.track,car:DUEL_CAR,ms:41023},storage).next,null);
 assert.deepEqual(rankDuel(readDuels(storage).history[0]).map(x=>x.rank),[1,1]);
-assert.equal(readDuels(storage).history.length,3);
+assert.equal(readDuels(storage).history.length,5);
 assert.equal(clock(40513),'0:40.513');
 assert.equal(formatGap(95),'0,095 s');
 const abandoned=createDuel(['Uno','Tres'],'karting-tenerife',storage);
 assert.equal(cancelDuel(extra.id,storage),false);
 assert.equal(cancelDuel(abandoned.id,storage),true);
 assert.deepEqual([...store.entries()].filter(x=>x[0]!==DUEL_STORAGE),initial);
+const penalty={_cpState:2,_raceStarted:true,_lapCooldownMs:0,_rallyStageStartCrossed:true,
+  _virtualStageChicane:{penaltyMs:3000},track:{closed:false},timing:{started:true,lapStart:100},
+  _completeLocalDuelLap:ms=>{penalty.result=ms;}};
+assert.equal(duelCrossing(penalty,{directed:true,now:40100}),true);
+assert.equal(penalty.result,43000);
+const jinamar=readFileSync('src/game/scenes/RaceDuelStandaloneScene.js','utf8');
+assert.match(jinamar,/cpu:this\._jinamarLocal\?null:makeJinamarClock/);
+assert.match(jinamar,/_updateJinamarDuel\(this\.carBody,null,delta/);
+assert.match(jinamar,/_completeLocalDuelLap\?\.\(a\.invalid\?NaN:a\.elapsedMs\)/);
 const race=readFileSync('src/game/scenes/RaceScene.js','utf8');
 assert.match(race,/if\(!this\._localDuelIsolation&&!data\?\.lapChallenge/);
 assert.match(race,/duelCrossing\(this,[\s\S]{0,300}if \(!this\._localDuelIsolation && !this\._jinamarDuel/);

@@ -1,0 +1,19 @@
+import {TRACK_REGISTRY,hasTrack} from '../tracks/trackRegistry.js';
+import {PUBLISHED_TRACK_IDS} from '../tracks/trackUnlocks.js';
+import {isPhotoRallyStage} from '../tracks/rallyDrivingProfile.js';
+import {currentPlayerTrackKey,partitionSelectorTracks} from '../tracks/trackSelectorRallyGroups.js';
+import {JINAMAR_NATIVE_TRACK} from '../jinamar/nativeVenue.mjs';
+
+export function isDuelCourse(id){
+  if(id===JINAMAR_NATIVE_TRACK)return hasTrack(id);
+  return currentPlayerTrackKey(id,false)===id&&Object.hasOwn(TRACK_REGISTRY,id)&&
+    !TRACK_REGISTRY[id].meta?.hiddenFromTrackSelect&&
+    (PUBLISHED_TRACK_IDS.includes(id)||isPhotoRallyStage(id));
+}
+export function duelTrackGroups(){
+  const tracks=Object.values(TRACK_REGISTRY).filter(t=>isDuelCourse(t.id));
+  const parts=partitionSelectorTracks(tracks);
+  const circuits=parts.circuitIndices.map(i=>tracks[i].id);
+  if(isDuelCourse(JINAMAR_NATIVE_TRACK))circuits.push(JINAMAR_NATIVE_TRACK);
+  return {circuits,rallies:parts.groups.map(g=>({id:g.id,name:g.name,tracks:g.indices.map(i=>tracks[i].id)}))};
+}

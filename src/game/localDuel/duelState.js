@@ -1,12 +1,10 @@
 export const DUEL_CAR='helix_spark';
 export const DUEL_STORAGE='tdr2:localDuel:v1';
-export const DUEL_TRACKS=Object.freeze({
-  'karting-tenerife':Object.freeze({es:'Karting Tenerife Inverso',en:'Karting Tenerife Reverse'}),
-  'rally-isora-aripe-chio':Object.freeze({es:'Aripe–Chío',en:'Aripe–Chío'})
-});
 export const cleanName=value=>String(value??'').replace(/[\p{Cc}\p{Cf}]/gu,'').trim().replace(/\s+/gu,' ').slice(0,20);
 const validTime=n=>Number.isSafeInteger(n)&&n>=1000&&n<=7200000;
-const validTrack=id=>Object.hasOwn(DUEL_TRACKS,id);
+// The catalogue validates new entries at launch. Keep archived IDs readable
+// if a course is later published under a different revision or retired.
+const validTrack=id=>typeof id==='string'&&/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)&&id.length<=96;
 const validEntry=e=>!!e&&e.mode==='duel'&&typeof e.id==='string'&&
   Array.isArray(e.tracks)&&e.tracks.length===2&&validTrack(e.tracks[0])&&e.tracks[0]===e.tracks[1]&&
   Array.isArray(e.drivers)&&e.drivers.length===2&&e.drivers.every(n=>typeof n==='string'&&cleanName(n)===n&&n.length>=3)&&
@@ -80,7 +78,9 @@ export function duelCrossing(scene,{directed,now}){
   if(scene._cpState!==2||!Number.isFinite(scene.timing.lapStart)||(open&&!scene._rallyStageStartCrossed)){
     scene._cpState=0;scene._lapCooldownMs=300;return false;
   }
-  const ms=now-scene.timing.lapStart;
+  const measuredMs=now-scene.timing.lapStart;
+  if(!validTime(Math.round(measuredMs)))return false;
+  const ms=measuredMs+Math.max(0,Number(scene._virtualStageChicane?.penaltyMs)||0);
   if(!validTime(Math.round(ms)))return false;
   scene._openStageFinished=true;
   scene._raceStarted=false;

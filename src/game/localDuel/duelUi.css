@@ -39,8 +39,8 @@
 .tdr-duel-form label{display:grid;gap:4px;min-width:0}
 .tdr-duel-form label :is(input,select){width:100%;font-size:16px}
 .tdr-duel-form button{justify-self:start}
-.tdr-duel-staging{padding:10px;border-left:3px solid #ff7561;background:linear-gradient(90deg,#1d1b25f8,#111b26bc),var(--duel-circuit) center/cover}
-.tdr-duel-staging[data-course='rally-isora-aripe-chio']{background-image:linear-gradient(90deg,#1d1b25f8,#111b26bc),var(--duel-rally)}
+.tdr-duel-staging{padding:10px;border-left:3px solid #ff7561;background:linear-gradient(90deg,#1d1b25f8,#111b26bc),var(--duel-course-art,var(--duel-circuit)) center/cover}
+.tdr-duel-staging[data-course='rally-isora-aripe-chio']{background-image:linear-gradient(90deg,#1d1b25f8,#111b26bc),var(--duel-course-art,var(--duel-rally))}
 .tdr-duel-roster,.tdr-duel-archive{list-style:none;padding:0;margin:6px 0;display:grid;gap:5px}
 .tdr-duel-roster li,.tdr-duel-archive li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;padding:7px 10px;background:#141e2adf;border-left:3px solid #ffb98a}
 .tdr-duel-roster li[data-rank='1']{border-color:#8fecdf}

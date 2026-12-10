@@ -1,4 +1,5 @@
-import {DUEL_CAR,DUEL_TRACKS,duelEnabled,matchTurn,duelCrossing} from '../localDuel/duelState.js';
+import {isDuelCourse} from '../localDuel/duelCatalog.js';
+import {DUEL_CAR,duelEnabled,matchTurn,duelCrossing} from '../localDuel/duelState.js';
 import {rallyStageBest,saveRallyStageBest,stageResultFromRace} from '../stats/rallyStageRecords.js';
 import {showRallyCompetitionFinish} from '../ui/rallyCompetitionUi.js';
 import { mountIsoraBackdrop } from '../tracks/isoraBackdrop.js';
@@ -126,7 +127,7 @@ function isPointOnTrackWorld(px, py, geom) {
 export class RaceScene extends BaseScene {
 preload() {
   this.load.image('banner-inferior', 'assets/ui/banner-inferior.webp');
-  if(!IS_PROD_BUILD&&this.trackKey===JINAMAR_NATIVE_TRACK&&this._raceEntryData?.gameMode==='duel')queueJinamarScenery(this,jinamarSceneryPlan);
+  if(!IS_PROD_BUILD&&this.trackKey===JINAMAR_NATIVE_TRACK&&(this._raceEntryData?.gameMode==='duel'||this._localDuelIsolation))queueJinamarScenery(this,jinamarSceneryPlan);
 }
   constructor() {
     super('race');
@@ -524,7 +525,7 @@ else this._ttProg.idx = startIdx;
 init(data) {
     this._raceEntryData={...(data||{})};
     this._localDuelIsolation=duelEnabled(IS_PROD_BUILD)&&!!data?.localDuelTurn&&
-      data.gameMode==='timeattack'&&data.carId===DUEL_CAR&&Object.hasOwn(DUEL_TRACKS,data.trackKey)&&
+      data.gameMode==='timeattack'&&data.carId===DUEL_CAR&&isDuelCourse(data.trackKey)&&
       !data.testMode&&!data.factorySpec&&!data.isoraStudioTrack&&!data.lapChallenge&&!data.rallyCompetitionEntry;
     this._localDuelTurn=null;
     if(this._localDuelIsolation){
@@ -4382,8 +4383,8 @@ const paddockFinishCrossed = physicalCircuitId(this.trackKey) === 'karting-ameri
 const validFinishCrossing = (within && crossed && forward) || paddockFinishCrossed;
 // The shared kart/tramo gates still decide the result. A guest turn does not
 // enter lap history, rally records, ghosts, season missions or garage payouts.
-if(this._localDuelIsolation&&duelCrossing(this,{
-  directed:_crossGate(this.finishLine)&&(x1-x0)*n.x+(y1-y0)*n.y>0,now:performance.now()
+if(this._localDuelIsolation&&!this._jinamarDuel&&duelCrossing(this,{
+  directed:(_crossGate(this.finishLine)||paddockFinishCrossed)&&(x1-x0)*n.x+(y1-y0)*n.y>0,now:performance.now()
 }))return;
 if (!this._localDuelIsolation && !this._jinamarDuel && !this._stageWaitingForStart && !this._openStageFinished && validFinishCrossing && this._lapCooldownMs === 0) {
   if ((this._cpState || 0) === 2) {

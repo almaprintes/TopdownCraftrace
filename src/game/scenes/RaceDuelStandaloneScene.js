@@ -96,13 +96,15 @@ export class RaceScene extends CurrentRaceScene {
     this._duelStandalone=requested==='duel'&&!data?.offlineFourRace;
     this._jinamarDuel=!IS_PROD_BUILD&&this._duelStandalone&&(data?.trackKey||entry.trackKey)===JINAMAR_NATIVE_TRACK?getJinamarVenue():null;
     const introPilotId=data?.jinamarPilotId||entry.jinamarPilotId;
-    this._jinamarPilot=this._jinamarDuel
+    this._jinamarLocal=!!this._localDuelIsolation&&this.trackKey===JINAMAR_NATIVE_TRACK;
+    if(this._jinamarLocal)this._jinamarDuel=getJinamarVenue();
+    this._jinamarPilot=this._jinamarDuel&&!this._jinamarLocal
       ?AI_ELO_PILOTS.find(p=>p.id===introPilotId)||
         selectJinamarPilot({previousId:data?.jinamarPreviousPilotId||entry.jinamarPreviousPilotId})
       :null;
     this._jinamarPilotPlan=this._jinamarPilot?jinamarPilotPlan(this._jinamarPilot):null;
     this._jinamarSceneryActive=!!this._jinamarDuel&&jinamarSceneryAvailable(this,jinamarSceneryPlan);
-    this._jinamarClocks=this._jinamarDuel?{player:makeJinamarClock(this._jinamarDuel.seats.A,{recoverEdge:true}),cpu:makeJinamarClock(this._jinamarDuel.seats.B,{recoverEdge:true}),elapsed:0}:null;
+    this._jinamarClocks=this._jinamarDuel?{player:makeJinamarClock(this._jinamarDuel.seats.A,{recoverEdge:true}),cpu:this._jinamarLocal?null:makeJinamarClock(this._jinamarDuel.seats.B,{recoverEdge:true}),elapsed:0}:null;
     this._duelLapTarget=this._jinamarDuel?1:this._duelStandalone?readDuelLaps():0;
     this._duelBot=null;
     this._duelProfile=null;
@@ -117,6 +119,7 @@ export class RaceScene extends CurrentRaceScene {
     // itself for the literal 'survival', so none of its grid/elimination code runs.
     const result=super.create(data);
     if(this._jinamarSceneryActive)this._jinamarScenery=mountJinamarScenery(this,jinamarSceneryPlan);
+    if(this._jinamarLocal)this._installJinamarDeck();
     if(this._duelStandalone){
       this._tdrGameMode='duel';
       this.time?.delayedCall?.(300,()=>this._initStandaloneDuel());
@@ -310,8 +313,10 @@ export class RaceScene extends CurrentRaceScene {
     const world=this.physics?.world;
     const motionMs=world?.fixedStep&&world.fps>0 ? (world.stepsLastFrame||0)*1000/world.fps : dt;
     c.elapsed+=dt;
-    const cpu=bot.plannerBody;
-    for(const [id,obj,visual] of [['player',player,this.carRig||this.car],['cpu',cpu,bot.sprite]]){
+    const cpu=bot?.plannerBody;
+    const runners=[['player',player,this.carRig||this.car]];
+    if(cpu)runners.push(['cpu',cpu,bot.sprite]);
+    for(const [id,obj,visual] of runners){
       const p=c[id];
       stepJinamarClock(p,duelTimingPoint(obj,world),c.elapsed,dt,maxFwd,motionMs);
       const above=routeGrade(v,p,obj)>=2;
@@ -322,6 +327,13 @@ export class RaceScene extends CurrentRaceScene {
       }
     }
     const a=c.player,b=c.cpu;
+    if(this._jinamarLocal){
+      if(a.elapsedMs!==null||a.invalid){
+        this._duelFinished=true;
+        this._completeLocalDuelLap?.(a.invalid?NaN:a.elapsedMs);
+      }
+      return;
+    }
     const outcome=jinamarDuelTiming(a,b,c.elapsed);
     const state=a.missedGate?`PENDIENTE · ${jinamarGateLabel(a.missedGate.id)}`:
       `PASADAS · TÚ ${a.passes}/2 · ${this._duelRivalName()} ${b.passes}/2`;
@@ -342,6 +354,11 @@ export class RaceScene extends CurrentRaceScene {
 
   update(time,delta){
     const result=super.update?.(time,delta);
+    if(this._jinamarLocal){
+      if(!this._duelFinished&&this._raceStarted&&this.carBody?.body)
+        this._updateJinamarDuel(this.carBody,null,delta,Math.max(80,Number(this.maxFwd||this.carParams?.maxFwd||420)));
+      return result;
+    }
     if(!this._duelStandalone||this._duelFinished)return result;
     if(!this._duelBot){return result;}
     const bot=this._duelBot,body=bot.plannerBody,player=this.carBody;

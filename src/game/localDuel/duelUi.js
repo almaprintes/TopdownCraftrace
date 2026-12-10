@@ -1,13 +1,23 @@
+import {duelTrackGroups,isDuelCourse} from './duelCatalog.js';
+import {getTrackPublicName} from '../tracks/trackPublicNames.js';
+import {isCircuitAlternate,selectedCircuitRaceId} from '../tracks/trackReverseVariant.js';
+import {selectorPhotoPath} from '../tracks/trackSelectorPhotos.js';
+import {JINAMAR_NATIVE_TRACK} from '../jinamar/nativeVenue.mjs';
 import {getLanguage} from '../i18n/index.js';
 import {getPilotProfile} from '../social/pilotProfile.js';
-import {DUEL_CAR,DUEL_TRACKS,clock,formatGap,rankDuel,readDuels,duelTurn,createDuel,cancelDuel,saveDuelFinish} from './duelState.js';
+import {DUEL_CAR,clock,formatGap,rankDuel,readDuels,duelTurn,createDuel,cancelDuel,saveDuelFinish} from './duelState.js';
 import {mountPhotoFinish} from './photoFinish.js';
 import './duelUi.css';
 
 const BASE=import.meta.env?.BASE_URL||'/';
 const en=()=>getLanguage()==='en';
 const msg=(es,eng)=>en()?eng:es;
-const course=id=>DUEL_TRACKS[id]?.[en()?'en':'es']||id;
+const course=id=>getTrackPublicName(id,en()?'en':'es');
+const trackArt=id=>id===JINAMAR_NATIVE_TRACK?'assets/tracks/jinamar-historico-v1/painted-v1/overview.webp':selectorPhotoPath(id);
+function dressCourse(node,id){
+  const photo=trackArt(id);
+  if(photo)node.style.setProperty('--duel-course-art',`url("${BASE+photo}")`);
+}
 const el=(tag,value='',cls='')=>{
   const node=document.createElement(tag);node.textContent=value;node.className=cls;return node;
 };
@@ -69,10 +79,15 @@ export function mountRaceProgram(scene,lobby,openOriginal,play){
     }
     const turn=duelTurn(entry);
     if(turn){
+      const available=isDuelCourse(turn.track);
       const roster=driverOrder(entry,turn);
       const go=button(msg('Tomar la salida','Start this turn'),()=>{
+        if(!isDuelCourse(turn.track))return;
         close();scene.scene.start('race',trackRaceData(turn));
       },'is-primary');
+      go.disabled=!available;
+      if(!available)error.textContent=msg('Esta pista ya no está disponible. Puedes cancelar el duelo sin perder el Palmarés.',
+        'This track is no longer available. You can cancel this duel without losing your history.');
       const confirm=el('p','','tdr-duel-actions');
       const cancel=button(msg('Cancelar este duelo','Cancel this duel'),()=>{
         if(confirm.children.length)return;
@@ -98,13 +113,25 @@ export function mountRaceProgram(scene,lobby,openOriginal,play){
     const a=nameField(msg('Piloto 1','Driver 1'),pilot);
     const b=nameField(msg('Piloto 2','Driver 2'),'');
     const pick=el('label',msg('Pista','Track')), select=el('select');
-    for(const id of Object.keys(DUEL_TRACKS)){const opt=el('option',course(id));opt.value=id;select.append(opt);}
+    const {circuits,rallies}=duelTrackGroups();
+    function options(label,ids){
+      const group=el('optgroup');group.label=label;
+      for(const id of ids){const opt=el('option',course(id));opt.value=id;group.append(opt);}
+      if(ids.length)select.append(group);
+    }
+    options(msg('Circuitos','Circuits'),circuits);
+    for(const rally of rallies)options(rally.name,rally.tracks);
+    const selected=scene.selectedTrackKey;
+    try{
+      const startTrack=isCircuitAlternate(selected)?selected:selectedCircuitRaceId(selected,localStorage);
+      if(isDuelCourse(startTrack))select.value=startTrack;
+    }catch{}
     pick.append(select);form.append(pick);
     const start=el('button',msg('Preparar duelo','Set up duel'),'is-primary');start.type='submit';form.append(start);
     form.addEventListener('submit',e=>{
       e.preventDefault();
       try{
-        if(createDuel([a.value,b.value],select.value))setup();
+        if(isDuelCourse(select.value)&&createDuel([a.value,b.value],select.value))setup();
         else error.textContent=msg('Escribe dos nombres distintos de al menos tres caracteres.','Enter two different names with at least three characters.');
       }catch{error.textContent=msg('No se pudo guardar el duelo en este dispositivo.','Could not save the duel on this device.');}
     });
@@ -143,8 +170,10 @@ export function mountRaceProgram(scene,lobby,openOriginal,play){
 
 function driverOrder(entry,turn){
   const box=el('section','','tdr-duel-staging');box.dataset.course=entry.tracks[0];
+  dressCourse(box,turn.track);
   box.append(el('h2',msg('Le toca a '+turn.driver,turn.driver+' is up')),
-    el('p',course(turn.track)+' · '+msg('Hélix Spark de serie','Stock Hélix Spark')));
+    el('p',course(turn.track)+' · '+msg('Hélix Spark de serie','Stock Hélix Spark')+
+      (turn.track===JINAMAR_NATIVE_TRACK?msg(' · Dos pasadas',' · Two passes'):'')));
   const roster=el('ol','','tdr-duel-roster');
   entry.drivers.forEach((name,i)=>{
     const row=el('li');row.dataset.rank=String(i===turn.leg?1:2);
@@ -170,7 +199,9 @@ export function presentDuelFinish(scene,ms){
     scene._localDuelOverlay=mountPhotoFinish(document.body,result.entry,{
       trackName:course(scene.trackKey),actionLabel:msg('VOLVER AL GARAJE','BACK TO GARAGE'),onClose:home,en:en()
     });
-    if(scene._localDuelOverlay)return;
+    if(scene._localDuelOverlay){
+      dressCourse(scene._localDuelOverlay,scene.trackKey);return;
+    }
   }
   const {root,card}=sheet(document.body,result?msg('Turno guardado','Turn saved'):msg('No se guardó el tiempo','Time not saved'),
     msg('DUELO POR TURNOS','PASS-AND-PLAY'),null);
@@ -181,6 +212,10 @@ export function presentDuelFinish(scene,ms){
       root.remove();scene.scene.restart(trackRaceData(result.next));
     },'is-primary'));
   }else{
+    if(scene._jinamarClocks?.player?.invalid)card.append(el('p',msg('Faltó un control. Repite el turno para registrar un tiempo válido.','A checkpoint was missed. Retry this turn for a valid time.')));
+    if(scene._localDuelTurn&&isDuelCourse(scene.trackKey))card.append(button(msg('Repetir turno','Retry turn'),()=>{
+      root.remove();scene.scene.restart(trackRaceData(scene._localDuelTurn));
+    },'is-primary'));
     card.append(el('p',msg('Puedes volver al garaje y retomar el turno desde Jugar.','You can return to the garage and resume the turn from Play.')));
   }
   card.append(button(msg('Volver al garaje','Back to garage'),()=>{root.remove();home();}));

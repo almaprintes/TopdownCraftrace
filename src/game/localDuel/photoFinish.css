@@ -1,7 +1,7 @@
 .tdr-duel-sheet.tdr-photo-finish{
   z-index:2147483645;align-items:flex-start;isolation:isolate;color:#f5fbff;
   --track-art:var(--duel-circuit);--ice:#90f5ef;--copper:#ffc492;
-  background:linear-gradient(180deg,#071019e8,#101820ba 44%,#050b10f6),var(--track-art) center 46%/cover no-repeat,#081018;
+  background:linear-gradient(180deg,#071019e8,#101820ba 44%,#050b10f6),var(--duel-course-art,var(--track-art)) center 46%/cover no-repeat,#081018;
 }
 .tdr-duel-sheet.tdr-photo-finish[data-course='rally-isora-aripe-chio']{--track-art:var(--duel-rally)}
 .tdr-photo-page{

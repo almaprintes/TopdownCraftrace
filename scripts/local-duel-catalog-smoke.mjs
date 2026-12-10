@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {createServer} from 'vite';
+const server=await createServer({server:{middlewareMode:true},optimizeDeps:{noDiscovery:true,include:[]}});
+try{
+  const {duelTrackGroups,isDuelCourse}=await server.ssrLoadModule('/src/game/localDuel/duelCatalog.js');
+  const {PUBLISHED_TRACK_IDS}=await server.ssrLoadModule('/src/game/tracks/trackUnlocks.js');
+  const {PHOTO_RALLY_STAGE_IDS}=await server.ssrLoadModule('/src/game/tracks/rallyDrivingProfile.js');
+  const {circuits,rallies}=duelTrackGroups(),stages=rallies.flatMap(r=>r.tracks);
+  assert.deepEqual(new Set(circuits),new Set([...PUBLISHED_TRACK_IDS.filter(id=>!id.startsWith('rally-')),'jinamar-historico-v1']));
+  assert.deepEqual(new Set(stages),new Set(PHOTO_RALLY_STAGE_IDS));
+  assert.equal(new Set([...circuits,...stages]).size,circuits.length+stages.length);
+  assert.equal(rallies.length,6);
+  assert.ok([...circuits,...stages].every(isDuelCourse));
+  for(const id of ['rally-arafo-los-loros','roc-circuito-islas-canarias-jinamar','karting-canarias-narrow70','track01','import:my-track'])
+    assert.equal(isDuelCourse(id),false,id);
+  console.log(`Duelo: ${circuits.length} trazados de circuito, incluidas variantes y Jinámar, y ${stages.length} tramos en ${rallies.length} rallies.`);
+}finally{await server.close();}
