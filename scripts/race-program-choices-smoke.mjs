@@ -54,7 +54,7 @@ const launch=runInNewContext(src+'\nmountRaceProgram;',{
 let action;
 const lobby=new Node(),play=new Node(),scene={selectedTrackKey:'base',events:{once(){},off(){}},
   _startSelectedMode:mode=>{action=[mode,localStorage.getItem('tdr2:trackKey'),localStorage.getItem('direction:base')];},
-  _openOfflineFourSetup:n=>{action=['circuits',n];},scene:{start:(key,data)=>{action=[key,JSON.stringify(data)];}}};
+  _openOfflineFourSetup:(n,opts)=>{action=['circuits',n,opts.rated];},scene:{start:(key,data)=>{action=[key,JSON.stringify(data)];}}};
 const open=()=>launch(scene,lobby,()=>{action=['legacy'];},play);
 const kind=id=>tree(body).find(n=>n.dataset.kind===id);
 const byLabel=s=>tree(body).find(n=>n.tag==='button'&&n.textContent===s);
@@ -67,7 +67,8 @@ assert.deepEqual(tree(select).filter(n=>n.tag==='option').map(n=>n.value),['base
 select.value='back';byLabel('Entrar en pista').click();
 assert.deepEqual(action,['timeattack','base','inverse']);assert.equal(lobby.inert,false);
 open();kind('practice').click();byLabel('Modos clásicos').click();assert.deepEqual(action,['legacy']);
-open();kind('ai').click();kind('ai').click();assert.deepEqual(action,['circuits',4]);
+open();kind('practice').click();byLabel('Practicar contra la IA').click();assert.deepEqual(action,['circuits',4,false]);
+open();kind('ai').click();kind('ai').click();assert.deepEqual(action,['circuits',4,true]);
 open();kind('ai').click();kind('duel').click();
 assert.deepEqual(action,['TrackGarageScene','{"mode":"player","localAiRallyMode":true}']);
 open();kind('duel').click();assert.ok(tree(body).some(n=>n.tag==='h1'&&n.textContent==='Duelo por turnos'));

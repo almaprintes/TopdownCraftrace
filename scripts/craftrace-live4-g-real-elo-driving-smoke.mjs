@@ -112,6 +112,37 @@ const director=new CrafRaceLive4BotDirector(scene,{
 assert.ok(director.previewBezierActive,'Use the actual authored G Bézier');
 for(const bot of director.bots)assert.equal(bot._live4GDriverSkill?.elo,bot.aiPilot.elo);
 assert.ok(director._bezierProfileForDie(1,6).valid);
+// The local competition path applies career rating and dice even when the
+// circuit has no authored G spline. Practice ignores the career snapshot.
+const localHost='local-player';
+const careerRatings=Object.fromEntries(AI_ELO_PILOTS.map((p,i)=>[p.id,1120+i*30]));
+for(const capacity of [2,4,17]){
+ const localRoster=Array.from({length:capacity},(_,seat)=>seat===0?{kind:'human',seat,player_id:localHost}:
+   {kind:'ai',seat,owner_id:localHost,difficulty:3,bot_id:'local-'+seat});
+ const localGrid=makeLive4StartingGrid({start:{x:a.x,y:a.y,r:Math.atan2(b.y-a.y,b.x-a.x)},capacity,
+   centerline:track.centerline,finishLine:track.finishLine,trackWidth:track.trackWidth,
+   carScale:track.carScale,compact:true,offlineFullGrid:capacity===17});
+ const pilotIds=Object.fromEntries(localRoster.slice(1).map((r,i)=>[r.seat,AI_ELO_PILOTS[i].id]));
+ const options={roster:localRoster,hostId:localHost,localId:localHost,startingGrid:localGrid,laps:3,
+   aiIdentitySeed:'local-rated-smoke',aiPilotIds:pilotIds,offlineCareerRatings:careerRatings};
+ const context={...scene,trackKey:'karting-americas',_offlineFourRace:{capacity,rated:true,difficulty:3}};
+ const comp=new CrafRaceLive4BotDirector(context,options);
+ assert.equal(comp.offlineRated,true);
+ assert.equal(comp.live4GuidedGTrial,false);
+ assert.equal(comp.bots.length,capacity-1);
+ for(const racer of comp.bots){
+   assert.equal(racer.aiPilot.elo,careerRatings[racer.aiPilot.id]);
+   assert.equal(racer._live4GDriverSkill.elo,racer.aiPilot.elo);
+   assert.ok(racer.guidedRoll>=1&&racer.guidedRoll<=6);
+ }
+ comp.update(1000/60,300,true);
+ assert.ok(comp.bots.every(r=>Number.isFinite(r.plannerBody.body.velocity.x)));
+ const practice=new CrafRaceLive4BotDirector({...context,_offlineFourRace:{capacity,rated:false,difficulty:3}},options);
+ assert.equal(practice.offlineRated,false);
+ assert.ok(practice.bots.every(r=>!r._live4GDriverSkill));
+ comp.destroy();practice.destroy();
+}
+console.log('PASS rated and practice controllers remain separate across 2, 4 and 17 drivers.');
 const DT=1/60;
 function simulate(elo,die,lapCount=1){
  // Fixed seat and identical starting point; only die/profile and driver

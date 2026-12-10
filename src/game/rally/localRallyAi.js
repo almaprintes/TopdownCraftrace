@@ -1,4 +1,4 @@
-import {AI_ELO_PILOTS} from '../ai/craftraceAiEloLeague.js';
+import {AI_ELO_PILOTS,rollEloAiDie} from '../ai/craftraceAiEloLeague.js';
 import {METERS_PER_PX,attainableTopSpeedPxps} from '../cars/speedUnits.js';
 
 export const RALLY_AI_IDS=Object.freeze(AI_ELO_PILOTS.map(p=>p.id));
@@ -73,7 +73,9 @@ export function simulateLocalRallyGrid({points,distanceM,stockParams,seed,trackI
   const accel=clamp(Number(stockParams?.accel)*METERS_PER_PX*.24||3.2,2,6);
   const brake=clamp(Number(stockParams?.brakeForce)*METERS_PER_PX*.32||5.3,3.8,9);
   return Object.fromEntries(AI_ELO_PILOTS.map(p=>{
-    const roll=dice(seed+'|'+trackId+'|'+p.id),elo=Number(eloSnapshot[p.id]??p.elo);
+    const elo=Number(eloSnapshot[p.id]??p.elo);
+    const face=rollEloAiDie(elo,()=>dice(seed+'|'+trackId+'|'+p.id));
+    const roll=(face-.5)/6;
     const skill=clamp((elo-1350)/900,-.65,.65);
     const risk=/agres|arriesg/.test(p.style)?.25:/precis|constante/.test(p.style)?-.08:0;
     const v=bend.map((curvature,i)=>{

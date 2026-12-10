@@ -11,6 +11,12 @@ for(const trackKey of OFFLINE_FOUR_TRACKS)for(const laps of OFFLINE_FOUR_LAPS)fo
   assert.equal(roster.filter(p=>p.kind==='ai'&&p.difficulty===difficulty).length,3);
   assert.equal(new Set(roster.map(p=>p.seat)).size,4);
 }
+for(const capacity of [2,4,17])for(const difficulty of [1,2,3]){
+  const opts={trackKey:'circuito-atlantico',carId:'stock',capacity,difficulty};
+  const comp=makeOfflineFourRace({...opts,rated:true}),practice=makeOfflineFourRace(opts);
+  assert.equal(comp.difficulty,3);assert.equal(comp.rated,true);
+  assert.equal(practice.difficulty,difficulty);assert.equal(practice.rated,false);
+}
 assert.throws(()=>makeOfflineFourRace({trackKey:'practice-area',carId:'stock'}));
 assert.throws(()=>offlineFourRoster(4));
 assert.throws(()=>offlineFourRoster(3,4));
@@ -36,6 +42,7 @@ await assert.rejects(prepareOfflineFourLaunch(launchConfig,async()=>false),/Mód
 await assert.rejects(prepareOfflineFourLaunch(launchConfig,async()=>{throw Error('chunk unavailable')}),/chunk unavailable/);
 const menu=read('src/game/scenes/MenuGameModeSnapScene.js');
 assert.match(menu,/await prepareOfflineFourLaunch/);
+assert.match(menu,/if\(rated\)\{\s+diffPills.wrap.remove\(\)/);
 assert.match(menu,/await globalThis\.__tdrWarmRaceScene\(\)/);
 assert.match(menu,/this\.scene\.start\('race',data\)/);
 console.log('PASS: offline launch waits for scene and AI module; failed preflight retains retry UI.');

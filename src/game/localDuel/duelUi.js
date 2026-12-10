@@ -35,7 +35,7 @@ const button=(value,call,cls='')=>{
 };
 const opponentNames=new Map(AI_ELO_PILOTS.map(p=>[p.id,p.name]));
 const fullRallies=new Set(RALLY_EDITIONS.map(e=>e.name));
-const archiveKind=r=>r.id.startsWith('rally-')?
+const archiveKind=r=>r.unrated?msg('Práctica IA','AI practice'):r.id.startsWith('rally-')?
   fullRallies.has(r.track)?msg('Rally completo','Full rally'):msg('Tramo puntuable','Rated stage'):
   r.standings.length===2?msg('Duelo IA','AI duel'):msg('Carrera IA','AI race');
 const raceStamp=at=>new Intl.DateTimeFormat(en()?'en':'es',{dateStyle:'medium',timeStyle:'short'}).format(at);
@@ -145,8 +145,11 @@ export function mountRaceProgram(scene,lobby,openOriginal,play){
     },'is-primary');
     go.disabled=!select.value||typeof scene._startSelectedMode!=='function';
     label.append(select);
-    options.append(label,el('p',msg('Corre contra tu propio tiempo. No altera el Elo.','Race against your own time. Elo is not affected.')),
-      go,button(msg('Modos clásicos','Classic modes'),legacy),issue);
+    options.append(label,el('p',msg('Corre contra tu propio tiempo. No altera el Elo.','Race against your own time. Elo is not affected.')),go);
+    if(typeof scene._openOfflineFourSetup==='function')options.append(button(msg('Practicar contra la IA','Practice against AI'),()=>{
+      close();scene._openOfflineFourSetup(4,{rated:false});
+    }));
+    options.append(button(msg('Modos clásicos','Classic modes'),legacy),issue);
     layout.append(venue.root,options);card.append(layout);
     select.focus({preventScroll:true});
   }
@@ -154,10 +157,10 @@ export function mountRaceProgram(scene,lobby,openOriginal,play){
     host.replaceChildren();
     const {card}=sheet(host,msg('Contra la IA','Against AI'),msg('COMPETICIÓN LOCAL','LOCAL COMPETITION'),()=>arena('ai'));
     const grid=raceTiles(card,true);
-    const circuits=tile(grid,msg('Circuitos','Circuits'),msg('01 · PARRILLA','01 · STARTING GRID'),
+    const circuits=tile(grid,msg('Circuitos','Circuits'),msg('01 · COMPETICIÓN PUNTUABLE','01 · RATED COMPETITION'),
       msg('Carreras y duelos contra la IA','Races and duels against AI'),'ai',()=>{
         if(typeof scene._openOfflineFourSetup!=='function'){legacy();return;}
-        close();scene._openOfflineFourSetup(4);
+        close();scene._openOfflineFourSetup(4,{rated:true});
       });
     tile(grid,msg('Tramos y rallies','Stages and rallies'),msg('02 · COMPETICIÓN PUNTUABLE','02 · RATED COMPETITION'),
       msg('Corre un tramo suelto o el rally completo','Race a single stage or the full rally'),'duel',()=>{
@@ -198,8 +201,8 @@ export function mountRaceProgram(scene,lobby,openOriginal,play){
     }
     const rules=el('details','','tdr-ai-elo-rules');
     rules.append(el('summary',msg('Cómo funciona el Elo','How Elo works')),el('p',msg(
-      'Empiezas con '+LOCAL_AI_PLAYER_START_ELO+' puntos. Cada rival cuenta como una victoria, un empate o una derrota. Se promedia la diferencia entre el resultado real y el esperado y se multiplica por 24. La diferencia de Elo se limita a 400 puntos al hacer el cálculo. Solo cuentan pruebas completas contra la IA. Un rally completo puntúa una sola vez. No afecta al Elo online.',
-      'Start with '+LOCAL_AI_PLAYER_START_ELO+' points. Each opponent counts as a win, draw or loss. The actual minus expected score is averaged, then multiplied by 24. Rating differences are capped at 400 for the calculation. Only completed races against AI count. A full rally counts once. Online Elo is unaffected.')));
+      'Empiezas con '+LOCAL_AI_PLAYER_START_ELO+' puntos. Cada rival cuenta como una victoria, un empate o una derrota. Se promedia la diferencia entre el resultado real y el esperado y se multiplica por 24. La diferencia de Elo se limita a 400 puntos al hacer el cálculo. Solo cuentan pruebas completas en Competición IA. La práctica no puntúa. Un rally completo puntúa una sola vez. No afecta al Elo online.',
+      'Start with '+LOCAL_AI_PLAYER_START_ELO+' points. Each opponent counts as a win, draw or loss. The actual minus expected score is averaged, then multiplied by 24. Rating differences are capped at 400 for the calculation. Only completed AI competition races count. Practice is not rated. A full rally counts once. Online Elo is unaffected.')));
     card.append(list,more,rules);paint(restore?.visible||sliceSize);
     if(restoreButton){restoreButton.focus({preventScroll:true});root.scrollTop=restore.scroll;}
     else list.querySelector('button')?.focus({preventScroll:true});
@@ -215,7 +218,8 @@ export function mountRaceProgram(scene,lobby,openOriginal,play){
       const driver=el('div','','tdr-ai-race-summary');
       driver.append(el('strong',name));
       const change=aiRaceEloBadge(entry.elo);if(change)driver.append(change);
-      else if(human)driver.append(el('span',msg('Sin Elo de jugador en esta carrera','No player Elo for this race'),'tdr-ai-elo-legacy'));
+      else if(human)driver.append(el('span',race.unrated?msg('Práctica · Sin Elo','Practice · No Elo'):
+        msg('Sin Elo de jugador en esta carrera','No player Elo for this race'),'tdr-ai-elo-legacy'));
       li.append(el('b','P'+entry.position),resultPortrait({human,name,aiId:human?null:entry.id}),
         driver,el('time',formatRaceResultTime(entry.elapsedMs)),
         el('small',entry.gapMs?formatRaceResultGap(entry.gapMs):'—'));

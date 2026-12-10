@@ -83,7 +83,7 @@ export const LIVE4_AI_LEVELS=Object.freeze({
 const speedOf=body=>Math.hypot(body?.body?.velocity?.x||0,body?.body?.velocity?.y||0);
 
 export class CrafRaceLive4BotDirector{
- constructor(scene,{roster,hostId,localId,startingGrid,laps=3,preview=false,live4GuidedGTrial=false,aiIdentitySeed=null,aiPilotIds=null}={}){
+ constructor(scene,{roster,hostId,localId,startingGrid,laps=3,preview=false,live4GuidedGTrial=false,aiIdentitySeed=null,aiPilotIds=null,offlineCareerRatings=null}={}){
   if(!scene?.physics?.add?.sprite||!Array.isArray(roster)||hostId!==localId)
     throw Error('Only a physics-ready host can drive LIVE AI');
   const ai=roster.filter(x=>x.kind==='ai');
@@ -103,6 +103,9 @@ export class CrafRaceLive4BotDirector{
   this.preview=preview===true;this.raceStarted=false;
   this.aiIdentitySeed=typeof aiIdentitySeed==='string'?aiIdentitySeed:null;
   this.aiPilotIds=aiPilotIds;
+  // Competition skills must never leak into online or the director preview.
+  this.offlineRated=!this.preview&&hostId==='local-player'&&
+    scene._offlineFourRace?.rated===true&&!scene._crafRaceLiveV2RoomId&&offlineCareerRatings!=null;
   this.live4GuidedGTrial=!this.preview&&live4GuidedGTrial===true&&
     (isLive4GuidedGSupported({trackId:scene.trackKey,dev:true,aiDifficulty:3})||(hostId==='local-player'&&!scene._crafRaceLiveV2RoomId&&scene._offlineFourRace?.difficulty===3&&matchesAtlanticoAuthorWorld(scene.track?.meta)));
   this.timingAudit=makeLive4TimingAudit();
@@ -255,9 +258,11 @@ export class CrafRaceLive4BotDirector{
     const p=profile.samples[i],dist=(p.x-x)**2+(p.y-y)**2;
     if(dist<bd){best=i;bd=dist;}
    }
+   const identity=((this.live4GuidedGTrial||offlineFull)?live4AiPilotById(this.aiPilotIds?.[item.seat]):null)||
+     (this.aiIdentitySeed?live4AiPilotForSeat(this.aiIdentitySeed,item.seat):null);
+   const careerElo=this.offlineRated?offlineCareerRatings[identity?.id]:null;
    const bot={seat:item.seat,difficulty:item.difficulty,
-     aiPilot:((this.live4GuidedGTrial||offlineFull)?live4AiPilotById(this.aiPilotIds?.[item.seat]):null)||
-       (this.aiIdentitySeed?live4AiPilotForSeat(this.aiIdentitySeed,item.seat):null),
+     aiPilot:Number.isFinite(careerElo)?{...identity,elo:careerElo}:identity,
      plannerBody:body,rig,visual,style:(item.seat*2+1)%3,
      _plannerSampleIndex:best,
      _live4GDriverSkill:null,
@@ -274,7 +279,7 @@ export class CrafRaceLive4BotDirector{
        targetSum:0,followErrorSum:0,followErrorMax:0}};
    this.bots.push(bot);
   }
-  if(this.live4GuidedGTrial)for(const bot of this.bots){
+  if(this.live4GuidedGTrial||this.offlineRated)for(const bot of this.bots){
     if(bot.difficulty!==3)continue;
     const die=this._rollBotDie(bot);
     bot.guidedRoll=die.face;bot.guidedTolerancePx=die.tolerancePx;
@@ -284,7 +289,7 @@ export class CrafRaceLive4BotDirector{
  // The owner-specified 16-driver league influences only the experimental
  // G dice. No DEV friendly race may alter Elo or grant enhanced physics.
  _rollBotDie(bot){
-  if(!this.live4GuidedGTrial||!bot.aiPilot)return rollGuidedDie();
+  if((!this.live4GuidedGTrial&&!this.offlineRated)||!bot.aiPilot)return rollGuidedDie();
   const face=rollEloAiDie(bot.aiPilot.elo);
   return{face,tolerancePx:GUIDED_DIE_TOLERANCE_PX[face]};
  }
@@ -315,7 +320,7 @@ export class CrafRaceLive4BotDirector{
   return profile;
  }
  _setBezierDieForLap(bot,lap){
-  bot._live4GDriverSkill=this.live4GuidedGTrial
+  bot._live4GDriverSkill=(this.live4GuidedGTrial||this.offlineRated)
     ?live4GDriverSkill(bot.aiPilot?.elo,bot.guidedRoll):null;
   const profile=this._bezierProfileForDie(bot.seat,bot.guidedRoll);
   bot._bezierProfile=profile;
@@ -374,11 +379,11 @@ export class CrafRaceLive4BotDirector{
    // In G, all seats share equal max speed: the die must not be masked by
    // a fixed 1.5–3% seat penalty. A/B keeps the proven legacy behavior.
    const paceBias=live4AiSeatPaceBias({
-     guidedG:this.live4GuidedGTrial,difficulty:bot.difficulty,style:bot.style});
+     guidedG:(this.live4GuidedGTrial||this.offlineRated),difficulty:bot.difficulty,style:bot.style});
    const control=updateRacePhysicalBot(bot,profile,{
      dt,spacing:this.spacing,maxFwd:maxSpeed*settings.pace*paceBias,
      live4PrecisionCornering:bot.difficulty===3,
-     live4GDriverSkill:bezierActive?bot._live4GDriverSkill:null,
+     live4GDriverSkill:(bezierActive||this.offlineRated)?bot._live4GDriverSkill:null,
      live4GuidedApex:guidedActive?{
        guides:this.previewGuideTargets,tolerancePx:bot.guidedTolerancePx}:
        bezierActive?{continuousOnly:true,guides:[]}:null,
@@ -435,7 +440,7 @@ export class CrafRaceLive4BotDirector{
    // Sample progress remains telemetry only. Require swept physical crossings
    // of both checkpoints and the REAL finish gate, in race direction.
    const lapPassed=advanceLive4PhysicalLap(bot,this.lapGates,now,this.laps);
-   if((guidedActive||bezierActive)&&lapPassed){
+   if((guidedActive||bezierActive||this.offlineRated)&&lapPassed){
      if(bezierActive){
        const lapMeasure=summarizeLive4GPhysicalLap(bot._bezierLapTelemetry,bot.completedLaps);
        const zones=closeAiLabLap(bot._aiLabLap);
@@ -448,7 +453,7 @@ export class CrafRaceLive4BotDirector{
      if(!bot.finished){
        const die=this._rollBotDie(bot);
        bot.guidedRoll=die.face;bot.guidedTolerancePx=die.tolerancePx;
-       if(bezierActive)
+       if(bezierActive||this.offlineRated)
          this._setBezierDieForLap(bot,bot.completedLaps+1);
      }
    }

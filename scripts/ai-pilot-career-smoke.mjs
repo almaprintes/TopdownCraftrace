@@ -48,6 +48,13 @@ assert.equal(readAiRaceElo(a,duelNow.id,storage).get('human').before,1350);
 assert.deepEqual(readAiRaceElo(a,'late-import',storage),new Map());
 assert.equal(readAiRaceElo(b,duelNow.id,storage),null);
 
+const careerBeforePractice=buildAiPilotCareers(readAiCareer(a,storage));
+assert.equal(saveAiCareerRace(a,{...late,id:'practice',unrated:true,eloRule:1},storage),true);
+assert.deepEqual(buildAiPilotCareers(readAiCareer(a,storage)),careerBeforePractice);
+const practice=readAiRaceHistory(a,storage).find(r=>r.id==='practice');
+assert.equal(practice.unrated,true);
+assert.ok(practice.standings.every(f=>f.elo===null));
+
 const equal={id:'equal',elo:1350};
 const scored=(opponents,ownMs=1000,otherMs=2000)=>calculateAiRaceElo(
   [equal,...opponents],[{id:equal.id,elapsedMs:ownMs},...opponents.map(p=>({id:p.id,elapsedMs:otherMs}))],
@@ -64,7 +71,7 @@ assert.equal(against(1750,true),against(2500,true));
 
 const src=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 assert.doesNotMatch(src('src/game/social/cloudProgress.js'),/aiGarageCareer/);
-assert.match(src('src/game/ai/offlineFourRaceBridge.js'),/if\(allFinished\)[\s\S]{0,150}saveRatedAiCareerRace/);
+assert.match(src('src/game/ai/offlineFourRaceBridge.js'),/if\(allFinished\)[\s\S]{0,750}if\(config.rated\)[\s\S]{0,100}saveRatedAiCareerRace/);
 assert.doesNotMatch(src('src/game/online/craftraceLiveV2RaceBridge.js'),/saveAiCareerRace/);
 assert.match(src('src/game/ui/raceControlDirectory.js'),/resultPortrait\(\{name:p.name,aiId:p.id\}\)/);
 console.log('PASS AI career: account/device isolation, finalized races, duplicates, Elo, podiums, one-on-one archive and existing portraits.');

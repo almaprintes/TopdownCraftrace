@@ -1,4 +1,4 @@
-import {newAiRaceId,saveRatedAiCareerRace,readAiRaceElo} from './aiPilotCareer.js';
+import {newAiRaceId,saveRatedAiCareerRace,readAiRaceElo,saveAiCareerRace,currentAiPilotRatings} from './aiPilotCareer.js';
 import {aiRaceEloBadge} from '../ui/aiRaceEloBadge.js';
 import {currentAiCareerScope} from './aiPilotCareerScope.js';
 import {getTrackPublicName} from '../tracks/trackPublicNames.js';
@@ -26,7 +26,8 @@ export function attachOfflineFourRace(scene,config){
   const name=entry=>entry.kind==='human'?tr('TÚ','YOU'):live4SeatName(entry,[],seed,aiPilotIds);
   const director=new CrafRaceLive4BotDirector(scene,{roster,hostId,localId:hostId,
     startingGrid:scene._crafRaceLiveV2Grid,laps:config.laps,
-    live4GuidedGTrial:guided,aiIdentitySeed:seed,aiPilotIds});
+    live4GuidedGTrial:guided,aiIdentitySeed:seed,aiPilotIds,
+    offlineCareerRatings:config.rated?currentAiPilotRatings(careerScope):null});
   const contacts=config.contact==='ghost'?null:createOfflineContactPhysics(scene,director,config);
   const centerline=scene.track?.meta?.raceCenterline||scene.track?.meta?.centerline;
   const route=makeOfflineStandingsRoute(centerline,director.lapGates,scene._crafRaceLiveV2Grid?.gridBackDistance);
@@ -100,13 +101,16 @@ export function attachOfflineFourRace(scene,config){
     const panel=document.createElement('div');panel.className='cr4-result-panel';dressResultPanel(panel);
     const body=element('div','tdr-result-body');panel.append(body);
     const title=element('h2','',config.capacity===2?tr('DUELO IA · RESULTADOS','AI DUEL · RESULTS'):full?tr('PARRILLA COMPLETA · RESULTADOS','FULL GRID · RESULTS'):tr('CARRERA IA · RESULTADOS','AI RACE · RESULTS'));body.append(title);
-    const status=element('p','',allFinished?tr('CLASIFICACIÓN FINAL · LOCAL','FINAL CLASSIFICATION · LOCAL'):tr('ESPERANDO A LOS RIVALES…','WAITING FOR RIVALS…'));body.append(status);
+    const status=element('p','',allFinished?(config.rated?tr('CLASIFICACIÓN FINAL · ELO LOCAL','FINAL CLASSIFICATION · LOCAL ELO'):tr('CLASIFICACIÓN FINAL · SIN ELO','FINAL CLASSIFICATION · NO ELO')):tr('ESPERANDO A LOS RIVALES…','WAITING FOR RIVALS…'));body.append(status);
     if(contacts)body.append(element('p','tdr-offline-hud-foot',contactLabel+' · '+contacts.playerImpacts+' '+tr('contactos del jugador','player contacts')));
     if(allFinished){
       if(!careerSaved){
         careerSaved=true;
-        if(saveRatedAiCareerRace(careerScope,{id:careerId,at:Date.now(),track:getTrackPublicName(config.trackKey),
-          finishers:rows.map(r=>({id:r.human?'human':r.aiId,elapsedMs:Math.round(r.elapsedMs)}))}))careerElo=readAiRaceElo(careerScope,careerId);
+        const record={id:careerId,at:Date.now(),track:getTrackPublicName(config.trackKey),
+          finishers:rows.map(r=>({id:r.human?'human':r.aiId,elapsedMs:Math.round(r.elapsedMs)}))};
+        if(config.rated){
+          if(saveRatedAiCareerRace(careerScope,record))careerElo=readAiRaceElo(careerScope,careerId);
+        }else saveAiCareerRace(careerScope,{...record,unrated:true});
       }
       body.append(resultHero(rows.map(r=>({...r,time:fmt(r.elapsedMs)}))));
       const preview=competitionRewardPreview(config,rows,route.metrics.total);

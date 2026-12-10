@@ -22,7 +22,7 @@ function cleanRace(value){
     seen.add(id);finishers.push({id,elapsedMs:f.elapsedMs});
   }
   if(!seen.has('human'))return null;
-  return {id:value.id,at:value.at,track:value.track,finishers,...(value.eloRule===LOCAL_AI_ELO_RULE?{eloRule:LOCAL_AI_ELO_RULE}:{})};
+  return {id:value.id,at:value.at,track:value.track,finishers,...(value.unrated===true?{unrated:true}:value.eloRule===LOCAL_AI_ELO_RULE?{eloRule:LOCAL_AI_ELO_RULE}:{})};
 }
 export function readAiCareer(scope,storage=globalThis.localStorage){
   if(!scope)return [];
@@ -45,12 +45,15 @@ export function saveAiCareerRace(scope,value,storage=globalThis.localStorage){
 }
 // Only verified local competition finishes opt into a new rules epoch.
 export function saveRatedAiCareerRace(scope,value,storage=globalThis.localStorage){
-  return saveAiCareerRace(scope,{...value,eloRule:LOCAL_AI_ELO_RULE},storage);
+  return saveAiCareerRace(scope,{...value,unrated:false,eloRule:LOCAL_AI_ELO_RULE},storage);
 }
 export function localAiEloChange(before,after){
   if(!Number.isFinite(before)||!Number.isFinite(after))return null;
   const from=Math.round(before),to=Math.round(after);
   return {before:from,after:to,delta:to-from};
+}
+export function currentAiPilotRatings(scope,storage=globalThis.localStorage){
+  return Object.fromEntries(buildAiPilotCareers(readAiCareer(scope,storage)).map(p=>[p.id,p.elo]));
 }
 export function readAiRaceElo(scope,id,storage=globalThis.localStorage){
   return buildAiCareerLedger(readAiCareer(scope,storage)).results.get(id)??null;
@@ -88,6 +91,7 @@ function buildAiCareerLedger(races,roster=AI_ELO_PILOTS){
   for(const [index,race] of ordered.entries()){
     const r=cleanRace(race);
     if(!r||results.has(r.id))continue;
+    if(r.unrated){results.set(r.id,new Map());continue;}
     const sorted=r.finishers.slice().sort((a,b)=>a.elapsedMs-b.elapsedMs);
     const participants=r.eloRule===LOCAL_AI_ELO_RULE?sorted:sorted.filter(f=>f.id!==HUMAN);
     const before=new Map(league.map(p=>[p.id,p.elo]));

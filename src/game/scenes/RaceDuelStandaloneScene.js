@@ -1,4 +1,4 @@
-import {newAiRaceId,saveRatedAiCareerRace,readAiRaceElo} from '../ai/aiPilotCareer.js';
+import {newAiRaceId,saveRatedAiCareerRace,readAiRaceElo,currentAiPilotRatings} from '../ai/aiPilotCareer.js';
 import {aiRaceEloBadge} from '../ui/aiRaceEloBadge.js';
 import {currentAiCareerScope} from '../ai/aiPilotCareerScope.js';
 import {IS_PROD_BUILD} from '../buildTarget.js';
@@ -105,7 +105,7 @@ export class RaceScene extends CurrentRaceScene {
       ?AI_ELO_PILOTS.find(p=>p.id===introPilotId)||
         selectJinamarPilot({previousId:data?.jinamarPreviousPilotId||entry.jinamarPreviousPilotId})
       :null;
-    this._jinamarPilotPlan=this._jinamarPilot?jinamarPilotPlan(this._jinamarPilot):null;
+
     this._jinamarSceneryActive=!!this._jinamarDuel&&jinamarSceneryAvailable(this,jinamarSceneryPlan);
     this._jinamarClocks=this._jinamarDuel?{player:makeJinamarClock(this._jinamarDuel.seats.A,{recoverEdge:true}),cpu:this._jinamarLocal?null:makeJinamarClock(this._jinamarDuel.seats.B,{recoverEdge:true}),elapsed:0}:null;
     this._duelLapTarget=this._jinamarDuel?1:this._duelStandalone?readDuelLaps():0;
@@ -115,6 +115,11 @@ export class RaceScene extends CurrentRaceScene {
     this._duelFinished=false;this._jinamarOutcome=null;this._jinamarHudError=null;
     this._jinamarCareerElo=null;
     this._jinamarCareerScope=this._jinamarPilot?currentAiCareerScope():null;
+    if(this._jinamarCareerScope){
+      const elo=currentAiPilotRatings(this._jinamarCareerScope)[this._jinamarPilot.id];
+      if(Number.isFinite(elo))this._jinamarPilot={...this._jinamarPilot,elo};
+    }
+    this._jinamarPilotPlan=this._jinamarPilot?jinamarPilotPlan(this._jinamarPilot):null;
     this._jinamarCareerId=this._jinamarCareerScope?newAiRaceId():null;
     this._duelResultDom=null;
     this._duelHud=null;
