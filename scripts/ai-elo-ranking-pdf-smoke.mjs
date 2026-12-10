@@ -35,6 +35,9 @@ try{
  assert.deepEqual(new Uint8Array(await shared.files[0].arrayBuffer()),pdf.bytes);
  globalThis.navigator.share=async()=>{throw new DOMException('cancelled','AbortError');};
  assert.equal(await exportEloRankingPdf(rows,{at}),'cancelled');
-}finally{Object.defineProperty(globalThis,'navigator',originalNav);}
+}finally{
+ if(originalNav)Object.defineProperty(globalThis,'navigator',originalNav);
+ else delete globalThis.navigator;
+}
 if(process.argv[2])writeFileSync(process.argv[2],pdf.bytes);
 console.log('PASS local rank PDF: 16 pilots, current Elo, capture date, accents, offsets and native file share.');
