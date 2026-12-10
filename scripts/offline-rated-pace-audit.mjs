@@ -2,6 +2,7 @@
 // 60 Hz fixed step; no Arcade contact, player controller or network.
 // GRID=17 RUNS=8 LAPS=5 node scripts/offline-rated-pace-audit.mjs
 // Set COURSES=karting-canarias to run the automatic (non-G) line alone.
+// FACE=1 or 6 uses the same fixed die throughout a paired audit.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
@@ -69,7 +70,7 @@ for(const trackKey of (process.env.COURSES||id+',karting-canarias-4096').split('
    physics:{add:{sprite:(x,y,key)=>{const s=makeSprite(x,y,key);bodies.push(s);return s;}}},
    add:{sprite:makeSprite,container:makeContainer},simTick:0};
   let state=9219797*(seed+5)>>>0;
-  const random=Math.random;Math.random=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296);
+  const random=Math.random;Math.random=process.env.FACE==='1'?()=>0:process.env.FACE==='6'?()=>.999999:()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296);
   const laps=Number(process.env.LAPS||5),director=new CrafRaceLive4BotDirector(scene,{roster,hostId:HOST,localId:HOST,
    startingGrid:grid,laps,live4GuidedGTrial:trackKey===id||trackKey==='karting-canarias-4096',
    aiIdentitySeed:identity,aiPilotIds:pilotIds,offlineCareerRatings:ratings});
@@ -87,9 +88,11 @@ for(const trackKey of (process.env.COURSES||id+',karting-canarias-4096').split('
  }
 }
 for(const [id,races] of Object.entries(results)){
- const rows=races.flat(),diffs=[[50,149],[200,299],[400,1000]].map(([d,max])=>{
+ // Standing-start V1 includes the trip from the grid to the stripe.
+ const rows=races.flat(),pace=r=>r.laps.length>=2?mean(r.laps.slice(1)):Infinity;
+ const diffs=[[50,149],[200,299],[400,1000]].map(([d,max])=>{
   const pairs=races.flatMap(g=>g.flatMap(a=>g.filter(b=>a.elo-b.elo>=d&&a.elo-b.elo<=max&&a.elapsed&&b.elapsed).map(b=>[a,b])));
-  return [d,pairs.length,+mean(pairs.map(([a,b])=>Number(a.elapsed<b.elapsed))).toFixed(3)];
+  return [d,pairs.length,+mean(pairs.map(([a,b])=>Number(a.elapsed<b.elapsed))).toFixed(3),+mean(pairs.map(([a,b])=>Number(pace(a)<pace(b)))).toFixed(3)];
  });
  const missed=rows.filter(r=>!r.elapsed);
  if(process.env.VERIFY==='1'){
@@ -97,9 +100,11 @@ for(const [id,races] of Object.entries(results)){
    if(Number(process.env.GRID||17)===17){
      assert.ok(diffs[0][2]>.53&&diffs[0][2]<.92,id+': closely matched pilots still exchange positions');
      assert.ok(diffs[2][2]>=.82,id+': large differences should be apparent over a race');
+     if(!process.env.FACE&&Number(process.env.LAPS||5)>1)
+       assert.ok(diffs[0][3]>.55&&diffs[0][3]<.91,id+': rolling pace leaves room for close upsets');
    }
  }
- console.log(JSON.stringify({id,capacity:Number(process.env.GRID||17),missed:rows.filter(r=>!r.elapsed).map(r=>[r.id,r.seat,r.laps.length]),diffs,
+ console.log(JSON.stringify({id,comparison:'minEloGap,pairs,totalWinRate,rollingPaceWinRate',capacity:Number(process.env.GRID||17),missed:rows.filter(r=>!r.elapsed).map(r=>[r.id,r.seat,r.laps.length]),diffs,
  highLap:+mean(rows.filter(r=>r.elo>=1600&&r.laps.length>2).flatMap(r=>r.laps.slice(2))).toFixed(1),
  lowLap:+mean(rows.filter(r=>r.elo<=1200&&r.laps.length>2).flatMap(r=>r.laps.slice(2))).toFixed(1),
  lineError:+mean(rows.map(r=>r.lineError)).toFixed(2),offLine:rows.reduce((s,r)=>s+r.offLine,0),example:races[0]}));

@@ -18,6 +18,7 @@ import {makeLive4TimingAudit,observeLive4Timing,summarizeLive4Timing} from './cr
 import {rollGuidedDie,GUIDED_DIE_TOLERANCE_PX,measureGuidedPass,closeGuidedLap} from './craftraceGuidedDie.js';
 import {live4AiPilotForSeat} from './craftraceLive4AiIdentity.js';
 import {live4AiPilotById} from './craftraceLive4AiSelection.js';
+import {buildOfflineRatedTraceOffsets} from '../ai/offlineRatedTrace.js';
 import {rollEloAiDie} from '../ai/craftraceAiEloLeague.js';
 import {makeAiLabLayout,newAiLabLap,observeAiLabLap,closeAiLabLap} from './craftraceAiLab.js';
 import {live4GDriverSkill,offlineRatedDriverSkill} from '../ai/craftraceLive4GDriverSkill.js';
@@ -233,6 +234,8 @@ export class CrafRaceLive4BotDirector{
   };
   this.aiLabLayout=this.live4GuidedGTrial?makeAiLabLayout(this.previewGuidedProfile?.samples):null;
   this.profile=this.profiles.get(3);this.spacing=Number(line.spacing||10);
+  if(this.offlineRated)this.profile.offlineTraceOffsets=buildOfflineRatedTraceOffsets(
+    this.profile.samples,scene.track.meta,this.lapGates.gates,this.standardExpertLine.centerline);
   const sprite=scene.carRig?.list?.find?.(item=>item?.texture?.key);
   if(!sprite)throw Error('Player car visuals unavailable');
   for(const item of ai){
@@ -323,8 +326,8 @@ export class CrafRaceLive4BotDirector{
   bot._live4GDriverSkill=this.offlineRated
     ?offlineRatedDriverSkill(bot.aiPilot?.elo,bot.guidedRoll)
     :this.live4GuidedGTrial?live4GDriverSkill(bot.aiPilot?.elo,bot.guidedRoll):null;
-  // Ranked pilots race the same validated line. The die affects execution
-  // (gas and corner timing) rather than redrawing the road for each seat.
+  // Ranked pilots share the validated line and speed plan. The die affects
+  // steering precision, not their pace decisions or path geometry.
   const profile=this.offlineRated&&this.previewBezierActive
     ?this.previewGuidedProfile:this._bezierProfileForDie(bot.seat,bot.guidedRoll);
   bot._bezierProfile=profile;
@@ -389,7 +392,7 @@ export class CrafRaceLive4BotDirector{
      live4PrecisionCornering:bot.difficulty===3,
      live4GDriverSkill:(bezierActive||this.offlineRated)?bot._live4GDriverSkill:null,
      live4GuidedApex:guidedActive?{
-       guides:this.previewGuideTargets,tolerancePx:bot.guidedTolerancePx}:
+       guides:this.previewGuideTargets,tolerancePx:this.offlineRated?12:bot.guidedTolerancePx}:
        bezierActive?{continuousOnly:true,guides:[]}:null,
      cornerRisk:settings.cornerRisk,
      accel:Number(scene.accel||scene.carParams?.accel||520),

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {AI_ELO_PILOTS,eloDieProbabilities,rollEloAiDie}
  from '../src/game/ai/craftraceAiEloLeague.js';
-import {live4GDriverSkill,offlineRatedDriverSkill,live4GCornerDecisions,live4GCornerTiming}
+import {live4GDriverSkill,offlineRatedDriverSkill,offlineRatedTraceBlend,live4GCornerDecisions,live4GCornerTiming}
  from '../src/game/ai/craftraceLive4GDriverSkill.js';
 import {CrafRaceLive4BotDirector} from '../src/game/online/craftraceLiveV2BotDirector.js';
 import {makeLive4StartingGrid} from '../src/game/online/craftraceLiveV2GridGeometry.js';
@@ -57,18 +57,24 @@ assert.equal(live4GDriverSkill(null,6),null);
 assert.equal(offlineRatedDriverSkill(null,6),null);
 const ratedRookie=offlineRatedDriverSkill(900,1);
 const ratedExpert=offlineRatedDriverSkill(1800,6);
-assert.equal(ratedExpert.hesitation,0);
+assert.ok(ratedExpert.hesitation<ratedRookie.hesitation);
 assert.deepEqual(live4GCornerDecisions(ratedRookie,0),live4GCornerDecisions(null,0),
  'Ranked ratings are not straight-line speed modifiers');
 assert.ok(live4GCornerDecisions(ratedRookie,1).throttleFactor<live4GCornerDecisions(ratedExpert,1).throttleFactor);
 assert.ok(offlineRatedDriverSkill(1800,1).quality>offlineRatedDriverSkill(900,6).quality);
-assert.ok(offlineRatedDriverSkill(1350,1).quality<offlineRatedDriverSkill(1350,6).quality);
+const wideDie=offlineRatedDriverSkill(1350,1),cleanDie=offlineRatedDriverSkill(1350,6);
+assert.equal(wideDie.hesitation,cleanDie.hesitation);
+assert.deepEqual(live4GCornerDecisions(wideDie,1),live4GCornerDecisions(cleanDie,1));
+assert.ok(offlineRatedTraceBlend(wideDie,1,5,0)>offlineRatedTraceBlend(cleanDie,1,5,0));
+assert.equal(offlineRatedTraceBlend(wideDie,0,5,0),0);
+assert.equal(offlineRatedTraceBlend(wideDie,1,5,35),0);
 
 // A novice must react to the rising and falling curvature at distinct
 // millisecond windows, with no artificial lift on a straight or flat apex.
 const pulse=Array.from({length:120},(_,i)=>({
  curvature:i>=45&&i<=65?.11:0
 }));
+assert.deepEqual(live4GCornerTiming(wideDie,pulse,41,10,480),live4GCornerTiming(cleanDie,pulse,41,10,480));
 const noviceTiming=live4GDriverSkill(900,1),expertTiming=live4GDriverSkill(1800,6);
 const entry=live4GCornerTiming(noviceTiming,pulse,41,10,480);
 const exit=live4GCornerTiming(noviceTiming,pulse,68,10,480);
@@ -129,11 +135,14 @@ const ratedG=new CrafRaceLive4BotDirector({...scene,_offlineFourRace:{rated:true
  aiPilotIds:{1:'falcon',2:'nova',3:'comet'},offlineCareerRatings:{falcon:1800,nova:900,comet:1730}
 });
 assert.ok(ratedG.bots.every(p=>p._bezierProfile===ratedG.previewGuidedProfile),'A rated die cannot redraw the course');
+assert.ok(ratedG.previewGuidedProfile.offlineTraceOffsets.some(v=>v&&Math.hypot(v.x,v.y)>.1));
 for(const pilot of ratedG.bots){
  pilot.guidedRoll=1;ratedG._setBezierDieForLap(pilot,2);
  const hesitation=pilot._live4GDriverSkill.hesitation;
+ const uncertainty=pilot._live4GDriverSkill.lineUncertainty;
  pilot.guidedRoll=6;ratedG._setBezierDieForLap(pilot,3);
- assert.ok(pilot._live4GDriverSkill.hesitation<hesitation);
+ assert.equal(pilot._live4GDriverSkill.hesitation,hesitation);
+ assert.ok(pilot._live4GDriverSkill.lineUncertainty<uncertainty);
  assert.equal(pilot._bezierProfile,ratedG.previewGuidedProfile);
 }
 ratedG.destroy();

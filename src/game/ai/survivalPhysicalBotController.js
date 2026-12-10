@@ -2,7 +2,7 @@
 // Fase 3: controlador físico de un único bot experimental.
 // Produce dirección, gas y freno; nunca teletransporta el cuerpo durante la marcha.
 import {nextGuidedApex,nearestContinuousGuidedSample} from '../online/craftraceGuidedDie.js';
-import {live4GCornerDecisions,live4GCornerTiming} from './craftraceLive4GDriverSkill.js';
+import {live4GCornerDecisions,live4GCornerTiming,offlineRatedTraceBlend} from './craftraceLive4GDriverSkill.js';
 
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const wrapAngle=(a)=>{while(a>Math.PI)a-=Math.PI*2;while(a<-Math.PI)a+=Math.PI*2;return a;};
@@ -216,10 +216,15 @@ export function updateSurvivalPhysicalBot(bot,profile,params={}){
       ?maneuver.targetIndex
       :(committedShortChicane?shortcut.targetIndex
         :(nearest.index+lookaheadSteps)%samples.length));
-  // The steering vector always points to the next sampled location ON the
-  // smoothed guided racing line. Direct apex seeking was producing U-turns,
-  // hairpin shortcuts and inexplicable bends on neighbouring straights.
-  const target=samples[targetIndex];
+  // Aim along the sampled racing line, not at a distant apex across a
+  // hairpin. In rated races a poor die can widen this local steering aim.
+  const traceBlend=precisionCornering&&!straightLock
+    ?offlineRatedTraceBlend(params.live4GDriverSkill,ratedDemand,guidedSteps,nearest.distance):0;
+  let target=samples[targetIndex];
+  if(traceBlend>0){
+    const sample=profile.offlineTraceOffsets?.[targetIndex];
+    if(sample)target={x:target.x+sample.x*traceBlend,y:target.y+sample.y*traceBlend};
+  }
   const desiredHeading=Math.atan2(Number(target.y)-Number(body.y),
     Number(target.x)-Number(body.x));
   const headingError=wrapAngle(desiredHeading-Number(body.rotation||0));
@@ -356,6 +361,7 @@ export function updateSurvivalPhysicalBot(bot,profile,params={}){
     valid:true,
     nearestIndex:nearest.index,
     targetIndex,
+    offlineTraceBlend:traceBlend,
     precisionAimSteps:precisionCornering?guidedSteps:null,
     guidedGuideId:guideAhead?upcoming.id:null,
     guidedTolerancePx:guideAhead?guideTolerance:null,

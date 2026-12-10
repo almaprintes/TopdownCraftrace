@@ -16,15 +16,19 @@ export function live4GDriverSkill(elo,face){
  return Object.freeze({elo:rating,die,quality,
   hesitation:1-quality});
 }
-// Rated offline circuits: execution still rolls every lap, but competence
-// is much more predictive than a lucky roll. Legacy G and Jinámar stay as is.
+// Rated offline circuits: a stable pace from Elo and a separate per-lap
+// steering miss. The die never modifies gas, brake or the speed plan directly.
 export function offlineRatedDriverSkill(elo,face){
  const skill=live4GDriverSkill(elo,face);
  if(!skill)return null;
  const experience=clamp((skill.elo-900)/900,0,1);
- const execution=(skill.die-1)/5;
- const quality=.74*experience+.26*execution;
- return Object.freeze({...skill,quality,hesitation:1-quality,offlineRated:true});
+ return Object.freeze({...skill,quality:experience,hesitation:.49-.31*experience,
+  lineUncertainty:(6-skill.die)/5,offlineRated:true});
+}
+export function offlineRatedTraceBlend(skill,curveDemand,steps,lineDistance){
+ if(!skill?.offlineRated||curveDemand<=0||steps<=2||lineDistance>28)return 0;
+ // Do not perturb braking, the sampled line, or recovery steering.
+ return skill.lineUncertainty*clamp(1-lineDistance/28,0,1);
 }
 export function live4GCornerDecisions(skill,curveDemand){
  if(!skill)return {aimFactor:1,steerRateFactor:1,cornerSpeedFactor:1,throttleFactor:1};
