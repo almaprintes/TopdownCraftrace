@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {AI_ELO_PILOTS,eloDieProbabilities,rollEloAiDie}
  from '../src/game/ai/craftraceAiEloLeague.js';
-import {live4GDriverSkill,live4GCornerDecisions,live4GCornerTiming}
+import {live4GDriverSkill,offlineRatedDriverSkill,live4GCornerDecisions,live4GCornerTiming}
  from '../src/game/ai/craftraceLive4GDriverSkill.js';
 import {CrafRaceLive4BotDirector} from '../src/game/online/craftraceLiveV2BotDirector.js';
 import {makeLive4StartingGrid} from '../src/game/online/craftraceLiveV2GridGeometry.js';
@@ -54,6 +54,15 @@ assert.deepEqual(live4GCornerDecisions(null,1),{
  aimFactor:1,steerRateFactor:1,cornerSpeedFactor:1,throttleFactor:1
 });
 assert.equal(live4GDriverSkill(null,6),null);
+assert.equal(offlineRatedDriverSkill(null,6),null);
+const ratedRookie=offlineRatedDriverSkill(900,1);
+const ratedExpert=offlineRatedDriverSkill(1800,6);
+assert.equal(ratedExpert.hesitation,0);
+assert.deepEqual(live4GCornerDecisions(ratedRookie,0),live4GCornerDecisions(null,0),
+ 'Ranked ratings are not straight-line speed modifiers');
+assert.ok(live4GCornerDecisions(ratedRookie,1).throttleFactor<live4GCornerDecisions(ratedExpert,1).throttleFactor);
+assert.ok(offlineRatedDriverSkill(1800,1).quality>offlineRatedDriverSkill(900,6).quality);
+assert.ok(offlineRatedDriverSkill(1350,1).quality<offlineRatedDriverSkill(1350,6).quality);
 
 // A novice must react to the rising and falling curvature at distinct
 // millisecond windows, with no artificial lift on a straight or flat apex.
@@ -112,6 +121,22 @@ const director=new CrafRaceLive4BotDirector(scene,{
 assert.ok(director.previewBezierActive,'Use the actual authored G Bézier');
 for(const bot of director.bots)assert.equal(bot._live4GDriverSkill?.elo,bot.aiPilot.elo);
 assert.ok(director._bezierProfileForDie(1,6).valid);
+assert.ok(director.bots.every(bot=>!bot._live4GDriverSkill.offlineRated),'Existing online G is unchanged');
+const ratedG=new CrafRaceLive4BotDirector({...scene,_offlineFourRace:{rated:true,capacity:4,difficulty:3}},{
+ roster:roster.map(p=>p.kind==='ai'?{...p,owner_id:'local-player'}:{...p,player_id:'local-player'}),
+ hostId:'local-player',localId:'local-player',startingGrid:grid,laps:3,
+ live4GuidedGTrial:true,aiIdentitySeed:'smoke-elo-rated',
+ aiPilotIds:{1:'falcon',2:'nova',3:'comet'},offlineCareerRatings:{falcon:1800,nova:900,comet:1730}
+});
+assert.ok(ratedG.bots.every(p=>p._bezierProfile===ratedG.previewGuidedProfile),'A rated die cannot redraw the course');
+for(const pilot of ratedG.bots){
+ pilot.guidedRoll=1;ratedG._setBezierDieForLap(pilot,2);
+ const hesitation=pilot._live4GDriverSkill.hesitation;
+ pilot.guidedRoll=6;ratedG._setBezierDieForLap(pilot,3);
+ assert.ok(pilot._live4GDriverSkill.hesitation<hesitation);
+ assert.equal(pilot._bezierProfile,ratedG.previewGuidedProfile);
+}
+ratedG.destroy();
 // The local competition path applies career rating and dice even when the
 // circuit has no authored G spline. Practice ignores the career snapshot.
 const localHost='local-player';
@@ -133,6 +158,7 @@ for(const capacity of [2,4,17]){
  for(const racer of comp.bots){
    assert.equal(racer.aiPilot.elo,careerRatings[racer.aiPilot.id]);
    assert.equal(racer._live4GDriverSkill.elo,racer.aiPilot.elo);
+   assert.equal(racer._live4GDriverSkill.offlineRated,true);
    assert.ok(racer.guidedRoll>=1&&racer.guidedRoll<=6);
  }
  comp.update(1000/60,300,true);

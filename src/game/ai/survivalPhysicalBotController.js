@@ -173,9 +173,11 @@ export function updateSurvivalPhysicalBot(bot,profile,params={}){
   // following the asphalt. LIVE 4 Expert always pursues a nearby point on the
   // physical racing line, with a shorter horizon as curvature increases.
   const curveSeverity=clamp((peakTurn-.018)/.10,0,1);
-  // Only LIVE 4 DEV G supplies a driver profile. All existing controller
-  // users and the historic A/B race mode get the exact neutral factors.
-  const gDecisions=live4GCornerDecisions(params.live4GDriverSkill,curveSeverity);
+  // Only G and rated offline races supply a pilot profile. Rated pilots
+  // anticipate medium bends too; A/B and ordinary controller callers stay neutral.
+  const ratedDemand=params.live4GDriverSkill?.offlineRated
+    ?clamp((peakTurn-.007)/.073,0,1):curveSeverity;
+  const gDecisions=live4GCornerDecisions(params.live4GDriverSkill,ratedDemand);
   // Anticipation is not just a throttle percentage: per-pilot timing
   // changes when a curve starts to tighten and when it opens again.
   const gTiming=live4GCornerTiming(params.live4GDriverSkill,

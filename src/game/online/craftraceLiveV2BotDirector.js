@@ -20,7 +20,7 @@ import {live4AiPilotForSeat} from './craftraceLive4AiIdentity.js';
 import {live4AiPilotById} from './craftraceLive4AiSelection.js';
 import {rollEloAiDie} from '../ai/craftraceAiEloLeague.js';
 import {makeAiLabLayout,newAiLabLap,observeAiLabLap,closeAiLabLap} from './craftraceAiLab.js';
-import {live4GDriverSkill} from '../ai/craftraceLive4GDriverSkill.js';
+import {live4GDriverSkill,offlineRatedDriverSkill} from '../ai/craftraceLive4GDriverSkill.js';
 
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 const TINTS=[0xffc35b,0x73d7ff,0xee81ce,0x9affbb];
@@ -286,8 +286,8 @@ export class CrafRaceLive4BotDirector{
     this._setBezierDieForLap(bot,1);
   }
  }
- // The owner-specified 16-driver league influences only the experimental
- // G dice. No DEV friendly race may alter Elo or grant enhanced physics.
+ // G and local competition use the profile's Elo-biased die.
+ // Neither path grants enhanced vehicle physics.
  _rollBotDie(bot){
   if((!this.live4GuidedGTrial&&!this.offlineRated)||!bot.aiPilot)return rollGuidedDie();
   const face=rollEloAiDie(bot.aiPilot.elo);
@@ -320,9 +320,13 @@ export class CrafRaceLive4BotDirector{
   return profile;
  }
  _setBezierDieForLap(bot,lap){
-  bot._live4GDriverSkill=(this.live4GuidedGTrial||this.offlineRated)
-    ?live4GDriverSkill(bot.aiPilot?.elo,bot.guidedRoll):null;
-  const profile=this._bezierProfileForDie(bot.seat,bot.guidedRoll);
+  bot._live4GDriverSkill=this.offlineRated
+    ?offlineRatedDriverSkill(bot.aiPilot?.elo,bot.guidedRoll)
+    :this.live4GuidedGTrial?live4GDriverSkill(bot.aiPilot?.elo,bot.guidedRoll):null;
+  // Ranked pilots race the same validated line. The die affects execution
+  // (gas and corner timing) rather than redrawing the road for each seat.
+  const profile=this.offlineRated&&this.previewBezierActive
+    ?this.previewGuidedProfile:this._bezierProfileForDie(bot.seat,bot.guidedRoll);
   bot._bezierProfile=profile;
   if(!Number.isInteger(lap)||lap<1||lap>this.laps)return;
   bot.bezierDieHistory.push({

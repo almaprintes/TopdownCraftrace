@@ -16,11 +16,27 @@ export function live4GDriverSkill(elo,face){
  return Object.freeze({elo:rating,die,quality,
   hesitation:1-quality});
 }
+// Rated offline circuits: execution still rolls every lap, but competence
+// is much more predictive than a lucky roll. Legacy G and Jinámar stay as is.
+export function offlineRatedDriverSkill(elo,face){
+ const skill=live4GDriverSkill(elo,face);
+ if(!skill)return null;
+ const experience=clamp((skill.elo-900)/900,0,1);
+ const execution=(skill.die-1)/5;
+ const quality=.74*experience+.26*execution;
+ return Object.freeze({...skill,quality,hesitation:1-quality,offlineRated:true});
+}
 export function live4GCornerDecisions(skill,curveDemand){
  if(!skill)return {aimFactor:1,steerRateFactor:1,cornerSpeedFactor:1,throttleFactor:1};
  const demand=clamp(Number(curveDemand)||0,0,1);
  const hesitation=clamp(Number(skill.hesitation)||0,0,1);
  const x=demand*hesitation;
+ if(skill.offlineRated)return {
+  aimFactor:1-.055*x,
+  steerRateFactor:1-.07*x,
+  cornerSpeedFactor:1-.20*x,
+  throttleFactor:1-.22*x
+ };
  // Less anticipation and slower corrections cause poorer line tracking;
  // earlier lift/entry caution is a deliberate driving choice in turns only,
  // not a hidden top speed penalty, fake braking or different car physics.
@@ -51,8 +67,8 @@ export function live4GCornerTiming(skill,samples,index,spacing,speed){
  if(hesitation===0)return neutral;
  const speedPxS=Math.max(0,Number(speed)||0);
  const sampleStep=Math.max(1,Number(spacing)||10);
- const entryLeadMs=16+84*hesitation;
- const exitLagMs=12+72*hesitation;
+ const entryLeadMs=16+(skill.offlineRated?165:84)*hesitation;
+ const exitLagMs=12+(skill.offlineRated?140:72)*hesitation;
  // Timing (in ms) becomes a preview/delay distance; this is not a
  // permanent speed modifier or a racing-line teleport.
  const toSteps=ms=>Math.max(1,Math.round(speedPxS*ms/1000/sampleStep));
