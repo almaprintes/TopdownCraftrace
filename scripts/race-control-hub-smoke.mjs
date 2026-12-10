@@ -79,3 +79,6 @@ assert.match(live,/carId:localCarId/);
 assert.match(live,/carId=localCarId\|\|room.car_id/);
 
 console.log('OK RACE CONTROL 2.0 static routing/assets smoke (not device E2E).');
+
+// Keep device-local results isolated from online rankings.
+await import('./ai-pilot-career-smoke.mjs');

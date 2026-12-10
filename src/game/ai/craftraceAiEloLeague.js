@@ -37,10 +37,13 @@ export function rollEloAiDie(elo,rng=Math.random){
  return 6;
 }
 const expected=(a,b)=>1/(1+10**((b-a)/400));
-// Official races: pairwise multiplayer Elo; normalize by opponent count so
-// K stays bounded (24 for a 4-car race). No hidden ELO farming from DEV tests.
+// The calculation is shared; the calling mode decides what can be recorded.
 export function updateAiEloRace(league,finishers,{homologated=false,k=24}={}){
- if(!homologated||!Array.isArray(finishers)||finishers.length<2||
+ if(!homologated)return{updated:false,reason:'unvalidated-race',league};
+ return calculateAiRaceElo(league,finishers,{k});
+}
+export function calculateAiRaceElo(league,finishers,{k=24}={}){
+ if(!Array.isArray(finishers)||finishers.length<2||
    finishers.some(p=>!p||!p.id||!Number.isFinite(p.elapsedMs)||p.elapsedMs<=0))
   return{updated:false,reason:'unvalidated-race',league};
  const byId=new Map(league.map(p=>[p.id,p]));

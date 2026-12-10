@@ -1,8 +1,12 @@
-// RACE CONTROL / DEV sports archive. No fake live rankings or server writes.
+// RACE CONTROL / DEV sports archive. AI careers are device-local.
 // Public race results still belong to the existing records scene.
 import {TRACK_REGISTRY} from '../tracks/trackRegistry.js';
 import {AI_ELO_PILOTS} from '../ai/craftraceAiEloLeague.js';
 import {seedAiWeekendChampionship} from '../ai/craftraceAiWeekendChampionship.js';
+import {readAiCareer,buildAiPilotCareers} from '../ai/aiPilotCareer.js';
+import {currentAiCareerScope} from '../ai/aiPilotCareerScope.js';
+import {resultPortrait} from './raceResultsPresentation.js';
+import {formatRaceResultTime} from './raceResultTime.js';
 import './raceControlDirectory.css';
 
 const create=(tag,cls,text)=>{
@@ -49,33 +53,114 @@ const strings={
  }
 };
 
-function pilotList(host,l){
- const lead=create('p','rc2-dir-lead',l.pilotsLead);
- const warning=create('div','rc2-dir-notice',l.provisional);
- const grid=create('div','rc2-dir-pilot-layout');
- const list=create('div','rc2-dir-pilot-list');
- const detail=create('div','rc2-dir-pilot-detail');
- const rows=[];
- const renderDetail=p=>{
-  detail.replaceChildren();
-  append(detail,create('span','rc2-dir-eyebrow',l.driver),
-   create('h2','',p.name),
-   create('div','rc2-dir-rating',String(p.elo)+' Elo'),
-   create('p','',l.style+': '+p.style),
-   create('p','rc2-dir-muted',l.noHistory));
-  for(const row of rows)row.setAttribute('aria-pressed',String(row.dataset.pilot===p.id));
+const careerCopy={
+ es:{grid:'PARRILLA IA LOCAL',profile:'FICHA DE PILOTO',back:'VOLVER A LA PARRILLA',view:'Ver ficha de ',
+  lead:'16 rivales. Sus resultados y Elo se guardan en este dispositivo para tu partida, sin afectar al online.',
+  results:'Resultados',honours:'Palmarés',elo:'Evolución Elo',initial:'Elo inicial',latest:'Elo actual',
+  noResults:'Aún no ha terminado ninguna carrera contra ti en este dispositivo.',
+  noHonours:'Aún no hay méritos registrados.', noElo:'Todavía no hay resultados que cambien su Elo.',
+  note:'El Elo compara a los pilotos IA entre sí. Un duelo 1 contra 1 se guarda, pero no cambia el Elo.',
+  starts:'Carreras',wins:'Victorias',podiums:'Podios',notRated:'Sin cambio de Elo',chart:'Gráfico de evolución del Elo'},
+ en:{grid:'LOCAL AI GRID',profile:'DRIVER PROFILE',back:'BACK TO GRID',view:'View profile of ',
+  lead:'16 rivals. Their results and Elo are saved on this device for your game and do not affect online play.',
+  results:'Results',honours:'Honours',elo:'Elo history',initial:'Starting Elo',latest:'Current Elo',
+  noResults:'This driver has not finished a race against you on this device.',
+  noHonours:'No honours recorded yet.',noElo:'No Elo-changing results yet.',
+  note:'Elo compares AI drivers. One-on-one races are saved but do not change Elo.',
+  starts:'Races',wins:'Wins',podiums:'Podiums',notRated:'No Elo change',chart:'Elo history chart'}
+};
+const eloNumber=n=>String(Math.round(n));
+const portrait=(p,large=false)=>{
+ const node=resultPortrait({name:p.name,aiId:p.id});node.classList.add('rc2-driver-portrait');
+ if(large)node.classList.add('is-large');
+ const img=node.querySelector('img');if(img&&!large)img.loading='lazy';
+ return node;
+};
+const rankPlate=(p,i)=>create('span','rc2-driver-rank','P'+String(i+1).padStart(2,'0'));
+
+function eloChart(values,label){
+ const svg=(tag,attrs={})=>{const el=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,v);return el;};
+ const root=svg('svg',{viewBox:'0 0 360 112',role:'img','aria-label':label,class:'rc2-elo-chart'});
+ const min=Math.min(...values),max=Math.max(...values),padding=Math.max(2,(max-min)*.12),span=max-min+padding*2;
+ const xy=values.map((n,i)=>[12+i*(336/Math.max(1,values.length-1)),96-((n-min+padding)/span)*80]);
+ for(const y of [16,56,96])root.append(svg('line',{x1:12,y1:y,x2:348,y2:y,stroke:'#24495b'}));
+ root.append(svg('polyline',{points:xy.map(p=>p.join(',')).join(' '),fill:'none',stroke:'#76e5ff','stroke-width':3,'stroke-linecap':'round','stroke-linejoin':'round'}));
+ const [cx,cy]=xy.at(-1);root.append(svg('circle',{cx,cy,r:4,fill:'#ffe18a'}));
+ return root;
+}
+function pilotDirectory(main,{copy,language,l,headline,back,onBack}){
+ const initialHeadline=headline.textContent,gridClass='rc2-driver-grid',body=main;
+ const drivers=buildAiPilotCareers(readAiCareer(currentAiCareerScope()));
+ let selected=null,lastButton=null,listScroll=0;
+ const setTitle=(title,button)=>{headline.textContent=title;back.textContent='‹ '+button;};
+ const dateFmt=new Intl.DateTimeFormat(language==='en'?'en':'es',{dateStyle:'medium'});
+ const backFrom=()=>{if(selected)showGrid();else onBack?.();};
+ const showGrid=()=>{
+  selected=null;setTitle(initialHeadline,l.back);
+  const grid=create('div',gridClass);
+  for(const [i,p] of drivers.entries()){
+   const button=create('button','rc2-driver-card');
+   button.type='button';button.dataset.pilot=p.id;button.setAttribute('aria-label',copy.view+p.name);
+   const nameplate=append(create('span','rc2-driver-nameplate'),create('strong','',p.name),
+     create('small','',p.style+' · '+eloNumber(p.elo)+' ELO'));
+   append(button,portrait(p),rankPlate(p,i),nameplate,create('span','rc2-driver-arrow','›'));grid.append(button);
+   button.addEventListener('click',()=>{lastButton=p.id;listScroll=body.scrollTop;showProfile(p,i);});
+  }
+  body.replaceChildren(create('p','rc2-dir-lead',copy.lead),grid);
+  if(lastButton){grid.querySelector('[data-pilot="'+lastButton+'"]')?.focus({preventScroll:true});body.scrollTop=listScroll;}
  };
- pilots.forEach((p,i)=>{
-  const row=create('button','rc2-dir-pilot-row');
-  row.type='button';row.dataset.pilot=p.id;
-  append(row,create('span','',String(i+1)+'.'),
-   create('strong','',p.name),create('span','',String(p.elo)));
-  row.addEventListener('click',()=>renderDetail(p));
-  rows.push(row);list.append(row);
- });
- append(grid,list,detail);
- append(host,lead,warning,grid);
- renderDetail(pilots[0]);
+ const showProfile=(p,i)=>{
+  selected=p.id;setTitle(copy.profile,copy.back);body.scrollTop=0;
+  const hero=append(create('section','rc2-driver-hero'),portrait(p,true),
+   append(create('div',''),rankPlate(p,i),create('h2','',p.name),
+    create('p','',l.style+' · '+p.style)),
+   append(create('div','rc2-driver-elo'),create('small','',copy.latest),create('strong','',eloNumber(p.elo))));
+  const tabs=create('div','rc2-driver-tabs'),panel=create('section','rc2-driver-panel');
+  const buttons=[];
+  const views=[copy.results,copy.honours,copy.elo];
+  const render=tab=>{
+   buttons.forEach((b,index)=>b.setAttribute('aria-pressed',String(index===tab)));
+   panel.replaceChildren();
+   panel.setAttribute('aria-label',views[tab]);
+   if(tab===1){
+    const tiles=append(create('div','rc2-driver-stats'),
+      ...[[copy.starts,p.results.length],[copy.wins,p.wins],[copy.podiums,p.podiums]].map(([k,v])=>
+       append(create('div'),create('strong','',v),create('small','',k))));
+    panel.append(tiles);
+    if(!p.results.length)panel.append(create('p','rc2-dir-muted',copy.noHonours));
+    const wins=p.results.filter(r=>r.position===1).slice().reverse();
+    if(wins.length)panel.append(resultList(wins,false));
+    return;
+   }
+   if(tab===2){
+    panel.append(create('p','rc2-driver-elo-summary',copy.initial+': '+eloNumber(p.initialElo)+'  /  '+copy.latest+': '+eloNumber(p.elo)));
+    const rated=p.results.filter(r=>r.rated);
+    if(rated.length){
+     panel.append(eloChart([p.initialElo,...rated.map(r=>r.after)],copy.chart),resultList(rated.slice().reverse(),true));
+    }else panel.append(create('p','rc2-dir-muted',copy.noElo));
+    panel.append(create('p','rc2-dir-muted',copy.note));return;
+   }
+   if(p.results.length)panel.append(resultList(p.results.slice().reverse(),false));
+   else panel.append(create('p','rc2-dir-muted',copy.noResults));
+  };
+  function resultList(rows,elo){
+   const list=create('ol','rc2-driver-result-list');
+   for(const r of rows){
+    const row=create('li'),diff=Math.round(r.after)-Math.round(r.before);
+    const number=elo?eloNumber(r.before)+' → '+eloNumber(r.after):r.position+' / '+r.total+' · '+formatRaceResultTime(r.elapsedMs);
+    const delta=elo?(diff>0?'+':'')+String(diff):!r.rated?copy.notRated:'';
+    append(row,append(create('span'),create('strong','',r.track),create('small','',dateFmt.format(r.at))),
+      append(create('span','rc2-driver-result-number'),create('strong','',number),create('small',diff>0?'is-up':diff<0?'is-down':'',delta)));
+    list.append(row);
+   }
+   return list;
+  }
+  for(const [tab,name] of views.entries()){
+   const button=create('button','',name);button.type='button';button.addEventListener('click',()=>render(tab));buttons.push(button);tabs.append(button);
+  }
+  body.replaceChildren(hero,tabs,panel);render(0);body.focus({preventScroll:true});
+ };
+ showGrid();return backFrom;
 }
 
 function circuitList(host,l,onTrack){
@@ -139,18 +224,18 @@ export function mountRaceControlDirectory(root,{type='pilots',language='es',onBa
  const wrap=create('div','rc2-directory');
  wrap.setAttribute('role','region');wrap.setAttribute('aria-label',title);
  const head=create('header','rc2-dir-header');
- const headline=create('div');
+ const headline=create('div'),heading=create('h1','',title);
  append(headline,create('span','rc2-dir-eyebrow','RACE CONTROL · CRAFTRACE'),
-  create('h1','',title));
+  heading);
  const back=create('button','rc2-dir-back','‹ '+l.back);
- back.type='button';back.addEventListener('click',()=>onBack?.());
+ back.type='button';let goBack=()=>onBack?.();back.addEventListener('click',()=>goBack());
  append(head,headline,back);
  const main=create('main','rc2-dir-body');main.setAttribute('tabindex','-1');
- if(type==='pilots')pilotList(main,l);
+ if(type==='pilots')goBack=pilotDirectory(main,{copy:careerCopy[language==='en'?'en':'es'],language,l,headline:heading,back,onBack});
  else if(type==='circuits')circuitList(main,l,onTrack);
  else if(type==='events')eventList(main,l);
  wrap.append(head,main);root.append(wrap);
- const onKey=e=>{if(e.key==='Escape'){e.preventDefault();onBack?.();}};
+ const onKey=e=>{if(e.key==='Escape'){e.preventDefault();goBack();}};
  root.addEventListener('keydown',onKey);
  return()=>{root.removeEventListener('keydown',onKey);};
 }

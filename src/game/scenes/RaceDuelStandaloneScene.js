@@ -1,3 +1,5 @@
+import {newAiRaceId,saveAiCareerRace} from '../ai/aiPilotCareer.js';
+import {currentAiCareerScope} from '../ai/aiPilotCareerScope.js';
 import {IS_PROD_BUILD} from '../buildTarget.js';
 import {getJinamarVenue} from '../jinamar/nativeVenueData.js';
 import { jinamarSceneryPlan } from '../jinamar/nativeSceneryManifest.js';
@@ -110,6 +112,8 @@ export class RaceScene extends CurrentRaceScene {
     this._duelProfile=null;
     this._duelTrackModel=null;
     this._duelFinished=false;this._jinamarOutcome=null;this._jinamarHudError=null;
+    this._jinamarCareerScope=this._jinamarPilot?currentAiCareerScope():null;
+    this._jinamarCareerId=this._jinamarCareerScope?newAiRaceId():null;
     this._duelResultDom=null;
     this._duelHud=null;
     this._duelPlayer={armed:false,laps:0,lastLapAt:0,lapTimes:[],distance:0,prevX:null,prevY:null,lastProgress:null};
@@ -227,6 +231,15 @@ export class RaceScene extends CurrentRaceScene {
   _finishStandaloneDuel(winner,outcome=null){
     if(this._duelFinished)return;
     this._duelFinished=true;this._duelWinner=winner;this._jinamarOutcome=outcome;
+    const clocks=this._jinamarClocks;
+    if(this._jinamarCareerScope&&this._jinamarPilot&&outcome?.status==='finished'&&!outcome.rivalDnf&&
+       Number.isFinite(clocks?.player?.elapsedMs)&&Number.isFinite(clocks?.cpu?.elapsedMs)){
+      saveAiCareerRace(this._jinamarCareerScope,{id:this._jinamarCareerId,at:Date.now(),
+        track:'Circuito Islas Canarias · Jinámar',finishers:[
+          {id:'human',elapsedMs:Math.round(clocks.player.elapsedMs)},
+          {id:this._jinamarPilot.id,elapsedMs:Math.round(clocks.cpu.elapsedMs)}
+        ]});
+    }
     try{this.physics?.world?.pause?.();}catch{}
     this._duelHud?._title?.setText?.(winner==='unclassified'?'DUELO · SIN CLASIFICAR':winner==='player'?'🏆 DUELO · VICTORIA':`🏎️ DUELO · ${this._duelRivalName()} GANA`);
     this._duelHud?._state?.setText?.(this._jinamarDuel?(winner==='unclassified'?'CONTROL PENDIENTE':'2/2 PASADAS · FIN'):`${this._duelLapTarget}/${this._duelLapTarget} VUELTAS · FIN`);

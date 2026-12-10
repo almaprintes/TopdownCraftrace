@@ -71,3 +71,52 @@
  .rc2-dir-body{padding-top:10px}.rc2-dir-pilot-row{min-height:33px}
  .rc2-dir-pilot-detail{min-height:160px}}
 @media(prefers-reduced-motion:reduce){.rc2-directory *{transition:none!important;animation:none!important}}
+
+/* Racing broadcast driver cards and a dedicated, navigable profile. */
+.rc2-driver-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.rc2-driver-card{position:relative;display:grid;grid-template-columns:minmax(0,1fr);align-content:end;
+ min-width:0;min-height:clamp(110px,22vw,190px);overflow:hidden;text-align:left;
+ border:1px solid #376078;border-top:2px solid #5edcff;color:#edfaff;
+ background:repeating-linear-gradient(130deg,#a4e7fd12 0 1px,transparent 1px 9px),linear-gradient(130deg,#0d374b,#081521 60%);
+ transition:border-color .15s,background .15s}
+.rc2-driver-card:hover,.rc2-driver-card:focus-visible{border-color:#ffdb7b}
+.rc2-driver-portrait.tdr-result-portrait{display:grid;place-items:center;overflow:hidden;border:0;border-radius:0;background:#173248;
+ position:absolute;right:5%;top:0;width:67%;height:100%;isolation:isolate;aspect-ratio:auto}
+.rc2-driver-portrait img{width:100%;height:100%;object-fit:cover;object-position:50% 35%;position:absolute;inset:0}
+.rc2-driver-portrait .tdr-result-initials{position:static;font:900 clamp(18px,4vw,36px)/1 system-ui}
+.rc2-driver-card .rc2-driver-portrait{mask-image:linear-gradient(90deg,transparent 0,#000 20% 96%,transparent);opacity:.88}
+.rc2-driver-rank{font:italic 950 clamp(16px,2.4vw,30px)/1 system-ui;letter-spacing:-.07em;color:#a6edff;
+ position:relative;z-index:1}
+.rc2-driver-card .rc2-driver-rank{position:absolute;left:8px;top:8px;text-shadow:0 2px 6px #020d16}
+.rc2-driver-nameplate{position:relative;display:grid;gap:3px;z-index:2;min-width:0;align-content:end;
+ background:linear-gradient(0deg,#020a12 11%,#071523 77%,#07152380);padding:11px 20px 8px 8px;margin:0 -6px -1px}
+.rc2-driver-nameplate strong{font:italic 900 clamp(13px,1.8vw,22px)/1.03 system-ui;letter-spacing:-.035em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rc2-driver-nameplate small{font-size:clamp(10px,1.25vw,13px);font-weight:750;color:#c1dfed;text-transform:uppercase}
+.rc2-driver-arrow{position:absolute;bottom:7px;right:7px;z-index:2;color:#ffdb7b;font-size:23px}
+.rc2-driver-hero{position:relative;display:grid;grid-template-columns:clamp(72px,15vw,164px) minmax(0,1fr) auto;align-items:center;
+ gap:clamp(9px,2vw,24px);min-height:108px;padding:8px 14px 8px 0;border:1px solid #4f839d;border-top:3px solid #68def8;
+ overflow:hidden;background:repeating-linear-gradient(127deg,#88dbf013 0 1px,transparent 1px 11px),linear-gradient(110deg,#133b58,#091523 66%)}
+.rc2-driver-hero .rc2-driver-portrait{position:relative;right:auto;top:auto;width:100%;height:100%;aspect-ratio:1.24}
+.rc2-driver-hero h2{color:#f3faff;font:italic 950 clamp(23px,5vw,62px)/1 system-ui;margin:1px 0 3px;letter-spacing:-.06em;overflow-wrap:anywhere}
+.rc2-driver-hero p{margin:0;color:#c1dfed;font-size:clamp(10px,1.45vw,15px);text-transform:uppercase}
+.rc2-driver-elo{text-align:right;color:#ffe28c;display:grid;gap:2px}
+.rc2-driver-elo small{color:#b4cfdf;text-transform:uppercase;font-size:clamp(9px,1.35vw,13px);font-weight:820}
+.rc2-driver-elo strong{font:italic 950 clamp(27px,6vw,65px)/1 system-ui;font-variant-numeric:tabular-nums}
+.rc2-driver-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:10px 0}
+.rc2-driver-tabs button{min-height:37px;padding:5px 2px;color:#c2e6f4;border:1px solid #42748c;background:#0b283c;font-size:clamp(10px,1.5vw,15px);font-weight:850}
+.rc2-driver-tabs [aria-pressed="true"]{border-bottom:3px solid #ffdc84;color:#ffdc84;background:#172b38}
+.rc2-driver-panel{min-height:64px;padding:9px 12px;border:1px solid #315269;background:#071827}
+.rc2-driver-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.rc2-driver-stats div{display:grid;gap:2px;padding:7px;text-align:center;background:#0d2b41}
+.rc2-driver-stats strong{color:#ffe18a;font-size:24px}.rc2-driver-stats small{color:#b9dbe9;font-size:12px}
+.rc2-driver-result-list{display:grid;list-style:none;padding:0;gap:4px;margin:6px 0}
+.rc2-driver-result-list li{display:flex;justify-content:space-between;align-items:center;gap:9px;padding:6px 8px;background:#0d2b41}
+.rc2-driver-result-list strong,.rc2-driver-result-list small{display:block}
+.rc2-driver-result-list small{font-size:11px;color:#b9dbe9}.rc2-driver-result-number{text-align:right;font-variant-numeric:tabular-nums}
+.rc2-driver-result-list .is-up{color:#89fac4}.rc2-driver-result-list .is-down{color:#ffa799}
+.rc2-driver-elo-summary{color:#ffe18a;font-weight:850;font-variant-numeric:tabular-nums}
+.rc2-elo-chart{display:block;width:min(100%,500px);height:auto;max-height:150px;margin:4px auto 8px}
+@media(max-width:600px){.rc2-driver-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}}
+@media(max-width:820px) and (min-width:601px){.rc2-driver-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}}
+@media(max-height:440px){.rc2-driver-card{min-height:108px}.rc2-driver-hero{min-height:94px;max-height:124px}
+ .rc2-driver-hero .rc2-driver-portrait{max-height:105px}}

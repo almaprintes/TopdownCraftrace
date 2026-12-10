@@ -1,3 +1,6 @@
+import {newAiRaceId,saveAiCareerRace} from './aiPilotCareer.js';
+import {currentAiCareerScope} from './aiPilotCareerScope.js';
+import {getTrackPublicName} from '../tracks/trackPublicNames.js';
 import {competitionRewardPreview} from './offlineCompetitionRewards.js';
 import {matchesAtlanticoAuthorWorld} from '../online/craftraceAtlanticoAuthorBezier.js';
 // Reuse the physical LIVE4 bot director, never the network race bridge.
@@ -14,7 +17,8 @@ import {offlineFourRoster,rankOfflineFour,offlineFullPilotIds,offlineHudEntries}
 import {formatRaceResultTime as fmt,formatRaceResultGap as gapFmt} from '../ui/raceResultTime.js';
 export function attachOfflineFourRace(scene,config){
   const roster=offlineFourRoster(config.difficulty,config.humanSeat,config.capacity),hostId='local-player';
-  const seed=config.seed;
+  const seed=config.seed,careerScope=currentAiCareerScope(),careerId=newAiRaceId();
+  let careerSaved=false;
   const en=getLanguage()==='en',tr=(es,eng)=>en?eng:es;
   const guided=isLive4GuidedGSupported({trackId:config.trackKey,dev:true,aiDifficulty:config.difficulty})||(config.difficulty===3&&matchesAtlanticoAuthorWorld(scene.track?.meta));
   const full=config.capacity===17,aiPilotIds=full?offlineFullPilotIds(roster,seed):null;
@@ -98,6 +102,11 @@ export function attachOfflineFourRace(scene,config){
     const status=element('p','',allFinished?tr('CLASIFICACIÓN FINAL · LOCAL','FINAL CLASSIFICATION · LOCAL'):tr('ESPERANDO A LOS RIVALES…','WAITING FOR RIVALS…'));body.append(status);
     if(contacts)body.append(element('p','tdr-offline-hud-foot',contactLabel+' · '+contacts.playerImpacts+' '+tr('contactos del jugador','player contacts')));
     if(allFinished){
+      if(!careerSaved){
+        careerSaved=true;
+        saveAiCareerRace(careerScope,{id:careerId,at:Date.now(),track:getTrackPublicName(config.trackKey),
+          finishers:rows.map(r=>({id:r.human?'human':r.aiId,elapsedMs:Math.round(r.elapsedMs)}))});
+      }
       body.append(resultHero(rows.map(r=>({...r,time:fmt(r.elapsedMs)}))));
       const preview=competitionRewardPreview(config,rows,route.metrics.total);
       if(preview){
