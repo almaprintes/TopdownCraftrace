@@ -75,3 +75,17 @@ body:has(.tdr-race-hud) #tdr-steering-wheel.active{opacity:.87}
 .tdr-race-jinamar-rival strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tdr-race-jinamar-rival .tdr-result-portrait{display:grid;place-items:center;position:relative;flex:0 0 20px;width:20px;height:20px;border-radius:4px;overflow:hidden;background:#1a4554}
 .tdr-race-jinamar-rival .tdr-result-portrait img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+
+/* The name follows the active, validated turn, not the last menu selection. */
+.tdr-active-duel-driver{
+  display:flex;align-items:center;justify-content:center;gap:7px;min-width:0;
+  color:#e9fbff;font:850 12px/1.1 system-ui,sans-serif;letter-spacing:normal;
+}
+.tdr-active-duel-driver small{flex:none;padding:2px 4px;border-radius:3px;background:#1a4355;
+ color:#a3ecff;font:900 9px/1 system-ui,sans-serif;white-space:nowrap}
+.tdr-active-duel-driver strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tdr-active-duel-driver[data-local-duel-driver="2"] small{background:#533423;color:#ffdbab}
+.tdr-race-hud-top>.tdr-active-duel-driver{grid-column:1/-1;padding:1px 5px}
+.tdr-race-jinamar-rival .tdr-active-duel-driver{justify-content:flex-start}
+.tdr-active-duel-driver--loading{justify-content:flex-start;margin:5px 0;max-width:100%;font-size:clamp(12px,2.1vw,18px)}
+#tdr-ignition-start>.tdr-active-duel-driver{margin:0 0 7px;font-size:clamp(12px,2.2vw,17px)}

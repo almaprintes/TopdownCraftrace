@@ -1,3 +1,4 @@
+import {duelDriverLabel} from '../ui/localDuelDriverLabel.js';
 import { RaceScene as EmbeddedReplayRaceScene } from './RaceEmbeddedReplayScene.js';
 import { CarEngineSampleRuntime, IGNITION_TO_LIGHTS_MS } from '../audio/CarEngineSampleRuntime.js';
 
@@ -156,6 +157,8 @@ export class RaceScene extends EmbeddedReplayRaceScene{
     btn.id='tdr-ignition-start';btn.type='button';btn.textContent='◉  ARRANCAR MOTOR';
     Object.assign(btn.style,{position:'fixed',left:'50%',top:'58%',transform:'translate(-50%,-50%)',zIndex:'2147483000',minWidth:'230px',padding:'16px 24px',borderRadius:'14px',border:'1px solid rgba(255,255,255,.34)',background:'rgba(5,12,22,.94)',color:'#fff',font:'800 16px Orbitron,system-ui,sans-serif',letterSpacing:'.08em',boxShadow:'0 10px 36px rgba(0,0,0,.48)',touchAction:'manipulation'});
     const start=(ev)=>{ev?.preventDefault?.();ev?.stopPropagation?.();if(this._startState!=='WAIT_ENGINE')return;btn.disabled=true;this._startState='IGNITING';try{navigator.vibrate?.(35);}catch{}this._tdrEngineSample?.startEngine?.();this._startState='READY';if(this._startHint)this._startHint.setText('Motor encendido · puedes acelerar');if(this._startStatus){this._startStatus.setText('ENGINE ON');this._startStatus.setColor('#2bff88');}btn.textContent='MOTOR ENCENDIDO ✓';if(this._crafRaceLiveOnlineIntent){this._crafRaceLiveReadyRequested=true;this._startState='COUNTDOWN';btn.textContent='ESPERANDO AL OTRO JUGADOR…';if(this._startStatus)this._startStatus.setText('ESPERANDO AL OTRO JUGADOR');return;}this._tdrIgnitionLightsCall?.remove?.();this._tdrIgnitionLightsCall=this.time.delayedCall(IGNITION_TO_LIGHTS_MS,()=>{this._tdrIgnitionLightsCall=null;this._tdrRemoveIgnitionButton();this._tdrBeginLights();});};
+    const runner=duelDriverLabel(this,{english:document.documentElement.lang==='en',place:'ignition'});
+    if(runner)btn.prepend(runner);
     btn.addEventListener('pointerup',start,{once:true});host.appendChild(btn);this._tdrIgnitionButton=btn;
   }
   _tdrRemoveIgnitionButton(){try{this._tdrIgnitionButton?.remove?.();}catch{}this._tdrIgnitionButton=null;}

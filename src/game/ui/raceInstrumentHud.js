@@ -8,6 +8,7 @@ import { CAR_SPECS } from '../cars/carSpecs.js';
 import { IS_PROD_BUILD } from '../buildTarget.js';
 import {resultPortrait} from './raceResultsPresentation.js';
 import {JINAMAR_NATIVE_TRACK,JINAMAR_AI_FINISH_GRACE_MS} from '../jinamar/nativeVenue.mjs';
+import {duelDriverLabel} from './localDuelDriverLabel.js';
 import './raceInstrumentHud.css';
 
 const BASE=import.meta.env.BASE_URL||'/';
@@ -94,6 +95,10 @@ export function mountRaceInstrumentHud(scene){
   const title=root.querySelector('[data-track-name]');
   title.textContent=venue;
   title.title=venue;
+  if(!jinamar){
+    const runner=duelDriverLabel(scene,{english:getLanguage()==='en'});
+    if(runner)title.after(runner);
+  }
   const duel=jinamar?mountJinamarDuelInfo(scene,root):null;
   host.appendChild(root);
   scene._raceHudDom=root;
@@ -143,9 +148,13 @@ function mountJinamarDuelInfo(scene,root){
   const row=document.createElement('div');row.className='tdr-race-jinamar-info';
   const rival=document.createElement('span');rival.className='tdr-race-jinamar-rival';
   const name=document.createElement('strong');name.dataset.jinamarRivalName='';
-  name.textContent=scene._jinamarLocal?(scene._localDuelTurn?.driver||'Piloto'):scene._jinamarPilot?.name||'Rival';
-  if(scene._jinamarPilot)rival.append(resultPortrait({name:name.textContent,aiId:scene._jinamarPilot.id}));
-  rival.append(name);
+  const runner=scene._jinamarLocal?duelDriverLabel(scene,{english:getLanguage()==='en'}):null;
+  if(runner)rival.append(runner);
+  else{
+    name.textContent=scene._jinamarLocal?'Piloto':scene._jinamarPilot?.name||'Rival';
+    if(scene._jinamarPilot)rival.append(resultPortrait({name:name.textContent,aiId:scene._jinamarPilot.id}));
+    rival.append(name);
+  }
   const state=document.createElement('b');state.dataset.jinamarPass='';state.textContent='Pasada 1/2';
   row.append(rival,state);root.querySelector('.tdr-race-hud-top')?.append(row);
   return state;
