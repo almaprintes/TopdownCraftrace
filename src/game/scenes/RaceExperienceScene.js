@@ -1,3 +1,4 @@
+import {presentDuelFinish} from '../localDuel/duelUi.js';
 import { isPhotoRallyStage } from '../tracks/rallyDrivingProfile.js';
 import { RaceScene as CurrentRaceScene } from './RaceHandbrakePhysicsScene.js';
 import { grantRaceLoot, getRaceLootSessionSummary, loadGarage, saveGarage } from '../garage/garageStore.js';
@@ -125,6 +126,7 @@ export class RaceScene extends CurrentRaceScene {
     this._tdrPauseMenuOpen=false;
     this._tdrPauseTimingStartedAt=NaN;
     this._sessionFinalizing=false;
+    this._localDuelOverlay=null;
     this._experiencePauseUi=null;
     this._experienceHiddenUi=null;
     this._setSharedRaceControlsVisible(true);
@@ -159,6 +161,8 @@ export class RaceScene extends CurrentRaceScene {
     this._setSharedRaceControlsVisible(false);
     try{this._sessionRewardsDom?.remove?.();}catch{}
     this._sessionRewardsDom=null;
+    this._localDuelOverlay?.remove();
+    this._localDuelOverlay=null;
   }
 
   _openPauseMenu(){
@@ -226,7 +230,13 @@ export class RaceScene extends CurrentRaceScene {
     });
   }
 
+  _completeLocalDuelLap(ms){
+    this._experienceHiddenUi=hideRaceUi(this);
+    presentDuelFinish(this,ms);
+  }
+
   _finishSessionFromPause(){
+    if(this._localDuelIsolation){this._abandonSessionFromPause();return;}
     if(this._sessionFinalizing)return;
     this._sessionFinalizing=true;
     try{this._experiencePauseUi?.destroy?.();}catch{}

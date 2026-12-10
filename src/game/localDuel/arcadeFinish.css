@@ -1,0 +1,18 @@
+[data-arcade-finish]:not(.is-arcade-expanded) :is(.modal>.scroll,.tdr-report-tabs,.tdr-report-scroll-hint),
+[data-arcade-finish] .actions>:is([data-a="report-back"],[data-a="report-next"]){display:none!important}
+[data-arcade-finish]:not(.is-arcade-expanded) .modal{height:auto!important;max-width:min(91vw,720px)!important}
+.tdr-arcade-finish{
+  display:flex;align-items:center;justify-content:space-between;gap:15px;
+  padding:clamp(14px,4vh,30px) clamp(14px,3vw,34px);border-left:4px solid #ff7561;
+  background:linear-gradient(109deg,#401b20,#111921 73%);color:#fff7f2;
+}
+.tdr-arcade-finish h2{margin:4px 0;font:950 italic clamp(20px,4.8vw,42px)/1.04 system-ui;overflow-wrap:anywhere}
+.tdr-arcade-finish p{margin:0;color:#d9c9c7;font-size:14px}
+.tdr-arcade-finish small,.tdr-arcade-finish span{display:block;font:800 12px system-ui;letter-spacing:.085em;color:#ffbbab}
+.tdr-arcade-finish strong{font:950 clamp(23px,6vw,48px)/1 system-ui;font-variant-numeric:tabular-nums}
+.tdr-arcade-finish>div:last-child{text-align:right}
+[data-arcade-finish].is-arcade-expanded .tdr-arcade-finish{padding-block:5px}
+[data-arcade-finish].is-arcade-expanded .tdr-arcade-finish h2{font-size:16px}
+[data-arcade-finish].is-arcade-expanded .tdr-arcade-finish strong{font-size:21px}
+[data-arcade-finish] .actions>[data-a="exit"]{grid-column:2!important;grid-row:1!important;min-height:44px}
+[data-arcade-finish] .actions>.tdr-arcade-details{grid-column:1!important;grid-row:1!important;min-height:44px}

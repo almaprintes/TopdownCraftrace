@@ -75,6 +75,12 @@ export class RaceScene extends CurrentRaceScene {
     try { requestedTrack = requestedTrack || localStorage.getItem('tdr2:trackKey'); } catch (_) {}
 
     super.init(data);
+    if(this._localDuelIsolation){
+      this._recordCarId=this.carId;
+      this.ttCarBestKey=this.ttRecordMetaKey=this.ttCarBest=this.ttRecordMeta=null;
+      this._garageRewardHistCount=0;
+      return;
+    }
 
     if (requestedTrack && requestedTrack!==JINAMAR_NATIVE_TRACK && hasTrack(requestedTrack)) {
       this.trackKey = requestedTrack;

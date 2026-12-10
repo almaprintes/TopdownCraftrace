@@ -1,3 +1,5 @@
+import {duelEnabled} from '../localDuel/duelState.js';
+import {mountRaceProgram} from '../localDuel/duelUi.js';
 import {getEquippedCarSkin} from '../skins/carSkins.js';
 import {goToPlayerGarageWithLift} from './LobbyGarageLiftTransition.js';
 import {skinGeometry} from '../skins/skinGeometry.js';
@@ -223,7 +225,10 @@ export function installLobbyDom(scene) {
       }catch(error){console.warn('[tdr-help] unavailable',error);}
     });
     root.querySelector('.tdr-lobby-right')?.prepend(helpButton);
-    const play = document.createElement('button'); play.type='button'; play.className='tdr-lobby-play'; play.innerHTML=`<span class="tdr-lobby-play-triangle">▶</span><span>${getLanguage()==='en'?'PLAY':'JUGAR'}</span>`; play.addEventListener('click',()=>startRaceFlow(scene));
+    const play = document.createElement('button'); play.type='button'; play.className='tdr-lobby-play'; play.innerHTML=`<span class="tdr-lobby-play-triangle">▶</span><span>${getLanguage()==='en'?'PLAY':'JUGAR'}</span>`; play.addEventListener('click',()=>{
+      if(duelEnabled(IS_PROD_BUILD))mountRaceProgram(scene,root,()=>startRaceFlow(scene),play);
+      else startRaceFlow(scene);
+    });
     const lane=root.querySelector('.tdr-lobby-play-slot');
     lane?.classList.add('tdr-lobby-action-capsule');
     lane?.append(makeRewardShortcut('daily',scene),play,makeRewardShortcut('video',scene));

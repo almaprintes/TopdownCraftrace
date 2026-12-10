@@ -27,6 +27,7 @@ export class RaceScene extends CurrentRaceScene{
   }
 
   _sampleMileage(delta){
+    if(this._localDuelIsolation)return;
     const body=this.carBody;
     const x=Number(body?.x),y=Number(body?.y);
     if(!Number.isFinite(x)||!Number.isFinite(y))return;

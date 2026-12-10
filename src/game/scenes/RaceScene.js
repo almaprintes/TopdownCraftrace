@@ -1,3 +1,4 @@
+import {DUEL_CAR,DUEL_TRACKS,duelEnabled,matchTurn,duelCrossing} from '../localDuel/duelState.js';
 import {rallyStageBest,saveRallyStageBest,stageResultFromRace} from '../stats/rallyStageRecords.js';
 import {showRallyCompetitionFinish} from '../ui/rallyCompetitionUi.js';
 import { mountIsoraBackdrop } from '../tracks/isoraBackdrop.js';
@@ -28,7 +29,7 @@ import {isPhotoRallyStage,isSoloRallyTrack,isoraGateDistance,sharedRallyWorldSca
 import { stepPlayerDrivetrain } from '../cars/playerDrivetrain.js';
 import { crossesDirectedFinishGate } from '../tracks/closedCircuitGateOrder.js';
 import { CAR_SPECS } from '../cars/carSpecs.js';
-import { resolveCarParams } from '../cars/resolveCarParams.js';
+import { resolveCarParams, resolveCarParamsWithTuning } from '../cars/resolveCarParams.js';
 import { loadGarage, garageTuning, grantRaceReward } from '../garage/garageStore.js';
 import { BaseScene } from './BaseScene.js';
 import { createStandingsSystem } from '../systems/StandingsSystem.js';
@@ -522,12 +523,19 @@ else this._ttProg.idx = startIdx;
   }
 init(data) {
     this._raceEntryData={...(data||{})};
+    this._localDuelIsolation=duelEnabled(IS_PROD_BUILD)&&!!data?.localDuelTurn&&
+      data.gameMode==='timeattack'&&data.carId===DUEL_CAR&&Object.hasOwn(DUEL_TRACKS,data.trackKey)&&
+      !data.testMode&&!data.factorySpec&&!data.isoraStudioTrack&&!data.lapChallenge&&!data.rallyCompetitionEntry;
+    this._localDuelTurn=null;
+    if(this._localDuelIsolation){
+      try{this._localDuelTurn=matchTurn(data.localDuelTurn,data.trackKey,data.carId);}catch{}
+    }
     this._openStageFinished=false;
     this._rallyStageStartCrossed=false;
     this._completedRallyStageRecord=null;
     this._savedRallyStageBest=null;
     const rallyEntry=data?.rallyCompetitionEntry;
-    this._usesRallyCompetitionSpec=!IS_PROD_BUILD&&data?.gameMode==='timeattack'&&!!rallyEntry?.entryId&&
+    this._usesRallyCompetitionSpec=this._localDuelIsolation||!IS_PROD_BUILD&&data?.gameMode==='timeattack'&&!!rallyEntry?.entryId&&
       rallyEntry.trackId===data.trackKey&&rallyEntry.carId===data.carId&&
       isPhotoRallyStage(data.trackKey)&&!data.testMode&&!data.factorySpec&&!data.isoraStudioTrack&&!data.lapChallenge;
     this._offlineFourRace=!IS_PROD_BUILD&&data?.gameMode==='offline-ai'?
@@ -622,7 +630,7 @@ this._sharedRallyScale=sharedRallyWorldScale(this.trackKey,this._arafoBrakePilot
 
 // Preserve the existing player-facing circuit card after a variant race;
 // the variant's own trackKey still keys all lap, ghost and leaderboard data.
-if(!data?.lapChallenge&&data?.directorFromPaddock!==true&&this.trackKey!==JINAMAR_NATIVE_TRACK&&!isPhotoRallyStage(this.trackKey))
+if(!this._localDuelIsolation&&!data?.lapChallenge&&data?.directorFromPaddock!==true&&this.trackKey!==JINAMAR_NATIVE_TRACK&&!isPhotoRallyStage(this.trackKey))
   localStorage.setItem('tdr2:trackKey', physicalCircuitId(this.trackKey));
   // ========================================
   // Time Trial: histórico de vueltas (por pista) — máx 500
@@ -635,7 +643,7 @@ if(!data?.lapChallenge&&data?.directorFromPaddock!==true&&this.trackKey!==JINAMA
   this.ttHistKey = this._crafRaceLiveV2RoomId ? null : this._offlineFourRace ? null : this._crafRaceDirectorPreview ? null : this._physicsABPractice
     ? `${abPracticePrefix}:laps`
     : `tdr2:ttHist:${this.trackKey}`;
-  if(this._arafoBrakePilot)this.ttHistKey=null;
+  if(this._arafoBrakePilot||this._localDuelIsolation)this.ttHistKey=null;
   if(isPhotoRallyStage(this.trackKey))this.ttHistKey=null;
   if(this.trackKey===JINAMAR_NATIVE_TRACK)this.ttHistKey=null;
   this.ttHistory = [];
@@ -659,14 +667,14 @@ if(!data?.lapChallenge&&data?.directorFromPaddock!==true&&this.trackKey!==JINAMA
   this.ttKey = this._crafRaceLiveV2RoomId ? null : this._offlineFourRace ? null : this._crafRaceDirectorPreview ? null : this._physicsABPractice
     ? `${abPracticePrefix}:best`
     : `tdr2:ttBest:${this.trackKey}`;
-  if(this._arafoBrakePilot)this.ttKey=null;
+  if(this._arafoBrakePilot||this._localDuelIsolation)this.ttKey=null;
   if(isPhotoRallyStage(this.trackKey))this.ttKey=null;
   if(this.trackKey===JINAMAR_NATIVE_TRACK)this.ttKey=null;
   this.ttBest = null;
 
   try {
     const raw = this.ttKey ? localStorage.getItem(this.ttKey) : null;
-    const stageBest=this._arafoBrakePilot&&!this._testMode&&!this._physicsABPractice
+    const stageBest=this._arafoBrakePilot&&!this._localDuelIsolation&&!this._testMode&&!this._physicsABPractice
       ?rallyStageBest(this.trackKey):null;
     const parsed = stageBest?{lapMs:stageBest.elapsedMs,s1:stageBest.s1,s2:stageBest.s2}:raw?JSON.parse(raw):null;
     if (parsed && Number.isFinite(parsed.lapMs) && parsed.lapMs > 1000) {
@@ -821,7 +829,9 @@ if (!this._useFactorySpec && !this._usesRallyCompetitionSpec) {
     this.tuning = this._usesRallyCompetitionSpec ? this.tuningBase : { ...this.tuningBase, ...this._devTuning };
     // Original physics and tuning for EVERY circuit, including TrackStudio:
     // never adjust car acceleration, yaw, steering, grip or max speed by track.
-    this.carParams = resolveCarParams(this.baseSpec, this.tuning);
+    this.carParams = this._localDuelIsolation
+      ? resolveCarParamsWithTuning(this.baseSpec, this.tuning)
+      : resolveCarParams(this.baseSpec, this.tuning);
 
     this.accel = this.carParams.accel;
     this.maxFwd = this.carParams.maxFwd;
@@ -3919,7 +3929,7 @@ this._topSpeedPxps = Math.max(this._topSpeedPxps || 0, speed);
 
 // guarda cada ~0.5s para no spamear localStorage
 this._topSpeedSaveT = (this._topSpeedSaveT || 0) + (this.game.loop.delta || 0);
-if (this._topSpeedSaveT >= 500 && !this._crafRaceDirectorPreview && !this._sharedRallyScale&&!isPhotoRallyStage(this.trackKey)) {
+if (!this._localDuelIsolation && this._topSpeedSaveT >= 500 && !this._crafRaceDirectorPreview && !this._sharedRallyScale&&!isPhotoRallyStage(this.trackKey)) {
   this._topSpeedSaveT = 0;
   try {
     localStorage.setItem(`tdr2:telemetry:topSpeedPxps:${carId}`, String(this._topSpeedPxps));
@@ -4369,7 +4379,12 @@ const paddockFinishCrossed = physicalCircuitId(this.trackKey) === 'karting-ameri
     {x:this.car.x,y:this.car.y},body.velocity
   );
 const validFinishCrossing = (within && crossed && forward) || paddockFinishCrossed;
-if (!this._jinamarDuel && !this._stageWaitingForStart && !this._openStageFinished && validFinishCrossing && this._lapCooldownMs === 0) {
+// The shared kart/tramo gates still decide the result. A guest turn does not
+// enter lap history, rally records, ghosts, season missions or garage payouts.
+if(this._localDuelIsolation&&duelCrossing(this,{
+  directed:_crossGate(this.finishLine)&&(x1-x0)*n.x+(y1-y0)*n.y>0,now:performance.now()
+}))return;
+if (!this._localDuelIsolation && !this._jinamarDuel && !this._stageWaitingForStart && !this._openStageFinished && validFinishCrossing && this._lapCooldownMs === 0) {
   if ((this._cpState || 0) === 2) {
 if (this.timing) {
   const now = performance.now();

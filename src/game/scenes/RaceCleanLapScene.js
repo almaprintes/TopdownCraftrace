@@ -45,7 +45,7 @@ export class RaceScene extends CurrentRaceScene {
     this._cleanMissionSessionId=globalThis.crypto?.randomUUID?.()||
       Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
     this._cleanMissionRejectedSeen=Number(this._tdrRejectedLapCount)||0;
-    beginCleanLapMissionSession(this._cleanMissionSessionId);
+    if(!this._localDuelIsolation)beginCleanLapMissionSession(this._cleanMissionSessionId);
     this._currentLapClean=true;
     this._cleanLapAccum=CLEAN_SAMPLE_MS;
     this._liveHudClosedForSessionEnd=false;
@@ -72,7 +72,7 @@ export class RaceScene extends CurrentRaceScene {
     }catch{}
     try{window.__tdrPerfRaceActive=true;}catch{}
     this.events?.once?.('shutdown',()=>{
-      endCleanLapMissionSession(this._cleanMissionSessionId);
+      if(!this._localDuelIsolation)endCleanLapMissionSession(this._cleanMissionSessionId);
       try{window.__tdrPerfRaceActive=false;}catch{}
     });
     this.events?.once?.('destroy',()=>{try{window.__tdrPerfRaceActive=false;}catch{}});
@@ -210,7 +210,7 @@ export class RaceScene extends CurrentRaceScene {
   update(time,delta){
     super.update?.(time,delta);
     // A/B and LIVE 4 DEV must not advance clean-lap missions or awards.
-    if(this._arafoBrakePilot){this._retireLegacyDeltaHud();return;}
+    if(this._localDuelIsolation||this._arafoBrakePilot){this._retireLegacyDeltaHud();return;}
     if(this._physicsABPractice||this._crafRaceLiveV2RoomId||this._offlineFourRace){
       this._retireLegacyDeltaHud();
       this._closeLiveHudForSessionEnd();

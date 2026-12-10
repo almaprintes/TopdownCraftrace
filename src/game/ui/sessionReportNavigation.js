@@ -16,7 +16,7 @@ export function sessionReportSection(node,current=0){
   return current;
 }
 
-export function installSessionReportNavigation(root){
+export function installSessionReportNavigation(root,{keepExitVisible=false}={}){
   if(!root||root.dataset?.reportNavigation==='1')return null;
   const modal=root.querySelector?.('.modal');
   const scroll=modal?.querySelector?.('.scroll');
@@ -237,7 +237,7 @@ export function installSessionReportNavigation(root){
     if(next){next.hidden=last;next.textContent=TABS[page].next||'';}
 
     if(back){back.hidden=false;back.disabled=page===0;}
-    if(exitBtn)exitBtn.hidden=!last;
+    if(exitBtn)exitBtn.hidden=!last&&!keepExitVisible;
     // Final-session caller may explicitly hide resume with style.display.
     if(continueBtn)continueBtn.hidden=!last;
     scroll.scrollTop=0;

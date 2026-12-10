@@ -1,0 +1,187 @@
+import {getLanguage} from '../i18n/index.js';
+import {getPilotProfile} from '../social/pilotProfile.js';
+import {DUEL_CAR,DUEL_TRACKS,clock,formatGap,rankDuel,readDuels,duelTurn,createDuel,cancelDuel,saveDuelFinish} from './duelState.js';
+import {mountPhotoFinish} from './photoFinish.js';
+import './duelUi.css';
+
+const BASE=import.meta.env?.BASE_URL||'/';
+const en=()=>getLanguage()==='en';
+const msg=(es,eng)=>en()?eng:es;
+const course=id=>DUEL_TRACKS[id]?.[en()?'en':'es']||id;
+const el=(tag,value='',cls='')=>{
+  const node=document.createElement(tag);node.textContent=value;node.className=cls;return node;
+};
+const button=(value,call,cls='')=>{
+  const b=el('button',value,cls);b.type='button';b.addEventListener('click',call);return b;
+};
+const logo=()=>{const n=el('img');n.src=BASE+'assets/logo.webp';n.alt='';return n;};
+const trackRaceData=turn=>({gameMode:'timeattack',trackKey:turn.track,carId:DUEL_CAR,localDuelTurn:turn});
+function sheet(host,title,label,back,focusFrom){
+  const root=el('section','','tdr-duel-sheet tdr-duel-program');
+  root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.setAttribute('aria-label',title);
+  const card=el('div','','tdr-duel-page'),header=el('header','','tdr-duel-top');
+  const brand=el('div','','tdr-duel-brand');brand.append(logo(),el('span',label));
+  header.append(brand);
+  if(back)header.append(button(msg('Volver','Back'),()=>{root.remove();back();focusFrom?.focus({preventScroll:true});}));
+  card.append(header,el('h1',title));root.append(card);host.append(root);
+  return {root,card};
+}
+function tile(parent,title,kicker,description,kind,action){
+  const b=button('',action,'tdr-duel-tile');b.dataset.kind=kind;
+  b.append(el('span',kicker),el('strong',title),el('small',description));parent.append(b);
+  return b;
+}
+
+export function mountRaceProgram(scene,lobby,openOriginal,play){
+  if(!lobby?.isConnected||lobby.inert)return;
+  lobby.inert=true;
+  const host=el('div');document.body.append(host);
+  const dispose=()=>{host.remove();lobby.inert=false;};
+  scene.events.once('shutdown',dispose);
+  function close(){
+    dispose();scene.events.off('shutdown',dispose);
+  }
+  function arena(){
+    host.replaceChildren();
+    const {card}=sheet(host,msg('Elige tu carrera','Choose your race'),msg('PROGRAMA DE CARRERA','RACE PROGRAMME'),()=>{
+      close();play?.focus({preventScroll:true});
+    });
+    let pending=null;
+    try{pending=readDuels().pending;}catch{}
+    const grid=el('div','','tdr-duel-tiles');
+    const original=tile(grid,msg('Modos de carrera','Race modes'),msg('01 · CRAFTRACE','01 · CRAFTRACE'),
+      msg('Circuitos, rallies y tus modos de siempre','Circuits, rallies and all existing modes'),'race',()=>{
+        close();openOriginal();
+      });
+    tile(grid,msg('Duelo por turnos','Pass-and-play'),msg('02 · CARA A CARA','02 · HEAD TO HEAD'),
+      pending?msg('Duelo en curso · Continuar','Duel in progress · Continue'):msg('Dos pilotos · Un solo dispositivo','Two drivers · One device'),'duel',setup);
+    tile(grid,msg('Palmarés','Duel history'),msg('03 · RESULTADOS','03 · RESULTS'),
+      msg('Duelos guardados · Ver comparativas','Saved duels · Compare results'),'history',archive);
+    card.append(grid);original.focus({preventScroll:true});
+  }
+  function setup(){
+    host.replaceChildren();
+    const {card}=sheet(host,msg('Duelo por turnos','Pass-and-play'),msg('CARA A CARA','HEAD TO HEAD'),arena);
+    const error=el('p','','tdr-duel-error');error.setAttribute('role','alert');
+    let entry;
+    try{entry=readDuels().pending;}catch{
+      error.textContent=msg('No se pudo leer el duelo guardado.','Could not read the saved duel.');card.append(error);return;
+    }
+    const turn=duelTurn(entry);
+    if(turn){
+      const roster=driverOrder(entry,turn);
+      const go=button(msg('Tomar la salida','Start this turn'),()=>{
+        close();scene.scene.start('race',trackRaceData(turn));
+      },'is-primary');
+      const confirm=el('p','','tdr-duel-actions');
+      const cancel=button(msg('Cancelar este duelo','Cancel this duel'),()=>{
+        if(confirm.children.length)return;
+        confirm.append(el('span',msg('¿Descartar este duelo sin terminar?','Discard this unfinished duel?')),
+          button(msg('Sí, descartar','Discard'),()=>{
+            try{if(cancelDuel(entry.id))setup();}catch{error.textContent=msg('No se pudo guardar el cambio.','Could not save your change.');}
+          }),button(msg('Conservar','Keep it'),()=>{confirm.replaceChildren();cancel.focus();}));
+        confirm.querySelector('button')?.focus();
+      });
+      const actions=el('div','','tdr-duel-actions');actions.append(go,cancel);
+      card.append(roster,actions,confirm,error);go.focus({preventScroll:true});
+      return;
+    }
+    card.append(el('p',msg('Mismo coche de serie, misma pista y un turno por piloto. Solo cuentan para el Palmarés local.',
+      'Same stock car, same track and one turn each. The result only counts in local duel history.')));
+    const form=el('form','','tdr-duel-form');
+    function nameField(label,value){
+      const wrapper=el('label',label),input=el('input');input.type='text';input.value=value;
+      input.maxLength=20;input.minLength=3;input.required=true;input.autocomplete='off';wrapper.append(input);form.append(wrapper);return input;
+    }
+    let pilot='';
+    try{pilot=getPilotProfile().name||'';}catch{}
+    const a=nameField(msg('Piloto 1','Driver 1'),pilot);
+    const b=nameField(msg('Piloto 2','Driver 2'),'');
+    const pick=el('label',msg('Pista','Track')), select=el('select');
+    for(const id of Object.keys(DUEL_TRACKS)){const opt=el('option',course(id));opt.value=id;select.append(opt);}
+    pick.append(select);form.append(pick);
+    const start=el('button',msg('Preparar duelo','Set up duel'),'is-primary');start.type='submit';form.append(start);
+    form.addEventListener('submit',e=>{
+      e.preventDefault();
+      try{
+        if(createDuel([a.value,b.value],select.value))setup();
+        else error.textContent=msg('Escribe dos nombres distintos de al menos tres caracteres.','Enter two different names with at least three characters.');
+      }catch{error.textContent=msg('No se pudo guardar el duelo en este dispositivo.','Could not save the duel on this device.');}
+    });
+    card.append(form,error);
+  }
+  function archive(){
+    host.replaceChildren();
+    const {card}=sheet(host,msg('Palmarés','Duel history'),msg('ARCHIVO · DUELOS LOCALES','ARCHIVE · LOCAL DUELS'),arena);
+    let list;
+    try{list=readDuels().history;}catch{card.append(el('p',msg('No se pudo leer el palmarés.','Could not read duel history.')));return;}
+    if(!list.length){card.append(el('p',msg('Termina un duelo para ver aquí los dos tiempos y la diferencia.','Finish a duel to see both times and the margin here.')));return;}
+    const table=el('ol','','tdr-duel-archive');
+    for(const entry of list){
+      const [a,b]=rankDuel(entry),li=el('li');
+      const label=el('div');
+      label.append(el('small',course(entry.tracks[0])),el('strong',b.gap?msg(a.name+' gana',a.name+' wins'):msg('Empate','Tie')));
+      const time=el('strong',b.gap?formatGap(b.gap,en()?'en':'es'):clock(a.time),'tdr-duel-margin');
+      li.append(label,time,button(msg('Ver comparativa','Compare'),()=>comparison(entry)));table.append(li);
+    }
+    card.append(table);
+  }
+  function comparison(entry){
+    host.replaceChildren();
+    const {card}=sheet(host,msg('Resultado del duelo','Duel result'),msg('BANDERA A CUADROS','CHEQUERED FLAG'),archive);
+    const [a,b]=rankDuel(entry);
+    card.append(el('p',course(entry.tracks[0])+' · Hélix Spark'),el('h2',b.gap?formatGap(b.gap,en()?'en':'es'):msg('Empate','Tie'),'tdr-duel-margin'));
+    const roster=el('ol','','tdr-duel-roster');
+    for(const p of [a,b]){
+      const row=el('li');row.dataset.rank=String(p.rank);
+      row.append(el('span',String(p.rank).padStart(2,'0')),el('strong',p.name),el('time',clock(p.time)));roster.append(row);
+    }
+    card.append(roster);
+  }
+  arena();
+}
+
+function driverOrder(entry,turn){
+  const box=el('section','','tdr-duel-staging');box.dataset.course=entry.tracks[0];
+  box.append(el('h2',msg('Le toca a '+turn.driver,turn.driver+' is up')),
+    el('p',course(turn.track)+' · '+msg('Hélix Spark de serie','Stock Hélix Spark')));
+  const roster=el('ol','','tdr-duel-roster');
+  entry.drivers.forEach((name,i)=>{
+    const row=el('li');row.dataset.rank=String(i===turn.leg?1:2);
+    row.append(el('span',msg('TURNO ','TURN ')+(i+1)),el('strong',name),el('time',entry.times[i]?clock(entry.times[i]):'—'));
+    roster.append(row);
+  });
+  box.append(roster);
+  if(turn.leg===1)box.append(el('p',msg('Tiempo a batir: ','Time to beat: ')+clock(entry.times[0])));
+  return box;
+}
+
+export function presentDuelFinish(scene,ms){
+  if(!scene._localDuelIsolation||scene._localDuelOverlay?.isConnected)return;
+  scene._sessionFinalizing=true;
+  scene._tdrPauseMenuOpen=true;
+  scene._stopRaceAudioNow?.();
+  scene.physics?.world?.pause?.();
+  scene._setSharedRaceControlsVisible?.(false);
+  let result=null;
+  try{result=saveDuelFinish(scene._localDuelTurn,{track:scene.trackKey,car:scene.carId,ms});}catch{}
+  const home=()=>scene.scene.start('menu');
+  if(result&&!result.next){
+    scene._localDuelOverlay=mountPhotoFinish(document.body,result.entry,{
+      trackName:course(scene.trackKey),actionLabel:msg('VOLVER AL GARAJE','BACK TO GARAGE'),onClose:home,en:en()
+    });
+    if(scene._localDuelOverlay)return;
+  }
+  const {root,card}=sheet(document.body,result?msg('Turno guardado','Turn saved'):msg('No se guardó el tiempo','Time not saved'),
+    msg('DUELO POR TURNOS','PASS-AND-PLAY'),null);
+  scene._localDuelOverlay=root;
+  if(result?.next){
+    card.append(driverOrder(result.entry,result.next));
+    card.append(button(msg('Iniciar segundo turno','Start second turn'),()=>{
+      root.remove();scene.scene.restart(trackRaceData(result.next));
+    },'is-primary'));
+  }else{
+    card.append(el('p',msg('Puedes volver al garaje y retomar el turno desde Jugar.','You can return to the garage and resume the turn from Play.')));
+  }
+  card.append(button(msg('Volver al garaje','Back to garage'),()=>{root.remove();home();}));
+}

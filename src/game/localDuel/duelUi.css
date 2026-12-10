@@ -1,0 +1,58 @@
+.tdr-duel-sheet{
+  --duel-circuit:url('/assets/tracks/karting-tenerife/beauty/karting-tenerife-beauty-preview.webp');
+  --duel-rally:url('/assets/tracks/rally-isora-aripe-chio/painted-v1/preview.webp');
+  position:fixed;inset:0;z-index:2147483645;box-sizing:border-box;overflow:auto;overscroll-behavior:contain;
+  display:flex;justify-content:center;align-items:flex-start;color:#f5fbff;font:600 16px system-ui;
+  padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
+}
+.tdr-duel-program{
+  background:linear-gradient(90deg,#090e14 6%,#0b111ae8 47%,#09212ba8),var(--duel-circuit) center/cover no-repeat,#101820;
+}
+.tdr-duel-page{width:min(100%,1040px);box-sizing:border-box;padding:0 clamp(2px,2vw,20px) 7px}
+.tdr-duel-top,.tdr-duel-brand,.tdr-duel-actions{display:flex;align-items:center;gap:12px}
+.tdr-duel-top{justify-content:space-between;border-bottom:1px solid #6b8190;padding:0 0 7px}
+.tdr-duel-brand img{width:44px;height:29px;object-fit:contain}
+.tdr-duel-brand span{color:#ffac9e;font-weight:900;font-size:13px;letter-spacing:.13em}
+.tdr-duel-page h1{margin:8px 0 clamp(8px,2vh,17px);font-size:clamp(28px,6.8vh,53px);letter-spacing:-.045em;font-style:italic;line-height:1.04}
+.tdr-duel-page h2{margin:0 0 5px}
+.tdr-duel-page p{margin:5px 0 10px;color:#d9e3ed}
+.tdr-duel-page button,.tdr-duel-form input,.tdr-duel-form select{
+  min-height:44px;box-sizing:border-box;color:#fff;background:#121d28;
+  border:1px solid #688292;border-radius:4px;padding:5px 12px;font:800 14px system-ui;
+}
+.tdr-duel-page button{cursor:pointer;touch-action:manipulation}
+.tdr-duel-page button:focus-visible,.tdr-duel-form :is(input,select):focus-visible{outline:2px solid #8febf3;outline-offset:2px}
+.tdr-duel-page .is-primary{background:linear-gradient(#ffdf9e,#f8b86c);border-color:#ffe6b4;color:#211408}
+.tdr-duel-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.tdr-duel-tiles .tdr-duel-tile{
+  min-height:clamp(135px,49vh,290px);min-width:0;text-align:left;overflow-wrap:anywhere;display:flex;
+  flex-direction:column;justify-content:flex-end;align-items:flex-start;gap:5px;line-height:1.18;
+  border-bottom:4px solid #9deee9;box-shadow:0 4px 14px #000b;padding:clamp(8px,1.9vw,20px);
+  background:linear-gradient(0deg,#070e14 2%,#070e14ef 32%,#0d21347a),var(--duel-circuit) center/cover no-repeat;
+}
+.tdr-duel-tiles [data-kind='duel']{border-bottom-color:#ff7867;background-image:linear-gradient(0deg,#0e0b13 2%,#130a12f7 31%,#2d151875),var(--duel-rally)}
+.tdr-duel-tiles [data-kind='history']{border-bottom-color:#ffcf94;background-image:linear-gradient(0deg,#111014 2%,#151114f7 31%,#2d221878),var(--duel-circuit)}
+.tdr-duel-tile span{letter-spacing:.10em;color:#d2ebf5;font-size:12px}
+.tdr-duel-tile strong{font-size:clamp(19px,3.8vw,40px);font-weight:950;font-style:italic;letter-spacing:-.035em}
+.tdr-duel-tile small{font-size:clamp(12px,1.8vw,15px);font-weight:650;color:#d1dce4}
+.tdr-duel-form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-items:end}
+.tdr-duel-form label{display:grid;gap:4px;min-width:0}
+.tdr-duel-form label :is(input,select){width:100%;font-size:16px}
+.tdr-duel-form button{justify-self:start}
+.tdr-duel-staging{padding:10px;border-left:3px solid #ff7561;background:linear-gradient(90deg,#1d1b25f8,#111b26bc),var(--duel-circuit) center/cover}
+.tdr-duel-staging[data-course='rally-isora-aripe-chio']{background-image:linear-gradient(90deg,#1d1b25f8,#111b26bc),var(--duel-rally)}
+.tdr-duel-roster,.tdr-duel-archive{list-style:none;padding:0;margin:6px 0;display:grid;gap:5px}
+.tdr-duel-roster li,.tdr-duel-archive li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;padding:7px 10px;background:#141e2adf;border-left:3px solid #ffb98a}
+.tdr-duel-roster li[data-rank='1']{border-color:#8fecdf}
+.tdr-duel-roster li span,.tdr-duel-archive small{font-size:12px;letter-spacing:.08em;color:#b1d1e1}
+.tdr-duel-roster li time,.tdr-duel-margin{font-size:clamp(18px,4.2vw,36px);font-weight:950;font-variant-numeric:tabular-nums}
+.tdr-duel-archive li{grid-template-columns:minmax(0,1fr) auto auto}
+.tdr-duel-archive li div,.tdr-duel-archive li strong{min-width:0;overflow-wrap:anywhere}
+.tdr-duel-archive li small{display:block}
+.tdr-duel-actions{flex-wrap:wrap;margin:7px 0}
+.tdr-duel-actions:empty,.tdr-duel-error:empty{display:none}
+.tdr-duel-error:not(:empty){color:#ffbeb2}
+@media(max-width:620px) and (orientation:portrait){
+  .tdr-duel-tiles,.tdr-duel-form{grid-template-columns:1fr}
+  .tdr-duel-tiles .tdr-duel-tile{min-height:110px}
+}
