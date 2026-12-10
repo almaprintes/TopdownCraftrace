@@ -440,7 +440,7 @@ export class CrafRaceLive4BotDirector{
    // Sample progress remains telemetry only. Require swept physical crossings
    // of both checkpoints and the REAL finish gate, in race direction.
    const lapPassed=advanceLive4PhysicalLap(bot,this.lapGates,now,this.laps);
-   if((guidedActive||bezierActive||this.offlineRated)&&lapPassed){
+   if((guidedActive||bezierActive)&&lapPassed){
      if(bezierActive){
        const lapMeasure=summarizeLive4GPhysicalLap(bot._bezierLapTelemetry,bot.completedLaps);
        const zones=closeAiLabLap(bot._aiLabLap);
@@ -456,6 +456,12 @@ export class CrafRaceLive4BotDirector{
        if(bezierActive||this.offlineRated)
          this._setBezierDieForLap(bot,bot.completedLaps+1);
      }
+   }
+   else if(this.offlineRated&&lapPassed&&!bot.finished){
+     // Same lap gate, without opting ordinary circuits into the G-line mode.
+     const die=this._rollBotDie(bot);
+     bot.guidedRoll=die.face;bot.guidedTolerancePx=die.tolerancePx;
+     this._setBezierDieForLap(bot,bot.completedLaps+1);
    }
    const pose={x:body.x,y:body.y,angle:body.rotation,
      speed:speedOf(body),lap:bot.completedLaps,
