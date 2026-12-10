@@ -1,3 +1,4 @@
+import {readCurrentPlayerAiElo} from '../src/game/ai/aiPilotCareer.js';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {calculateAiRaceElo} from '../src/game/ai/craftraceAiEloLeague.js';
@@ -55,6 +56,14 @@ const practice=readAiRaceHistory(a,storage).find(r=>r.id==='practice');
 assert.equal(practice.unrated,true);
 assert.ok(practice.standings.every(f=>f.elo===null));
 
+// The driver card shows the rating from the last applied rated race, not
+// the most recent date: wall-clock jumps must not change the displayed Elo.
+const storedRating=readAiRaceElo(a,multi.id,storage).get('human').after;
+assert.equal(readCurrentPlayerAiElo(a,storage),storedRating);
+assert.equal(readCurrentPlayerAiElo(b,storage),1350);
+assert.equal(readCurrentPlayerAiElo(guest,storage),1350);
+assert.equal(readCurrentPlayerAiElo(null,storage),1350);
+
 const equal={id:'equal',elo:1350};
 const scored=(opponents,ownMs=1000,otherMs=2000)=>calculateAiRaceElo(
   [equal,...opponents],[{id:equal.id,elapsedMs:ownMs},...opponents.map(p=>({id:p.id,elapsedMs:otherMs}))],
@@ -71,6 +80,9 @@ assert.equal(against(1750,true),against(2500,true));
 
 const src=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 assert.doesNotMatch(src('src/game/social/cloudProgress.js'),/aiGarageCareer/);
+const dossier=src('src/game/ui/pilotDossier.js');
+assert.match(dossier,/Elo local/);
+assert.match(dossier,/data-pd-elo[^\n]+readCurrentPlayerAiElo\(currentAiCareerScope\(\)\)/);
 assert.match(src('src/game/ai/offlineFourRaceBridge.js'),/if\(allFinished\)[\s\S]{0,750}if\(config.rated\)[\s\S]{0,100}saveRatedAiCareerRace/);
 assert.doesNotMatch(src('src/game/online/craftraceLiveV2RaceBridge.js'),/saveAiCareerRace/);
 assert.match(src('src/game/ui/raceControlDirectory.js'),/resultPortrait\(\{name:p.name,aiId:p.id\}\)/);

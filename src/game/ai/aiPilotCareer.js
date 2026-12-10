@@ -55,6 +55,11 @@ export function localAiEloChange(before,after){
 export function currentAiPilotRatings(scope,storage=globalThis.localStorage){
   return Object.fromEntries(buildAiPilotCareers(readAiCareer(scope,storage)).map(p=>[p.id,p.elo]));
 }
+// Display the current human rating from the same ledger as race results.
+export function readCurrentPlayerAiElo(scope,storage=globalThis.localStorage){
+  const {league}=buildAiCareerLedger(readAiCareer(scope,storage));
+  return Math.round(league.find(p=>p.id===HUMAN).elo);
+}
 export function readAiRaceElo(scope,id,storage=globalThis.localStorage){
   return buildAiCareerLedger(readAiCareer(scope,storage)).results.get(id)??null;
 }

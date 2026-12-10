@@ -20,6 +20,9 @@
 #tdr-pilot-dossier .pd-kicker{font-size:10px;font-weight:850;letter-spacing:.15em}
 #tdr-pilot-dossier h1{font-size:clamp(28px,6.1vw,56px);font-weight:950;line-height:1.04;letter-spacing:-.04em;overflow-wrap:anywhere;margin:3px 0}
 #tdr-pilot-dossier .pd-status,#tdr-pilot-dossier .pd-panel p:not(.pd-kicker){color:#c1cdde}
+#tdr-pilot-dossier .pd-driver-meta{display:flex;align-items:center;gap:4px 11px;flex-wrap:wrap}
+#tdr-pilot-dossier .pd-elo{display:inline-flex;align-items:baseline;gap:6px;max-width:100%;padding:2px 8px;border:1px solid #8e6650;border-radius:6px;background:#282127;color:#ffca99;font-size:12px;font-weight:700}
+#tdr-pilot-dossier .pd-elo strong{color:#fff3e8;font-size:16px;font-weight:900;font-variant-numeric:tabular-nums}
 #tdr-pilot-dossier .pd-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 #tdr-pilot-dossier .pd-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 #tdr-pilot-dossier .pd-metrics>div,#tdr-pilot-dossier .pd-panel{padding:clamp(10px,2vw,17px);border:1px solid #394d63;border-radius:11px;background:#111e2c}

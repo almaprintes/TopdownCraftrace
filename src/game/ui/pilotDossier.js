@@ -7,6 +7,8 @@ import {partitionSelectorTracks} from '../tracks/trackSelectorRallyGroups.js';
 import {mountLapChallengeShare} from './lapChallengeUi.js';
 import {personalLapDetail} from '../stats/personalLapDetail.js';
 import {carPreviewCandidates,attachCarPreviewFallback} from './carPreviewAssets.js';
+import {readCurrentPlayerAiElo} from '../ai/aiPilotCareer.js';
+import {currentAiCareerScope} from '../ai/aiPilotCareerScope.js';
 import './pilot-dossier.css';
 
 const ID='tdr-pilot-dossier';
@@ -100,7 +102,10 @@ export function openPilotDossier({en=false,trackCatalog={},carCatalog={},onAccou
           <div class="pd-identity">
             <p class="pd-kicker">${tx('CARNÉ DE PILOTO','DRIVER CARD')}</p>
             <h1 id="tdr-pilot-dossier-title" data-pd-name>${tx('Mi piloto','My driver')}</h1>
-            <p class="pd-status" data-pd-state role="status"></p>
+            <div class="pd-driver-meta">
+              <p class="pd-status" data-pd-state role="status"></p>
+              <p class="pd-elo"><span>${tx('Elo local','Local Elo')}</span> <strong data-pd-elo></strong></p>
+            </div>
             <div class="pd-actions">
               <button type="button" data-pd-edit aria-expanded="false" aria-controls="pd-name-form">${tx('Editar nombre','Edit name')}</button>
               <button type="button" data-pd-avatar hidden aria-expanded="false" aria-controls="pd-avatar-panel">${tx('Cambiar avatar','Change avatar')}</button>
@@ -144,6 +149,7 @@ export function openPilotDossier({en=false,trackCatalog={},carCatalog={},onAccou
   const open=()=>dialog.isConnected&&dialog.open;
   const updateName=value=>{name.textContent=value||tx('Mi piloto','My driver');input.value=value||'';};
   updateName(local.name);
+  q('[data-pd-elo]').textContent=String(readCurrentPlayerAiElo(currentAiCareerScope()));
   const fmt=new Intl.NumberFormat(en?'en':'es',{maximumFractionDigits:1});
   const stats=loadPlayerStatsPersisted();
   const stages=Object.values(trackCatalog).filter(t=>rallyStageEdition(t?.id||t?.key));
