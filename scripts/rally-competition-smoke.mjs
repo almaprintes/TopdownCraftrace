@@ -146,3 +146,5 @@ for(const edition of RALLY_EDITIONS.filter(e=>e.id!=='isora')){
   assert.equal(contest.listResults(edition.id)[0].totalMs,edition.stages.length*55000);
 }
 console.log('PASS rally competition: 6 editions / 27 stages, pinned revisions, safe resume/retry, exact sums, account isolation and history.');
+
+await import('./local-ai-rally-smoke.mjs');

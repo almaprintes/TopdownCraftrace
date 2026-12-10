@@ -65,6 +65,9 @@ export class TrackGarageScene extends CurrentTrackGarageScene {
 
   init(data={}){
     super.init(data);
+    this._localAiRallyMode=!IS_PROD_BUILD&&data.localAiRallyMode===true;
+    if(this._localAiRallyMode){this._trackCategory='rallies';this._trackRallyGroup=null;}
+    this._localAiRallyContinue=this._localAiRallyMode&&getRallyEdition(data.localAiRallyContinue)?data.localAiRallyContinue:null;
     this._rallyCompetitionReturn=!IS_PROD_BUILD&&getRallyEdition(data.rallyCompetitionReturn)?data.rallyCompetitionReturn:null;
   }
 
@@ -122,7 +125,7 @@ export class TrackGarageScene extends CurrentTrackGarageScene {
   _backTrackCategory(){
     if(this._trackRallyGroup){this._leaveTrackRallyGroup();return;}
     const category=this._trackCategory;
-    if(category==='home'){this.scene.start('menu');return;}
+    if(category==='home'||this._localAiRallyMode){this.scene.start('menu');return;}
     if(category==='circuits')this._lastCircuitIndex=this._index;
     this._trackCategory='home';
     this._installDomSelector();
@@ -150,7 +153,8 @@ export class TrackGarageScene extends CurrentTrackGarageScene {
     const render=()=>{
       const lang=getLanguage()==='en'?'en':'es',track=this._tracks?.[this._index],locked=this._lockedTrack(track);
       const scrollY=root.querySelector('.tdr-ts-list')?.scrollTop||0;
-      const {groups,circuitIndices}=partitionSelectorTracks(this._tracks);
+      const {groups:allGroups,circuitIndices}=partitionSelectorTracks(this._tracks);
+      const groups=this._localAiRallyMode?allGroups.filter(g=>getRallyEdition(g.id)):allGroups;
       const category=this._trackCategory??'home';
       const group=category==='rallies'?groups.find(g=>g.id===this._trackRallyGroup):null;
       const isCatalog=category==='home'||(category==='rallies'&&!group);
@@ -210,7 +214,7 @@ export class TrackGarageScene extends CurrentTrackGarageScene {
           ?`<div class="tdr-ts-locked-hero">🔒<strong>???</strong><span>${lang==='en'?'TRACK LOCKED · DISCOVER IT BY PLAYING':'CIRCUITO BLOQUEADO · DESCÚBRELO JUGANDO'}</span></div>`
           :`${trackSvg(track,false)}${heroPhoto}<span class="tdr-ts-hero-badge">${selectorTrackKind(track)==='RALLY'?'⛰ ':'🏁 '}${selectorKindLabel(track,false,lang)}</span>
             <span class="tdr-ts-hero-caption">${publicName(track)}</span><span class="tdr-ts-route-mark">${trackSvg(track,false)}</span>`;
-        return `<div class="tdr-ts-body">${!IS_PROD_BUILD&&category==='circuits'?'<div class="tdr-ts-circuit-rail">':''}<div class="tdr-ts-list">${list}</div>${!IS_PROD_BUILD&&category==='circuits'?'</div>':''}<section class="tdr-ts-hero ${selectorTrackKind(track,locked)==='RALLY'?'is-rally':''}"><div class="tdr-ts-hero-head"><div class="tdr-ts-hero-kicker">${lang==='en'?'SELECTED TRACK':'CIRCUITO SELECCIONADO'}</div><div class="tdr-ts-hero-name">${locked?'???':publicName(track)}</div></div><div class="tdr-ts-preview ${heroPhoto?'has-photo':''}">${hero}</div><div class="tdr-ts-footer"><div class="tdr-ts-stats"><div class="tdr-ts-stat"><small>${lang==='en'?'LENGTH':'LONGITUD'}</small><strong>${locked?'—':`${lengthM(track)} m`}</strong></div><div class="tdr-ts-stat"><small>${lang==='en'?'SECTORS':'SECTORES'}</small><strong>${locked?'—':sectors(track)}</strong></div><div class="tdr-ts-stat"><small>${lang==='en'?'SURFACE':'SUPERFICIE'}</small><strong>${locked?'—':surface(track)}</strong></div></div><button class="tdr-ts-select" type="button" ${locked?'disabled':''}>${locked?(lang==='en'?'LOCKED':'BLOQUEADO'):(lang==='en'?'SELECT TRACK':'SELECCIONAR')}</button></div></section></div>`;
+        return `<div class="tdr-ts-body">${!IS_PROD_BUILD&&category==='circuits'?'<div class="tdr-ts-circuit-rail">':''}<div class="tdr-ts-list">${list}</div>${!IS_PROD_BUILD&&category==='circuits'?'</div>':''}<section class="tdr-ts-hero ${selectorTrackKind(track,locked)==='RALLY'?'is-rally':''}"><div class="tdr-ts-hero-head"><div class="tdr-ts-hero-kicker">${lang==='en'?'SELECTED TRACK':'CIRCUITO SELECCIONADO'}</div><div class="tdr-ts-hero-name">${locked?'???':publicName(track)}</div></div><div class="tdr-ts-preview ${heroPhoto?'has-photo':''}">${hero}</div><div class="tdr-ts-footer"><div class="tdr-ts-stats"><div class="tdr-ts-stat"><small>${lang==='en'?'LENGTH':'LONGITUD'}</small><strong>${locked?'—':`${lengthM(track)} m`}</strong></div><div class="tdr-ts-stat"><small>${lang==='en'?'SECTORS':'SECTORES'}</small><strong>${locked?'—':sectors(track)}</strong></div><div class="tdr-ts-stat"><small>${lang==='en'?'SURFACE':'SUPERFICIE'}</small><strong>${locked?'—':surface(track)}</strong></div></div><button class="tdr-ts-select" type="button" ${locked?'disabled':''}>${locked?(lang==='en'?'LOCKED':'BLOQUEADO'):(this._localAiRallyMode?(lang==='en'?'RATED STAGE':'TRAMO PUNTUABLE'):(lang==='en'?'SELECT TRACK':'SELECCIONAR'))}</button></div></section></div>`;
       })();
       // Enter the same Phaser race as every other circuit. Only format and route differ.
       if(!IS_PROD_BUILD&&category==='circuits'){
@@ -242,7 +246,7 @@ export class TrackGarageScene extends CurrentTrackGarageScene {
       root.querySelectorAll('[data-track-category]').forEach(btn=>btn.addEventListener('click',()=>this._openTrackCategory(btn.dataset.trackCategory)));
       root.querySelectorAll('[data-rally-group]').forEach(btn=>btn.addEventListener('click',()=>this._openTrackRallyGroup(btn.dataset.rallyGroup)));
       root.querySelectorAll('[data-index]').forEach(btn=>btn.addEventListener('click',(event)=>{const index=clamp(Number(btn.dataset.index)||0,0,this._tracks.length-1);if(typeof this._selectTrackCard==='function'){this._selectTrackCard(index);if(!event.detail)requestAnimationFrame(()=>this._trackSelectorDom?.querySelector(`[data-index="${index}"]`)?.focus?.({preventScroll:true}));return;}this._index=index;render();requestAnimationFrame(()=>root.querySelector(`[data-index="${this._index}"]`)?.scrollIntoView?.({block:'nearest'}));}));
-      root.querySelector('[data-rally-compete]')?.addEventListener('click',()=>openRallyCompetition(this,group.id));
+      root.querySelector('[data-rally-compete]')?.addEventListener('click',()=>openRallyCompetition(this,group.id,{rated:this._localAiRallyMode}));
       root.querySelector('.tdr-ts-select')?.addEventListener('click',()=>this._launchSelected());
     };
     render();
@@ -270,6 +274,13 @@ export class TrackGarageScene extends CurrentTrackGarageScene {
   }
 
   _launchSelected(...args){
-    const track=this._tracks?.[this._index];if(this._lockedTrack(track)){return;}return super._launchSelected(...args);
+    const track=this._tracks?.[this._index];if(this._lockedTrack(track)){return;}
+    if(this._localAiRallyMode){
+      const group=this._trackRallyGroup,soloTrackId=track?.key||track?.id;
+      if(getRallyEdition(group)?.stages.some(s=>s.trackId===soloTrackId))
+        return openRallyCompetition(this,group,{rated:true,soloTrackId});
+      return;
+    }
+    return super._launchSelected(...args);
   }
 }

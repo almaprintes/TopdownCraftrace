@@ -1,3 +1,4 @@
+import {exportEloRankingPdf} from './aiEloRankingPdf.js';
 // RACE CONTROL / DEV sports archive. AI careers are device-local.
 // Public race results still belong to the existing records scene.
 import {TRACK_REGISTRY} from '../tracks/trackRegistry.js';
@@ -60,6 +61,7 @@ const careerCopy={
   noResults:'Aún no ha terminado ninguna carrera contra ti en este dispositivo.',
   noHonours:'Aún no hay méritos registrados.', noElo:'Todavía no hay resultados que cambien su Elo.',
   note:'El Elo compara a los pilotos IA entre sí. Un duelo 1 contra 1 se guarda, pero no cambia el Elo.',
+  exportPdf:'Exportar ranking Elo a PDF',pdfError:'No se pudo guardar el ranking en PDF.',
   starts:'Carreras',wins:'Victorias',podiums:'Podios',notRated:'Sin cambio de Elo',chart:'Gráfico de evolución del Elo'},
  en:{grid:'LOCAL AI GRID',profile:'DRIVER PROFILE',back:'BACK TO GRID',view:'View profile of ',
   lead:'16 rivals. Their results and Elo are saved on this device for your game and do not affect online play.',
@@ -67,6 +69,7 @@ const careerCopy={
   noResults:'This driver has not finished a race against you on this device.',
   noHonours:'No honours recorded yet.',noElo:'No Elo-changing results yet.',
   note:'Elo compares AI drivers. One-on-one races are saved but do not change Elo.',
+  exportPdf:'Export Elo ranking to PDF',pdfError:'The ranking PDF could not be saved.',
   starts:'Races',wins:'Wins',podiums:'Podiums',notRated:'No Elo change',chart:'Elo history chart'}
 };
 const eloNumber=n=>String(Math.round(n));
@@ -106,7 +109,20 @@ function pilotDirectory(main,{copy,language,l,headline,back,onBack}){
    append(button,portrait(p),rankPlate(p,i),nameplate,create('span','rc2-driver-arrow','›'));grid.append(button);
    button.addEventListener('click',()=>{lastButton=p.id;listScroll=body.scrollTop;showProfile(p,i);});
   }
-  body.replaceChildren(create('p','rc2-dir-lead',copy.lead),grid);
+  const toolbar=create('div','rc2-driver-toolbar');
+  const lead=create('p','rc2-dir-lead',copy.lead);
+  const exportButton=create('button','rc2-dir-cta rc2-elo-export',copy.exportPdf);
+  const status=create('p','rc2-elo-export-status');status.setAttribute('role','status');
+  exportButton.type='button';
+  exportButton.addEventListener('click',async()=>{
+   if(exportButton.disabled)return;
+   status.textContent='';exportButton.disabled=true;
+   try{await exportEloRankingPdf(drivers,{language});}
+   catch{status.textContent=copy.pdfError;}
+   finally{exportButton.disabled=false;}
+  });
+  toolbar.append(lead,exportButton);
+  body.replaceChildren(toolbar,status,grid);
   if(lastButton){grid.querySelector('[data-pilot="'+lastButton+'"]')?.focus({preventScroll:true});body.scrollTop=listScroll;}
  };
  const showProfile=(p,i)=>{

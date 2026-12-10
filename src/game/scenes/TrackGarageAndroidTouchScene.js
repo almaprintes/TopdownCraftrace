@@ -1,3 +1,4 @@
+import {resumeRatedRally} from '../ui/rallyCompetitionUi.js';
 import { TrackGarageScene as CurrentTrackGarageScene } from './TrackGaragePlayerLightScene.js';
 import { showFirstVisitTutorial } from '../ui/FirstVisitTutorial.js';
 import { ensureSelectionPaddockSkin } from '../ui/selectionPaddockSkin.js';
@@ -17,13 +18,17 @@ function syncCanonicalLengths(root,tracks,index){if(!root)return;root.querySelec
 
 export class TrackGarageScene extends CurrentTrackGarageScene {
   create(...args){
-    this._trackCategory='home';
+    this._trackCategory=this._localAiRallyMode?'rallies':'home';
     this._trackRallyGroup=null;
     this._lastCircuitIndex=undefined;
     this._rallyGroupLast={};
     this._trackRailScroll=new Map();
     super.create(...args);
-    showFirstVisitTutorial('tracks',{delay:260});
+    if(this._localAiRallyContinue){
+      const id=this._localAiRallyContinue;
+      this._localAiRallyContinue=null;
+      void resumeRatedRally(this,id);
+    }else if(!this._localAiRallyMode)showFirstVisitTutorial('tracks',{delay:260});
   }
 
   _selectTrackCard(index){
@@ -69,7 +74,7 @@ export class TrackGarageScene extends CurrentTrackGarageScene {
     const selected=this._tracks?.[this._index];
     const base=selected?.key;
     // One compact record panel; different timing IDs per normal/reverse route.
-    const records=root.querySelector('.tdr-ts-hero')?attachSelectorRecordDisplay(root,()=>selectedCircuitRaceId(base,localStorage),
+    const records=!this._localAiRallyMode&&root.querySelector('.tdr-ts-hero')?attachSelectorRecordDisplay(root,()=>selectedCircuitRaceId(base,localStorage),
       document.documentElement.lang==='en'?'en':'es'):null;
     const spec=circuitVariantFor(base);
     if(spec&&!root.querySelector('.tdr-ts-locked-hero')){

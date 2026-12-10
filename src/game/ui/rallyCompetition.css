@@ -17,3 +17,5 @@
 .tdr-rally-competition-actions button,.tdr-ts-rally-compete{background:#173449;color:#edfbff;border:1px solid #416984;border-radius:7px;min-height:44px;padding:7px 12px;font:800 13px system-ui}
 .tdr-rally-competition-actions button.primary{background:#a6f2d5;color:#07141e;border-color:#a6f2d5}
 .tdr-ts-rally-compete{width:100%;margin-bottom:6px;border-color:#2b7972;color:#bef5de}
+.tdr-rally-competition .tdr-rally-rival-board li{grid-template-columns:30px minmax(0,1fr) auto;gap:7px}
+.tdr-rally-rival-board .tdr-result-portrait{width:26px;height:26px}

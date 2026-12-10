@@ -1,8 +1,13 @@
-import {createRallyCompetition,getRallyEdition} from '../rally/rallyCompetition.mjs';
+import {createRallyCompetition,getRallyCompetitionEdition} from '../rally/rallyCompetition.mjs';
 import {getPilotProfile} from '../social/pilotProfile.js';
 import {savedRaceControlIdentity} from '../online/raceControlOnline.js';
 import {getTrackPublicName} from '../tracks/trackPublicNames.js';
 import {getLanguage} from '../i18n/index.js';
+import {AI_ELO_PILOTS} from '../ai/craftraceAiEloLeague.js';
+import {currentAiCareerScope} from '../ai/aiPilotCareerScope.js';
+import {buildAiPilotCareers,readAiCareer,saveAiCareerRace} from '../ai/aiPilotCareer.js';
+import {timedRallyAiLine,simulateLocalRallyGrid,localRallyFinishers} from '../rally/localRallyAi.js';
+import {resultPortrait} from './raceResultsPresentation.js';
 import './rallyCompetition.css';
 
 const T=(es,en)=>getLanguage()==='en'?en:es;
@@ -10,7 +15,18 @@ const node=(tag,text='',cls='')=>{
   const e=document.createElement(tag);e.className=cls;e.textContent=text;return e;
 };
 const clock=ms=>Number.isSafeInteger(ms)?Math.floor(ms/60000)+':'+(ms%60000/1000).toFixed(3).padStart(6,'0'):'—';
-const localCompetition=()=>createRallyCompetition({ownerId:savedRaceControlIdentity()||getPilotProfile().id});
+const ratedOptions=entry=>({rated:entry?.rated===true,soloTrackId:entry?.rated===true?(entry.soloTrackId||null):null});
+const localCompetition=(options={})=>{
+  const scope=options.rated?currentAiCareerScope():null;
+  const ownerId=scope?scope.split(':').slice(-2).join('_'):savedRaceControlIdentity()||getPilotProfile().id;
+  return createRallyCompetition({ownerId,...options});
+};
+const seasonCar='helix_spark';
+const careers=()=>buildAiPilotCareers(readAiCareer(currentAiCareerScope()));
+const leagueSeed=()=>Object.fromEntries(careers().map(p=>[p.id,p.elo]));
+const formatName=(opts)=>opts.rated
+  ?opts.soloTrackId?T('TRAMO PUNTUABLE · IA','RATED STAGE · AI'):T('RALLY PUNTUABLE · IA','RATED RALLY · AI')
+  :T('RALLY COMPLETO','FULL RALLY');
 const route=(scene,context)=>scene.scene.start('race',{gameMode:'timeattack',
   trackKey:context.trackId,carId:context.carId,rallyCompetitionEntry:context});
 const restart=(scene,context)=>scene.scene.restart({gameMode:'timeattack',trackKey:context.trackId,
@@ -31,7 +47,12 @@ function frame(scene,edition,{dismissible=true}={}){
   scene.events?.once?.('shutdown',close);
   const button=(label,fn,primary=false)=>{
     const el=node('button',label,primary?'primary':'');el.type='button';
-    el.onclick=()=>{status.textContent='';try{fn();}catch(e){status.textContent=e.message;}};
+    el.onclick=async()=>{
+      if(el.disabled)return;
+      el.disabled=true;status.textContent='';
+      try{await fn();}catch(e){status.textContent=e.message;}
+      finally{if(el.isConnected)el.disabled=false;}
+    };
     actions.append(el);return el;
   };
   document.body.append(dialog);
@@ -56,15 +77,29 @@ function summary(ui,edition,attempt){
     node('strong',attempt?.stages?.length?clock(attempt.totalMs):'—'));
   ui.body.append(total,stageList(edition,attempt));
 }
-export function openRallyCompetition(scene,rallyId){
-  const edition=getRallyEdition(rallyId);if(!edition)return false;
+export async function resumeRatedRally(scene,rallyId){
+  try{
+    if(await globalThis.__tdrWarmRaceScene?.()!==true)throw Error('warmup');
+    if(scene.sys?.isActive?.()===false)return;
+    const context=localCompetition({rated:true,soloTrackId:null}).launch(rallyId);
+    route(scene,context);
+  }catch{
+    if(scene.sys?.isActive?.()!==false)openRallyCompetition(scene,rallyId,{rated:true});
+  }
+}
+export function openRallyCompetition(scene,rallyId,options={}){
+  const opts=ratedOptions(options),edition=getRallyCompetitionEdition(rallyId,opts.soloTrackId);if(!edition)return false;
   const ui=frame(scene,edition);if(!ui)return false;
   try{
-    const competition=localCompetition(),active=competition.getActive(rallyId),results=competition.listResults(rallyId,{currentOnly:true});
-    const car=active?.carId||localStorage.getItem('tdr2:carId')||'stock';
+    const competition=localCompetition(opts),active=competition.getActive(rallyId),results=competition.listResults(rallyId,{currentOnly:true});
+    const car=active?.carId||(opts.rated?seasonCar:localStorage.getItem('tdr2:carId')||'stock');
+    ui.kicker.textContent=formatName(opts);
     summary(ui,edition,active);
     ui.body.append(node('p',active?T('Tu intento se guarda al completar cada tramo.','Your attempt is saved after every stage.'):
       T('Mismo coche de serie en todos los tramos. El total suma los tiempos de un solo intento.','Use the same stock car for every stage. Your total combines times from a single attempt.')));
+    if(opts.rated)ui.body.append(node('p',T(
+      '16 rivales IA corren por separado en un Hélix Spark de serie. Solo el resultado final actualiza el Elo local.',
+      '16 AI rivals run separately in a stock Hélix Spark. Only the final result updates local Elo.')));
     if(results.length){
       const history=node('details','','tdr-rally-competition-history');
       history.append(node('summary',T('Mis resultados en este dispositivo','My results on this device')));
@@ -72,49 +107,110 @@ export function openRallyCompetition(scene,rallyId){
       for(const row of results){
         const when=new Date(row.completedAt).toLocaleDateString(getLanguage());
         list.append(node('li',clock(row.totalMs)+' · '+when));
+        if(opts.rated){
+          syncCareer(edition,row);
+          const details=node('details');details.append(node('summary',T('Ver clasificación','View standings')),rivalBoard(row));
+          list.lastChild.append(details);
+        }
       }
       history.append(list);ui.body.append(history);
     }
-    ui.button(active?T('Continuar rally','Resume rally'):T('Correr rally completo','Race full rally'),()=>{
-      if(!active)competition.begin(rallyId,car);
+    ui.button(active?T('Continuar','Resume'):opts.soloTrackId?T('Correr tramo contra la IA','Race stage against AI'):opts.rated?T('Correr rally contra la IA','Race full rally against AI'):T('Correr rally completo','Race full rally'),async()=>{
+      ui.status.textContent=T('Preparando salida…','Preparing the start…');
+      if(await globalThis.__tdrWarmRaceScene?.()!==true)
+        throw Error(T('No se pudo cargar la carrera. Puedes reintentar.','The race could not load. You can retry.'));
+      if(!ui.dialog.isConnected||scene.sys?.isActive?.()===false)return;
+      if(!active)competition.begin(rallyId,car,opts.rated?{eloSnapshot:leagueSeed()}:{});
       const context=competition.launch(rallyId);
-      ui.close();route(scene,context);
+      route(scene,context);
     },true);
     if(active)ui.button(T('Abandonar intento','Abandon attempt'),()=>{
       const warning=T('Se perderá solo el intento en curso. Tus resultados guardados no cambian.','Only the current attempt will be lost. Completed results stay saved.');
       if(ui.status.dataset.confirm!=='1'){ui.status.dataset.confirm='1';ui.status.textContent=warning+' '+T('Toca otra vez para confirmar.','Tap again to confirm.');return;}
-      competition.abandon(rallyId);ui.close();openRallyCompetition(scene,rallyId);
+      competition.abandon(rallyId);ui.close();openRallyCompetition(scene,rallyId,opts);
     });
   }catch(e){ui.status.textContent=e.message;}
   ui.button(T('Volver','Back'),ui.close);
   return true;
 }
+function careerRecord(edition,attempt){
+  return {id:'rally-'+attempt.id,at:attempt.completedAt,track:edition.name,finishers:localRallyFinishers(attempt)};
+}
+function syncCareer(edition,attempt){
+  const scope=currentAiCareerScope();
+  if(!attempt.completed||!attempt.rated)return false;
+  const record=careerRecord(edition,attempt);
+  if(readAiCareer(scope).some(r=>r.id===record.id))return true;
+  return saveAiCareerRace(scope,record);
+}
+function rivalBoard(attempt){
+  const list=node('ol','','tdr-rally-competition-list tdr-rally-rival-board');
+  const finishers=localRallyFinishers(attempt);
+  const roster=new Map(AI_ELO_PILOTS.map(p=>[p.id,p.name]));
+  for(const row of finishers){
+    const item=node('li'),human=row.id==='human';
+    if(human)item.dataset.next='';
+    const name=human?T('Tú','You'):roster.get(row.id);
+    const position=1+finishers.findIndex(x=>x.elapsedMs===row.elapsedMs);
+    item.append(resultPortrait({name,human,aiId:human?null:row.id}),node('strong',position+'. '+name),
+      node('time',clock(row.elapsedMs)));
+    list.append(item);
+  }
+  return list;
+}
 export function showRallyCompetitionFinish(scene,finish){
-  const entry=scene._raceEntryData?.rallyCompetitionEntry,edition=getRallyEdition(entry?.rallyId);
+  const entry=scene._raceEntryData?.rallyCompetitionEntry,opts=ratedOptions(entry),
+    edition=getRallyCompetitionEdition(entry?.rallyId,opts.soloTrackId);
   if(!edition||!scene._usesRallyCompetitionSpec||scene._testMode||scene._useFactorySpec||scene._isoraStudioTrack||scene._physicsABPractice||
       scene._raceEntryData?.lapChallenge||scene._crafRaceLiveOnlineIntent||scene._raceEntryData?.gameMode!=='timeattack'||
       scene.track?.closed!==false||!scene._openStageFinished)return false;
   const ui=frame(scene,edition,{dismissible:false});if(!ui)return false;
-  const goBack=()=>{ui.close();scene.scene.start('TrackGarageScene',{mode:'player',rallyCompetitionReturn:edition.id});};
+  const goBack=()=>{ui.close();scene.scene.start('TrackGarageScene',{mode:'player',rallyCompetitionReturn:edition.id,localAiRallyMode:opts.rated});};
   let attempt;
   try{
-    const comp=localCompetition();
+    const comp=localCompetition(opts);
     const expected=edition.stages[entry.stageIndex];
     if(!finish||!expected||finish.stageRevision?.slice(0,16)!==expected.routeRevision)
       throw Error(T('No se pudo validar el tramo. El acumulado anterior sigue guardado.','This stage could not be validated. Earlier stages are still saved.'));
     const {trackId,carId,elapsedMs,s1,s2}=finish;
     const splitsMs=[s1,s2].filter(ms=>Number.isFinite(ms)&&ms>0&&ms<elapsedMs);
-    attempt=comp.accept(entry,{trackId,carId,elapsedMs,splitsMs,valid:true});
+    const current=comp.getActive(edition.id);
+    const rivals=opts.rated&&current?.id===entry.attemptId?simulateLocalRallyGrid({
+      points:timedRallyAiLine(scene),
+      distanceM:expected.distanceM,
+      stockParams:scene.carParams,seed:entry.attemptId,trackId,eloSnapshot:current.eloSnapshot
+    }):null;
+    attempt=comp.accept(entry,{trackId,carId,elapsedMs,splitsMs,valid:true,rivals});
     summary(ui,edition,attempt);
     if(attempt.completed){
-      ui.kicker.textContent=T('RALLY COMPLETADO','RALLY COMPLETE');
+      ui.kicker.textContent=opts.rated?T('CLASIFICACIÓN FINAL · IA','FINAL STANDINGS · AI'):T('RALLY COMPLETADO','RALLY COMPLETE');
+      if(opts.rated){
+        const saved=syncCareer(edition,attempt),rows=localRallyFinishers(attempt);
+        const human=rows.find(row=>row.id==='human');
+        const rank=1+rows.findIndex(row=>row.elapsedMs===human?.elapsedMs);
+        if(human)ui.body.append(node('p',T('TU PUESTO · ','YOUR POSITION · ')+rank+' / '+rows.length,'tdr-rally-competition-total'));
+        ui.body.append(node('p',saved?T('Palmarés y Elo local actualizados.','Local honours and Elo updated.'):
+          T('Resultado guardado. Abre el historial para reintentar el guardado del Elo.','Result saved. Reopen history to retry saving Elo.')),rivalBoard(attempt));
+      }
       const best=comp.listResults(edition.id,{currentOnly:true})[0];
       ui.body.append(node('p',best?.id===attempt.id?T('Tu mejor rally en este dispositivo.','Your best rally on this device.'):
         T('Resultado guardado en este dispositivo.','Result saved on this device.')));
     }else{
       ui.kicker.textContent=T('TRAMO GUARDADO','STAGE SAVED');
+      if(opts.rated){
+        const details=node('details');
+        details.append(node('summary',T('Clasificación provisional','Provisional standings')),rivalBoard(attempt));
+        ui.body.append(details);
+      }
       ui.button(T('Siguiente tramo','Next stage'),()=>{
-        const context=comp.launch(edition.id);ui.close();restart(scene,context);
+        if(opts.rated){
+          // Re-enter through the selector: a photo-native race restart can
+          // retain the previous route or clear the rated entry on some devices.
+          ui.close();scene.scene.start('TrackGarageScene',{mode:'player',
+            rallyCompetitionReturn:edition.id,localAiRallyMode:true,localAiRallyContinue:edition.id});
+        }else{
+          const context=comp.launch(edition.id);ui.close();restart(scene,context);
+        }
       },true);
     }
   }catch(e){ui.status.textContent=e.message;}

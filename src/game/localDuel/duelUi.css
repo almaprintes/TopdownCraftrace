@@ -56,3 +56,24 @@
   .tdr-duel-tiles,.tdr-duel-form{grid-template-columns:1fr}
   .tdr-duel-tiles .tdr-duel-tile{min-height:110px}
 }
+
+/* The first decision is the type of race; track and other settings follow. */
+.tdr-duel-tiles--modes{grid-template-columns:repeat(4,minmax(0,1fr))}
+.tdr-duel-tiles--pair{grid-template-columns:repeat(2,minmax(0,1fr))}
+.tdr-duel-tiles--modes .tdr-duel-tile{min-height:clamp(120px,46vh,255px)}
+.tdr-duel-tiles--modes .tdr-duel-tile strong{font-size:clamp(19px,3vw,34px)}
+.tdr-duel-tiles [data-kind='ai']{border-bottom-color:#ffd17f;background-image:linear-gradient(0deg,#0e1320 1%,#0e1320e8 39%,#151c2d35),var(--mode-ai-cover)}
+.tdr-duel-tiles [data-kind='online']{border-bottom-color:#778399;background-image:linear-gradient(0deg,#10141b 2%,#10141bf7 39%,#151c2d95),var(--mode-online-cover)}
+.tdr-duel-tiles .tdr-duel-tile:disabled{opacity:.79;cursor:default}
+.tdr-program-footer{display:flex;justify-content:flex-end;margin-top:8px}
+.tdr-program-footer button{font-size:13px}
+@media(max-width:620px) and (orientation:portrait){
+  .tdr-duel-tiles--modes,.tdr-duel-tiles--pair{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .tdr-duel-tiles--modes .tdr-duel-tile,.tdr-duel-tiles--pair .tdr-duel-tile{min-height:125px}
+}
+.tdr-program-practice{display:grid;grid-template-columns:1.45fr 1fr;gap:12px}
+.tdr-program-practice-controls{display:flex;flex-direction:column;justify-content:center;align-items:stretch;gap:7px;min-width:0}
+.tdr-program-practice-controls label{display:grid;gap:4px}
+.tdr-program-practice-controls select{width:100%;min-height:44px;background:#121d28;color:white;border:1px solid #688292;border-radius:4px;font:800 16px system-ui}
+.tdr-program-practice-controls p{margin:0}
+@media(max-width:620px) and (orientation:portrait){.tdr-program-practice{grid-template-columns:1fr}}

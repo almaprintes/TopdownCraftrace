@@ -3414,6 +3414,9 @@ this.cameras.main.ignore(this._startModal);
 
 // Si rota/cambia viewport, reajusta modal y reubica luces
 this._reflowStartModal = () => {
+  // Photo-native stages can dispose the previous scene between the
+  // scheduled resize and the actual callback.
+  if(!modalBg.scene||!modalBg.geom||this._startModalBg!==modalBg)return;
   const w2 = this.scale.width;
   const h2 = this.scale.height;
 

@@ -86,3 +86,5 @@ const race=readFileSync('src/game/scenes/RaceScene.js','utf8');
 assert.match(race,/if\(!this\._localDuelIsolation&&!data\?\.lapChallenge/);
 assert.match(race,/duelCrossing\(this,[\s\S]{0,300}if \(!this\._localDuelIsolation && !this\._jinamarDuel/);
 console.log('Duelo local: stock, checkpoint y salida, sin doble llegada, reanudación, empate, margen exacto y almacenamiento independiente.');
+
+await import('./race-program-choices-smoke.mjs');

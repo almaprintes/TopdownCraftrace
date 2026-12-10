@@ -6,7 +6,7 @@ export const aiCareerKey=(accountId,guestId)=>
   key(accountId)?'tdr2:aiGarageCareer:v1:account:'+accountId:
   key(guestId)?'tdr2:aiGarageCareer:v1:guest:'+guestId:null;
 export const newAiRaceId=()=>globalThis.crypto?.randomUUID?.()??'race-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
-const ms=value=>Number.isSafeInteger(value)&&value>=1000&&value<=60*60*1000;
+const ms=value=>Number.isSafeInteger(value)&&value>=1000&&value<=12*60*60*1000;
 const cleanLabel=value=>typeof value==='string'&&value.trim().length>0&&value.length<=110;
 
 function cleanRace(value){
@@ -44,7 +44,7 @@ export function buildAiPilotCareers(races=[],roster=AI_ELO_PILOTS){
   let league=roster.map(p=>({...p}));
   const archive=new Map(roster.map(p=>[p.id,{...p,initialElo:p.elo,results:[]}]));
   const seen=new Set();
-  for(const race of races){
+  for(const race of races.slice().sort((a,b)=>(a?.at||0)-(b?.at||0))){
     const r=cleanRace(race);
     if(!r||seen.has(r.id))continue;
     seen.add(r.id);

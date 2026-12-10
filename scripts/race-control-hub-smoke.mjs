@@ -82,3 +82,5 @@ console.log('OK RACE CONTROL 2.0 static routing/assets smoke (not device E2E).')
 
 // Keep device-local results isolated from online rankings.
 await import('./ai-pilot-career-smoke.mjs');
+
+await import('./ai-elo-ranking-pdf-smoke.mjs');

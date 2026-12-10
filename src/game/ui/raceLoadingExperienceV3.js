@@ -70,10 +70,10 @@ const MODES={timeattack:{es:'CONTRARRELOJ',en:'TIME ATTACK'},ghost:{es:'FANTASMA
 function lang(){return getLanguage()==='en'?'en':'es';}
 function ls(key,fallback=''){try{return localStorage.getItem(key)||fallback;}catch{return fallback;}}
 function quality(){try{return String(JSON.parse(localStorage.getItem('tdr2:settings')||'{}')?.video?.quality||'high').toUpperCase();}catch{return'HIGH';}}
-function mode(scene){if(scene?._localDuelIsolation)return 'local-duel';return ls('tdr2:gameMode','timeattack');}
+function mode(scene){if(scene?._raceEntryData?.rallyCompetitionEntry?.rated)return 'local-ai-rally';if(scene?._localDuelIsolation)return 'local-duel';return ls('tdr2:gameMode','timeattack');}
 function trackKey(scene){return String(scene?._raceEntryData?.rallyCompetitionEntry?.trackId||(scene?._localDuelIsolation?scene?._raceEntryData?.trackKey:'')||scene?.trackKey||ls('tdr2:trackKey','track01')||'track01');}
 function carId(scene){return String(scene?.carId||ls('tdr2:carId','avenir_gripline')||'avenir_gripline');}
-function modeName(value,l){if(value==='local-duel')return l==='en'?'PASS-AND-PLAY':'DUELO POR TURNOS';return MODES[value]?.[l]||String(value||'').toUpperCase();}
+function modeName(value,l){if(value==='local-ai-rally')return l==='en'?'RATED · AI':'PUNTUABLE · IA';if(value==='local-duel')return l==='en'?'PASS-AND-PLAY':'DUELO POR TURNOS';return MODES[value]?.[l]||String(value||'').toUpperCase();}
 function trackName(scene,key,l){try{const selected=(scene?._raceEntryData?.rallyCompetitionEntry||scene?._localDuelIsolation)?TRACK_REGISTRY?.[key]||key:scene?.track||TRACK_REGISTRY?.[key]||key;return getTrackPublicName(selected,l)||String(key).replace(/[-_]+/g,' ').toUpperCase();}catch{return String(key).replace(/[-_]+/g,' ').toUpperCase();}}
 function carName(scene,id){return String(CAR_SPECS?.[id]?.name||scene?.carName||id).replace(/_/g,' ').toUpperCase();}
 function trackDef(scene,key){return scene?.track||TRACK_REGISTRY?.[key]||null;}
