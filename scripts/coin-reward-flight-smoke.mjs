@@ -150,8 +150,8 @@ assert.match(playerSelector,/disposeAppWallets\(root\)/,'selector refresh cleans
 assert.match(playerSelector,/onBack:\(\)=>this\._backTrackCategory\(\)/,'Native header uses the track hierarchy');
 assert.match(playerSelector,/if\(this\._trackRallyGroup\)\{this\._leaveTrackRallyGroup\(\);return;\}/,
   'Back goes from stages to the rally list');
-assert.match(playerSelector,/if\(category==='home'\)\{this\.scene\.start\('menu'\);return;\}[\s\S]*?this\._trackCategory='home'/,
-  'Back goes from a category to the selector and only exits at the root');
+assert.match(playerSelector,/if\(category==='home'\|\|this\._localAiRallyMode\)\{this\.scene\.start\('menu'\);return;\}[\s\S]*?this\._trackCategory='home'/,
+  'Back goes from a standard category to the selector; the explicit rated-rallies entry exits directly');
 assert.match(read('src/game/scenes/TrackGarageAndroidTouchScene.js'),/const actionable=.*'\[data-index\],\.tdr-ts-select'/,
   'Keep Android touch handling for stage/select, not a second synthetic Back');
 assert.match(shared,/export const appBackLabel/,'localized back text');
