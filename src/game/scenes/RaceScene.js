@@ -643,7 +643,8 @@ if(!this._localDuelIsolation&&!data?.lapChallenge&&data?.directorFromPaddock!==t
   this.ttHistKey = this._crafRaceLiveV2RoomId ? null : this._offlineFourRace ? null : this._crafRaceDirectorPreview ? null : this._physicsABPractice
     ? `${abPracticePrefix}:laps`
     : `tdr2:ttHist:${this.trackKey}`;
-  if(this._arafoBrakePilot||this._localDuelIsolation)this.ttHistKey=null;
+  if(this._arafoBrakePilot)this.ttHistKey=null;
+  if(this._localDuelIsolation)this.ttHistKey=null;
   if(isPhotoRallyStage(this.trackKey))this.ttHistKey=null;
   if(this.trackKey===JINAMAR_NATIVE_TRACK)this.ttHistKey=null;
   this.ttHistory = [];
@@ -667,7 +668,8 @@ if(!this._localDuelIsolation&&!data?.lapChallenge&&data?.directorFromPaddock!==t
   this.ttKey = this._crafRaceLiveV2RoomId ? null : this._offlineFourRace ? null : this._crafRaceDirectorPreview ? null : this._physicsABPractice
     ? `${abPracticePrefix}:best`
     : `tdr2:ttBest:${this.trackKey}`;
-  if(this._arafoBrakePilot||this._localDuelIsolation)this.ttKey=null;
+  if(this._arafoBrakePilot)this.ttKey=null;
+  if(this._localDuelIsolation)this.ttKey=null;
   if(isPhotoRallyStage(this.trackKey))this.ttKey=null;
   if(this.trackKey===JINAMAR_NATIVE_TRACK)this.ttKey=null;
   this.ttBest = null;
@@ -829,9 +831,8 @@ if (!this._useFactorySpec && !this._usesRallyCompetitionSpec) {
     this.tuning = this._usesRallyCompetitionSpec ? this.tuningBase : { ...this.tuningBase, ...this._devTuning };
     // Original physics and tuning for EVERY circuit, including TrackStudio:
     // never adjust car acceleration, yaw, steering, grip or max speed by track.
-    this.carParams = this._localDuelIsolation
-      ? resolveCarParamsWithTuning(this.baseSpec, this.tuning)
-      : resolveCarParams(this.baseSpec, this.tuning);
+    if(this._localDuelIsolation) this.carParams = resolveCarParamsWithTuning(this.baseSpec, this.tuning);
+    else this.carParams = resolveCarParams(this.baseSpec, this.tuning);
 
     this.accel = this.carParams.accel;
     this.maxFwd = this.carParams.maxFwd;
