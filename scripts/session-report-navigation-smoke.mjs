@@ -158,8 +158,23 @@ scroll.scrollTop=380;scroll.events.scroll();assert.ok(hint.hidden,'Hint disappea
 nav.show(2);assert.equal(scroll.scrollTop,0);assert.ok(!hint.hidden,'Hint updates on page change');
 nav.show(0);scroll.scrollHeight=120;scroll.clientHeight=120;scroll.events.scroll();
 assert.ok(hint.hidden,'No hint when the page fits');
+const arcadeRoot=element('div');arcadeRoot.ownerDocument=doc;
+const arcadeModal=element('div');arcadeModal.className='modal';
+const arcadeScroll=element('div');arcadeScroll.className='scroll';
+const arcadeReport=element('main');arcadeReport.className='report';
+const arcadeActions=element('div');arcadeActions.className='actions';
+const arcadeExit=element('button');arcadeExit.dataset.a='exit';
+arcadeRoot.append(arcadeModal);arcadeModal.append(arcadeScroll,arcadeActions);
+arcadeScroll.append(arcadeReport);arcadeActions.append(arcadeExit);
+arcadeReport.append(element('p','Fin de carrera'),element('h3','Uso de controles'),element('h3','Vueltas · Sectores'));
+const arcadeNav=installSessionReportNavigation(arcadeRoot,{keepExitVisible:true});
+assert.ok(arcadeNav,'The compact finish keeps all three detailed report tabs');
+for(const i of [0,1,2]){
+  arcadeNav.show(i);
+  assert.equal(arcadeExit.hidden,false,'Finish lets the player leave from any report tab');
+}
 const scene=readFileSync('src/game/scenes/RaceSessionReportScene.js','utf8');
-assert.ok(scene.includes('installSessionReportNavigation(root);'));
+assert.ok(scene.includes('installSessionReportNavigation(root,{keepExitVisible:arcade});'));
 assert.ok(scene.includes('resolveSessionReportTrackName(this,getTrackPublicName)'),
   'Both in-app report and HTML export must use the same active-track identity');
 assert.ok(scene.includes('this._exportSessionReport(r)'),'Export action remains intact');
