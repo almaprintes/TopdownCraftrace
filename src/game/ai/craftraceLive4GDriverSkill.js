@@ -18,11 +18,11 @@ export function live4GDriverSkill(elo,face){
 }
 // Rated offline circuits: a stable pace from Elo and a separate per-lap
 // steering miss. The die never modifies gas, brake or the speed plan directly.
-export function offlineRatedDriverSkill(elo,face){
+export function offlineRatedDriverSkill(elo,face,familiarity=0){
  const skill=live4GDriverSkill(elo,face);
  if(!skill)return null;
  const experience=clamp((skill.elo-900)/900,0,1);
- return Object.freeze({...skill,quality:experience,hesitation:.49-.31*experience,
+ return Object.freeze({...skill,quality:experience,hesitation:.49-.31*experience-.03*clamp(Number(familiarity)||0,0,1),
   lineUncertainty:(6-skill.die)/5,offlineRated:true});
 }
 export function offlineRatedTraceBlend(skill,curveDemand,steps,lineDistance){

@@ -1,3 +1,4 @@
+import {aiRouteFamiliarity} from '../ai/aiPilotCareer.js';
 import {matchesAtlanticoAuthorWorld} from './craftraceAtlanticoAuthorBezier.js';
 // DEV-only physical AI pilot director. ONLY the room host owns bot physics.
 // All levels use the player's car parameters and the same Arcade integration;
@@ -84,7 +85,7 @@ export const LIVE4_AI_LEVELS=Object.freeze({
 const speedOf=body=>Math.hypot(body?.body?.velocity?.x||0,body?.body?.velocity?.y||0);
 
 export class CrafRaceLive4BotDirector{
- constructor(scene,{roster,hostId,localId,startingGrid,laps=3,preview=false,live4GuidedGTrial=false,aiIdentitySeed=null,aiPilotIds=null,offlineCareerRatings=null}={}){
+ constructor(scene,{roster,hostId,localId,startingGrid,laps=3,preview=false,live4GuidedGTrial=false,aiIdentitySeed=null,aiPilotIds=null,offlineCareerRatings=null,offlineRouteRepetitions=null}={}){
   if(!scene?.physics?.add?.sprite||!Array.isArray(roster)||hostId!==localId)
     throw Error('Only a physics-ready host can drive LIVE AI');
   const ai=roster.filter(x=>x.kind==='ai');
@@ -269,6 +270,7 @@ export class CrafRaceLive4BotDirector{
      plannerBody:body,rig,visual,style:(item.seat*2+1)%3,
      _plannerSampleIndex:best,
      _live4GDriverSkill:null,
+     routeFamiliarity:this.offlineRated?aiRouteFamiliarity(offlineRouteRepetitions?.[identity?.id]):0,
      lastIndex:best,sampleProgress:0,completedLaps:0,
      gatePhase:0,lastPhysicalPosition:{x,y},
      finished:false,finishAt:null,lapTimes:[],lastLapAt:null,
@@ -324,7 +326,7 @@ export class CrafRaceLive4BotDirector{
  }
  _setBezierDieForLap(bot,lap){
   bot._live4GDriverSkill=this.offlineRated
-    ?offlineRatedDriverSkill(bot.aiPilot?.elo,bot.guidedRoll)
+    ?offlineRatedDriverSkill(bot.aiPilot?.elo,bot.guidedRoll,bot.routeFamiliarity)
     :this.live4GuidedGTrial?live4GDriverSkill(bot.aiPilot?.elo,bot.guidedRoll):null;
   // Ranked pilots share the validated line and speed plan. The die affects
   // steering precision, not their pace decisions or path geometry.

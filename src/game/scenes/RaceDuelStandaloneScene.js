@@ -1,4 +1,4 @@
-import {newAiRaceId,saveRatedAiCareerRace,readAiRaceElo,currentAiPilotRatings} from '../ai/aiPilotCareer.js';
+import {newAiRaceId,saveRatedAiCareerRace,readAiRaceElo,currentAiPilotRatings,readAiRouteRepetitions,aiRouteFamiliarity} from '../ai/aiPilotCareer.js';
 import {aiRaceEloBadge} from '../ui/aiRaceEloBadge.js';
 import {currentAiCareerScope} from '../ai/aiPilotCareerScope.js';
 import {IS_PROD_BUILD} from '../buildTarget.js';
@@ -119,7 +119,9 @@ export class RaceScene extends CurrentRaceScene {
       const elo=currentAiPilotRatings(this._jinamarCareerScope)[this._jinamarPilot.id];
       if(Number.isFinite(elo))this._jinamarPilot={...this._jinamarPilot,elo};
     }
-    this._jinamarPilotPlan=this._jinamarPilot?jinamarPilotPlan(this._jinamarPilot):null;
+    const practice=this._jinamarCareerScope
+      ?readAiRouteRepetitions(this._jinamarCareerScope,[this.trackKey])[this.trackKey]?.[this._jinamarPilot.id]:0;
+    this._jinamarPilotPlan=this._jinamarPilot?jinamarPilotPlan(this._jinamarPilot,Math.random,aiRouteFamiliarity(practice)):null;
     this._jinamarCareerId=this._jinamarCareerScope?newAiRaceId():null;
     this._duelResultDom=null;
     this._duelHud=null;
@@ -242,7 +244,7 @@ export class RaceScene extends CurrentRaceScene {
     if(this._jinamarCareerScope&&this._jinamarPilot&&outcome?.status==='finished'&&!outcome.rivalDnf&&
        Number.isFinite(clocks?.player?.elapsedMs)&&Number.isFinite(clocks?.cpu?.elapsedMs)){
       if(saveRatedAiCareerRace(this._jinamarCareerScope,{id:this._jinamarCareerId,at:Date.now(),
-        track:'Circuito Islas Canarias · Jinámar',finishers:[
+        track:'Circuito Islas Canarias · Jinámar',routes:[this.trackKey],finishers:[
           {id:'human',elapsedMs:Math.round(clocks.player.elapsedMs)},
           {id:this._jinamarPilot.id,elapsedMs:Math.round(clocks.cpu.elapsedMs)}
         ]}))this._jinamarCareerElo=readAiRaceElo(this._jinamarCareerScope,this._jinamarCareerId);

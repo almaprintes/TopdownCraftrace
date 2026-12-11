@@ -2,6 +2,7 @@
 // 60 Hz fixed step; no Arcade contact, player controller or network.
 // GRID=17 RUNS=8 LAPS=5 node scripts/offline-rated-pace-audit.mjs
 // Set COURSES=karting-canarias to run the automatic (non-G) line alone.
+// REPS=14 audits a grid familiar with the exact course; default is 0.
 // FACE=1 or 6 uses the same fixed die throughout a paired audit.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -73,7 +74,8 @@ for(const trackKey of (process.env.COURSES||id+',karting-canarias-4096').split('
   const random=Math.random;Math.random=process.env.FACE==='1'?()=>0:process.env.FACE==='6'?()=>.999999:()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296);
   const laps=Number(process.env.LAPS||5),director=new CrafRaceLive4BotDirector(scene,{roster,hostId:HOST,localId:HOST,
    startingGrid:grid,laps,live4GuidedGTrial:trackKey===id||trackKey==='karting-canarias-4096',
-   aiIdentitySeed:identity,aiPilotIds:pilotIds,offlineCareerRatings:ratings});
+   aiIdentitySeed:identity,aiPilotIds:pilotIds,offlineCareerRatings:ratings,
+   offlineRouteRepetitions:Object.fromEntries(AI_ELO_PILOTS.map(p=>[p.id,Number(process.env.REPS||0)]))});
   for(let f=1;f<=60*360;f++){
    director.update(1000/60,1000+f*1000/60,true);
    for(const body of bodies){body.x+=body.body.velocity.x*DT;body.y+=body.body.velocity.y*DT;}

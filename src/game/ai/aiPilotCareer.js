@@ -10,6 +10,10 @@ export const aiCareerKey=(accountId,guestId)=>
   key(guestId)?'tdr2:aiGarageCareer:v1:guest:'+guestId:null;
 export const newAiRaceId=()=>globalThis.crypto?.randomUUID?.()??'race-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
 const ms=value=>Number.isSafeInteger(value)&&value>=1000&&value<=12*60*60*1000;
+export const AI_ROUTE_REPETITION_CAP=14;
+export const aiRouteKey=value=>typeof value==='string'&&/^[a-z0-9][a-z0-9_-]{0,95}$/i.test(value);
+export const aiRouteFamiliarity=repetitions=>Math.log1p(Math.max(0,
+  Math.min(AI_ROUTE_REPETITION_CAP,Number(repetitions)||0)))/Math.log1p(AI_ROUTE_REPETITION_CAP);
 const cleanLabel=value=>typeof value==='string'&&value.trim().length>0&&value.length<=110;
 
 function cleanRace(value){
@@ -22,7 +26,9 @@ function cleanRace(value){
     seen.add(id);finishers.push({id,elapsedMs:f.elapsedMs});
   }
   if(!seen.has('human'))return null;
-  return {id:value.id,at:value.at,track:value.track,finishers,...(value.unrated===true?{unrated:true}:value.eloRule===LOCAL_AI_ELO_RULE?{eloRule:LOCAL_AI_ELO_RULE}:{})};
+  const routes=value.eloRule===LOCAL_AI_ELO_RULE&&value.unrated!==true&&Array.isArray(value.routes)
+    ?[...new Set(value.routes.filter(aiRouteKey))].slice(0,32):[];
+  return {id:value.id,at:value.at,track:value.track,finishers,...(routes.length?{routes}:{}),...(value.unrated===true?{unrated:true}:value.eloRule===LOCAL_AI_ELO_RULE?{eloRule:LOCAL_AI_ELO_RULE}:{})};
 }
 export function readAiCareer(scope,storage=globalThis.localStorage){
   if(!scope)return [];
@@ -30,6 +36,26 @@ export function readAiCareer(scope,storage=globalThis.localStorage){
     const rows=JSON.parse(storage.getItem(scope)||'[]');
     return Array.isArray(rows)?rows.map(cleanRace).filter(Boolean):[];
   }catch{return [];}
+}
+
+// The same immutable local ledger supplies per-rival experience. No new
+// write path, no credit from practice, replays or reading a result twice.
+export function readAiRouteRepetitions(scope,routeKeys,storage=globalThis.localStorage){
+  const wanted=new Set(routeKeys.filter(aiRouteKey));
+  const result=Object.fromEntries([...wanted].map(route=>[route,{}]));
+  const seen=new Set();
+  for(const row of readAiCareer(scope,storage)){
+    if(row.eloRule!==LOCAL_AI_ELO_RULE||seen.has(row.id))continue;
+    seen.add(row.id);
+    for(const route of row.routes??[]){
+      if(!wanted.has(route))continue;
+      for(const {id} of row.finishers){
+        if(!known.has(id))continue;
+        result[route][id]=Math.min(AI_ROUTE_REPETITION_CAP,(result[route][id]??0)+1);
+      }
+    }
+  }
+  return result;
 }
 
 // Call only after a real offline game's complete result, never from rankings,

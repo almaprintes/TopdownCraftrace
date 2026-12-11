@@ -1,4 +1,4 @@
-import {newAiRaceId,saveRatedAiCareerRace,readAiRaceElo,saveAiCareerRace,currentAiPilotRatings} from './aiPilotCareer.js';
+import {newAiRaceId,saveRatedAiCareerRace,readAiRaceElo,saveAiCareerRace,currentAiPilotRatings,readAiRouteRepetitions} from './aiPilotCareer.js';
 import {aiRaceEloBadge} from '../ui/aiRaceEloBadge.js';
 import {currentAiCareerScope} from './aiPilotCareerScope.js';
 import {getTrackPublicName} from '../tracks/trackPublicNames.js';
@@ -27,7 +27,8 @@ export function attachOfflineFourRace(scene,config){
   const director=new CrafRaceLive4BotDirector(scene,{roster,hostId,localId:hostId,
     startingGrid:scene._crafRaceLiveV2Grid,laps:config.laps,
     live4GuidedGTrial:guided,aiIdentitySeed:seed,aiPilotIds,
-    offlineCareerRatings:config.rated?currentAiPilotRatings(careerScope):null});
+    offlineCareerRatings:config.rated?currentAiPilotRatings(careerScope):null,
+    offlineRouteRepetitions:config.rated?readAiRouteRepetitions(careerScope,[config.trackKey])[config.trackKey]:null});
   const contacts=config.contact==='ghost'?null:createOfflineContactPhysics(scene,director,config);
   const centerline=scene.track?.meta?.raceCenterline||scene.track?.meta?.centerline;
   const route=makeOfflineStandingsRoute(centerline,director.lapGates,scene._crafRaceLiveV2Grid?.gridBackDistance);
@@ -106,7 +107,7 @@ export function attachOfflineFourRace(scene,config){
     if(allFinished){
       if(!careerSaved){
         careerSaved=true;
-        const record={id:careerId,at:Date.now(),track:getTrackPublicName(config.trackKey),
+        const record={id:careerId,at:Date.now(),track:getTrackPublicName(config.trackKey),routes:[config.trackKey],
           finishers:rows.map(r=>({id:r.human?'human':r.aiId,elapsedMs:Math.round(r.elapsedMs)}))};
         if(config.rated){
           if(saveRatedAiCareerRace(careerScope,record))careerElo=readAiRaceElo(careerScope,careerId);

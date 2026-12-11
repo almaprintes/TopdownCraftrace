@@ -5,7 +5,7 @@ import {getTrackPublicName} from '../tracks/trackPublicNames.js';
 import {getLanguage} from '../i18n/index.js';
 import {AI_ELO_PILOTS} from '../ai/craftraceAiEloLeague.js';
 import {currentAiCareerScope} from '../ai/aiPilotCareerScope.js';
-import {buildAiPilotCareers,readAiCareer,saveAiCareerRace,saveRatedAiCareerRace,readAiRaceElo} from '../ai/aiPilotCareer.js';
+import {buildAiPilotCareers,readAiCareer,saveAiCareerRace,saveRatedAiCareerRace,readAiRaceElo,readAiRouteRepetitions} from '../ai/aiPilotCareer.js';
 import {timedRallyAiLine,timedRallyAiRunIn,simulateLocalRallyGrid,localRallyFinishers} from '../rally/localRallyAi.js';
 import {resultPortrait} from './raceResultsPresentation.js';
 import {aiRaceEloBadge} from './aiRaceEloBadge.js';
@@ -121,7 +121,7 @@ export function openRallyCompetition(scene,rallyId,options={}){
       if(await globalThis.__tdrWarmRaceScene?.()!==true)
         throw Error(T('No se pudo cargar la carrera. Puedes reintentar.','The race could not load. You can retry.'));
       if(!ui.dialog.isConnected||scene.sys?.isActive?.()===false)return;
-      if(!active)competition.begin(rallyId,car,opts.rated?{eloSnapshot:leagueSeed()}:{});
+      if(!active)competition.begin(rallyId,car,opts.rated?{eloSnapshot:leagueSeed(),repetitions:readAiRouteRepetitions(currentAiCareerScope(),edition.stages.map(s=>s.trackId))}:{});
       const context=competition.launch(rallyId);
       route(scene,context);
     },true);
@@ -135,7 +135,7 @@ export function openRallyCompetition(scene,rallyId,options={}){
   return true;
 }
 function careerRecord(edition,attempt){
-  return {id:'rally-'+attempt.id,at:attempt.completedAt,track:edition.name,finishers:localRallyFinishers(attempt)};
+  return {id:'rally-'+attempt.id,at:attempt.completedAt,track:edition.name,routes:attempt.stages.map(s=>s.trackId),finishers:localRallyFinishers(attempt)};
 }
 function syncCareer(edition,attempt,rate=false){
   const scope=currentAiCareerScope();
@@ -181,7 +181,7 @@ export function showRallyCompetitionFinish(scene,finish){
     const rivals=opts.rated&&current?.id===entry.attemptId?simulateLocalRallyGrid({
       points:timedRallyAiLine(scene),
       distanceM:expected.distanceM,
-      paceVersion:current.paceVersion,trackMeta:scene.track?.meta,
+      paceVersion:current.paceVersion,repetitions:current.repetitions?.[trackId],trackMeta:scene.track?.meta,
       runInM:timedRallyAiRunIn(scene),chicane:scene._virtualStageChicane,
       stockParams:scene.carParams,seed:entry.attemptId,trackId,eloSnapshot:current.eloSnapshot
     }):null;

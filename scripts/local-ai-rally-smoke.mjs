@@ -1,3 +1,4 @@
+import './ai-route-learning-smoke.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {CAR_SPECS,applyCarOverrides} from '../src/game/cars/carSpecs.js';
@@ -60,11 +61,23 @@ for(let i=0;i<24;i++){
 }
 const median=x=>[...x].sort((a,b)=>a-b)[Math.floor(x.length/2)];
 console.log('Recalvi: Hélix Spark, 24 seeds, Falcón median:',median(gap.map(x=>x[0])),'→',median(gap.map(x=>x[1])),'ms');
+const learnedStages=[adeje,stages.find(s=>s.trackId.includes('aripe-chio'))];
+for(const s of learnedStages){
+  const sim=(repetitions,paceVersion)=>simulate(s,'fixture',{stockParams:helix,repetitions,paceVersion,eloSnapshot:{...eloSnapshot,falcon:1800}});
+  const cold=sim({}),first=sim({falcon:1}),warm=sim({falcon:14});
+  assert.deepEqual(cold,sim({},3));
+  assert.deepEqual(cold,sim({falcon:14},3));
+  assert.ok(cold.falcon>first.falcon&&first.falcon>warm.falcon,s.trackId+' progressive even at 1800 Elo');
+  assert.equal(cold.comet,warm.comet,s.trackId+' only the pilot who ran learns');
+  assert.equal(warm.falcon,sim({falcon:99}).falcon);
+  assert.ok(warm.falcon>cold.falcon*.95,'Familiarity has bounded impact');
+  console.log('Route learning',s.trackId,cold.falcon,first.falcon,warm.falcon);
+}
 const fast=simulate(adeje,'fixture',{stockParams:stockCar('veloce_photon')});
 assert.ok(fast.falcon<current.falcon,'Car choice still matters');
 const straight=Array.from({length:101},(_,i)=>({x:i*10/METERS_PER_PX,y:0,width:5/METERS_PER_PX}));
 const flat={points:straight,distanceM:1000,stockParams,trackId:adeje.trackId,trackMeta:stageRoutes.get(adeje.trackId).trackMeta,eloSnapshot};
-assert.deepEqual(simulateLocalRallyGrid({...flat,seed:'a'}),simulateLocalRallyGrid({...flat,seed:'b'}),
+assert.deepEqual(simulateLocalRallyGrid({...flat,seed:'a',repetitions:{falcon:14}}),simulateLocalRallyGrid({...flat,seed:'b'}),
   'Dice have no effect on a straight');
 const withChicane=simulateLocalRallyGrid({...flat,seed:'a',chicane:{from:400,to:600,limit:60}});
 const noChicane=simulateLocalRallyGrid({...flat,seed:'a'});
@@ -78,13 +91,17 @@ const solo=createRallyCompetition({...env,rated:true,soloTrackId}),other=createR
 assert.equal(getRallyCompetitionEdition(first.id,soloTrackId).stages.length,1);
 assert.equal(getRallyCompetitionEdition('laguna',soloTrackId),null);
 const r=rated.begin(first.id,'helix_spark',options);
-const s=solo.begin(first.id,'helix_spark',options);
+const s=solo.begin(first.id,'helix_spark',{...options,repetitions:{[soloTrackId]:{falcon:8},unknown:{nova:99}}});
+assert.deepEqual(solo.getActive(first.id).repetitions,{[soloTrackId]:{falcon:8}});
 assert.notEqual(s.id,r.id);
 assert.equal(r.paceVersion,RALLY_AI_PACE_VERSION);
 assert.equal(solo.getActive(first.id).paceVersion,RALLY_AI_PACE_VERSION);
 // A rally begun before this release retains one model across all its stages.
 const fullKey=[...data.keys()].find(k=>k.endsWith(':rated:rally'));
 const legacy=JSON.parse(data.get(fullKey));
+legacy.active.paceVersion=3;
+data.set(fullKey,JSON.stringify(legacy));
+assert.equal(rated.getActive(first.id).paceVersion,3);
 legacy.active.paceVersion=2;
 data.set(fullKey,JSON.stringify(legacy));
 assert.equal(rated.getActive(first.id).paceVersion,2);
