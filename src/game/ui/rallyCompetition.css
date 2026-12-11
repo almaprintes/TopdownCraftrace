@@ -28,8 +28,12 @@
 .tdr-rally-scoreboard{background:#0b1520;border:1px solid #2e495f;border-radius:10px;overflow:hidden}
 .tdr-rally-competition-body .tdr-rally-scoreboard-stage{margin:0;padding:7px 9px;color:#9be9ff;font-size:11px;font-weight:850}
 .tdr-rally-scoreboard-filters{display:flex;padding:0 6px;gap:5px}
-.tdr-rally-scoreboard-filters button{flex:1;background:#142839;border:1px solid #3b576b;border-radius:6px;color:#e5f1fb;font:750 12px system-ui;min-height:34px;padding:4px 6px}
-.tdr-rally-scoreboard-filters button[aria-pressed=true]{background:#a6f2d5;border-color:#a6f2d5;color:#07141e}
+.tdr-rally-scoreboard-filters :is(button,select){min-width:0;box-sizing:border-box;background:#142839;border:1px solid #3b576b;border-radius:6px;color:#e5f1fb;font:750 12px system-ui;min-height:34px;padding:4px 6px}
+.tdr-rally-scoreboard-filters :is(button[aria-pressed=true],select.is-current){background:#a6f2d5;border-color:#a6f2d5;color:#07141e}
 .tdr-rally-competition-body .tdr-rally-scoreboard-status{margin:0;padding:5px 8px;color:#a6f2d5;font-weight:900;font-size:12px}
 .tdr-rally-scoreboard-all summary{cursor:pointer;padding:7px 8px;color:#c4d6e5;font-size:12px;font-weight:800}
 @media(max-width:420px){.tdr-rally-competition .tdr-rally-rival-board li{gap:4px;padding-inline:5px;font-size:12px}}
+.tdr-rally-scoreboard-filters select{flex:1;text-overflow:ellipsis}
+.tdr-rally-scoreboard-filters select option{background:#142839;color:#e5f1fb}
+.tdr-rally-scoreboard-filters button{flex:0 0 auto;padding-inline:12px}
+.tdr-rally-competition .tdr-rally-scoreboard .tdr-rally-rival-board li{box-sizing:border-box;min-height:34px;padding-block:4px}

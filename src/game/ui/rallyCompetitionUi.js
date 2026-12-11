@@ -112,7 +112,8 @@ export function openRallyCompetition(scene,rallyId,options={}){
         list.append(node('li',clock(row.totalMs)+' · '+when));
         if(opts.rated){
           syncCareer(edition,row);
-          const details=node('details');details.append(node('summary',T('Ver clasificación','View standings')),rivalBoard(row));
+          const details=node('details');details.append(node('summary',T('Ver clasificación','View standings')));
+          competitionBoard({body:details},edition,row,null,{showItinerary:false});
           list.lastChild.append(details);
         }
       }
@@ -150,7 +151,7 @@ function syncCareer(edition,attempt,rate=false){
   return (rate?saveRatedAiCareerRace:saveAiCareerRace)(scope,record);
 }
 const roster=new Map(AI_ELO_PILOTS.map(p=>[p.id,p.name]));
-function rivalBoard(attempt,elo=null,rows=rallyClassification(attempt)){
+function rivalBoard(rows,elo){
   const list=node('ol','','tdr-rally-competition-list tdr-rally-rival-board');
   const label=T('Diferencia con el líder','Gap to leader');
   for(const row of rows){
@@ -168,42 +169,58 @@ function rivalBoard(attempt,elo=null,rows=rallyClassification(attempt)){
   }
   return list;
 }
-function competitionBoard(ui,edition,attempt,elo=null,{stageFirst=false}={}){
-  const stageIndex=attempt.stages.length-1,stage=edition.stages[stageIndex];
+function competitionBoard(ui,edition,attempt,elo=null,{stageFirst=false,showItinerary=true}={}){
+  const count=attempt.stages.length;
+  const multi=edition.stages.length>1;
   const panel=node('section','','tdr-rally-scoreboard');
-  if(stage&&edition.stages.length>1){
-    const name=getTrackPublicName(stage.trackId,getLanguage())||stage.name;
-    panel.append(node('p',T('TRAMO ','STAGE ')+(stageIndex+1)+' / '+edition.stages.length+' · '+name,'tdr-rally-scoreboard-stage'));
-  }
+  const caption=node('p','','tdr-rally-scoreboard-stage');
   const filters=node('div','','tdr-rally-scoreboard-filters');
   const status=node('p','','tdr-rally-scoreboard-status');status.setAttribute('aria-live','polite');
   const standings=node('div');
-  const filter=(label)=>{const button=node('button',label);button.type='button';return button;};
-  const leg=filter(T('Último tramo','Latest stage')),overall=filter(attempt.completed?T('General final','Final overall'):T('General provisional','Provisional overall'));
-  const multi=edition.stages.length>1;
-  if(multi){filters.append(leg,overall);panel.append(filters);}
+  const leg=node('select'),overall=node('button',attempt.completed?T('General final','Final overall'):T('General provisional','Provisional overall'));
+  overall.type='button';
+  leg.setAttribute('aria-label',T('Clasificación por tramo','Standings by stage'));
+  const prompt=node('option',T('Elegir tramo','Choose stage')+' ('+count+')');
+  prompt.value='';prompt.disabled=true;leg.append(prompt);
+  const stageName=index=>{
+    const stage=edition.stages[index];
+    return getTrackPublicName(stage.trackId,getLanguage())||stage.name;
+  };
+  if(multi){
+    for(let i=0;i<count;i++){
+      const option=node('option',(i+1)+'. '+stageName(i));option.value=String(i);leg.append(option);
+    }
+    filters.append(leg,overall);panel.append(caption,filters);
+  }
   panel.append(status,standings);
-  function showStage(legOnly){
-    leg.setAttribute('aria-pressed',String(legOnly));overall.setAttribute('aria-pressed',String(!legOnly));
-    const rows=rallyClassification(attempt,legOnly?stageIndex:null);
+  function showStage(index){
+    const legOnly=index!==null;
+    overall.setAttribute('aria-pressed',String(!legOnly));
+    leg.value=legOnly?String(index):'';
+    leg.classList.toggle('is-current',legOnly);
+    if(multi)caption.textContent=legOnly
+      ?T('TRAMO ','STAGE ')+(index+1)+' / '+edition.stages.length+' · '+stageName(index)
+      :count+' / '+edition.stages.length+T(' TRAMOS DISPUTADOS',' STAGES COMPLETED');
+    const rows=rallyClassification(attempt,index);
     const human=rows.find(row=>row.id==='human');
     standings.replaceChildren();
     if(!human){status.textContent=T('Clasificación no disponible','Standings unavailable');return;}
     status.textContent=T('TU PUESTO','YOUR POSITION')+' '+human.position+' / '+rows.length+' · '+
       (human.gapMs?'+'+clock(human.gapMs)+T(' al líder',' to leader'):T('En cabeza','In the lead'));
     const featured=rows.filter((row,i)=>i<3||row.id==='human');
-    standings.append(rivalBoard(attempt,legOnly?null:elo,featured));
+    standings.append(rivalBoard(featured,legOnly?null:elo));
     if(rows.length>featured.length){
       const rest=node('details','','tdr-rally-scoreboard-all');
       rest.append(node('summary',T('Ver resto de pilotos','View remaining drivers')),
-        rivalBoard(attempt,legOnly?null:elo,rows.filter(row=>!featured.includes(row))));
+        rivalBoard(rows.filter(row=>!featured.includes(row)),legOnly?null:elo));
       standings.append(rest);
     }
   }
-  leg.onclick=()=>showStage(true);overall.onclick=()=>showStage(false);
-  showStage(multi&&stageFirst);
+  leg.onchange=()=>{if(leg.value!=='')showStage(Number(leg.value));};
+  overall.onclick=()=>showStage(null);
+  showStage(multi&&stageFirst?count-1:null);
   ui.body.append(panel);
-  if(multi){
+  if(multi&&showItinerary){
     const itinerary=node('details','','tdr-rally-scoreboard-all');
     itinerary.append(node('summary',T('Ver itinerario y mis tiempos','View itinerary and my times')),stageList(edition,attempt));
     ui.body.append(itinerary);
