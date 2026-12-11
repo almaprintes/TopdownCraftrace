@@ -66,7 +66,7 @@ function publicAttempt(raw,edition,complete=false,rated=false){
   return {id:raw.id,rallyId:edition.id,revision:raw.revision,carId:raw.carId,startedAt:raw.startedAt,
     stageIndex,stages,totalMs:stages.reduce((sum,s)=>sum+s.elapsedMs,0),
     completed:complete,completedAt:complete?raw.completedAt:null,
-    nextStage:complete?null:edition.stages[stageIndex],...(rated?{rated:true,paceVersion:raw.paceVersion===RALLY_AI_PACE_VERSION?RALLY_AI_PACE_VERSION:1,eloSnapshot:cleanElo(raw.eloSnapshot)}:{})};
+    nextStage:complete?null:edition.stages[stageIndex],...(rated?{rated:true,paceVersion:[2,RALLY_AI_PACE_VERSION].includes(raw.paceVersion)?raw.paceVersion:1,eloSnapshot:cleanElo(raw.eloSnapshot)}:{})};
 }
 
 // One key per account/pilot and rally. Completion writes the immutable result

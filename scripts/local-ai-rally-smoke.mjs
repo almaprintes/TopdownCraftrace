@@ -35,6 +35,7 @@ for(const s of stages){
   assert.ok(rallyAiTimesValid(grid),s.trackId);
   assert.deepEqual(simulate(s),grid);
   assert.notDeepEqual(simulate(s,'other'),grid);
+  if(!s.trackId.includes('recalvi')) assert.deepEqual(grid,simulate(s,'fixture',{paceVersion:2}),s.trackId+' retains v2 times');
   assert.ok(grid.falcon<grid.nova,s.trackId+' elite/rookie order');
   const meanSpeed=s.distanceM/(Object.values(grid).reduce((a,b)=>a+b)/16000)*3.6;
   assert.ok(meanSpeed>=40&&meanSpeed<=110,s.trackId+': '+meanSpeed);
@@ -43,6 +44,22 @@ const adeje=stages.find(s=>s.trackId.includes('recalvi'));
 const current=simulate(adeje),old=simulate(adeje,'fixture',{paceVersion:1});
 assert.ok(current.falcon<old.falcon*.68,'Recalvi: profile and usable corners materially close the measured gap');
 assert.ok(current.falcon<current.nova*.85,'Elite and rookie use different pace, without a speed boost');
+// The DEV Hélix race configuration, not the unadjusted garage catalogue.
+const helix={accel:434,maxFwd:910,linearDrag:.01122,brakeForce:1055,longitudinalResponse:.72,massKg:920};
+const gap=[];
+for(let i=0;i<24;i++){
+  const seed='recalvi-audit-'+i;
+  const before=simulate(adeje,seed,{stockParams:helix,paceVersion:2});
+  const after=simulate(adeje,seed,{stockParams:helix});
+  for(const pilot of AI_ELO_PILOTS){
+    assert.ok(after[pilot.id]<=before[pilot.id],pilot.id);
+    if(pilot.elo<=1400)assert.equal(after[pilot.id],before[pilot.id],pilot.id);
+  }
+  assert.ok(after.falcon<=before.falcon-3000,'Cleaner entry for elite drivers');
+  gap.push([before.falcon,after.falcon]);
+}
+const median=x=>[...x].sort((a,b)=>a-b)[Math.floor(x.length/2)];
+console.log('Recalvi: Hélix Spark, 24 seeds, Falcón median:',median(gap.map(x=>x[0])),'→',median(gap.map(x=>x[1])),'ms');
 const fast=simulate(adeje,'fixture',{stockParams:stockCar('veloce_photon')});
 assert.ok(fast.falcon<current.falcon,'Car choice still matters');
 const straight=Array.from({length:101},(_,i)=>({x:i*10/METERS_PER_PX,y:0,width:5/METERS_PER_PX}));
@@ -67,7 +84,11 @@ assert.equal(r.paceVersion,RALLY_AI_PACE_VERSION);
 assert.equal(solo.getActive(first.id).paceVersion,RALLY_AI_PACE_VERSION);
 // A rally begun before this release retains one model across all its stages.
 const fullKey=[...data.keys()].find(k=>k.endsWith(':rated:rally'));
-const legacy=JSON.parse(data.get(fullKey));delete legacy.active.paceVersion;
+const legacy=JSON.parse(data.get(fullKey));
+legacy.active.paceVersion=2;
+data.set(fullKey,JSON.stringify(legacy));
+assert.equal(rated.getActive(first.id).paceVersion,2);
+delete legacy.active.paceVersion;
 data.set(fullKey,JSON.stringify(legacy));
 assert.equal(rated.getActive(first.id).paceVersion,1);
 assert.equal(practice.getActive(first.id),null);

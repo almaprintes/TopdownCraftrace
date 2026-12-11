@@ -2,7 +2,8 @@ import {AI_ELO_PILOTS,rollEloAiDie} from '../ai/craftraceAiEloLeague.js';
 import {applyRallyDriveProfile,getRallyDrivingProfile} from '../tracks/rallyDrivingProfile.js';
 import {METERS_PER_PX,attainableTopSpeedPxps} from '../cars/speedUnits.js';
 
-export const RALLY_AI_PACE_VERSION=2;
+export const RALLY_AI_PACE_VERSION=3;
+const RECALVI_STAGE_ID='rally-adeje-karting-club-tenerife-recalvi-short';
 export const RALLY_AI_IDS=Object.freeze(AI_ELO_PILOTS.map(p=>p.id));
 export const rallyAiTimesValid=times=>!!times&&Object.keys(times).length===RALLY_AI_IDS.length&&
   RALLY_AI_IDS.every(id=>Number.isSafeInteger(times[id])&&times[id]>=1000&&times[id]<=7200000);
@@ -128,6 +129,14 @@ export function simulateLocalRallyGrid(options){
   const zone=chicane&&Number.isFinite(chicane.from)&&Number.isFinite(chicane.to)&&
     chicane.to>chicane.from&&chicane.from>=0&&chicane.to<length&&chicane.limit>5
     ?Math.round((chicane.from+chicane.to)*.5/ds):-1;
+  // Recalvi has a succession of narrow karting turns. Reacting to the
+  // peak of a single 5 m sample over-brakes through those sequences. An
+  // experienced driver reads the bend over several samples, while keeping
+  // a conservative floor against the measured peak at tight apexes.
+  const recalviBends=paceVersion>=3&&trackId===RECALVI_STAGE_ID
+    ?bend.map((peak,i)=>((bend[i-3]??peak)+2*(bend[i-2]??peak)+3*(bend[i-1]??peak)
+      +4*peak+3*(bend[i+1]??peak)+2*(bend[i+2]??peak)+(bend[i+3]??peak))/16)
+    :null;
   return Object.fromEntries(AI_ELO_PILOTS.map(p=>{
     const elo=Number(eloSnapshot[p.id]??p.elo);
     const skill=clamp((elo-900)/900,0,1.15);
@@ -141,8 +150,11 @@ export function simulateLocalRallyGrid(options){
     // These are estimates, not the actual lateral forces on the player's car.
     const grip=11+28*skill;
     const brake=serviceBrake*(.73+.27*Math.min(1,skill));
+    const lineReading=recalviBends?clamp((elo-1400)/400,0,1):0;
     const v=bend.map((curvature,i)=>{
-      const corner=Math.max(curvature,(bend[i-1]??0)*.62,(bend[i+1]??0)*.62);
+      const peak=Math.max(curvature,(bend[i-1]??0)*.62,(bend[i+1]??0)*.62);
+      const relaxed=recalviBends?Math.max(peak*.52,Math.min(peak,recalviBends[i])):peak;
+      const corner=peak+(relaxed-peak)*lineReading;
       return Math.min(ceiling*pace,Math.sqrt(grip/Math.max(.00025,corner)));
     });
     if(zone>0&&zone<v.length)v[zone]=Math.min(v[zone],(chicane.limit-1)/3.6);
