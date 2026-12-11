@@ -2,6 +2,7 @@ import {isDuelCourse} from '../localDuel/duelCatalog.js';
 import {DUEL_CAR,duelEnabled,matchTurn,duelCrossing} from '../localDuel/duelState.js';
 import {rallyStageBest,saveRallyStageBest,stageResultFromRace} from '../stats/rallyStageRecords.js';
 import {showRallyCompetitionFinish} from '../ui/rallyCompetitionUi.js';
+import {recalviControlTrack,attachRecalviSectorRibbons} from '../rally/recalviControlGeometry.js';
 import {RECALVI_PROCEDURE_TRACK} from '../rally/recalviProcedure.mjs';
 import {tickRecalviProcedure,finishRecalviTimedPortion} from '../ui/recalviProcedureUi.js';
 import { mountIsoraBackdrop } from '../tracks/isoraBackdrop.js';
@@ -1161,7 +1162,8 @@ if (!meta) {
 }
 
 const arcadeRally=(!IS_PROD_BUILD&&this._arafoBrakePilot&&!this._isoraStudioTrack&&!this._testMode&&isPhotoRallyStage(this.trackKey));
-const t01 = arcadeRally ? prepareRallyCurveTrack(meta) : meta;
+const raceTrack = arcadeRally ? prepareRallyCurveTrack(meta) : meta;
+const t01 = this._recalviProcedureSetup ? recalviControlTrack(raceTrack) : raceTrack;
 // Topología canónica: los tracks que declaran una puerta de SALIDA
 // distinta de META son tramos abiertos. No dependemos únicamente de raceType.
 const hasIndependentStageStart = !!(
@@ -1195,6 +1197,8 @@ if(this._isoraStudioTrack||geom.originalEdges) {
   t01.finishLine=widened.finishLine;
   t01.checkpoints=widened.checkpoints;
 }
+// Widen the original timing gates first, on the immutable timed ribbon.
+if(this._recalviProcedureSetup)attachRecalviSectorRibbons(geom,t01);
 this.track = {
   meta: t01,
   closed: !isStage,
@@ -4410,7 +4414,7 @@ if (this.timing) {
   const resultLapTime=lapTime+chicanePenaltyMs;
   // Experimental hold-at-line starts must not write a rolling-start record,
   // Ghost, reward, competition attempt or career event.
-  if(this._recalviProcedureSetup&&finishRecalviTimedPortion(this,body,resultLapTime))return;
+  if(this._recalviProcedureSetup&&finishRecalviTimedPortion(this,resultLapTime))return;
   if(isPhotoRallyStage(this.trackKey)&&!this._completedRallyStageRecord){
     const stageRecord=stageResultFromRace(this,{
       timedMs:lapTime,penaltyMs:chicanePenaltyMs,

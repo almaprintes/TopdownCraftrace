@@ -273,7 +273,9 @@ export function updateRaceInstrumentHud(scene,delta=0){
   if(!scene._tdrOdometerAbOff){
     if(refs.odometer)refs.odometer.textContent=formatOdometerKm(mileageReading(scene),getLanguage());
   }
-  refs.clock.textContent=fmtLap(scene._jinamarClocks?.player?.elapsedMs??elapsed);
+  const neutral=scene._recalviProcedure;
+  const finishMs=neutral&&(neutral.phase==='stop'||neutral.phase==='done')?neutral.elapsed:null;
+  refs.clock.textContent=fmtLap(scene._jinamarClocks?.player?.elapsedMs??finishMs??elapsed);
   refs.pos.innerHTML=pos&&pos.total>1?`POS <b>${pos.pos}/${pos.total}</b>`:'';
   for(let i=0;i<refs.sectorBars.length;i++)refs.sectorBars[i].classList.toggle('on',i<sector);
   const fill=Math.max(0,Math.min(18,Math.round(kmh/200*18)));

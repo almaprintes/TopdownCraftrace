@@ -27,7 +27,9 @@ export function mountIsoraPhotoTiles(scene,{trackId,offset,view,ignoreCamera,dep
   const fallbackArtDir=artDir&&/^[a-z0-9-]+$/.test(photos.paintedFallbackDir||'')&&
     photos.paintedFallbackDir+'/'!==artDir?photos.paintedFallbackDir+'/':null;
   const id=++sequence, tiles=new Map();
-  const selectTiles=makeIsoraTileWindow(photos.tiles,photos.size,offset);
+  const controlTiles=scene._recalviProcedureSetup&&trackId==='rally-adeje-karting-club-tenerife-recalvi-short'
+    ?[[2,-1,'control_2_-1.webp'],[4,0,'control_4_0.webp']]:[];
+  const selectTiles=makeIsoraTileWindow(controlTiles.length?[...photos.tiles,...controlTiles]:photos.tiles,photos.size,offset);
   let active=true,last=-Infinity,lastLook=null;
   const scenery=artDir?null:(style==='rally'?createIsoraSceneryClient():null);
   function dispose(t){

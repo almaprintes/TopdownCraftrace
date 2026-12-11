@@ -133,8 +133,8 @@ export function openRallyCompetition(scene,rallyId,options={}){
     if(!IS_PROD_BUILD&&opts.soloTrackId===RECALVI_PROCEDURE_TRACK){
       const section=node('details','','tdr-rally-scoreboard-all');
       section.append(node('summary',T('Probar salida de rally · sin Elo','Try rally procedure · unrated')));
-      const caption=node('p',T('Control horario, salida parada y STOP corto. No guarda récords ni modifica tu rally.',
-        'Time control, standing start and condensed STOP. Does not save records or change your rally.'));
+      const caption=node('p',T('Control horario, salida parada y STOP según el rutómetro del TC6. No guarda récords ni modifica tu rally.',
+        'Time control, standing start and STOP from the TC6 road book. Does not save records or change your rally.'));
       const label=node('label',T('Orden de salida ','Starting order '));
       const order=node('select');
       for(const [id,title] of [['normal',T('Por prioridad','By priority')],['reverse',T('Invertido','Reverse')]]){
