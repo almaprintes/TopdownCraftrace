@@ -44,7 +44,7 @@ export class MenuScene extends CurrentMenuScene{
     });
   }
 
-  _startSelectedMode(mode){
+  _startSelectedMode(mode,{practiceCarId}={}){
     if(this._raceDeparturePending)return;
     // Supervivencia queda preservada en código para una actualización futura,
     // pero no es un modo publicable en 1.0. Cualquier estado antiguo guardado
@@ -69,13 +69,15 @@ export class MenuScene extends CurrentMenuScene{
     this._closeGameModeModal();
     // Start the launch animation only AFTER the player chooses a game mode.
     // The established loading scene remains responsible for track assets.
-    const carId=this.selectedCarId;
+    const carId=practiceCarId||this.selectedCarId;
     this._raceDeparturePending=true;
     const launch=()=>{
       if(!this._raceDeparturePending)return;
       this._raceDeparturePending=false;
       this.scene.start('race',{carId,trackKey:launchTrack,gameMode:mode});
     };
+    // The departure animation clones the garage car, not the temporary pick.
+    if(carId!==this.selectedCarId){launch();return;}
     try{runLobbyRaceDeparture(this,launch,{prod:IS_PROD_BUILD});}
     catch(error){console.warn('[lobby-departure] fallback to race',error);launch();}
 

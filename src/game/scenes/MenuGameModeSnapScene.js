@@ -151,16 +151,16 @@ export class MenuScene extends CurrentMenuScene {
     requestAnimationFrame(()=>requestAnimationFrame(()=>update(index,{scroll:true,instant:true})));
   }
 
-  _startSelectedMode(mode){
-    if(this._isRallySelected())return super._startSelectedMode('timeattack');
+  _startSelectedMode(mode,options){
+    if(this._isRallySelected())return super._startSelectedMode('timeattack',options);
     // Any remaining legacy menu callback in DEV must open the new setup, never CPU1.
     if(!IS_PROD_BUILD&&(mode==='duel'||mode==='offline-ai')){
       this._closeGameModeModal();this._openOfflineFourSetup(mode==='duel'?2:4);return;
     }
-    return super._startSelectedMode(mode);
+    return super._startSelectedMode(mode,options);
   }
 
-  _openOfflineFourSetup(initialCapacity=4,{rated=false}={}){
+  _openOfflineFourSetup(initialCapacity=4,{rated=false,practiceCarId,practiceTrackKey}={}){
     if(IS_PROD_BUILD||this._gameModeDom?.isConnected)return;
     const english=getLanguage()==='en';
     const tr=(es,en)=>english?en:es;
@@ -196,7 +196,8 @@ export class MenuScene extends CurrentMenuScene {
     const tracks=makeSelect(installed.map(id=>[id,trackNames[id]||id]));
     tracks.setAttribute('aria-label',tr('Circuito','Circuit'));trackField.append(tracks);
     try{const chosen=selectedCircuitRaceId(this.selectedTrackKey,localStorage);if(installed.includes(chosen))tracks.value=chosen;}catch{}
-    let carId=this.selectedCarId;if(!carId)try{carId=localStorage.getItem('tdr2:carId');}catch{}
+    if(!rated&&installed.includes(practiceTrackKey))tracks.value=practiceTrackKey;
+    let carId=(!rated&&practiceCarId)||this.selectedCarId;if(!carId)try{carId=localStorage.getItem('tdr2:carId');}catch{}
     const carField=field(tr('Tu coche','Your car'));carField.append(node('div','tdr-ai-car',CAR_SPECS[carId]?.name||carId||tr('Selecciona un coche en el garaje','Choose a car in the garage')));
     const pills=(label,options,cls)=>{const wrap=field(label,cls),select=makeSelect(options),group=node('div','tdr-ai-pills');select.hidden=true;wrap.append(select,group);const buttons=options.map(([value,name])=>{const b=node('button','',name);b.type='button';b.dataset.value=String(value);b.onclick=()=>{select.value=String(value);select.dispatchEvent(new Event('change'));};group.append(b);return b;});const sync=()=>buttons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.value===select.value)));select.addEventListener('change',sync);return {select,sync,buttons,wrap};};
     const lapPills=pills(tr('Vueltas','Laps'),OFFLINE_FOUR_LAPS.map(n=>[n,String(n)]),'tdr-ai-laps');const laps=lapPills.select;laps.value=initialCapacity===17?'5':'3';
@@ -232,7 +233,7 @@ export class MenuScene extends CurrentMenuScene {
       const controls=[...panel.querySelectorAll('button,select')].filter(el=>el!==start&&el!==back);const oldDisabled=controls.map(el=>el.disabled);controls.forEach(el=>el.disabled=true);
       note.textContent=tr('Preparando circuito y rivales…','Preparing circuit and rivals…');
       try{
-        // Use the same selected garage car shown above; no locked-car bypass.
+        // Use the garage car shown above, including the temporary practice selection.
         const config=makeOfflineFourRace({trackKey:tracks.value,carId,laps:Number(laps.value),difficulty:Number(difficulty.value),rated,capacity:Number(capacity.value),contact:contact.value});
         // Validate actual geometry while the setup is still visible, for every circuit.
         const track=createTrack(config.trackKey),full=config.capacity===17;

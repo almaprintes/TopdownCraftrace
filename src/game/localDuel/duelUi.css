@@ -73,8 +73,11 @@
 }
 .tdr-program-practice{display:grid;grid-template-columns:1.45fr 1fr;gap:12px}
 .tdr-program-practice-controls{display:flex;flex-direction:column;justify-content:center;align-items:stretch;gap:7px;min-width:0}
-.tdr-program-practice-controls label{display:grid;gap:4px}
+.tdr-program-practice-picks{display:grid;gap:7px}
+.tdr-program-practice-controls label{display:grid;grid-template-columns:4.15em minmax(0,1fr);align-items:center;gap:7px;min-width:0}
+.tdr-program-practice .tdr-grid-spec strong{white-space:normal}
 .tdr-program-practice-controls select{width:100%;min-height:44px;background:#121d28;color:white;border:1px solid #688292;border-radius:4px;font:800 16px system-ui}
+.tdr-program-practice-controls select:focus-visible{outline:2px solid #8febf3;outline-offset:2px}
 .tdr-program-practice-controls p{margin:0}
 @media(max-width:620px) and (orientation:portrait){.tdr-program-practice{grid-template-columns:1fr}}
 .tdr-program-footer{gap:7px;flex-wrap:wrap}

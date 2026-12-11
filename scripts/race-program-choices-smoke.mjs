@@ -29,6 +29,7 @@ const tree=n=>[n,...n.children.flatMap(tree)];
 const body=new Node('body');
 const storage=new Map();
 const localStorage={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)};
+let previewCar;
 const launch=runInNewContext(src+'\nmountRaceProgram;',{
   env:{},document:{body,createElement:t=>new Node(t)},localStorage,getLanguage:()=>'es',
   getTrackPublicName:id=>id,duelTurn:()=>null,getPilotProfile:()=>({name:'Piloto'}),
@@ -38,7 +39,8 @@ const launch=runInNewContext(src+'\nmountRaceProgram;',{
   circuitVariantParent:id=>id==='back'?'base':null,circuitVariantFor:id=>id==='base',
   saveCircuitDirection:(store,id,direction)=>store.setItem('direction:'+id,direction),
   selectedCircuitRaceId:(id,store)=>id==='base'&&store.getItem('direction:base')==='inverse'?'back':id,
-  readDuels:()=>({pending:null,history:[]}),mountDuelVenueCard:()=>({root:new Node(),update(){}}),
+  readDuels:()=>({pending:null,history:[]}),mountDuelVenueCard:()=>({root:new Node(),update(){},setPracticeCar:car=>{previewCar=car?.id;}}),
+  practiceGarageCars:()=>[{id:'helix_spark',name:'HÉLIX SPARK'},{id:'avenir_gripline',name:'AVENIR Gripline'}],
   AI_ELO_PILOTS:[{id:'comet',name:'Vera Cometa'}],RALLY_EDITIONS:[{name:'Rally Guía de Isora'}],
   LOCAL_AI_PLAYER_START_ELO:1350,
   aiRaceEloBadge:change=>change?Object.assign(new Node('span'),{textContent:'Elo '+change.before+' → '+change.after+' (+'+change.delta+')'}):null,
@@ -52,9 +54,9 @@ const launch=runInNewContext(src+'\nmountRaceProgram;',{
   resultPortrait:()=>new Node(),formatRaceResultTime:ms=>ms/1000+'s',formatRaceResultGap:ms=>'+'+ms/1000+'s'
 });
 let action;
-const lobby=new Node(),play=new Node(),scene={selectedTrackKey:'base',events:{once(){},off(){}},
-  _startSelectedMode:mode=>{action=[mode,localStorage.getItem('tdr2:trackKey'),localStorage.getItem('direction:base')];},
-  _openOfflineFourSetup:(n,opts)=>{action=['circuits',n,opts.rated];},scene:{start:(key,data)=>{action=[key,JSON.stringify(data)];}}};
+const lobby=new Node(),play=new Node(),scene={selectedCarId:'avenir_gripline',selectedTrackKey:'base',events:{once(){},off(){}},
+  _startSelectedMode:(mode,opts)=>{action=[mode,localStorage.getItem('tdr2:trackKey'),localStorage.getItem('direction:base'),opts.practiceCarId];},
+  _openOfflineFourSetup:(n,opts)=>{action=['circuits',n,opts.rated,opts.practiceCarId,opts.practiceTrackKey];},scene:{start:(key,data)=>{action=[key,JSON.stringify(data)];}}};
 const open=()=>launch(scene,lobby,()=>{action=['legacy'];},play);
 const kind=id=>tree(body).find(n=>n.dataset.kind===id);
 const byLabel=s=>tree(body).find(n=>n.tag==='button'&&n.textContent===s);
@@ -62,13 +64,16 @@ open();
 assert.deepEqual(tree(body).filter(n=>n.dataset.kind).map(n=>n.dataset.kind),['practice','ai','duel','online']);
 assert.equal(kind('online').disabled,true);kind('online').click();assert.equal(action,undefined);
 kind('practice').click();
-const select=tree(body).find(n=>n.tag==='select');
+const [select,carSelect]=tree(body).filter(n=>n.tag==='select');
+assert.deepEqual(tree(carSelect).filter(n=>n.tag==='option').map(n=>n.value),['helix_spark','avenir_gripline']);
+assert.equal(carSelect.value,'avenir_gripline');assert.equal(previewCar,'avenir_gripline');
+carSelect.value='helix_spark';carSelect.handlers.change();assert.equal(previewCar,'helix_spark');
 assert.deepEqual(tree(select).filter(n=>n.tag==='option').map(n=>n.value),['base','back','stage']);
 select.value='back';byLabel('Entrar en pista').click();
-assert.deepEqual(action,['timeattack','base','inverse']);assert.equal(lobby.inert,false);
+assert.deepEqual(action,['timeattack','base','inverse','helix_spark']);assert.equal(lobby.inert,false);assert.equal(scene.selectedCarId,'avenir_gripline');
 open();kind('practice').click();byLabel('Modos clásicos').click();assert.deepEqual(action,['legacy']);
-open();kind('practice').click();byLabel('Practicar contra la IA').click();assert.deepEqual(action,['circuits',4,false]);
-open();kind('ai').click();kind('ai').click();assert.deepEqual(action,['circuits',4,true]);
+open();kind('practice').click();byLabel('Practicar contra la IA').click();assert.deepEqual(action,['circuits',4,false,'avenir_gripline','back']);
+open();kind('ai').click();kind('ai').click();assert.deepEqual(action,['circuits',4,true,undefined,undefined]);
 open();kind('ai').click();kind('duel').click();
 assert.deepEqual(action,['TrackGarageScene','{"mode":"player","localAiRallyMode":true}']);
 open();kind('duel').click();assert.ok(tree(body).some(n=>n.tag==='h1'&&n.textContent==='Duelo por turnos'));
@@ -86,4 +91,30 @@ assert.ok(tree(body).some(n=>n.textContent==='+2s'));byLabel('Volver').click();
 assert.ok(tree(body).find(n=>n.textContent==='Mis carreras IA'));
 byLabel('Volver').click();kind('ai').click();byLabel('Mis carreras IA').click();byLabel('Volver').click();
 assert.ok(tree(body).find(n=>n.textContent==='Contra la IA'));
+// Test the real departure handler, including race data and untouched garage selection.
+const menu=readFileSync(new URL('../src/game/scenes/MenuGameModesScene.js',import.meta.url),'utf8')
+  .replace(/^import .*$/gm,'').replace(/^export /gm,'');
+let animated=0,departed;
+const Menu=runInNewContext(menu+'\nMenuScene;',{
+  CurrentMenuScene:class {},isSoloRallyTrack:id=>id==='stage',localStorage,
+  recordModeStart(){},selectedCircuitRaceId:(id,store)=>id==='base'&&store.getItem('direction:base')==='inverse'?'back':id,
+  IS_PROD_BUILD:false,runLobbyRaceDeparture:(_scene,launch)=>{animated++;launch();}
+});
+const menuScene=new Menu();menuScene.selectedCarId='avenir_gripline';menuScene.selectedTrackKey='base';
+menuScene.scene={start:(name,data)=>{departed=[name,data.carId,data.trackKey,data.gameMode];}};
+menuScene._startSelectedMode('timeattack',{practiceCarId:'helix_spark'});
+assert.deepEqual(departed,['race','helix_spark','back','timeattack']);
+assert.equal(localStorage.getItem('tdr2:carId'),'avenir_gripline');assert.equal(animated,0);
+menuScene._startSelectedMode('timeattack');
+assert.deepEqual(departed,['race','avenir_gripline','back','timeattack']);assert.equal(animated,1);
+const wideSource=readFileSync(new URL('../src/game/scenes/RaceWideCameraPreviewScene.js',import.meta.url),'utf8')
+  .replace(/^import .*$/gm,'').replace(/^export /gm,'');
+const wideParent=/class RaceScene extends (\w+)/.exec(wideSource)[1];
+const Wide=runInNewContext(wideSource+'\nRaceScene;',{
+  [wideParent]:class{init(data){this.carId=data.carId;this.trackKey=data.trackKey;}},localStorage,
+  hasTrack:()=>true,isPhotoRallyStage:()=>false,JINAMAR_NATIVE_TRACK:'jinamar'
+});
+const practiceRace=Object.create(Wide.prototype);
+practiceRace.init({carId:'helix_spark',trackKey:'back'});
+assert.equal(practiceRace.ttCarBestKey,'tdr2:ttBestCar:back:helix_spark');
 console.log('PASS race programme: four choices, unlocked practice and reverse, classics, AI circuit/rally, local duel, archive and blocked online.');

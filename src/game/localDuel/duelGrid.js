@@ -1,6 +1,8 @@
 import { TRACK_REGISTRY } from '../tracks/trackRegistry.js';
 import { getJinamarVenue } from '../jinamar/nativeVenueData.js';
 import { JINAMAR_NATIVE_TRACK } from '../jinamar/nativeVenue.mjs';
+import {hasAlternativeSkins,selectedCarSkinFile} from '../skins/carSkins.js';
+import {attachCarPreviewFallback,carPreviewCandidates} from '../ui/carPreviewAssets.js';
 import './duelGrid.css';
 
 const BASE=import.meta.env?.BASE_URL||'/';
@@ -32,7 +34,19 @@ export function mountDuelVenueCard({name,photo,english=false}){
   const model=node('img','','tdr-grid-car');model.alt='';model.src=BASE+'assets/cars/workshop/helix_spark.webp';model.decoding='async';
   const foot=node('footer','','tdr-grid-venue-foot');
   const spec=node('div','','tdr-grid-spec');
-  spec.append(node('span',say('MISMO COCHE · SIN MEJORAS','SAME CAR · NO UPGRADES')),node('strong','HÉLIX SPARK'));
+  const carLabel=node('span',say('MISMO COCHE · SIN MEJORAS','SAME CAR · NO UPGRADES')),carName=node('strong','HÉLIX SPARK');
+  spec.append(carLabel,carName);
+  let stopFallback=()=>{};
+  const setPracticeCar=car=>{
+    root.setAttribute('aria-label',say('Pista y coche de práctica','Practice track and car'));
+    carLabel.textContent=say('COCHE DE PRÁCTICA','PRACTICE CAR');
+    carName.textContent=car?.name||'—';
+    stopFallback();
+    if(!car){model.hidden=true;model.removeAttribute('src');return;}
+    const skin=hasAlternativeSkins(car.id)?selectedCarSkinFile(car.id,car,{dev:true}):null;
+    const photo=skin?BASE+'assets/skins/'+encodeURIComponent(skin):BASE+'assets/cars/workshop/'+encodeURIComponent(car.id)+'.webp';
+    stopFallback=attachCarPreviewFallback(model,[...new Set([photo,...carPreviewCandidates(car.id,car,BASE)])]);
+  };
   const svg=document.createElementNS(svgNS,'svg');svg.classList.add('tdr-grid-map');svg.setAttribute('viewBox','0 0 128 74');svg.setAttribute('aria-hidden','true');
   const line=document.createElementNS(svgNS,'path'),edge=document.createElementNS(svgNS,'path');
   line.classList.add('tdr-grid-map-line');edge.classList.add('tdr-grid-map-edge');svg.append(edge,line);
@@ -51,5 +65,5 @@ export function mountDuelVenueCard({name,photo,english=false}){
     const path=duelRoutePath(native?getJinamarVenue()?.seats?.A?.raceCenterline:track?.raceCenterline);
     line.setAttribute('d',path);edge.setAttribute('d',path);
   };
-  return {root,update};
+  return {root,update,setPracticeCar};
 }

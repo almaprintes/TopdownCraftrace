@@ -105,8 +105,8 @@ export class RaceScene extends CurrentRaceScene {
       }
     }
 
-    try { this._recordCarId = localStorage.getItem('tdr2:carId') || this.carId || 'stock'; }
-    catch (_) { this._recordCarId = this.carId || 'stock'; }
+    // Practice may temporarily use another car without re-equipping the garage.
+    this._recordCarId = this.carId || 'stock';
 
     const timingTrack = this.trackKey || requestedTrack || 'default';
     this.ttCarBestKey = (this._arafoBrakePilot||isPhotoRallyStage(timingTrack)) ? null : `tdr2:ttBestCar:${timingTrack}:${this._recordCarId}`;

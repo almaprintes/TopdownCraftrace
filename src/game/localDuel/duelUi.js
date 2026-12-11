@@ -4,6 +4,7 @@ import {circuitVariantParent,circuitVariantFor,isCircuitAlternate,saveCircuitDir
 import {devFullTrackAccessEnabled,isDevSelectableStage,isTrackUnlocked} from '../tracks/trackUnlocks.js';
 import {selectorPhotoPath} from '../tracks/trackSelectorPhotos.js';
 import {JINAMAR_NATIVE_TRACK} from '../jinamar/nativeVenue.mjs';
+import {practiceGarageCars} from '../cars/practiceCars.js';
 import {getLanguage} from '../i18n/index.js';
 import {getPilotProfile} from '../social/pilotProfile.js';
 import {DUEL_CAR,clock,formatGap,rankDuel,readDuels,duelTurn,createDuel,cancelDuel,saveDuelFinish,launchSavedDuel} from './duelState.js';
@@ -124,12 +125,23 @@ export function mountRaceProgram(scene,lobby,openOriginal,play){
       const current=selectedCircuitRaceId(scene.selectedTrackKey,localStorage);
       if(available(current))select.value=current;
     }catch{}
-    venue.update(select.value);
+    const carLabel=el('label',msg('Coche','Car'));
+    const carSelect=el('select');carSelect.setAttribute('aria-label',msg('Coche','Car'));
+    const cars=new Map(practiceGarageCars().map(spec=>[spec.id,spec]));
+    for(const spec of cars.values()){
+      const opt=el('option',spec.name);opt.value=spec.id;carSelect.append(opt);
+    }
+    if(cars.has(scene.selectedCarId))carSelect.value=scene.selectedCarId;
+    const showCar=()=>venue.setPracticeCar(cars.get(carSelect.value));
+    carSelect.addEventListener('change',showCar);
+    venue.update(select.value);showCar();
     select.addEventListener('change',()=>venue.update(select.value));
     const issue=el('p','','tdr-duel-error');issue.setAttribute('role','status');
+    if(!cars.size)issue.textContent=msg('No hay coches disponibles en tu garaje.','No cars are available in your garage.');
     const go=button(msg('Entrar en pista','Start time trial'),()=>{
       const id=select.value;
-      if(!available(id)||typeof scene._startSelectedMode!=='function')return;
+      const practiceCarId=carSelect.value;
+      if(!cars.has(practiceCarId)||!available(id)||typeof scene._startSelectedMode!=='function')return;
       // Preserve the same track preferences and normal time-trial departure.
       // Tenerife's historic base is anti-clockwise; other bases are normal.
       try{
@@ -141,14 +153,20 @@ export function mountRaceProgram(scene,lobby,openOriginal,play){
       }catch{
         issue.textContent=msg('No se pudo seleccionar la pista.','Could not select the track.');return;
       }
-      close();scene._startSelectedMode('timeattack');
+      close();scene._startSelectedMode('timeattack',{practiceCarId});
     },'is-primary');
-    go.disabled=!select.value||typeof scene._startSelectedMode!=='function';
-    label.append(select);
-    options.append(label,el('p',msg('Corre contra tu propio tiempo. No altera el Elo.','Race against your own time. Elo is not affected.')),go);
-    if(typeof scene._openOfflineFourSetup==='function')options.append(button(msg('Practicar contra la IA','Practice against AI'),()=>{
-      close();scene._openOfflineFourSetup(4,{rated:false});
-    }));
+    go.disabled=!cars.size||!select.value||typeof scene._startSelectedMode!=='function';
+    label.append(select);carLabel.append(carSelect);
+    const picks=el('div','','tdr-program-practice-picks');picks.append(label,carLabel);
+    options.append(picks,el('p',msg('Corre contra tu propio tiempo. No altera el Elo.','Race against your own time. Elo is not affected.')),go);
+    if(typeof scene._openOfflineFourSetup==='function'){
+      const ai=button(msg('Practicar contra la IA','Practice against AI'),()=>{
+        const practiceCarId=carSelect.value;
+        if(!cars.has(practiceCarId))return;
+        close();scene._openOfflineFourSetup(4,{rated:false,practiceCarId,practiceTrackKey:select.value});
+      });
+      ai.disabled=!cars.size;options.append(ai);
+    }
     options.append(button(msg('Modos clásicos','Classic modes'),legacy),issue);
     layout.append(venue.root,options);card.append(layout);
     select.focus({preventScroll:true});
