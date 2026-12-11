@@ -2,6 +2,14 @@ export const RECALVI_PROCEDURE_TRACK='rally-adeje-karting-club-tenerife-recalvi-
 export const RALLY_SLOT_MS=60_000;
 export const RALLY_COUNTDOWN_MS=5_000;
 
+// Untimed neutral link: don't drag the driver down when the STOP is
+// still far away. This is a soft in-game assist, not a road-book limit.
+export const RECALVI_STOP_BRAKING_METERS=60;
+export function recalviStopSpeedLimit(metres){
+  if(!Number.isFinite(metres)||metres>RECALVI_STOP_BRAKING_METERS)return null;
+  return Math.sqrt(24**2+132*Math.max(0,metres));
+}
+
 export function procedureOrder(rivals,humanElo,reverse=false){
   const rows=[...rivals,{id:'human',elo:humanElo}]
     .sort((a,b)=>(b.elo-a.elo)||a.id.localeCompare(b.id));

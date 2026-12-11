@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {procedureOrder,postedAt,RECALVI_PROCEDURE_TRACK,RALLY_COUNTDOWN_MS} from '../src/game/rally/recalviProcedure.mjs';
+import {procedureOrder,postedAt,RECALVI_PROCEDURE_TRACK,RALLY_COUNTDOWN_MS,recalviStopSpeedLimit} from '../src/game/rally/recalviProcedure.mjs';
 import {simulateLocalRallyGrid,timedRallyAiLine} from '../src/game/rally/localRallyAi.js';
 import {CAR_SPECS} from '../src/game/cars/carSpecs.js';
 
@@ -51,3 +51,10 @@ for(const control of [recalviControls.control,recalviControls.stop]){
   assert.ok(geom.cells.get(cx+','+cy)?.polys.length>5,'Control must be on a built road sector');
 }
 console.log('PASS official neutral approach/runout: 270 m and 340 m, both controls on-road, no timed ribbon or gate changes.');
+
+for(const distance of [340,230,110,61])assert.equal(recalviStopSpeedLimit(distance),null);
+const controlled=[60,40,20,8,0].map(recalviStopSpeedLimit);
+assert.ok(controlled[0]>90);
+assert.equal(controlled.at(-1),24);
+for(let i=1;i<controlled.length;i++)assert.ok(controlled[i]<controlled[i-1]);
+console.log('PASS Recalvi STOP pace: unrestricted link above 60 m, progressive final braking window.');

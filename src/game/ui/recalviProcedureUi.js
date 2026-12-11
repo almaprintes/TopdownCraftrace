@@ -3,7 +3,7 @@ import {currentAiCareerScope} from '../ai/aiPilotCareerScope.js';
 import {buildAiPilotCareers,readAiCareer,readAiRouteRepetitions} from '../ai/aiPilotCareer.js';
 import {simulateLocalRallyGrid,timedRallyAiLine} from '../rally/localRallyAi.js';
 import {recalviControls} from '../rally/recalviControlGeometry.js';
-import {RECALVI_PROCEDURE_TRACK,RALLY_COUNTDOWN_MS,postedAt,procedureOrder} from '../rally/recalviProcedure.mjs';
+import {RECALVI_PROCEDURE_TRACK,RALLY_COUNTDOWN_MS,recalviStopSpeedLimit,postedAt,procedureOrder} from '../rally/recalviProcedure.mjs';
 import {isoraGateDistance} from '../tracks/rallyDrivingProfile.js';
 import {kmhToPxps} from '../cars/speedUnits.js';
 import {getLanguage} from '../i18n/index.js';
@@ -208,9 +208,14 @@ export function tickRecalviProcedure(scene,body){
   }else if(p.phase==='stop'){
     const g=p.stop,x=scene.car.x,y=scene.car.y,d=pos(g,x,y);
     const metres=roadMetres(Math.hypot(x-g.x,y-g.y),p.stopGap,recalviControls.stopMeters);
-    limit(body,metres>110?72:metres>50?58:metres>16?38:24,.15);
+    const speedLimit=recalviStopSpeedLimit(metres);
+    if(speedLimit!==null)limit(body,speedLimit,.15);
     if(d>40)header(scene,p,'STOP',T('Has pasado la zona · vuelve despacio','You passed the zone · reverse slowly'));
-    else header(scene,p,T('META · ','FINISH · ')+clock(p.elapsed),metres>4?'CONTROL STOP · '+metres+' m':T('Frena y detente en el STOP','Brake and stop at the board'));
+    else{
+      const detail=metres<=4?T('Detente en el STOP','Stop at the board'):
+        (speedLimit===null?'STOP · ':T('FRENA · STOP A ','BRAKE · STOP IN '))+metres+' m';
+      header(scene,p,T('META · ','FINISH · ')+clock(p.elapsed),detail);
+    }
     if(d>=-65&&d<=40&&Math.abs(lateral(g,x,y))<=g.width*.56&&body.velocity.length()<=kmhToPxps(3)){
       p.phase='done';p.hud.hidden=true;scene._raceStarted=false;body.setVelocity(0,0);
       const runoutMs=p.neutralClock.getElapsed();
