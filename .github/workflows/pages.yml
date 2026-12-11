@@ -290,6 +290,7 @@ jobs:
           node scripts/pilot-personal-marks-smoke.mjs
           node scripts/rally-stage-records-smoke.mjs
           node scripts/rally-competition-smoke.mjs
+          node scripts/recalvi-procedure-smoke.mjs
           node scripts/pilot-lap-detail-smoke.mjs
           node scripts/lap-challenge-smoke.mjs
           node scripts/driver-welcome-smoke.mjs

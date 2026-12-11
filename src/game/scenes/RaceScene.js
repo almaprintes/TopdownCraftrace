@@ -2,6 +2,8 @@ import {isDuelCourse} from '../localDuel/duelCatalog.js';
 import {DUEL_CAR,duelEnabled,matchTurn,duelCrossing} from '../localDuel/duelState.js';
 import {rallyStageBest,saveRallyStageBest,stageResultFromRace} from '../stats/rallyStageRecords.js';
 import {showRallyCompetitionFinish} from '../ui/rallyCompetitionUi.js';
+import {RECALVI_PROCEDURE_TRACK} from '../rally/recalviProcedure.mjs';
+import {tickRecalviProcedure,finishRecalviTimedPortion} from '../ui/recalviProcedureUi.js';
 import { mountIsoraBackdrop } from '../tracks/isoraBackdrop.js';
 import {createVirtualStageChicane,advanceVirtualStageChicane,mountVirtualStageChicaneNotice,showVirtualStageChicaneNotice} from '../tracks/virtualStageChicane.js';
 import {pxToMeters,pxpsToKmh} from '../cars/speedUnits.js';
@@ -531,12 +533,18 @@ init(data) {
     if(this._localDuelIsolation){
       try{this._localDuelTurn=matchTurn(data.localDuelTurn,data.trackKey,data.carId);}catch{}
     }
+    const procedure=data?.recalviProcedure;
+    this._recalviProcedureSetup=!IS_PROD_BUILD&&data?.gameMode==='timeattack'&&
+      data.trackKey===RECALVI_PROCEDURE_TRACK&&data.carId==='helix_spark'&&
+      !data.localDuelTurn&&!data.lapChallenge&&!data.testMode&&!data.factorySpec&&!data.rallyCompetitionEntry&&
+      typeof procedure?.seed==='string'&&Number.isFinite(procedure.humanElo)?procedure:null;
+    this._recalviProcedure=null;
     this._openStageFinished=false;
     this._rallyStageStartCrossed=false;
     this._completedRallyStageRecord=null;
     this._savedRallyStageBest=null;
     const rallyEntry=data?.rallyCompetitionEntry;
-    this._usesRallyCompetitionSpec=this._localDuelIsolation||!IS_PROD_BUILD&&data?.gameMode==='timeattack'&&!!rallyEntry?.entryId&&
+    this._usesRallyCompetitionSpec=!!this._recalviProcedureSetup||this._localDuelIsolation||!IS_PROD_BUILD&&data?.gameMode==='timeattack'&&!!rallyEntry?.entryId&&
       rallyEntry.trackId===data.trackKey&&rallyEntry.carId===data.carId&&
       isPhotoRallyStage(data.trackKey)&&!data.testMode&&!data.factorySpec&&!data.isoraStudioTrack&&!data.lapChallenge;
     this._offlineFourRace=!IS_PROD_BUILD&&data?.gameMode==='offline-ai'?
@@ -677,7 +685,7 @@ if(!this._localDuelIsolation&&!data?.lapChallenge&&data?.directorFromPaddock!==t
 
   try {
     const raw = this.ttKey ? localStorage.getItem(this.ttKey) : null;
-    const stageBest=this._arafoBrakePilot&&!this._localDuelIsolation&&!this._testMode&&!this._physicsABPractice
+    const stageBest=this._arafoBrakePilot&&!this._recalviProcedureSetup&&!this._localDuelIsolation&&!this._testMode&&!this._physicsABPractice
       ?rallyStageBest(this.trackKey):null;
     const parsed = stageBest?{lapMs:stageBest.elapsedMs,s1:stageBest.s1,s2:stageBest.s2}:raw?JSON.parse(raw):null;
     if (parsed && Number.isFinite(parsed.lapMs) && parsed.lapMs > 1000) {
@@ -4291,7 +4299,8 @@ const _crossGate = (gate) => {
 // --- SALIDA de tramo abierto ---
 // El coche aparece antes de esta línea. El semáforo solo lo libera; el crono
 // empieza al cruzar SALIDA en sentido correcto.
-if (this._stageWaitingForStart && this._raceStarted && _crossGate(this.startLine)) {
+if(this._recalviProcedure)tickRecalviProcedure(this,body);
+if (!this._recalviProcedureSetup && this._stageWaitingForStart && this._raceStarted && _crossGate(this.startLine)) {
   this._stageWaitingForStart = false;
   this._rallyStageStartCrossed = true;
   this._cpState = 0;
@@ -4399,6 +4408,9 @@ if (this.timing) {
   const lapTime = now - this.timing.lapStart;
   const chicanePenaltyMs=this._virtualStageChicane?.penaltyMs??0;
   const resultLapTime=lapTime+chicanePenaltyMs;
+  // Experimental hold-at-line starts must not write a rolling-start record,
+  // Ghost, reward, competition attempt or career event.
+  if(this._recalviProcedureSetup&&finishRecalviTimedPortion(this,body,resultLapTime))return;
   if(isPhotoRallyStage(this.trackKey)&&!this._completedRallyStageRecord){
     const stageRecord=stageResultFromRace(this,{
       timedMs:lapTime,penaltyMs:chicanePenaltyMs,

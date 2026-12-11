@@ -113,7 +113,7 @@ export function timedRallyAiRunIn(scene){
 
 export function simulateLocalRallyGrid(options){
   const {points,distanceM,stockParams,seed,trackId,eloSnapshot={},
-    paceVersion=RALLY_AI_PACE_VERSION,trackMeta,runInM=0,chicane,repetitions={}}=options;
+    paceVersion=RALLY_AI_PACE_VERSION,trackMeta,runInM=0,chicane,repetitions={},splitFractions,onPilotSplits}=options;
   if(paceVersion===1)return legacyGrid(options);
   const {ds,bend,length,width}=sampleRoad(points,distanceM,true);
   const profile=getRallyDrivingProfile(trackId,trackMeta,true);
@@ -172,7 +172,8 @@ export function simulateLocalRallyGrid(options){
     if(zone>0&&zone<v.length)v[zone]=Math.min(v[zone],(chicane.limit-1)/3.6);
     for(let i=v.length-2;i>=0;i--)v[i]=Math.min(v[i],Math.sqrt(v[i+1]**2+2*brake*ds));
     v[0]=Math.min(v[0],Math.sqrt(2*engine*.80*clamp(runInM,0,45)));
-    let seconds=0;
+    let seconds=0,splitIndex=0;
+    const splits=[];
     for(let i=1;i<v.length;i++){
       const before=v[i-1];
       const trial=Math.sqrt(before**2+2*accelAt(before)*ds);
@@ -182,9 +183,17 @@ export function simulateLocalRallyGrid(options){
       const clearance=Number.isFinite(width[i])?Math.max(0,width[i]*.5-.85):1.5;
       const offset=Math.min(extraRadius,clearance);
       const along=ds*(1+clamp((bend[i-1]+bend[i])*.5*offset*fade,0,.12));
-      seconds+=2*along/Math.max(.55,before+v[i]);
+      const segmentSeconds=2*along/Math.max(.55,before+v[i]);
+      while(splitIndex<(splitFractions?.length??0)&&splitFractions[splitIndex]*length<=i*ds){
+        const fraction=clamp((splitFractions[splitIndex]*length-(i-1)*ds)/ds,0,1);
+        splits.push(Math.round((seconds+segmentSeconds*fraction)*1000));
+        splitIndex++;
+      }
+      seconds+=segmentSeconds;
     }
-    return [p.id,Math.round(seconds*1000)];
+    const finish=Math.round(seconds*1000);
+    if(onPilotSplits)onPilotSplits(p.id,[...splits,finish]);
+    return [p.id,finish];
   }));
 }
 export function localRallyFinishers(attempt){

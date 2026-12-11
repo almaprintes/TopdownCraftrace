@@ -1,3 +1,5 @@
+import {IS_PROD_BUILD} from '../buildTarget.js';
+import {RECALVI_PROCEDURE_TRACK} from '../rally/recalviProcedure.mjs';
 import {createRallyCompetition,getRallyCompetitionEdition} from '../rally/rallyCompetition.mjs';
 import {getPilotProfile} from '../social/pilotProfile.js';
 import {savedRaceControlIdentity} from '../online/raceControlOnline.js';
@@ -5,7 +7,7 @@ import {getTrackPublicName} from '../tracks/trackPublicNames.js';
 import {getLanguage} from '../i18n/index.js';
 import {AI_ELO_PILOTS} from '../ai/craftraceAiEloLeague.js';
 import {currentAiCareerScope} from '../ai/aiPilotCareerScope.js';
-import {buildAiPilotCareers,readAiCareer,saveAiCareerRace,saveRatedAiCareerRace,readAiRaceElo,readAiRouteRepetitions} from '../ai/aiPilotCareer.js';
+import {buildAiPilotCareers,readAiCareer,saveAiCareerRace,saveRatedAiCareerRace,readAiRaceElo,readAiRouteRepetitions,readCurrentPlayerAiElo,newAiRaceId} from '../ai/aiPilotCareer.js';
 import {timedRallyAiLine,timedRallyAiRunIn,simulateLocalRallyGrid,localRallyFinishers} from '../rally/localRallyAi.js';
 import {rallyClassification} from '../rally/rallyClassification.js';
 import {resultPortrait} from './raceResultsPresentation.js';
@@ -128,6 +130,30 @@ export function openRallyCompetition(scene,rallyId,options={}){
       const context=competition.launch(rallyId);
       route(scene,context);
     },true);
+    if(!IS_PROD_BUILD&&opts.soloTrackId===RECALVI_PROCEDURE_TRACK){
+      const section=node('details','','tdr-rally-scoreboard-all');
+      section.append(node('summary',T('Probar salida de rally · sin Elo','Try rally procedure · unrated')));
+      const caption=node('p',T('Control horario, salida parada y STOP corto. No guarda récords ni modifica tu rally.',
+        'Time control, standing start and condensed STOP. Does not save records or change your rally.'));
+      const label=node('label',T('Orden de salida ','Starting order '));
+      const order=node('select');
+      for(const [id,title] of [['normal',T('Por prioridad','By priority')],['reverse',T('Invertido','Reverse')]]){
+        const option=node('option',title);option.value=id;order.append(option);
+      }
+      label.append(order);
+      const launch=node('button',T('Iniciar prueba en Recalvi','Start Recalvi test'),'tdr-ts-rally-compete');
+      launch.type='button';launch.onclick=async()=>{
+        if(launch.disabled)return;launch.disabled=true;
+        try{
+          if(await globalThis.__tdrWarmRaceScene?.()!==true)
+            throw Error(T('No se pudo cargar la carrera. Puedes reintentar.','The race could not load. You can retry.'));
+          if(!ui.dialog.isConnected||scene.sys?.isActive?.()===false)return;
+          scene.scene.start('race',{gameMode:'timeattack',trackKey:RECALVI_PROCEDURE_TRACK,carId:seasonCar,
+            recalviProcedure:{humanElo:readCurrentPlayerAiElo(currentAiCareerScope()),reverse:order.value==='reverse',seed:newAiRaceId()}});
+        }catch(error){ui.status.textContent=error.message;}finally{launch.disabled=false;}
+      };
+      section.append(caption,label,launch);ui.body.append(section);
+    }
     if(!opts.rated)ui.button(T('Competir contra la IA','Race against AI'),()=>{
       ui.close();openRallyCompetition(scene,rallyId,{rated:true});
     });

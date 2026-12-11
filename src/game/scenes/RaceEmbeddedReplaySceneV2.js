@@ -1,3 +1,4 @@
+import {startRecalviProcedure,leaveRecalviProcedure} from '../ui/recalviProcedureUi.js';
 import {duelDriverLabel} from '../ui/localDuelDriverLabel.js';
 import { RaceScene as EmbeddedReplayRaceScene } from './RaceEmbeddedReplayScene.js';
 import { CarEngineSampleRuntime, IGNITION_TO_LIGHTS_MS } from '../audio/CarEngineSampleRuntime.js';
@@ -163,6 +164,10 @@ export class RaceScene extends EmbeddedReplayRaceScene{
   }
   _tdrRemoveIgnitionButton(){try{this._tdrIgnitionButton?.remove?.();}catch{}this._tdrIgnitionButton=null;}
   _tdrCleanupIgnitionStart(){try{this._tdrIgnitionLightsCall?.remove?.();}catch{}this._tdrIgnitionLightsCall=null;this._tdrRemoveIgnitionButton();}
+  _finishSessionWithRewards(){
+    if(this._recalviProcedureSetup)return leaveRecalviProcedure(this);
+    return super._finishSessionWithRewards();
+  }
   _tdrBeginLights(){
     if(this._crafRaceLiveOnlineIntent)return;
     if(this._startState!=='READY')return;
@@ -171,6 +176,7 @@ export class RaceScene extends EmbeddedReplayRaceScene{
       if(!this._offlineFourError)this._tdrIgnitionLightsCall=this.time.delayedCall(100,()=>{this._tdrIgnitionLightsCall=null;this._tdrBeginLights();});
       return;
     }
+    if(this._recalviProcedureSetup&&startRecalviProcedure(this))return;
     this._startState='COUNTDOWN';
     if(this._startHint)this._startHint.setText('Mantente listo...');if(this._startStatus){this._startStatus.setText('RED LIGHTS');this._startStatus.setColor('#ffffff');}
     if(this._startAsset)this._startAsset.setTexture('start_base');const stepMs=600;
