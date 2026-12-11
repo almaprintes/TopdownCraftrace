@@ -1,25 +1,58 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {CAR_SPECS,applyCarOverrides} from '../src/game/cars/carSpecs.js';
+import {METERS_PER_PX} from '../src/game/cars/speedUnits.js';
+import {isoraGateDistance} from '../src/game/tracks/rallyDrivingProfile.js';
+import {createVirtualStageChicane} from '../src/game/tracks/virtualStageChicane.js';
+import {prepareRallyCurveTrack} from '../src/game/tracks/rallyCurveContinuity.js';
 import {AI_ELO_PILOTS} from '../src/game/ai/craftraceAiEloLeague.js';
 import {buildAiPilotCareers,saveAiCareerRace,readAiCareer,aiCareerKey} from '../src/game/ai/aiPilotCareer.js';
 import {RALLY_EDITIONS,createRallyCompetition,getRallyCompetitionEdition} from '../src/game/rally/rallyCompetition.mjs';
-import {timedRallyAiLine,simulateLocalRallyGrid,localRallyFinishers,rallyAiTimesValid} from '../src/game/rally/localRallyAi.js';
+import {RALLY_AI_PACE_VERSION,timedRallyAiLine,timedRallyAiRunIn,simulateLocalRallyGrid,localRallyFinishers,rallyAiTimesValid} from '../src/game/rally/localRallyAi.js';
 const eloSnapshot=Object.fromEntries(AI_ELO_PILOTS.map(p=>[p.id,p.elo]));
-const stockParams={maxFwd:550,accel:520,brakeForce:740,linearDrag:.004};
+applyCarOverrides(JSON.parse(readFileSync(new URL('../public/assets/data/car_overrides.json',import.meta.url))));
+const stockCar=id=>({...CAR_SPECS[id],maxFwd:CAR_SPECS[id].maxFwd*1.40});
+const stockParams=stockCar('avenir_gripline');
 const options={eloSnapshot},first=RALLY_EDITIONS[0],soloTrackId=first.stages[1].trackId;
-const simulate=(s,seed='fixture')=>{
-  const track=JSON.parse(readFileSync(new URL('../src/game/tracks/library/'+s.trackId+'/track.json',import.meta.url)));
-  return simulateLocalRallyGrid({points:timedRallyAiLine({track:{meta:track},centerlinePoints:track.centerline}),
-    distanceM:s.distanceM,stockParams,seed,trackId:s.trackId,eloSnapshot});
-};
-for(const e of RALLY_EDITIONS)for(const s of e.stages){
+function route(s){
+  const track=prepareRallyCurveTrack(JSON.parse(readFileSync(new URL('../src/game/tracks/library/'+s.trackId+'/track.json',import.meta.url))));
+  const scene={track:{meta:track},centerlinePoints:track.centerline};
+  const cum=[0];
+  const center=track.centerline;
+  for(let i=1;i<center.length;i++)cum.push(cum[i-1]+Math.hypot(center[i].x-center[i-1].x,center[i].y-center[i-1].y));
+  const chicane=createVirtualStageChicane(track.meta?.virtualChicane,center,
+    {cum,stageFrom:isoraGateDistance(center,cum,track.startLine)});
+  return {points:timedRallyAiLine(scene),runInM:timedRallyAiRunIn(scene),chicane,trackMeta:track,
+    distanceM:s.distanceM,trackId:s.trackId};
+}
+const stages=RALLY_EDITIONS.flatMap(e=>e.stages);
+const stageRoutes=new Map(stages.map(s=>[s.trackId,route(s)]));
+const simulate=(s,seed='fixture',changes={})=>simulateLocalRallyGrid({
+  ...stageRoutes.get(s.trackId),stockParams,seed,eloSnapshot,...changes
+});
+for(const s of stages){
   const grid=simulate(s);
   assert.ok(rallyAiTimesValid(grid),s.trackId);
   assert.deepEqual(simulate(s),grid);
   assert.notDeepEqual(simulate(s,'other'),grid);
-  const meanSpeed= s.distanceM/ (Object.values(grid).reduce((a,b)=>a+b)/16000)*3.6;
-  assert.ok(meanSpeed>=40&&meanSpeed<=105,s.trackId+': '+meanSpeed);
+  assert.ok(grid.falcon<grid.nova,s.trackId+' elite/rookie order');
+  const meanSpeed=s.distanceM/(Object.values(grid).reduce((a,b)=>a+b)/16000)*3.6;
+  assert.ok(meanSpeed>=40&&meanSpeed<=110,s.trackId+': '+meanSpeed);
 }
+const adeje=stages.find(s=>s.trackId.includes('recalvi'));
+const current=simulate(adeje),old=simulate(adeje,'fixture',{paceVersion:1});
+assert.ok(current.falcon<old.falcon*.68,'Recalvi: profile and usable corners materially close the measured gap');
+assert.ok(current.falcon<current.nova*.85,'Elite and rookie use different pace, without a speed boost');
+const fast=simulate(adeje,'fixture',{stockParams:stockCar('veloce_photon')});
+assert.ok(fast.falcon<current.falcon,'Car choice still matters');
+const straight=Array.from({length:101},(_,i)=>({x:i*10/METERS_PER_PX,y:0,width:5/METERS_PER_PX}));
+const flat={points:straight,distanceM:1000,stockParams,trackId:adeje.trackId,trackMeta:stageRoutes.get(adeje.trackId).trackMeta,eloSnapshot};
+assert.deepEqual(simulateLocalRallyGrid({...flat,seed:'a'}),simulateLocalRallyGrid({...flat,seed:'b'}),
+  'Dice have no effect on a straight');
+const withChicane=simulateLocalRallyGrid({...flat,seed:'a',chicane:{from:400,to:600,limit:60}});
+const noChicane=simulateLocalRallyGrid({...flat,seed:'a'});
+assert.ok(withChicane.falcon>noChicane.falcon,'Rival runs honor the timed virtual chicane');
+console.log('Recalvi synthetic fixture (stock Gripline):', old.falcon, '→', current.falcon, 'ms; Photon:',fast.falcon,'ms.');
 let n=0;
 const data=new Map(),storage={getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)};
 const env={storage,ownerId:'account_A',randomId:()=>`run-${++n}`,now:()=>1700000000100};
@@ -30,9 +63,16 @@ assert.equal(getRallyCompetitionEdition('laguna',soloTrackId),null);
 const r=rated.begin(first.id,'helix_spark',options);
 const s=solo.begin(first.id,'helix_spark',options);
 assert.notEqual(s.id,r.id);
+assert.equal(r.paceVersion,RALLY_AI_PACE_VERSION);
+assert.equal(solo.getActive(first.id).paceVersion,RALLY_AI_PACE_VERSION);
+// A rally begun before this release retains one model across all its stages.
+const fullKey=[...data.keys()].find(k=>k.endsWith(':rated:rally'));
+const legacy=JSON.parse(data.get(fullKey));delete legacy.active.paceVersion;
+data.set(fullKey,JSON.stringify(legacy));
+assert.equal(rated.getActive(first.id).paceVersion,1);
 assert.equal(practice.getActive(first.id),null);
 assert.equal(other.getActive(first.id),null);
-const toResult=(context,st)=>({valid:true,trackId:context.trackId,carId:context.carId,elapsedMs:300000,splitsMs:[100000,220000],rivals:simulate(st)});
+const toResult=(context,st,paceVersion=RALLY_AI_PACE_VERSION)=>({valid:true,trackId:context.trackId,carId:context.carId,elapsedMs:300000,splitsMs:[100000,220000],rivals:simulate(st,'fixture',{paceVersion})});
 const stageCtx=solo.launch(first.id),stageFinish=toResult(stageCtx,first.stages[1]);
 assert.throws(()=>solo.accept(stageCtx,{...stageFinish,rivals:{}}),/clasificar/);
 const stage=solo.accept(stageCtx,stageFinish);
@@ -47,7 +87,8 @@ for(const st of first.stages){
   const ctx=resumed.launch(first.id);
   assert.equal(ctx.trackId,st.trackId);
   assert.equal(ctx.soloTrackId,null);
-  rally=resumed.accept(ctx,toResult(ctx,st));
+  rally=resumed.accept(ctx,toResult(ctx,st,resumed.getActive(first.id).paceVersion));
+  assert.equal(rally.paceVersion,1);
   if(!rally.completed)assert.equal(readAiCareer(scope,storage).length,1);
 }
 assert.equal(rally.totalMs,900000);

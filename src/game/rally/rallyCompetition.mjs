@@ -1,4 +1,4 @@
-import {RALLY_AI_IDS,rallyAiTimesValid} from './localRallyAi.js';
+import {RALLY_AI_IDS,RALLY_AI_PACE_VERSION,rallyAiTimesValid} from './localRallyAi.js';
 import {getRallyEdition} from './rallyEditions.mjs';
 export {RALLY_EDITIONS,getRallyEdition,getEditionForStage} from './rallyEditions.mjs';
 
@@ -66,7 +66,7 @@ function publicAttempt(raw,edition,complete=false,rated=false){
   return {id:raw.id,rallyId:edition.id,revision:raw.revision,carId:raw.carId,startedAt:raw.startedAt,
     stageIndex,stages,totalMs:stages.reduce((sum,s)=>sum+s.elapsedMs,0),
     completed:complete,completedAt:complete?raw.completedAt:null,
-    nextStage:complete?null:edition.stages[stageIndex],...(rated?{rated:true,eloSnapshot:cleanElo(raw.eloSnapshot)}:{})};
+    nextStage:complete?null:edition.stages[stageIndex],...(rated?{rated:true,paceVersion:raw.paceVersion===RALLY_AI_PACE_VERSION?RALLY_AI_PACE_VERSION:1,eloSnapshot:cleanElo(raw.eloSnapshot)}:{})};
 }
 
 // One key per account/pilot and rally. Completion writes the immutable result
@@ -130,7 +130,7 @@ export function createRallyCompetition({storage=globalThis.localStorage,ownerId,
     if(publicAttempt(state.active,edition,false,rated))fail('attempt_in_progress','Ya tienes un intento en curso. Continúalo o abandónalo antes de cambiar de coche.');
     const id=token();
     if(state.results.some(r=>r?.id===id))fail('invalid_token','No se pudo preparar un nuevo intento.');
-    state.active={id,rallyId:edition.id,revision:edition.revision,carId,startedAt:timestamp(),stages:[],entryId:null,...(rated?{rated:true,eloSnapshot:cleanElo(eloSnapshot)}:{})};
+    state.active={id,rallyId:edition.id,revision:edition.revision,carId,startedAt:timestamp(),stages:[],entryId:null,...(rated?{rated:true,paceVersion:RALLY_AI_PACE_VERSION,eloSnapshot:cleanElo(eloSnapshot)}:{})};
     save(edition,state);
     return publicAttempt(state.active,edition,false,rated);
   }

@@ -1,6 +1,8 @@
 import {AI_ELO_PILOTS,rollEloAiDie} from '../ai/craftraceAiEloLeague.js';
+import {applyRallyDriveProfile,getRallyDrivingProfile} from '../tracks/rallyDrivingProfile.js';
 import {METERS_PER_PX,attainableTopSpeedPxps} from '../cars/speedUnits.js';
 
+export const RALLY_AI_PACE_VERSION=2;
 export const RALLY_AI_IDS=Object.freeze(AI_ELO_PILOTS.map(p=>p.id));
 export const rallyAiTimesValid=times=>!!times&&Object.keys(times).length===RALLY_AI_IDS.length&&
   RALLY_AI_IDS.every(id=>Number.isSafeInteger(times[id])&&times[id]>=1000&&times[id]<=7200000);
@@ -33,11 +35,11 @@ export function timedRallyAiLine(scene){
   return line;
 }
 
-function sampleRoad(points,distanceM){
+function sampleRoad(points,distanceM,worldUnits=false){
   const line=[];
   let s=0;
   for(const p of points??[]){
-    const q={x:Number(p.x??p[0]),y:Number(p.y??p[1])};
+    const q={x:Number(p.x??p[0]),y:Number(p.y??p[1]),width:Number(p.width)};
     if(!Number.isFinite(q.x)||!Number.isFinite(q.y))continue;
     if(line.length){
       const last=line.at(-1),d=Math.hypot(q.x-last.x,q.y-last.y);
@@ -46,14 +48,17 @@ function sampleRoad(points,distanceM){
     line.push({...q,s});
   }
   if(line.length<8||!Number.isFinite(distanceM)||distanceM<100||s<=0)throw Error('Ruta insuficiente para calcular la parrilla IA.');
-  // Arc-length resampling suppresses variation from authored vertex density.
-  const steps=Math.ceil(distanceM/8),ds=distanceM/steps,scale=distanceM/s;
+  // Calibrated opponents use game-space distance, not the roadbook label.
+  // Speed and distance must be in the same units as the clocked human run.
+  const length=worldUnits?s*METERS_PER_PX:distanceM;
+  const steps=Math.max(2,Math.ceil(length/(worldUnits?5:8))),ds=length/steps,scale=length/s;
   let j=0;
   const sampled=Array.from({length:steps+1},(_,i)=>{
     const at=i/steps*s;
     while(j<line.length-2&&line[j+1].s<at)j++;
     const a=line[j],b=line[j+1],t=(at-a.s)/(b.s-a.s);
-    return {x:(a.x+(b.x-a.x)*t)*scale,y:(a.y+(b.y-a.y)*t)*scale};
+    return {x:(a.x+(b.x-a.x)*t)*scale,y:(a.y+(b.y-a.y)*t)*scale,
+      width:(a.width+(b.width-a.width)*t)*scale};
   });
   const bend=sampled.map((b,i)=>{
     const a=sampled[Math.max(0,i-1)],c=sampled[Math.min(steps,i+1)];
@@ -61,13 +66,12 @@ function sampleRoad(points,distanceM){
     const turn=Math.abs(Math.atan2(ax*by-ay*bx,ax*bx+ay*by));
     return turn/Math.max(1,(Math.hypot(ax,ay)+Math.hypot(bx,by))/2);
   });
-  return {ds,bend};
+  return {ds,bend,length,width:sampled.map(p=>p.width)};
 }
 
-// These are virtual runs, not recordings of real drivers. Simulate speed on
-// the authored course with the same stock car, curvature, braking, acceleration
-// and a bounded seed/style variation. No coupling to the human result.
-export function simulateLocalRallyGrid({points,distanceM,stockParams,seed,trackId,eloSnapshot={}}){
+// Old saved attempts finish using their original pace model. Their results
+// and Elo are not recalculated or mixed with the new model.
+function legacyGrid({points,distanceM,stockParams,seed,trackId,eloSnapshot={}}){
   const {ds,bend}=sampleRoad(points,distanceM);
   const ceiling=clamp(attainableTopSpeedPxps(stockParams)*METERS_PER_PX,10,75);
   const accel=clamp(Number(stockParams?.accel)*METERS_PER_PX*.24||3.2,2,6);
@@ -90,6 +94,71 @@ export function simulateLocalRallyGrid({points,distanceM,stockParams,seed,trackI
       const ease=clamp(1-(v[i-1]/ceiling)**1.8,.12,1);
       v[i]=Math.min(v[i],Math.sqrt(v[i-1]**2+2*accel*ease*ds));
       seconds+=2*ds/Math.max(.55,v[i-1]+v[i]);
+    }
+    return [p.id,Math.round(seconds*1000)];
+  }));
+}
+// Movement up to the timed line is not on the stopwatch. Use the same
+// staging point as the player to give the virtual car a realistic entry speed.
+export function timedRallyAiRunIn(scene){
+  const start=scene?.track?.meta?.startLine,spawn=scene?.track?.meta?.start;
+  if(!start?.a||!start?.b||!spawn)return 0;
+  const midpoint={x:(start.a.x+start.b.x)*.5,y:(start.a.y+start.b.y)*.5};
+  const meters=Math.hypot(spawn.x-midpoint.x,spawn.y-midpoint.y)*METERS_PER_PX;
+  return Number.isFinite(meters)?clamp(meters,0,45):0;
+}
+
+export function simulateLocalRallyGrid(options){
+  const {points,distanceM,stockParams,seed,trackId,eloSnapshot={},
+    paceVersion=RALLY_AI_PACE_VERSION,trackMeta,runInM=0,chicane}=options;
+  if(paceVersion===1)return legacyGrid(options);
+  const {ds,bend,length,width}=sampleRoad(points,distanceM,true);
+  const profile=getRallyDrivingProfile(trackId,trackMeta,true);
+  const params=applyRallyDriveProfile(profile,stockParams,profile?.throttleRampSeconds??0);
+  const response=clamp(Number(params.longitudinalResponse??1),.05,1);
+  const maximum=params.maxFwd*METERS_PER_PX;
+  const ceiling=attainableTopSpeedPxps(params)*METERS_PER_PX;
+  const engine=params.accel*METERS_PER_PX*response;
+  const drag=params.linearDrag*60*response;
+  if(!(ceiling>1&&engine>0&&Number.isFinite(drag)))throw Error('No se pudo calcular el ritmo del coche.');
+  // Average effective deceleration during a firm press (including brake ramp).
+  const massFactor=clamp((4200/Math.max(500,Number(params.massKg)||4200))**.25,1,1.5);
+  const serviceBrake=clamp(params.brakeForce*METERS_PER_PX*.31*massFactor,4,28);
+  const accelAt=speed=>Math.max(0,engine*(1-clamp(speed/maximum,0,1)**1.8)-speed*drag);
+  const zone=chicane&&Number.isFinite(chicane.from)&&Number.isFinite(chicane.to)&&
+    chicane.to>chicane.from&&chicane.from>=0&&chicane.to<length&&chicane.limit>5
+    ?Math.round((chicane.from+chicane.to)*.5/ds):-1;
+  return Object.fromEntries(AI_ELO_PILOTS.map(p=>{
+    const elo=Number(eloSnapshot[p.id]??p.elo);
+    const skill=clamp((elo-900)/900,0,1.15);
+    const key=seed+'|'+trackId+'|'+p.id;
+    const face=rollEloAiDie(elo,()=>dice(key));
+    // The die only models taking a wider path around the bend; it never
+    // touches the engine, corner target speed, braking or race clock directly.
+    const extraRadius=(6-face)*.30;
+    const pace=clamp(.79+.21*skill,.78,.997);
+    // Arcade cornering envelope calibrated against the timed stage geometry.
+    // These are estimates, not the actual lateral forces on the player's car.
+    const grip=11+28*skill;
+    const brake=serviceBrake*(.73+.27*Math.min(1,skill));
+    const v=bend.map((curvature,i)=>{
+      const corner=Math.max(curvature,(bend[i-1]??0)*.62,(bend[i+1]??0)*.62);
+      return Math.min(ceiling*pace,Math.sqrt(grip/Math.max(.00025,corner)));
+    });
+    if(zone>0&&zone<v.length)v[zone]=Math.min(v[zone],(chicane.limit-1)/3.6);
+    for(let i=v.length-2;i>=0;i--)v[i]=Math.min(v[i],Math.sqrt(v[i+1]**2+2*brake*ds));
+    v[0]=Math.min(v[0],Math.sqrt(2*engine*.80*clamp(runInM,0,45)));
+    let seconds=0;
+    for(let i=1;i<v.length;i++){
+      const before=v[i-1];
+      const trial=Math.sqrt(before**2+2*accelAt(before)*ds);
+      const step=Math.sqrt(before**2+2*accelAt((trial+before)*.5)*ds);
+      v[i]=Math.min(v[i],step);
+      const fade=Math.min(1,i/4,(v.length-i)/4);
+      const clearance=Number.isFinite(width[i])?Math.max(0,width[i]*.5-.85):1.5;
+      const offset=Math.min(extraRadius,clearance);
+      const along=ds*(1+clamp((bend[i-1]+bend[i])*.5*offset*fade,0,.12));
+      seconds+=2*along/Math.max(.55,before+v[i]);
     }
     return [p.id,Math.round(seconds*1000)];
   }));

@@ -6,7 +6,7 @@ import {getLanguage} from '../i18n/index.js';
 import {AI_ELO_PILOTS} from '../ai/craftraceAiEloLeague.js';
 import {currentAiCareerScope} from '../ai/aiPilotCareerScope.js';
 import {buildAiPilotCareers,readAiCareer,saveAiCareerRace,saveRatedAiCareerRace,readAiRaceElo} from '../ai/aiPilotCareer.js';
-import {timedRallyAiLine,simulateLocalRallyGrid,localRallyFinishers} from '../rally/localRallyAi.js';
+import {timedRallyAiLine,timedRallyAiRunIn,simulateLocalRallyGrid,localRallyFinishers} from '../rally/localRallyAi.js';
 import {resultPortrait} from './raceResultsPresentation.js';
 import {aiRaceEloBadge} from './aiRaceEloBadge.js';
 import './rallyCompetition.css';
@@ -181,6 +181,8 @@ export function showRallyCompetitionFinish(scene,finish){
     const rivals=opts.rated&&current?.id===entry.attemptId?simulateLocalRallyGrid({
       points:timedRallyAiLine(scene),
       distanceM:expected.distanceM,
+      paceVersion:current.paceVersion,trackMeta:scene.track?.meta,
+      runInM:timedRallyAiRunIn(scene),chicane:scene._virtualStageChicane,
       stockParams:scene.carParams,seed:entry.attemptId,trackId,eloSnapshot:current.eloSnapshot
     }):null;
     attempt=comp.accept(entry,{trackId,carId,elapsedMs,splitsMs,valid:true,rivals});
