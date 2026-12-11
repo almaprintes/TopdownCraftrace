@@ -100,11 +100,6 @@ body:has(.tdr-race-hud) #tdr-steering-wheel.active{opacity:.87}
   box-shadow:inset 0 1px 0 #ffffff13,0 3px 12px #040a1480;
   white-space:nowrap;overflow:hidden;
 }
-.tdr-rally-stage-pilot::after{
-  content:'';position:absolute;top:8px;right:9px;width:13px;height:7px;
-  background:repeating-linear-gradient(90deg,transparent 0 2px,#7bd9c6 2px 4px);
-  opacity:.62;transform:skewX(-28deg);
-}
 .tdr-rally-stage-caption{
   color:#b5cbd6;font-size:8px;font-weight:850;letter-spacing:.16em;line-height:1;
 }
@@ -117,14 +112,19 @@ body:has(.tdr-race-hud) #tdr-steering-wheel.active{opacity:.87}
 }
 .tdr-rally-stage-rail{display:block;height:2px;margin:6px 0 5px;background:#a0bfca30;border-radius:2px;overflow:hidden}
 .tdr-rally-stage-rail i{display:block;width:100%;height:100%;background:#79dbc6;transform:scaleX(0);transform-origin:left}
-.tdr-rally-stage-identity{display:grid;grid-template-columns:16px minmax(0,1fr);align-items:center;gap:4px;min-width:0}
-.tdr-rally-stage-pilot .tdr-result-portrait{width:16px;height:16px;border-radius:3px}
+/* Give the real nickname the whole bottom line rather than truncating it
+   beside the portrait. Wider glyphs/handles can use a second line. */
+.tdr-rally-stage-identity{display:block;min-width:0}
+.tdr-rally-stage-pilot .tdr-result-portrait{
+  position:absolute;top:6px;right:7px;width:17px;height:17px;border-radius:4px;
+}
 .tdr-rally-stage-pilot .tdr-result-initials{font-size:7px}
 .tdr-rally-stage-identity strong{
-  overflow:hidden;text-overflow:ellipsis;color:#dce7ed;font-size:10px;font-weight:750;line-height:1.04;
+  display:block;color:#dce7ed;font:750 9px/1.12 system-ui,sans-serif;letter-spacing:-.015em;
+  white-space:normal;overflow-wrap:anywhere;hyphens:none;text-transform:none;
 }
 /* Compact landscape fallback: keep clear of the existing timing panel. */
 @media(max-width:735px){
-  .tdr-rally-stage-pilot{top:max(76px,calc(env(safe-area-inset-top,0px) + 66px));width:82px;padding-inline:6px}
+  .tdr-rally-stage-pilot{top:max(76px,calc(env(safe-area-inset-top,0px) + 66px));width:82px;padding-inline:5px}
   .tdr-rally-stage-pilot [data-rally-stage-percent]{font-size:27px}
 }
