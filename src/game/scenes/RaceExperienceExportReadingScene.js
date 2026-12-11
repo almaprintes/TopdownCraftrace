@@ -69,19 +69,22 @@ export class RaceScene extends CurrentRaceScene {
   }
 
   _closePauseMenu(resume=true){
-    const startedAt=Number(this._tdrPauseTimingStartedAt);
     const startedTick=Number(this._tdrPauseTimingStartedTick);
-    const pausedMs=Number.isFinite(startedAt)?Math.max(0,performance.now()-startedAt):0;
     const currentTick=Number(this.simTick);
     const pausedTicks=Number.isFinite(startedTick)&&Number.isFinite(currentTick)?Math.max(0,currentTick-startedTick):0;
 
     // Physics pause stops the car but the base timing clocks keep advancing.
-    // Advance BOTH timing origins before resuming so menu time never enters
-    // lap/sector times, history, ghost timing or telemetry tick deltas.
+    // This wrapper owns the simulation-tick origin only; the base pause
+    // scene adjusts every wall-clock origin together, including ghost and DELTA.
     if(resume!==false){
-      if(pausedMs>0&&this.timing?.started&&Number.isFinite(this.timing?.lapStart))this.timing.lapStart+=pausedMs;
+      if(this._hasLivePausePolicy()){
+        // Preserve the established live-room clock behavior.
+        const startedAt=this._tdrPauseTimingStartedAt;
+        if(Number.isFinite(startedAt)&&this.timing?.started&&Number.isFinite(this.timing?.lapStart))
+          this.timing.lapStart+=Math.max(0,performance.now()-startedAt);
+        this._tdrPauseTimingStartedAt=NaN;
+      }
       if(pausedTicks>0&&Number.isFinite(this.lapStartTick))this.lapStartTick+=pausedTicks;
-      this._tdrPauseTimingStartedAt=NaN;
       this._tdrPauseTimingStartedTick=null;
     }
 

@@ -26,7 +26,10 @@ export function mountIsoraBackdrop(scene,track){
     last=now;
     const {x,y,halfW,halfH}=frame();
     const radiusX=Math.max(625,halfW+460),radiusY=Math.max(460,halfH+430);
-    for(const c of chunks)c.g.setVisible(c.x2>=x-radiusX&&c.x1<=x+radiusX&&c.y2>=y-radiusY&&c.y1<=y+radiusY);
+    for(const c of chunks){
+      const visible=c.x2>=x-radiusX&&c.x1<=x+radiusX&&c.y2>=y-radiusY&&c.y1<=y+radiusY;
+      if(c.g.visible!==visible)c.g.setVisible(visible);
+    }
   }
   scene.events.on('postupdate',step);
   scene.events.once('shutdown',()=>{

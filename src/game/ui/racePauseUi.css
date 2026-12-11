@@ -14,3 +14,15 @@
 .tdr-race-pause-car .tdr-race-car-logo{max-height:24px;max-width:90px}
 .tdr-race-pause-car .tdr-race-odometer{margin-top:0}
 .tdr-race-pause-car .tdr-race-odometer[data-odo-ab="1"]{cursor:pointer;touch-action:manipulation}
+
+.tdr-race-resume{background:rgba(3,7,12,.32);pointer-events:auto}
+.tdr-race-resume-label{
+  min-width:clamp(124px,24vmin,182px);padding:10px 24px 12px;border-radius:20px;
+  border:1px solid #5995ab;background:#091621ed;color:#b9f4e3;
+  text-align:center;letter-spacing:.14em;font-size:clamp(10px,2.4vmin,14px);
+  font-weight:900;box-shadow:0 12px 40px #0007
+}
+.tdr-race-resume-label strong{
+  display:block;color:#fff;line-height:1.04;font-size:clamp(48px,17vmin,92px);
+  font-variant-numeric:tabular-nums;letter-spacing:0
+}

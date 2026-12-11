@@ -3722,7 +3722,10 @@ if (this.car) {
   this.ttHud.barSlider.setPosition(px, barY);
 
 // Minimap car — proyección geométrica precisa, suave y con rotación
-if (this.minimap?.car && this.minimap?.points?.length >= 2) {
+// The DOM rally map already follows world coordinates. Do not project and
+// animate a second, hidden Phaser marker while that map is mounted.
+if (!(isPhotoRallyStage(this.trackKey)&&this._tdrStaticMinimap?.root?.isConnected) &&
+    this.minimap?.car && this.minimap?.points?.length >= 2) {
   // iOS: la proyección recorre TODA la centerline; no repetirla a 60 FPS.
   // Solo afecta al marcador visual del minimapa; física y cronometraje intactos.
   const iosMinimap = isIOSRaceDevice();

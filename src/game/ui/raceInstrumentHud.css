@@ -89,3 +89,19 @@ body:has(.tdr-race-hud) #tdr-steering-wheel.active{opacity:.87}
 .tdr-race-jinamar-rival .tdr-active-duel-driver{justify-content:flex-start}
 .tdr-active-duel-driver--loading{justify-content:flex-start;margin:5px 0;max-width:100%;font-size:clamp(12px,2.1vw,18px)}
 #tdr-ignition-start>.tdr-active-duel-driver{margin:0 0 7px;font-size:clamp(12px,2.2vw,17px)}
+
+/* Only rally stages: top-left, clear of the right-hand map/pause and pedals. */
+.tdr-rally-stage-pilot{
+  position:absolute;top:max(8px,env(safe-area-inset-top,0px));
+  left:max(8px,env(safe-area-inset-left,0px));
+  display:grid;grid-template-columns:24px minmax(0,1fr) auto;align-items:center;
+  gap:6px;max-width:min(26vw,198px);padding:3px 7px 3px 4px;border-radius:6px;
+  background:rgba(5,16,24,.82);border:1px solid rgba(112,203,225,.36);white-space:nowrap;
+}
+.tdr-rally-stage-pilot .tdr-result-portrait{width:24px;height:24px;border-radius:4px}
+.tdr-rally-stage-pilot .tdr-result-initials{font-size:9px}
+.tdr-rally-stage-pilot strong{overflow:hidden;text-overflow:ellipsis;font-size:12px;line-height:1.05}
+.tdr-rally-stage-pilot b{color:#a1f2de;font-size:12px;font-variant-numeric:tabular-nums}
+@media(max-width:980px){
+  .tdr-rally-stage-pilot{top:max(70px,calc(env(safe-area-inset-top,0px) + 60px));max-width:min(42vw,194px)}
+}

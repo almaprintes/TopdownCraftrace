@@ -56,3 +56,17 @@ export function mountRacePauseUi({onContinue=()=>{},onCaptureWorld=()=>{},onCapt
     try{root.remove();}catch{}
   }};
 }
+
+export function mountRaceResumeUi(){
+  if(typeof document==='undefined')return null;
+  const root=document.createElement('div');
+  root.className='tdr-race-pause tdr-race-resume';
+  root.dataset.tdrRaceUi='pause';
+  const label=document.createElement('div'),count=document.createElement('strong');
+  label.className='tdr-race-resume-label';label.textContent='REANUDANDO';
+  label.setAttribute('role','status');
+  label.append(count);root.append(label);
+  root.addEventListener('touchmove',event=>event.preventDefault(),{passive:false});
+  document.body.appendChild(root);
+  return {root,setCount(n){count.textContent=String(n);},destroy(){root.remove();}};
+}

@@ -6,10 +6,10 @@ import { GARAGE_ITEMS } from '../garage/partsCatalog.js';
 import { isRewardedAdAvailable, showRewardedAd } from '../monetization/RewardedAdsProvider.js';
 import { claimPostRaceDoubleLoot, createPostRaceClaimId, hasClaimedPostRaceDouble } from '../monetization/postRaceDoubleLoot.js';
 import { mountRaceSessionRewards } from '../ui/raceSessionUi.js';
-import { mountRacePauseUi } from '../ui/racePauseUi.js';
+import { mountRacePauseUi, mountRaceResumeUi } from '../ui/racePauseUi.js';
 import { IS_PROD_BUILD } from '../buildTarget.js';
 import { formatDevRaceTimingAudit } from '../timing/devRaceTimingAuditReport.js';
-import { beginRacePauseClock, resumeRacePauseClock } from '../ui/racePauseTiming.js';
+import { beginRacePauseClock, resumeRacePauseClock, startRaceResumeCountdown } from '../ui/racePauseTiming.js';
 import { hideRaceUi, restoreRaceUi } from '../ui/raceUiVisibility.js';
 
 const BASE=import.meta.env.BASE_URL||'/';
@@ -150,6 +150,13 @@ export class RaceScene extends CurrentRaceScene {
   }
 
   _destroyExperienceUi(){
+    this._experienceResumeUi?.destroy();
+    this._experienceResumeUi=null;
+    const clockGuard=this._tdrPauseClockGuard;
+    if(clockGuard){
+      if(this.time)this.time.paused=clockGuard.timeWasPaused;
+      this._tdrPauseClockGuard=null;
+    }
     try{this._experiencePauseUi?.destroy?.();}catch{}
     this._experiencePauseUi=null;
     this._pauseModal=null;
@@ -166,6 +173,7 @@ export class RaceScene extends CurrentRaceScene {
   }
 
   _openPauseMenu(){
+    if(this._experienceResumeUi)return this._experienceResumeUi.root;
     if(this._experiencePauseUi?.root?.isConnected)return this._experiencePauseUi.root;
     this._tdrPauseMenuOpen=true;
     // Start only once, even when capture temporarily rebuilds the pause menu.
@@ -174,7 +182,7 @@ export class RaceScene extends CurrentRaceScene {
     if(!this._experienceHiddenUi)this._experienceHiddenUi=hideRaceUi(this);
     const ui=mountRacePauseUi({
       carBadge:this._raceHudDom?.querySelector('.tdr-race-car-id'),
-      onContinue:()=>this._closePauseMenu(true),
+      onContinue:()=>this._continuePauseMenu(),
       onCaptureWorld:()=>this._runPauseCapture('world'),
       onCaptureTechnical:()=>this._runPauseCapture('technical'),
       onFinish:()=>this._finishSessionFromPause(),
@@ -187,7 +195,32 @@ export class RaceScene extends CurrentRaceScene {
     return ui?.root||null;
   }
 
+  _hasLivePausePolicy(){
+    return Boolean(this._crafRaceLiveOnlineIntent||this._crafRaceLiveRoomId||this._crafRaceLiveV2RoomId);
+  }
+
+  _continuePauseMenu(){
+    if(!this._tdrPauseMenuOpen||this._experienceResumeUi)return;
+    // Live multiplayer still follows its original wall-clock/server policy.
+    if(this._hasLivePausePolicy())return this._closePauseMenu(true);
+    const ui=mountRaceResumeUi();
+    if(!ui)return this._closePauseMenu(true);
+    this._experiencePauseUi?.destroy?.();
+    this._experiencePauseUi=null;
+    this._pauseModal=ui.root;
+    // Let the player see where the controls are, while the screen intercepts
+    // touches and the running lap, physics, ignition and opponents stay frozen.
+    this._setSharedRaceControlsVisible(true);
+    const cancel=startRaceResumeCountdown({
+      onCount:ui.setCount,
+      onDone:()=>{if(this._experienceResumeUi?.root===ui.root)this._closePauseMenu(true);}
+    });
+    this._experienceResumeUi={root:ui.root,destroy(){cancel();ui.destroy();}};
+  }
+
   _closePauseMenu(resume=true){
+    this._experienceResumeUi?.destroy();
+    this._experienceResumeUi=null;
     try{this._experiencePauseUi?.destroy?.();}catch{}
     this._experiencePauseUi=null;
     this._pauseModal=null;

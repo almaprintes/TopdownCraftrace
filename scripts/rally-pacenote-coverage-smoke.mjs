@@ -6,6 +6,7 @@ import {installSietePicos} from './install-siete-picos-source.mjs';
 import {createRebuiltCanariasTrack,decodeOwnerRebuildBundle} from './install-karting-canarias-4096-source.mjs';
 import {isoraGateDistance, ARAFO_RALLY_TRACK_ID, PHOTO_RALLY_STAGE_IDS, sharedRallyWorldScale} from '../src/game/tracks/rallyDrivingProfile.js';
 import {rallyPacenoteArrow,upcomingRallyPacenote} from '../src/game/tracks/rallyPacenotes.js';
+import {prepareRallyCurveTrack} from '../src/game/tracks/rallyCurveContinuity.js';
 import {metersToPx} from '../src/game/cars/speedUnits.js';
 globalThis.__TDR_PROD_BUILD__=false;
 const {pacenoteGuideKind,mountRallyPacenoteGuide,updateRallyPacenoteGuide}=await import('../src/game/ui/rallyPacenoteGuide.js');
@@ -76,7 +77,7 @@ function proveCue(s,cue){
 }
 const stages=[ARAFO_RALLY_TRACK_ID,...PHOTO_RALLY_STAGE_IDS];
 for(const id of stages){
- const scene=mock(id,read(id));
+ const scene=mock(id,prepareRallyCurveTrack(read(id)));
  assert.equal(pacenoteGuideKind(scene),'stage');
  const g=scene._rallyPacenoteGuide=mountRallyPacenoteGuide(scene);
  assert(g?.notes?.length>=3,id);
@@ -96,6 +97,9 @@ for(const id of circuits)for(const reverse of [false,true]){
  const g=scene._rallyPacenoteGuide=mountRallyPacenoteGuide(scene);
  assert(g?.notes?.length>=3,[id,reverse]);
  assert(g.route.loop);
+ const offline=mock(id,read(id),{reverse,_tdrGameMode:'offline-ai',_offlineFourRace:{rated:true}});
+ const local=offline._rallyPacenoteGuide=mountRallyPacenoteGuide(offline);
+ assert.deepEqual(local?.notes,g.notes,'offline and solo share direction-safe advice');
  const cue=g.notes.find((n,i)=>n.enter>16&&n.end+10<g.route.length&&(i===0||n.enter-g.notes[i-1].enter>=21));
  assert(cue,[id,reverse]);
  proveCue(scene,cue);
@@ -115,7 +119,7 @@ assert(leaf.line.every(q=>Number.isFinite(q.x)&&Number.isFinite(q.y)));
 for(const _tdrGameMode of ['ghost','online','director','offline-ai','duel','survival','']){
  assert.equal(mountRallyPacenoteGuide(mock('track01',read('track01'),{_tdrGameMode})),null,_tdrGameMode);
 }
-for(const key of ['_testMode','_tdrEmbeddedReplay','statsEmbeddedReplay','_replayActive','_crafRaceLiveOnlineIntent','_crafRaceLiveRoomId','_crafRaceLiveV2RoomId','_crafRaceDirectorPreview','_offlineFourRace','_jinamarDuel']){
+for(const key of ['_testMode','_tdrEmbeddedReplay','statsEmbeddedReplay','_replayActive','_crafRaceLiveOnlineIntent','_crafRaceLiveRoomId','_crafRaceLiveV2RoomId','_crafRaceDirectorPreview','_jinamarDuel']){
  assert.equal(mountRallyPacenoteGuide(mock('track01',read('track01'),{[key]:true})),null,key);
 }
 assert.equal(pacenoteGuideKind(mock('track01',read('track01')),true),null);

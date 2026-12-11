@@ -1,3 +1,4 @@
+import {makeIsoraTileWindow} from './isoraTileWindow.js';
 import {createIsoraSceneryClient} from './isoraSceneryClient.js';
 import {PHOTO_RALLY_STAGE_IDS,photoRallyAssetTrackId} from './rallyDrivingProfile.js';
 const photoModules=import.meta.glob(['./library/rally-isora-*/photos.json','./library/rally-granadilla-*/photos.json','./library/rally-laguna-*/photos.json','./library/rally-adeje-*/photos.json','./library/rally-norte-*/photos.json','./library/rally-isla-*/photos.json'],{eager:true,import:'default'});
@@ -26,6 +27,7 @@ export function mountIsoraPhotoTiles(scene,{trackId,offset,view,ignoreCamera,dep
   const fallbackArtDir=artDir&&/^[a-z0-9-]+$/.test(photos.paintedFallbackDir||'')&&
     photos.paintedFallbackDir+'/'!==artDir?photos.paintedFallbackDir+'/':null;
   const id=++sequence, tiles=new Map();
+  const selectTiles=makeIsoraTileWindow(photos.tiles,photos.size,offset);
   let active=true,last=-Infinity,lastLook=null;
   const scenery=artDir?null:(style==='rally'?createIsoraSceneryClient():null);
   function dispose(t){
@@ -81,14 +83,7 @@ export function mountIsoraPhotoTiles(scene,{trackId,offset,view,ignoreCamera,dep
       Math.abs(lastLook.halfW-halfW)<3&&Math.abs(lastLook.halfH-halfH)<3&&
       ![...tiles.values()].some(t=>t.failedAt))return;
     lastLook=p;
-    const minX=x-halfW,minY=y-halfH,maxX=x+halfW,maxY=y+halfH;
-    const wanted=photos.tiles.map(row=>{
-      const tx=row[0]*photos.size+offset,ty=row[1]*photos.size+offset;
-      const ex=tx+photos.size,ey=ty+photos.size;
-      const visible=ex>=minX&&tx<=maxX&&ey>=minY&&ty<=maxY;
-      const dist=(Math.max(tx,Math.min(x,ex))-x)**2+(Math.max(ty,Math.min(y,ey))-y)**2;
-      return {row,visible,dist};
-    }).filter(e=>e.visible||e.dist<2000**2).sort((a,b)=>Number(b.visible)-Number(a.visible)||a.dist-b.dist).slice(0,ISORA_PHOTO_TILE_LIMIT);
+    const wanted=selectTiles(p,ISORA_PHOTO_TILE_LIMIT);
     const goal=new Set(wanted.map(e=>e.row[2]));
     for(const [key,t] of tiles){
       if(!goal.has(key)||(t.failedAt&&performance.now()-t.failedAt>2500)){

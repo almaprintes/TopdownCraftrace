@@ -107,7 +107,11 @@ export class RaceScene extends TouchRaceScene {
     const down=digital(p,9);
     if(down&&!this._tdrPadPrevOptions){
       const open=this._tdrPauseMenuOpen===true||!!this._experiencePauseUi?.root?.isConnected;
-      try{open?this._closePauseMenu?.(true):this._openPauseMenu?.();}catch(_){}
+      try{
+        if(!open)this._openPauseMenu?.();
+        else if(this._continuePauseMenu)this._continuePauseMenu();
+        else this._closePauseMenu?.(true);
+      }catch(_){}
     }
     this._tdrPadPrevOptions=down;
   }

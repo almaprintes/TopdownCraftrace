@@ -218,7 +218,7 @@ export class RaceScene extends EmbeddedReplayRaceScene{
       forge_anvil:{retention:.74,lift:.18,recovery:.78}
     };
     const handlingLab=handlingLabProfiles[this.carId]||null;
-    const vortexFeel=!!handlingLab&&!this._tdrEmbeddedReplay&&this.carBody?.body?.velocity;
+    const vortexFeel=!!handlingLab&&(!this._tdrPauseMenuOpen||this._hasLivePausePolicy?.())&&!this._tdrEmbeddedReplay&&this.carBody?.body?.velocity;
     let vortexBefore=null;
     if(vortexFeel){
       const b=this.carBody,rot=Number(b.rotation||0),vx=Number(b.body.velocity.x||0),vy=Number(b.body.velocity.y||0);

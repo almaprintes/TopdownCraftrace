@@ -5,15 +5,18 @@ import { IS_PROD_BUILD } from '../buildTarget.js';
 
 const COLOR={bend:0x79ecff,tight:0xffcf64,hairpin:0xff8a78};
 
-// Only use an ordinary, local DEV/PWA Contrarreloj. Jinámar has multiple
-// lane-owned paths at the same XY and must not use a generic centreline hint.
+// Keep the guide local and DEV/PWA-only. Regular offline circuit races and
+// the timed stage share the playable route. Jinámar needs lane-specific notes.
 export function pacenoteGuideKind(scene,prod=IS_PROD_BUILD){
-  if(prod||scene._tdrGameMode!=='timeattack'||scene._testMode||
+  if(prod||scene._testMode||
      scene._tdrEmbeddedReplay||scene.statsEmbeddedReplay||scene._replayActive||
      scene._crafRaceLiveOnlineIntent||scene._crafRaceLiveRoomId||scene._crafRaceLiveV2RoomId||
-     scene._crafRaceDirectorPreview||scene._offlineFourRace||scene._jinamarDuel||
+     scene._crafRaceDirectorPreview||scene._jinamarDuel||
      scene.trackKey==='jinamar-historico-v1')return null;
-  if(isSoloRallyTrack(scene.trackKey))return 'stage';
+  const timeAttack=scene._tdrGameMode==='timeattack';
+  const offlineCircuit=scene._tdrGameMode==='offline-ai'&&!!scene._offlineFourRace;
+  if(!timeAttack&&!offlineCircuit)return null;
+  if(isSoloRallyTrack(scene.trackKey))return timeAttack?'stage':null;
   if(scene.track?.meta?.closed!==false&&scene.track?.closed!==false&&scene.track?.meta?.raceType!=='stage')return 'circuit';
   return null;
 }
@@ -31,8 +34,8 @@ export function mountRallyPacenoteGuide(scene){
   const worldScale=scene._sharedRallyScale??1;
   const notes=buildRallyPacenotes(center,metrics,worldScale);
   if(!notes.length)return null;
-  // Arrow only. Layer on the world camera, below the car, not on the HUD.
-  const arrow=scene.add.graphics().setDepth(25).setVisible(false);
+  // Arrow only, on the world camera but above the roof/vegetation overlays.
+  const arrow=scene.add.graphics().setDepth(90).setVisible(false);
   scene.uiCam?.ignore(arrow);
   const guide={arrow,notes,route:rallyPacenoteTrack(center,metrics,worldScale),active:null,drawn:null};
   scene.events.once('shutdown',()=>{if(scene._rallyPacenoteGuide===guide)scene._rallyPacenoteGuide=null;});

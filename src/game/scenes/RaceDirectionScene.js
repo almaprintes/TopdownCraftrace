@@ -6,6 +6,10 @@ import { RaceScene as CurrentRaceScene } from './RaceCleanStartLightsScene.js';
 // are already oriented by trackRegistry.
 export class RaceScene extends CurrentRaceScene {
   create(data) {
+    // Phaser reuses this Scene across rally transitions/rematches. The
+    // old search window can be parked at the previous finish, out of range
+    // of the new start on a dense open route. Seed again from the actual car.
+    this._ttProg = null;
     const result = super.create(data);
 
     const meta = this.track?.meta;

@@ -380,6 +380,7 @@ export class RaceScene extends CurrentRaceScene {
 
   update(time,delta){
     const result=super.update?.(time,delta);
+    if(this._tdrPauseMenuOpen)return result;
     if(this._jinamarLocal){
       if(!this._duelFinished&&this._raceStarted&&this.carBody?.body)
         this._updateJinamarDuel(this.carBody,null,delta,Math.max(80,Number(this.maxFwd||this.carParams?.maxFwd||420)));

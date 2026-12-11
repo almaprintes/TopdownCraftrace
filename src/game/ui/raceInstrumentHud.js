@@ -1,4 +1,4 @@
-import { rallyReferenceSpeedPxps } from '../tracks/rallyDrivingProfile.js';
+import { isSoloRallyTrack, rallyReferenceSpeedPxps } from '../tracks/rallyDrivingProfile.js';
 import { loadPlayerStatsPersisted } from '../stats/playerStats.js';
 import { formatOdometerKm } from '../stats/odometerFormat.js';
 import { getLanguage } from '../i18n/index.js';
@@ -8,7 +8,9 @@ import { CAR_SPECS } from '../cars/carSpecs.js';
 import { IS_PROD_BUILD } from '../buildTarget.js';
 import {resultPortrait} from './raceResultsPresentation.js';
 import {JINAMAR_NATIVE_TRACK,JINAMAR_AI_FINISH_GRACE_MS} from '../jinamar/nativeVenue.mjs';
-import {duelDriverLabel} from './localDuelDriverLabel.js';
+import {activeDuelDriver,duelDriverLabel} from './localDuelDriverLabel.js';
+import {getPilotProfile} from '../social/pilotProfile.js';
+import {makeRallyStageProgress} from './rallyStageProgress.js';
 import './raceInstrumentHud.css';
 
 const BASE=import.meta.env.BASE_URL||'/';
@@ -100,10 +102,11 @@ export function mountRaceInstrumentHud(scene){
     if(runner)title.after(runner);
   }
   const duel=jinamar?mountJinamarDuelInfo(scene,root):null;
+  const stage=mountRallyStagePilot(scene,root);
   host.appendChild(root);
   scene._raceHudDom=root;
   scene._raceHudRefs={
-    duel,
+    duel,stage,
     lap:root.querySelector('[data-lap]'),sector:root.querySelector('[data-sector]'),last:root.querySelector('[data-last]'),best:root.querySelector('[data-best]'),
     delta:root.querySelector('[data-delta]'),speed:root.querySelector('[data-speed]'),odometer:root.querySelector('[data-odometer]'),clock:root.querySelector('[data-clock]'),pos:root.querySelector('[data-pos]'),
     sectorBars:Array.from(root.querySelectorAll('.tdr-race-sector-bars i')),speedBars:Array.from(root.querySelectorAll('.tdr-race-speedbar i'))
@@ -143,6 +146,51 @@ export function mountRaceInstrumentHud(scene){
   return root;
 }
 
+function mountRallyStagePilot(scene,root){
+  if(!isSoloRallyTrack(scene.trackKey)||scene.track?.closed!==false||
+     scene._tdrEmbeddedReplay||scene.statsEmbeddedReplay||scene._isoraStudioTrack||scene._testMode)return null;
+  const english=getLanguage()==='en';
+  const turn=activeDuelDriver(scene),name=turn?.name||getPilotProfile().name||(english?'Driver':'Piloto');
+  const panel=document.createElement('aside');
+  panel.className='tdr-rally-stage-pilot';
+  panel.dataset.rallyStagePilot='';
+  const driver=document.createElement('strong');
+  driver.textContent=name;driver.title=name;
+  const percent=document.createElement('b');
+  percent.dataset.rallyStagePercent='';
+  percent.textContent='0%';
+  percent.setAttribute('role','progressbar');
+  percent.setAttribute('aria-label',english?'Stage completed':'Tramo completado');
+  percent.setAttribute('aria-valuemin','0');
+  percent.setAttribute('aria-valuemax','100');
+  percent.setAttribute('aria-valuenow','0');
+  panel.append(resultPortrait({name,human:!turn}),driver,percent);
+  root.append(panel);
+  return {percent,tracker:makeSceneStageProgress(scene),value:0};
+}
+
+function makeSceneStageProgress(scene){
+  return makeRallyStageProgress({
+    centerline:scene.track?.meta?.centerline,metrics:scene._ttCl,
+    checkpoints:scene.checkpoints,width:scene.track?.meta?.trackWidth
+  });
+}
+
+function updateRallyStagePilot(scene,stage){
+  if(!stage)return;
+  const started=scene.timing?.started===true&&!scene._stageWaitingForStart;
+  if(started&&!stage.tracker)stage.tracker=makeSceneStageProgress(scene);
+  const car=scene.carBody??scene.car;
+  const next=scene._openStageFinished===true?100:(stage.tracker?.({
+    x:car?.x,y:car?.y,started,phase:scene._cpState
+  })??0);
+  if(next!==stage.value){
+    stage.value=next;
+    stage.percent.textContent=next+'%';
+    stage.percent.setAttribute('aria-valuenow',String(next));
+  }
+}
+
 function mountJinamarDuelInfo(scene,root){
   root.classList.add('tdr-race-hud--jinamar');
   const row=document.createElement('div');row.className='tdr-race-jinamar-info';
@@ -179,6 +227,7 @@ export function updateRaceInstrumentHud(scene,delta=0){
   if(scene._raceHudAccum<80)return;
   scene._raceHudAccum=0;
   updateJinamarDuelInfo(scene,refs.duel);
+  updateRallyStagePilot(scene,refs.stage);
 
   const now=performance.now();
   const body=scene.carBody?.body;
