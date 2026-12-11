@@ -89,6 +89,17 @@ export function readCurrentPlayerAiElo(scope,storage=globalThis.localStorage){
 export function readAiRaceElo(scope,id,storage=globalThis.localStorage){
   return buildAiCareerLedger(readAiCareer(scope,storage)).results.get(id)??null;
 }
+// Single ranking for both the race archive and each pilot's result card.
+export function classifyAiRaceFinishers(finishers){
+  const sorted=finishers.slice().sort((a,b)=>a.elapsedMs-b.elapsedMs);
+  const best=sorted[0]?.elapsedMs;
+  let position=0,last=null;
+  return sorted.map((f,i)=>{
+    if(f.elapsedMs!==last)position=i+1;
+    last=f.elapsedMs;
+    return {...f,position,gapMs:f.elapsedMs-best};
+  });
+}
 // A read-only view over the same archive that drives each AI pilot's Elo.
 export function readAiRaceHistory(scope,storage=globalThis.localStorage){
   const knownIds=new Set(),races=[];
@@ -97,14 +108,8 @@ export function readAiRaceHistory(scope,storage=globalThis.localStorage){
   for(const race of rows.sort((a,b)=>b.at-a.at)){
     if(knownIds.has(race.id))continue;
     knownIds.add(race.id);
-    const sorted=race.finishers.slice().sort((a,b)=>a.elapsedMs-b.elapsedMs);
-    const best=sorted[0].elapsedMs;
-    let position=0,last=null;
-    const standings=sorted.map((f,i)=>{
-      if(f.elapsedMs!==last)position=i+1;
-      last=f.elapsedMs;
-      return {...f,position,gapMs:f.elapsedMs-best,elo:results.get(race.id)?.get(f.id)??null};
-    });
+    const changes=results.get(race.id);
+    const standings=classifyAiRaceFinishers(race.finishers).map(f=>({...f,elo:changes?.get(f.id)??null}));
     races.push({...race,standings,player:standings.find(f=>f.id==='human')});
   }
   return races;

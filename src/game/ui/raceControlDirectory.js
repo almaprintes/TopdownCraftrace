@@ -4,10 +4,11 @@ import {exportEloRankingPdf} from './aiEloRankingPdf.js';
 import {TRACK_REGISTRY} from '../tracks/trackRegistry.js';
 import {AI_ELO_PILOTS} from '../ai/craftraceAiEloLeague.js';
 import {seedAiWeekendChampionship} from '../ai/craftraceAiWeekendChampionship.js';
-import {readAiCareer,buildAiPilotCareers} from '../ai/aiPilotCareer.js';
+import {readAiCareer,buildAiPilotCareers,classifyAiRaceFinishers} from '../ai/aiPilotCareer.js';
 import {currentAiCareerScope} from '../ai/aiPilotCareerScope.js';
 import {resultPortrait} from './raceResultsPresentation.js';
-import {formatRaceResultTime} from './raceResultTime.js';
+import {formatRaceResultTime,formatRaceResultGap} from './raceResultTime.js';
+import {getPilotProfile} from '../social/pilotProfile.js';
 import './raceControlDirectory.css';
 
 const create=(tag,cls,text)=>{
@@ -62,6 +63,7 @@ const careerCopy={
   noHonours:'Aún no hay méritos registrados.', noElo:'Todavía no hay resultados que cambien su Elo.',
   note:'El Elo compara a los pilotos IA entre sí. Un duelo 1 contra 1 se guarda, pero no cambia el Elo.',
   exportPdf:'Exportar ranking Elo a PDF',pdfError:'No se pudo guardar el ranking en PDF.',
+  podium:'Podio',classification:'Clasificación',showAll:'Ver clasificación completa',showLess:'Ver menos',you:'Tú',
   starts:'Carreras',wins:'Victorias',podiums:'Podios',notRated:'Sin cambio de Elo',chart:'Gráfico de evolución del Elo'},
  en:{grid:'LOCAL AI GRID',profile:'DRIVER PROFILE',back:'BACK TO GRID',view:'View profile of ',
   lead:'16 rivals. Their results and Elo are saved on this device for your game and do not affect online play.',
@@ -70,6 +72,7 @@ const careerCopy={
   noHonours:'No honours recorded yet.',noElo:'No Elo-changing results yet.',
   note:'Elo compares AI drivers. One-on-one races are saved but do not change Elo.',
   exportPdf:'Export Elo ranking to PDF',pdfError:'The ranking PDF could not be saved.',
+  podium:'Podium',classification:'Classification',showAll:'View full classification',showLess:'Show less',you:'You',
   starts:'Races',wins:'Wins',podiums:'Podiums',notRated:'No Elo change',chart:'Elo history chart'}
 };
 const eloNumber=n=>String(Math.round(n));
@@ -93,7 +96,11 @@ function eloChart(values,label){
 }
 function pilotDirectory(main,{copy,language,l,headline,back,onBack}){
  const initialHeadline=headline.textContent,gridClass='rc2-driver-grid',body=main;
- const drivers=buildAiPilotCareers(readAiCareer(currentAiCareerScope()));
+ const races=readAiCareer(currentAiCareerScope());
+ const raceById=new Map();
+ for(const race of races)if(!raceById.has(race.id))raceById.set(race.id,race);
+ const drivers=buildAiPilotCareers(races);
+ const driverById=new Map(drivers.map(d=>[d.id,d]));
  let selected=null,lastButton=null,listScroll=0;
  const setTitle=(title,button)=>{headline.textContent=title;back.textContent='‹ '+button;};
  const dateFmt=new Intl.DateTimeFormat(language==='en'?'en':'es',{dateStyle:'medium'});
@@ -165,11 +172,53 @@ function pilotDirectory(main,{copy,language,l,headline,back,onBack}){
     const row=create('li'),diff=Math.round(r.after)-Math.round(r.before);
     const number=elo?eloNumber(r.before)+' → '+eloNumber(r.after):r.position+' / '+r.total+' · '+formatRaceResultTime(r.elapsedMs);
     const delta=elo?(diff>0?'+':'')+String(diff):!r.rated?copy.notRated:'';
-    append(row,append(create('span'),create('strong','',r.track),create('small','',dateFmt.format(r.at))),
-      append(create('span','rc2-driver-result-number'),create('strong','',number),create('small',diff>0?'is-up':diff<0?'is-down':'',delta)));
+    const label=append(create('span'),create('strong','',r.track),create('small','',dateFmt.format(r.at)));
+    const time=append(create('span','rc2-driver-result-number'),create('strong','',number),create('small',diff>0?'is-up':diff<0?'is-down':'',delta));
+    const race=elo?null:raceById.get(r.id);
+    if(!race){row.className='rc2-driver-result-static';append(row,label,time);}
+    else{
+     const detail=create('details','rc2-driver-race-details');
+     append(detail,append(create('summary','rc2-driver-result-summary'),label,time,create('span','rc2-driver-result-arrow','›')));
+     row.append(detail);
+     detail.addEventListener('toggle',()=>{
+      if(!detail.open)return;
+      for(const opened of list.querySelectorAll('details.rc2-driver-race-details[open]'))if(opened!==detail)opened.open=false;
+      if(detail.childElementCount===1)detail.append(raceClassification(race));
+     });
+    }
     list.append(row);
    }
    return list;
+  }
+  function raceClassification(race){
+   const standings=classifyAiRaceFinishers(race.finishers);
+   const podium=standings.filter(f=>f.position<=3);
+   const preview=podium.some(f=>f.id===p.id)?podium:standings.filter(f=>f.position<=3||f.id===p.id);
+   const panel=create('div','rc2-driver-race-panel');
+   const title=create('strong','rc2-driver-race-heading');
+   const table=create('ol','rc2-driver-race-order');
+   const toggle=create('button','rc2-dir-cta rc2-driver-race-more');
+   toggle.type='button';
+   let all=false;
+   const playerName=getPilotProfile()?.name||copy.you;
+   const renderOrder=()=>{
+    title.textContent=all||standings.length<3?copy.classification:copy.podium;
+    table.replaceChildren(...(all?standings:preview).map(f=>{
+     const human=f.id==='human',name=human?playerName:driverById.get(f.id)?.name||f.id;
+     return append(create('li',f.id===p.id?'is-current':''),
+      create('b','rc2-driver-race-rank',String(f.position).padStart(2,'0')),
+      resultPortrait({name,human,aiId:f.id}),
+      create('strong','rc2-driver-race-name',name),
+      append(create('span','rc2-driver-result-number'),create('strong','',formatRaceResultTime(f.elapsedMs)),
+       ...(f.gapMs>0?[create('small','', formatRaceResultGap(f.gapMs))]:[])));
+    }));
+    toggle.textContent=all?copy.showLess:copy.showAll;
+    toggle.setAttribute('aria-expanded',String(all));
+   };
+   toggle.addEventListener('click',()=>{all=!all;renderOrder();});
+   renderOrder();panel.append(title,table);
+   if(preview.length<standings.length)panel.append(toggle);
+   return panel;
   }
   for(const [tab,name] of views.entries()){
    const button=create('button','',name);button.type='button';button.addEventListener('click',()=>render(tab));buttons.push(button);tabs.append(button);

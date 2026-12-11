@@ -110,7 +110,7 @@
 .rc2-driver-stats div{display:grid;gap:2px;padding:7px;text-align:center;background:#0d2b41}
 .rc2-driver-stats strong{color:#ffe18a;font-size:24px}.rc2-driver-stats small{color:#b9dbe9;font-size:12px}
 .rc2-driver-result-list{display:grid;list-style:none;padding:0;gap:4px;margin:6px 0}
-.rc2-driver-result-list li{display:flex;justify-content:space-between;align-items:center;gap:9px;padding:6px 8px;background:#0d2b41}
+.rc2-driver-result-static,.rc2-driver-result-summary{display:flex;justify-content:space-between;align-items:center;gap:9px;padding:6px 8px;background:#0d2b41}
 .rc2-driver-result-list strong,.rc2-driver-result-list small{display:block}
 .rc2-driver-result-list small{font-size:11px;color:#b9dbe9}.rc2-driver-result-number{text-align:right;font-variant-numeric:tabular-nums}
 .rc2-driver-result-list .is-up{color:#89fac4}.rc2-driver-result-list .is-down{color:#ffa799}
@@ -126,3 +126,20 @@
 .rc2-elo-export:disabled{opacity:.7;cursor:progress}
 .rc2-elo-export-status{margin:0 0 8px;font-size:13px;font-weight:650;color:#ffbeac}
 .rc2-elo-export-status:empty{display:none}
+
+.rc2-driver-race-details{background:#0d2b41}
+.rc2-driver-result-summary{cursor:pointer;list-style:none;min-height:44px}
+.rc2-driver-result-summary::-webkit-details-marker{display:none}
+.rc2-driver-result-summary>span:first-child{flex:1;min-width:0}
+.rc2-driver-result-summary .rc2-driver-result-number{flex:none}
+.rc2-driver-result-arrow{font-size:21px;color:#76e5ff}
+.rc2-driver-race-details[open] .rc2-driver-result-arrow{transform:rotate(90deg)}
+.rc2-driver-race-panel{display:grid;gap:6px;padding:8px;background:#081d2d;border-top:1px solid #274d63}
+.rc2-driver-race-heading{font-size:12px;color:#ffe18a;letter-spacing:.08em;text-transform:uppercase}
+.rc2-driver-race-order{list-style:none;margin:0;padding:0;display:grid;gap:3px}
+.rc2-driver-race-order li{display:grid;grid-template-columns:24px 24px minmax(0,1fr) max-content;gap:7px;align-items:center;padding:4px 6px;background:#10293b}
+.rc2-driver-race-order li.is-current{background:#173c50;box-shadow:inset 2px 0 #76e5ff}
+.rc2-driver-race-order .tdr-result-portrait{width:24px;height:24px;font-size:10px}
+.rc2-driver-race-rank{color:#ffe18a;font-variant-numeric:tabular-nums}
+.rc2-driver-race-name{overflow-wrap:anywhere}
+.rc2-driver-race-more{justify-self:end;min-height:36px}
