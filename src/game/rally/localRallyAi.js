@@ -4,7 +4,7 @@ import {METERS_PER_PX,attainableTopSpeedPxps} from '../cars/speedUnits.js';
 
 import {aiRouteFamiliarity} from '../ai/aiPilotCareer.js';
 
-export const RALLY_AI_PACE_VERSION=4;
+export const RALLY_AI_PACE_VERSION=5;
 const RECALVI_STAGE_ID='rally-adeje-karting-club-tenerife-recalvi-short';
 export const RALLY_AI_IDS=Object.freeze(AI_ELO_PILOTS.map(p=>p.id));
 export const rallyAiTimesValid=times=>!!times&&Object.keys(times).length===RALLY_AI_IDS.length&&
@@ -154,9 +154,16 @@ export function simulateLocalRallyGrid(options){
     const pace=clamp(.79+.21*skill,.78,.997);
     // Arcade cornering envelope calibrated against the timed stage geometry.
     // These are estimates, not the actual lateral forces on the player's car.
-    const grip=11+28*skill;
     const brake=serviceBrake*(.73+.27*Math.min(1,skill));
-    const lineReading=recalvi?clamp((elo-1400)/400,0,1):0;
+    // V5 removes the steep line-reading penalty just below the top rating.
+    // Nobody borrows another driver's Elo, straight-line speed or braking.
+    const lineSkill=recalvi?clamp((elo-1400)/400,0,1):0;
+    const closeRecalviGrid=recalvi&&paceVersion>=5;
+    const lineReading=closeRecalviGrid?lineSkill**.30:lineSkill;
+    // The middle of the expert band uses more of the stock car's grip
+    // through linked bends, without moving the limits at either endpoint.
+    const curveSkill=skill+(closeRecalviGrid ? .48*(lineSkill**.46-lineSkill):0);
+    const grip=11+28*curveSkill;
     const familiarity=hasPractice?aiRouteFamiliarity(repetitions[p.id]):0;
     const v=bend.map((curvature,i)=>{
       const peak=Math.max(curvature,(bend[i-1]??0)*.62,(bend[i+1]??0)*.62);

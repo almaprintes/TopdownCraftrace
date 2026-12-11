@@ -61,12 +61,32 @@ for(let i=0;i<24;i++){
 }
 const median=x=>[...x].sort((a,b)=>a-b)[Math.floor(x.length/2)];
 console.log('Recalvi: Hélix Spark, 24 seeds, Falcón median:',median(gap.map(x=>x[0])),'→',median(gap.map(x=>x[1])),'ms');
+// Calibrate a close group, not just the fastest driver. Compare the same
+// draw, Hélix setup, stationary start and experience across both pace models.
+const fieldElo={...eloSnapshot,falcon:1809,comet:1721,viper:1668,storm:1603,blaze:1520,apex:1472};
+for(const runs of [0,6,14]){
+  const repetitions=Object.fromEntries(AI_ELO_PILOTS.map(p=>[p.id,runs]));
+  const field=Array.from({length:48},(_,i)=>[4,5].map(paceVersion=>simulate(adeje,'field-'+i,{
+    stockParams:helix,eloSnapshot:fieldElo,runInM:0,repetitions,paceVersion
+  })));
+  const ids=['comet','viper','storm','blaze','apex'];
+  for(const [prior,now] of field){
+    assert.equal(now.falcon,prior.falcon);
+    assert.equal(now.nova,prior.nova);
+    ids.forEach(id=>assert.ok(now[id]<prior[id],id));
+  }
+  const medianGaps=version=>ids.map(id=>median(field.map(pair=>pair[version][id]-pair[version].falcon)));
+  const before=medianGaps(0),after=medianGaps(1);
+  assert.ok(after.every((gap,i)=>gap>0&&gap<before[i]*.68&&(!i||gap>after[i-1])));
+  assert.ok(after[0]<1200&&after[1]<2100&&after[2]<3100);
+  console.log('Recalvi field gaps, completed runs '+runs+':',before,'→',after);
+}
 const learnedStages=[adeje,stages.find(s=>s.trackId.includes('aripe-chio'))];
 for(const s of learnedStages){
   const sim=(repetitions,paceVersion)=>simulate(s,'fixture',{stockParams:helix,repetitions,paceVersion,eloSnapshot:{...eloSnapshot,falcon:1800}});
   const cold=sim({}),first=sim({falcon:1}),warm=sim({falcon:14});
-  assert.deepEqual(cold,sim({},3));
-  assert.deepEqual(cold,sim({falcon:14},3));
+  assert.deepEqual(sim({},4),sim({},3));
+  assert.deepEqual(sim({},4),sim({falcon:14},3));
   assert.ok(cold.falcon>first.falcon&&first.falcon>warm.falcon,s.trackId+' progressive even at 1800 Elo');
   assert.equal(cold.comet,warm.comet,s.trackId+' only the pilot who ran learns');
   assert.equal(warm.falcon,sim({falcon:99}).falcon);
@@ -79,6 +99,8 @@ const straight=Array.from({length:101},(_,i)=>({x:i*10/METERS_PER_PX,y:0,width:5
 const flat={points:straight,distanceM:1000,stockParams,trackId:adeje.trackId,trackMeta:stageRoutes.get(adeje.trackId).trackMeta,eloSnapshot};
 assert.deepEqual(simulateLocalRallyGrid({...flat,seed:'a',repetitions:{falcon:14}}),simulateLocalRallyGrid({...flat,seed:'b'}),
   'Dice have no effect on a straight');
+assert.deepEqual(simulateLocalRallyGrid({...flat,seed:'a',paceVersion:4}),simulateLocalRallyGrid({...flat,seed:'a'}),
+  'Recalvi field calibration does not raise straight-line speed');
 const withChicane=simulateLocalRallyGrid({...flat,seed:'a',chicane:{from:400,to:600,limit:60}});
 const noChicane=simulateLocalRallyGrid({...flat,seed:'a'});
 assert.ok(withChicane.falcon>noChicane.falcon,'Rival runs honor the timed virtual chicane');
@@ -99,6 +121,9 @@ assert.equal(solo.getActive(first.id).paceVersion,RALLY_AI_PACE_VERSION);
 // A rally begun before this release retains one model across all its stages.
 const fullKey=[...data.keys()].find(k=>k.endsWith(':rated:rally'));
 const legacy=JSON.parse(data.get(fullKey));
+legacy.active.paceVersion=4;
+data.set(fullKey,JSON.stringify(legacy));
+assert.equal(rated.getActive(first.id).paceVersion,4);
 legacy.active.paceVersion=3;
 data.set(fullKey,JSON.stringify(legacy));
 assert.equal(rated.getActive(first.id).paceVersion,3);
