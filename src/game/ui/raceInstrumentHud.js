@@ -154,19 +154,30 @@ function mountRallyStagePilot(scene,root){
   const panel=document.createElement('aside');
   panel.className='tdr-rally-stage-pilot';
   panel.dataset.rallyStagePilot='';
-  const driver=document.createElement('strong');
-  driver.textContent=name;driver.title=name;
+  const caption=document.createElement('span');
+  caption.className='tdr-rally-stage-caption';
+  caption.textContent=english?'STAGE':'TRAMO';
+  caption.setAttribute('aria-hidden','true');
   const percent=document.createElement('b');
   percent.dataset.rallyStagePercent='';
-  percent.textContent='0%';
   percent.setAttribute('role','progressbar');
   percent.setAttribute('aria-label',english?'Stage completed':'Tramo completado');
   percent.setAttribute('aria-valuemin','0');
   percent.setAttribute('aria-valuemax','100');
   percent.setAttribute('aria-valuenow','0');
-  panel.append(resultPortrait({name,human:!turn}),driver,percent);
+  const value=document.createTextNode('0'),unit=document.createElement('small');
+  unit.textContent='%';
+  percent.append(value,unit);
+  const rail=document.createElement('span'),fill=document.createElement('i');
+  rail.className='tdr-rally-stage-rail';rail.setAttribute('aria-hidden','true');
+  rail.append(fill);
+  const identity=document.createElement('div'),driver=document.createElement('strong');
+  identity.className='tdr-rally-stage-identity';
+  driver.textContent=name;driver.title=name;
+  identity.append(resultPortrait({name,human:!turn}),driver);
+  panel.append(caption,percent,rail,identity);
   root.append(panel);
-  return {percent,tracker:makeSceneStageProgress(scene),value:0};
+  return {percent,number:value,fill,tracker:makeSceneStageProgress(scene),value:0};
 }
 
 function makeSceneStageProgress(scene){
@@ -186,7 +197,8 @@ function updateRallyStagePilot(scene,stage){
   })??0);
   if(next!==stage.value){
     stage.value=next;
-    stage.percent.textContent=next+'%';
+    stage.number.data=String(next);
+    stage.fill.style.transform='scaleX('+(next/100)+')';
     stage.percent.setAttribute('aria-valuenow',String(next));
   }
 }
