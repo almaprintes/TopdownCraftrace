@@ -148,3 +148,19 @@ for(const edition of RALLY_EDITIONS.filter(e=>e.id!=='isora')){
 console.log('PASS rally competition: 6 editions / 27 stages, pinned revisions, safe resume/retry, exact sums, account isolation and history.');
 
 await import('./local-ai-rally-smoke.mjs');
+
+const {rallyClassification}=await import('../src/game/rally/rallyClassification.js');
+const {RALLY_AI_IDS}=await import('../src/game/rally/localRallyAi.js');
+const rivals1=Object.fromEntries(RALLY_AI_IDS.map((id,i)=>[id,50000+i*1000]));
+const rivals2=Object.fromEntries(RALLY_AI_IDS.map((id,i)=>[id,120000-i*1000]));
+const stage1={elapsedMs:50000,rivals:rivals1};
+const stage2={elapsedMs:106000,rivals:rivals2};
+const partial={rated:true,stages:[stage1,stage2],totalMs:156000};
+assert.deepEqual(rallyClassification(partial,0).slice(0,2).map(row=>[row.position,row.gapMs]),[[1,0],[1,0]]);
+assert.equal(rallyClassification(partial,1).find(row=>row.id==='human').position,2);
+assert.equal(rallyClassification(partial,1).find(row=>row.id==='human').gapMs,1000);
+assert.deepEqual(rallyClassification(partial).map(row=>row.elapsedMs),[156000,...Array(16).fill(170000)]);
+assert.deepEqual(rallyClassification(partial,2),[]);
+assert.deepEqual(rallyClassification({...partial,rated:false},0),[]);
+assert.deepEqual(rallyClassification({...partial,stages:[stage1,{elapsedMs:82345}]},1),[]);
+console.log('PASS rally stage and overall boards: persisted times only, proper ties/ranks/gaps, no solo or future results.');

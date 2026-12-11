@@ -7,6 +7,7 @@ import {AI_ELO_PILOTS} from '../ai/craftraceAiEloLeague.js';
 import {currentAiCareerScope} from '../ai/aiPilotCareerScope.js';
 import {buildAiPilotCareers,readAiCareer,saveAiCareerRace,saveRatedAiCareerRace,readAiRaceElo,readAiRouteRepetitions} from '../ai/aiPilotCareer.js';
 import {timedRallyAiLine,timedRallyAiRunIn,simulateLocalRallyGrid,localRallyFinishers} from '../rally/localRallyAi.js';
+import {rallyClassification} from '../rally/rallyClassification.js';
 import {resultPortrait} from './raceResultsPresentation.js';
 import {aiRaceEloBadge} from './aiRaceEloBadge.js';
 import './rallyCompetition.css';
@@ -27,7 +28,7 @@ const careers=()=>buildAiPilotCareers(readAiCareer(currentAiCareerScope()));
 const leagueSeed=()=>Object.fromEntries(careers().map(p=>[p.id,p.elo]));
 const formatName=(opts)=>opts.rated
   ?opts.soloTrackId?T('TRAMO PUNTUABLE · IA','RATED STAGE · AI'):T('RALLY PUNTUABLE · IA','RATED RALLY · AI')
-  :T('RALLY COMPLETO','FULL RALLY');
+  :T('RALLY EN SOLITARIO · SIN RIVALES','SOLO RALLY · NO OPPONENTS');
 const route=(scene,context)=>scene.scene.start('race',{gameMode:'timeattack',
   trackKey:context.trackId,carId:context.carId,rallyCompetitionEntry:context});
 const restart=(scene,context)=>scene.scene.restart({gameMode:'timeattack',trackKey:context.trackId,
@@ -95,7 +96,8 @@ export function openRallyCompetition(scene,rallyId,options={}){
     const competition=localCompetition(opts),active=competition.getActive(rallyId),results=competition.listResults(rallyId,{currentOnly:true});
     const car=active?.carId||(opts.rated?seasonCar:localStorage.getItem('tdr2:carId')||'stock');
     ui.kicker.textContent=formatName(opts);
-    summary(ui,edition,active);
+    if(opts.rated&&active?.stages.length)competitionBoard(ui,edition,active);
+    else summary(ui,edition,active);
     ui.body.append(node('p',active?T('Tu intento se guarda al completar cada tramo.','Your attempt is saved after every stage.'):
       T('Mismo coche de serie en todos los tramos. El total suma los tiempos de un solo intento.','Use the same stock car for every stage. Your total combines times from a single attempt.')));
     if(opts.rated)ui.body.append(node('p',T(
@@ -125,6 +127,9 @@ export function openRallyCompetition(scene,rallyId,options={}){
       const context=competition.launch(rallyId);
       route(scene,context);
     },true);
+    if(!opts.rated)ui.button(T('Competir contra la IA','Race against AI'),()=>{
+      ui.close();openRallyCompetition(scene,rallyId,{rated:true});
+    });
     if(active)ui.button(T('Abandonar intento','Abandon attempt'),()=>{
       const warning=T('Se perderá solo el intento en curso. Tus resultados guardados no cambian.','Only the current attempt will be lost. Completed results stay saved.');
       if(ui.status.dataset.confirm!=='1'){ui.status.dataset.confirm='1';ui.status.textContent=warning+' '+T('Toca otra vez para confirmar.','Tap again to confirm.');return;}
@@ -144,22 +149,65 @@ function syncCareer(edition,attempt,rate=false){
   if(readAiCareer(scope).some(r=>r.id===record.id))return true;
   return (rate?saveRatedAiCareerRace:saveAiCareerRace)(scope,record);
 }
-function rivalBoard(attempt,elo=null){
+const roster=new Map(AI_ELO_PILOTS.map(p=>[p.id,p.name]));
+function rivalBoard(attempt,elo=null,rows=rallyClassification(attempt)){
   const list=node('ol','','tdr-rally-competition-list tdr-rally-rival-board');
-  const finishers=localRallyFinishers(attempt);
-  const roster=new Map(AI_ELO_PILOTS.map(p=>[p.id,p.name]));
-  for(const row of finishers){
+  const label=T('Diferencia con el líder','Gap to leader');
+  for(const row of rows){
     const item=node('li'),human=row.id==='human';
     if(human)item.dataset.next='';
-    const name=human?T('Tú','You'):roster.get(row.id);
-    const position=1+finishers.findIndex(x=>x.elapsedMs===row.elapsedMs);
-    const driver=node('strong',position+'. '+name),change=aiRaceEloBadge(elo?.get(row.id));
+    const name=human?getPilotProfile().name||T('Tú','You'):roster.get(row.id);
+    const driver=node('strong',name),change=aiRaceEloBadge(elo?.get(row.id));
+    if(human)driver.append(node('small',T('TÚ','YOU'),'tdr-rally-rival-you'));
     if(change)driver.append(change);
-    item.append(resultPortrait({name,human,aiId:human?null:row.id}),driver,
-      node('time',clock(row.elapsedMs)));
+    const gap=node('small',row.gapMs?'+'+clock(row.gapMs):T('LÍDER','LEADER'),'tdr-rally-rival-gap');
+    if(row.gapMs)gap.setAttribute('aria-label',label+': '+gap.textContent);
+    item.append(node('span',String(row.position),'tdr-rally-rival-position'),
+      resultPortrait({name,human,aiId:human?null:row.id}),driver,node('time',clock(row.elapsedMs)),gap);
     list.append(item);
   }
   return list;
+}
+function competitionBoard(ui,edition,attempt,elo=null,{stageFirst=false}={}){
+  const stageIndex=attempt.stages.length-1,stage=edition.stages[stageIndex];
+  const panel=node('section','','tdr-rally-scoreboard');
+  if(stage&&edition.stages.length>1){
+    const name=getTrackPublicName(stage.trackId,getLanguage())||stage.name;
+    panel.append(node('p',T('TRAMO ','STAGE ')+(stageIndex+1)+' / '+edition.stages.length+' · '+name,'tdr-rally-scoreboard-stage'));
+  }
+  const filters=node('div','','tdr-rally-scoreboard-filters');
+  const status=node('p','','tdr-rally-scoreboard-status');status.setAttribute('aria-live','polite');
+  const standings=node('div');
+  const filter=(label)=>{const button=node('button',label);button.type='button';return button;};
+  const leg=filter(T('Último tramo','Latest stage')),overall=filter(attempt.completed?T('General final','Final overall'):T('General provisional','Provisional overall'));
+  const multi=edition.stages.length>1;
+  if(multi){filters.append(leg,overall);panel.append(filters);}
+  panel.append(status,standings);
+  function showStage(legOnly){
+    leg.setAttribute('aria-pressed',String(legOnly));overall.setAttribute('aria-pressed',String(!legOnly));
+    const rows=rallyClassification(attempt,legOnly?stageIndex:null);
+    const human=rows.find(row=>row.id==='human');
+    standings.replaceChildren();
+    if(!human){status.textContent=T('Clasificación no disponible','Standings unavailable');return;}
+    status.textContent=T('TU PUESTO','YOUR POSITION')+' '+human.position+' / '+rows.length+' · '+
+      (human.gapMs?'+'+clock(human.gapMs)+T(' al líder',' to leader'):T('En cabeza','In the lead'));
+    const featured=rows.filter((row,i)=>i<3||row.id==='human');
+    standings.append(rivalBoard(attempt,legOnly?null:elo,featured));
+    if(rows.length>featured.length){
+      const rest=node('details','','tdr-rally-scoreboard-all');
+      rest.append(node('summary',T('Ver resto de pilotos','View remaining drivers')),
+        rivalBoard(attempt,legOnly?null:elo,rows.filter(row=>!featured.includes(row))));
+      standings.append(rest);
+    }
+  }
+  leg.onclick=()=>showStage(true);overall.onclick=()=>showStage(false);
+  showStage(multi&&stageFirst);
+  ui.body.append(panel);
+  if(multi){
+    const itinerary=node('details','','tdr-rally-scoreboard-all');
+    itinerary.append(node('summary',T('Ver itinerario y mis tiempos','View itinerary and my times')),stageList(edition,attempt));
+    ui.body.append(itinerary);
+  }
 }
 export function showRallyCompetitionFinish(scene,finish){
   const entry=scene._raceEntryData?.rallyCompetitionEntry,opts=ratedOptions(entry),
@@ -186,28 +234,25 @@ export function showRallyCompetitionFinish(scene,finish){
       stockParams:scene.carParams,seed:entry.attemptId,trackId,eloSnapshot:current.eloSnapshot
     }):null;
     attempt=comp.accept(entry,{trackId,carId,elapsedMs,splitsMs,valid:true,rivals});
-    summary(ui,edition,attempt);
+    if(!opts.rated)summary(ui,edition,attempt);
     if(attempt.completed){
       ui.kicker.textContent=opts.rated?T('CLASIFICACIÓN FINAL · IA','FINAL STANDINGS · AI'):T('RALLY COMPLETADO','RALLY COMPLETE');
       if(opts.rated){
-        const saved=syncCareer(edition,attempt,true),rows=localRallyFinishers(attempt);
+        const saved=syncCareer(edition,attempt,true);
         const elo=saved?readAiRaceElo(currentAiCareerScope(),careerRecord(edition,attempt).id):null;
-        const human=rows.find(row=>row.id==='human');
-        const rank=1+rows.findIndex(row=>row.elapsedMs===human?.elapsedMs);
-        if(human)ui.body.append(node('p',T('TU PUESTO · ','YOUR POSITION · ')+rank+' / '+rows.length,'tdr-rally-competition-total'));
+        competitionBoard(ui,edition,attempt,elo);
         ui.body.append(node('p',saved?T('Palmarés y Elo local actualizados.','Local honours and Elo updated.'):
-          T('Resultado guardado, pero no se pudo registrar el cambio de Elo.','Result saved, but the Elo change could not be recorded.')),rivalBoard(attempt,elo));
+          T('Resultado guardado, pero no se pudo registrar el cambio de Elo.','Result saved, but the Elo change could not be recorded.')));
       }
       const best=comp.listResults(edition.id,{currentOnly:true})[0];
       ui.body.append(node('p',best?.id===attempt.id?T('Tu mejor rally en este dispositivo.','Your best rally on this device.'):
         T('Resultado guardado en este dispositivo.','Result saved on this device.')));
     }else{
-      ui.kicker.textContent=T('TRAMO GUARDADO','STAGE SAVED');
-      if(opts.rated){
-        const details=node('details');
-        details.append(node('summary',T('Clasificación provisional','Provisional standings')),rivalBoard(attempt));
-        ui.body.append(details);
-      }
+      ui.kicker.textContent=opts.rated?T('PARCIAL · RALLY CONTRA LA IA','SPLIT · AI RALLY'):
+        T('TRAMO GUARDADO · EN SOLITARIO','STAGE SAVED · SOLO');
+      if(opts.rated)competitionBoard(ui,edition,attempt,null,{stageFirst:true});
+      else ui.body.append(node('p',T('Este intento es en solitario. Para comparar tus tiempos con otros pilotos, elige «Contra la IA» al iniciar el rally.',
+        'This run is solo. To compare times with other drivers, choose “Race against AI” when starting the rally.')));
       ui.button(T('Siguiente tramo','Next stage'),()=>{
         if(opts.rated){
           // Re-enter through the selector: a photo-native race restart can
