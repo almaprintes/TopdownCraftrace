@@ -1,9 +1,9 @@
 import { isSoloRallyTrack,isoraGateDistance,rallyReferenceSpeedPxps } from '../tracks/rallyDrivingProfile.js';
-import { buildRallyPacenotes, upcomingRallyPacenote, rallyPacenoteArrow, rallyPacenoteTrack, pacenoteCircuitMetrics } from '../tracks/rallyPacenotes.js';
+import { buildRallyPacenotes, upcomingRallyPacenote, rallyPacenoteArrow, rallyPacenoteTrack, pacenoteCircuitMetrics, pacenotePresence } from '../tracks/rallyPacenotes.js';
 import { pxToMeters, pxpsToKmh } from '../cars/speedUnits.js';
 import { IS_PROD_BUILD } from '../buildTarget.js';
 
-const COLOR={bend:0x79ecff,tight:0xffcf64,hairpin:0xff8a78};
+const COLOR={bend:0x79ecff,tight:0xffcf64,hairpin:0xff5d68};
 
 // Keep the guide local and DEV/PWA-only. Regular offline circuit races and
 // the timed stage share the playable route. Jinámar needs lane-specific notes.
@@ -54,29 +54,41 @@ function mountHudArrow(hud){
   const doc=hud?.ownerDocument;
   if(!doc)return null;
   const make=tag=>doc.createElementNS('http://www.w3.org/2000/svg',tag);
-  const root=make('svg'),outline=make('path'),ink=make('path');
+  const root=make('svg'),outline=make('path'),ink=make('path'),glow=make('path'),highlight=make('path');
   root.setAttribute('viewBox','-40 -40 80 80');
   root.setAttribute('aria-hidden','true');
   root.setAttribute('data-rally-arrow','');
   root.style.cssText='position:absolute;display:none;pointer-events:none;transform:translate(-50%,-50%);overflow:visible';
-  for(const [path,width] of [[outline,12],[ink,6]]){
+  for(const [path,width] of [[outline,15],[ink,9],[glow,29],[highlight,2]]){
     path.setAttribute('stroke-width',String(width));
     path.setAttribute('stroke-linecap','round');
     path.setAttribute('stroke-linejoin','round');
     path.setAttribute('fill','none');
   }
   outline.setAttribute('stroke','#101a22');
-  root.append(outline,ink);
+  glow.setAttribute('stroke-opacity','0');
+  highlight.setAttribute('stroke','#ffffff');
+  highlight.setAttribute('stroke-opacity','.28');
+  root.append(glow,outline,ink,highlight);
   hud.prepend(root);
-  return {root,outline,ink,screen:{x:0,y:0}};
+  return {root,outline,ink,glow,highlight,screen:{x:0,y:0}};
 }
 
 function drawHudArrow(svg,shape,color){
   const d=[shape.line,shape.head].map(points=>points.map((p,i)=>(i?'L':'M')+
     p.x.toFixed(2)+' '+p.y.toFixed(2)).join(' ')).join(' ');
-  svg.outline.setAttribute('d',d);
-  svg.ink.setAttribute('d',d);
-  svg.ink.setAttribute('stroke','#'+color.toString(16).padStart(6,'0'));
+  for(const path of [svg.outline,svg.ink,svg.glow,svg.highlight])path.setAttribute('d',d);
+  const stroke='#'+color.toString(16).padStart(6,'0');
+  svg.ink.setAttribute('stroke',stroke);
+  svg.glow.setAttribute('stroke',stroke);
+}
+
+function applyHudPresence(svg,level){
+  if(svg.level===level)return;
+  svg.level=level;
+  svg.glow.setAttribute('stroke-opacity',(.05+level*.24).toFixed(3));
+  svg.ink.setAttribute('stroke-width',(9+level*3).toFixed(2));
+  svg.outline.setAttribute('stroke-width',(15+level*3).toFixed(2));
 }
 
 function placeHudArrow(svg,scene,cam,p,scale){
@@ -103,9 +115,9 @@ function hideArrow(g){
   if(g.svg&&g.svg.root.style.display!=='none')g.svg.root.style.display='none';
 }
 
-function draw(arrow,shape,color) {
+function draw(arrow,shape,color,presence) {
   arrow.clear();
-  for(const [width,ink,alpha] of [[11,0x101a22,.89],[5,color,1]]){
+  for(const [width,ink,alpha] of [[29,color,.05+presence*.24],[15+presence*3,0x101a22,.94],[9+presence*3,color,1],[2,0xffffff,.28]]){
     arrow.lineStyle(width,ink,alpha);
     arrow.strokePoints(shape.line);
     arrow.strokePoints(shape.head);
@@ -162,11 +174,18 @@ export function updateRallyPacenoteGuide(scene){
     hideArrow(g);return;
   }
   g.active=cue.note;
+  const presence=pacenotePresence(speed);
   if(g.drawn!==cue.note){
-    const shape=rallyPacenoteArrow(route,cue.note),color=COLOR[cue.note.severity];
-    if(svg)drawHudArrow(svg,shape,color);
-    else draw(arrow,shape,color);
+    g.shape=rallyPacenoteArrow(route,cue.note);
+    g.color=COLOR[cue.note.severity];
+    if(svg)drawHudArrow(svg,g.shape,g.color);
     g.drawn=cue.note;
+    g.presence=null;
+  }
+  if(g.presence!==presence){
+    if(svg)applyHudPresence(svg,presence);
+    else draw(arrow,g.shape,g.color,presence);
+    g.presence=presence;
   }
   g.ahead=ahead;
   if(svg){

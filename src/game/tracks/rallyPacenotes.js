@@ -2,6 +2,7 @@ import { pxToMeters, metersToPx } from '../cars/speedUnits.js';
 
 const STEP_M = 2;
 const HALF_CHORD_M = 6;
+const MAX_LEAD_M = 185;
 const DEG = 180 / Math.PI;
 const angleDifference = (a,b) => Math.atan2(Math.sin(b-a),Math.cos(b-a)) * DEG;
 
@@ -17,6 +18,42 @@ export function pacenoteCircuitMetrics(center,metrics) {
   const cum=[...metrics.cum];
   if(seam>1e-6){samples.push({...a});cum.push(cum.at(-1)+seam);}
   return {center:samples,metrics:{cum,stageFrom:0,stageTo:cum.at(-1),loop:true}};
+}
+
+// Find the shortest continuous piece of this bend that accumulates the
+// requested angle. The distance between samples (including quiet parts)
+// counts, so one sharp digitised vertex cannot turn a sweeper into a hairpin.
+function turnSpan(samples,degrees){
+  let sum=0,left=0,best=Infinity;
+  for(let right=0;right<samples.length;right++){
+    sum+=samples[right][1];
+    while(left<right&&sum-samples[left][1]>=degrees)sum-=samples[left++][1];
+    if(sum>=degrees){
+      const last=samples[right][1];
+      best=Math.min(best,samples[right][0]-samples[left][0]+STEP_M*
+        Math.max(0,1-(sum-degrees)/last));
+    }
+  }
+  return best;
+}
+
+function measuredBend(bend){
+  const turnDeg=Math.round(bend.total*10)/10;
+  const span125=turnSpan(bend.samples,125),radius50=turnSpan(bend.samples,50)/(50/DEG);
+  // Red needs a compact reversal and an opposing exit. A long 150° sweeper
+  // or a 300° looping carousel is not a hairpin.
+  const severity=bend.total>=135&&bend.total<=240&&span125<=90?'hairpin':
+    (bend.total>=68&&radius50<=58)||(bend.total>=50&&radius50<=29)?'tight':'bend';
+  return {severity,turnDeg,span125M:Number.isFinite(span125)?Math.round(span125*10)/10:null,
+    radius50M:Number.isFinite(radius50)?Math.round(radius50*10)/10:null};
+}
+
+export function pacenotePresence(kmh){
+  const speed=Math.max(0,Number(kmh)||0);
+  // Speed is visual only: bounded, smooth gain rather than an alarm or
+  // a hidden braking recommendation. Never changes the curve's colour.
+  const mix=Math.max(0,Math.min(1,(speed-46)/80));
+  return Math.round(mix*20)/20;
 }
 
 // Measure the actual playable centreline. A moving heading chord rejects
@@ -44,10 +81,8 @@ export function buildRallyPacenotes(center,metrics,worldScale=1) {
     if (!bend) return;
     if (bend.total >= 31 && bend.peak >= 0.85 && bend.end-bend.enter >= 6) {
       // Phaser world y points down: increasing heading means a right turn.
-      const severity = bend.total >= 136 && bend.peak >= 2.2 ? 'hairpin'
-        : bend.total >= 78 || bend.peak >= 2.8 ? 'tight' : 'bend';
       if(!loop||(bend.enter>=0&&bend.enter<length))
-        notes.push({enter:bend.enter,end:bend.end,direction:bend.sign>0?'right':'left',severity});
+        notes.push({enter:bend.enter,end:bend.end,direction:bend.sign>0?'right':'left',...measuredBend(bend)});
     }
     bend = null;
   };
@@ -56,9 +91,10 @@ export function buildRallyPacenotes(center,metrics,worldScale=1) {
     const m=i*STEP_M-pad, magnitude=Math.abs(turn), sign=Math.sign(turn);
     if (bend && (m-bend.end > 8 || (magnitude>=1 && bend.sign!==sign))) finish();
     if (magnitude<1) continue;
-    if (!bend) bend={sign,enter:m-STEP_M,total:0,peak:0,end:m};
+    if (!bend) bend={sign,enter:m-STEP_M,total:0,peak:0,end:m,samples:[]};
     bend.end=m;
     bend.total+=magnitude;
+    bend.samples.push([m,magnitude]);
     bend.peak=Math.max(bend.peak,magnitude/STEP_M);
   }
   finish();
@@ -80,8 +116,8 @@ export function upcomingRallyPacenote(notes,meters,kmh,held=null,loopLength=0) {
   const distance=Math.max(0,note.enter-meters+(wraps?loopLength:0));
   const speed=Math.max(0,kmh)/3.6;
   const extra=note.severity==='hairpin'?1.3:note.severity==='tight'?0.75:0;
-  const lead=Math.min(175,Math.max(28,speed*(2.9+extra)));
-  if (distance>lead && !(held===note && distance<=175)) return null;
+  const lead=Math.min(MAX_LEAD_M,Math.max(28,speed*(2.9+extra)+18*pacenotePresence(kmh)));
+  if (distance>lead && !(held===note && distance<=MAX_LEAD_M)) return null;
   return {note,meters:Math.ceil(distance/5)*5};
 }
 
