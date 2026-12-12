@@ -1,3 +1,4 @@
+import {returnFromRace} from '../navigation/gameNavigation.js';
 import {weeklyGpContext} from '../weeklyGp/weeklyGpRuntime.js';
 import {storyRaceContext} from '../story/storyRuntime.js';
 import {showStoryStageFinish} from '../story/storyUi.js';
@@ -3491,11 +3492,7 @@ if(this._crafRaceLiveOnlineIntent)this._crafRaceLiveReadyRequested=false;
 // 12) Volver (si testMode => editor, si no => menú)
 if (this.keys?.back) {
   this.keys.back.on('down', () => {
-    if (this._testMode && this._returnSceneKey) {
-      this.scene.start(this._returnSceneKey, this._returnSceneData || {});
-    } else {
-      this.scene.start('menu');
-    }
+    returnFromRace(this);
   });
 }
 // 12b) Botón táctil MENU (volver al menú)
@@ -3522,11 +3519,7 @@ this.uiMenuBtn.on('pointerdown', (p, lx, ly, e) => {
   if (this._devModalOpen) this._setDevModal(false);
 
   // Si estamos en testMode, volver al editor del coche
-  if (this._testMode && this._returnSceneKey) {
-    this.scene.start(this._returnSceneKey, this._returnSceneData || {});
-  } else {
-    this.scene.start('menu');
-  }
+  returnFromRace(this);
 });
   // =================================================
   // 👇 AQUÍ VA EL PUNTO B (ESTO ES LO QUE AÑADES)
@@ -4552,7 +4545,7 @@ if (this.ttHistory && (this.ttHistKey || this._arafoBrakePilot)) {
         if(!IS_PROD_BUILD&&showRallyCompetitionFinish(this,rallyFinish))return;
         if(typeof this._finishSessionWithRewards==='function') this._finishSessionWithRewards();
         else if(typeof this._openSessionReport==='function') this._openSessionReport();
-        else this.scene.start('menu');
+        else returnFromRace(this);
       }catch(e){console.error('[stage finish] session flow failed',e);}
     });
   }else{

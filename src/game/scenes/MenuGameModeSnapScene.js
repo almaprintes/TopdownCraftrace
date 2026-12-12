@@ -1,3 +1,4 @@
+import {programFromMenuData,normalizedProgramSetup} from '../navigation/gameNavigation.js';
 import {mountIncomingLapChallenge} from '../ui/lapChallengeUi.js';
 import { ISORA_RALLY_TRACK_ID, isSoloRallyTrack } from '../tracks/rallyDrivingProfile.js';
 import '../ui/offlineAiSetup.css';
@@ -25,7 +26,9 @@ const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 
 export class MenuScene extends CurrentMenuScene {
   create(data){
-    this._entryGameProgram=data?.openWeeklyGp?'weekly-gp':data?.openStory?'story':data?.openPractice?'practice':data?.openRally?'rally':null;
+    this._entryGameProgram=programFromMenuData(data);
+    this._entryGameProgramSetup=normalizedProgramSetup(data?.programSetup);
+    this._entryPilot=data?.openPilot===true?{scroll:Number(data?.pilotScroll)||0}:null;
     if(typeof super.create==='function')super.create(data);
     try{
       const started=Number(window.__tdrBootStartedAt)||performance.now();
@@ -161,8 +164,10 @@ export class MenuScene extends CurrentMenuScene {
     return super._startSelectedMode(mode,options);
   }
 
-  _openOfflineFourSetup(initialCapacity=4,{rated=false,practiceCarId,practiceTrackKey}={}){
+  _openOfflineFourSetup(initialCapacity=4,{rated=false,practiceCarId,practiceTrackKey,onBack,programSetup,fromClock=false}={}){
     if(IS_PROD_BUILD||this._gameModeDom?.isConnected)return;
+    const restored=normalizedProgramSetup(programSetup);
+    initialCapacity=restored.capacity||initialCapacity;
     const english=getLanguage()==='en';
     const tr=(es,en)=>english?en:es;
     const root=document.createElement('div');root.className='tdr-mode-dom-root';root.dataset.tdrMenuUi='1';
@@ -171,7 +176,7 @@ export class MenuScene extends CurrentMenuScene {
     panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-label',tr('Elige tu carrera','Choose your race'));
     panel.style.setProperty('--ai-frame','url("'+BASE+'assets/ui/game-modes/race-ai-frame.webp")');
     const node=(tag,cls,text)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(text!=null)el.textContent=text;return el;};
-    const header=node('header','tdr-ai-header');header.append(node('span','tdr-ai-brand','TOP DOWN RACE'),node('h2','',tr('ELIGE TU CARRERA','CHOOSE YOUR RACE')),node('p','',rated?tr('Competición IA · Puntúa para el Elo local','AI competition · Local Elo rated'):tr('Práctica IA · No cambia el Elo','AI practice · No Elo changes')));panel.append(header);
+    const header=node('header','tdr-ai-header');header.append(node('span','tdr-ai-brand','TOP DOWN RACE'),node('h2','',tr('PREPARAR CARRERA IA','SET UP AI RACE')),node('p','',rated?tr('Competición IA · Puntúa para el Elo local','AI competition · Local Elo rated'):tr('Práctica IA · No cambia el Elo','AI practice · No Elo changes')));panel.append(header);
     const modes=node('div','tdr-ai-modes');panel.append(modes);
     const makeSelect=(options)=>{const select=node('select','');for(const [value,text] of options){const option=node('option','',text);option.value=value;select.append(option);}return select;};
     const capacity=makeSelect([[2,'2'],[4,'4'],[17,'17']]);capacity.hidden=true;capacity.value=String(initialCapacity);panel.append(capacity);
@@ -198,18 +203,19 @@ export class MenuScene extends CurrentMenuScene {
     tracks.setAttribute('aria-label',tr('Circuito','Circuit'));trackField.append(tracks);
     try{const chosen=selectedCircuitRaceId(this.selectedTrackKey,localStorage);if(installed.includes(chosen))tracks.value=chosen;}catch{}
     if(!rated&&installed.includes(practiceTrackKey))tracks.value=practiceTrackKey;
-    let carId=(!rated&&practiceCarId)||this.selectedCarId;if(!carId)try{carId=localStorage.getItem('tdr2:carId');}catch{}
+    if(installed.includes(restored.trackKey))tracks.value=restored.trackKey;
+    let carId=(restored.carId&&CAR_SPECS[restored.carId]?restored.carId:null)||(!rated&&practiceCarId)||this.selectedCarId;if(!carId)try{carId=localStorage.getItem('tdr2:carId');}catch{}
     const carField=field(tr('Tu coche','Your car'));carField.append(node('div','tdr-ai-car',CAR_SPECS[carId]?.name||carId||tr('Selecciona un coche en el garaje','Choose a car in the garage')));
     const pills=(label,options,cls)=>{const wrap=field(label,cls),select=makeSelect(options),group=node('div','tdr-ai-pills');select.hidden=true;wrap.append(select,group);const buttons=options.map(([value,name])=>{const b=node('button','',name);b.type='button';b.dataset.value=String(value);b.onclick=()=>{select.value=String(value);select.dispatchEvent(new Event('change'));};group.append(b);return b;});const sync=()=>buttons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.value===select.value)));select.addEventListener('change',sync);return {select,sync,buttons,wrap};};
-    const lapPills=pills(tr('Vueltas','Laps'),OFFLINE_FOUR_LAPS.map(n=>[n,String(n)]),'tdr-ai-laps');const laps=lapPills.select;laps.value=initialCapacity===17?'5':'3';
-    const diffPills=pills(tr('Dificultad','Difficulty'),[[1,tr('Principiante','Rookie')],[2,tr('Competitivo','Competitive')],[3,tr('Experto','Expert')]],'tdr-ai-difficulty');const difficulty=diffPills.select;difficulty.value=rated?'3':'2';
+    const lapPills=pills(tr('Vueltas','Laps'),OFFLINE_FOUR_LAPS.map(n=>[n,String(n)]),'tdr-ai-laps');const laps=lapPills.select;laps.value=restored.laps?String(restored.laps):initialCapacity===17?'5':'3';
+    const diffPills=pills(tr('Dificultad','Difficulty'),[[1,tr('Principiante','Rookie')],[2,tr('Competitivo','Competitive')],[3,tr('Experto','Expert')]],'tdr-ai-difficulty');const difficulty=diffPills.select;difficulty.value=rated?'3':String(restored.difficulty||2);
     if(rated){
       diffPills.wrap.remove();
       const eloField=field('Elo','tdr-ai-difficulty');
       eloField.append(node('div','tdr-ai-car',tr('Según cada piloto','By driver')));
     }
     const contactField=field(tr('Contacto','Contact'),'tdr-ai-contact');
-    const contact=makeSelect([['ghost',tr('Fantasma · Sin contacto','Ghost · No contact')],['soft',tr('Contacto suave','Soft contact')],['full',tr('Contacto completo · EXP','Full contact · EXP')]]);contact.setAttribute('aria-label',tr('Contacto','Contact'));contact.value=OFFLINE_DEFAULT_CONTACT;contactField.append(contact);
+    const contact=makeSelect([['ghost',tr('Fantasma · Sin contacto','Ghost · No contact')],['soft',tr('Contacto suave','Soft contact')],['full',tr('Contacto completo · EXP','Full contact · EXP')]]);contact.setAttribute('aria-label',tr('Contacto','Contact'));contact.value=restored.contact||OFFLINE_DEFAULT_CONTACT;contactField.append(contact);
     const note=node('small','tdr-ai-note');note.setAttribute('role','status');panel.append(note);
     let previousCapacity=initialCapacity,shortLaps='3';
     const syncCapacity=()=>{
@@ -226,7 +232,12 @@ export class MenuScene extends CurrentMenuScene {
     capacity.onchange=syncCapacity;syncCapacity();
     const actions=node('div','tdr-ai-actions');
     const button=(text,primary)=>{const b=node('button',primary?'tdr-ai-start':'tdr-ai-back',text);b.type='button';actions.append(b);return b;};
-    const back=button(tr('VOLVER','BACK'),false);back.onclick=()=>{this._closeGameModeModal();this._openGameModeModal();};
+    const back=button(tr('VOLVER','BACK'),false);back.onclick=()=>{
+      const snapshot={trackKey:tracks.value,carId,laps:Number(laps.value),capacity:Number(capacity.value),
+        difficulty:Number(difficulty.value),contact:contact.value,rated,fromClock};
+      this._closeGameModeModal();
+      if(onBack)onBack(snapshot);else this._openGameModeModal();
+    };
     const start=button(tr('COMENZAR CARRERA','START RACE'),true);
     start.onclick=async()=>{
       if(start.disabled)return;
@@ -255,7 +266,7 @@ export class MenuScene extends CurrentMenuScene {
         if(!root.isConnected||this._gameModeDom!==root||this.sys?.isActive?.()===false)return;
         try{localStorage.setItem(MODE_KEY,'offline-ai');}catch{}
         // Keep configuration visible until Phaser actually shuts down the lobby.
-        this.scene.start('race',data);
+        this.scene.start('race',{...data,...(onBack?{raceProgramOrigin:'circuit-ai',offlineFromClock:fromClock}:{} )});
       }catch(error){
         console.error('[Offline IA] Launch failed',error);
         if(root.isConnected){note.textContent=tr('No se pudo iniciar: ','Could not start: ')+String(error?.message||error);start.disabled=false;back.disabled=false;controls.forEach((el,i)=>el.disabled=oldDisabled[i]);}

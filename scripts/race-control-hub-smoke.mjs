@@ -16,7 +16,7 @@ assert.match(scene,/this\._rc2PreferredTrack/,'Must preserve selected circuit fr
 assert.match(scene,/this\._showRaceControlHub\(\)/,'Lobby must open the new hub');
 assert.match(scene,/this\._renderBroadcastRecords\(this\._rc2PreferredTrack\|\|null\)/,'Ranking must still use existing leaderboard');
 assert.match(scene,/event\.stopImmediatePropagation\(\)/,'Back click handler must stop legacy navigation');
-assert.match(scene,/this\.scene\.start\('season'\)/,'Seasons must navigate to the existing scene');
+assert.match(scene,/this\.scene\.start\('season',\{returnRaceControl:/,'Seasons must navigate to the existing scene');
 assert.doesNotMatch(hub,/supabase|createClient|fetch\(|WebSocket|setInterval|requestAnimationFrame/i,'Hub must not initiate background network or animation loops');
 const directory=read('src/game/ui/raceControlDirectory.js');
 assert.match(scene,/mountRaceControlDirectory\(this\._root/, 'Open the real directories');

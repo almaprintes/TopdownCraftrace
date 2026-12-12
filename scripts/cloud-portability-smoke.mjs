@@ -119,7 +119,7 @@ assert.match(ui,/progress.meaningful&&!remote.existing/,'first cloud save after 
 assert.match(ui,/tdr2:cloudLoginPendingRestore:v1/,'never upload before restore');
 assert.match(ui,/ENTRAR CON MI CUENTA/);
 assert.match(ui,/EXPORTAR PARTIDA LOCAL/);
-assert.match(lobby,/__tdrSettingsAccountRequested=true/,'lobby must route to Settings Cuenta');
+assert.match(lobby,/scene\.start\('SettingsScene',\{settingsTab:'account'/,'lobby must route to Settings Cuenta');
 assert.doesNotMatch(lobby,/openCloudAccountUi\(\)/,'no duplicate lobby account modal');
 assert.match(settings,/data-cloud-account-section/,'existing account tab must own cloud account');
 assert.match(settings,/openCloudAccountUi\(\{host:body\.querySelector\(/,'cloud recovery must be embedded in Settings tab');

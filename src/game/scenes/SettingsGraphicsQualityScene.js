@@ -48,7 +48,8 @@ export class SettingsScene extends CurrentSettingsScene {
     if(tabs&&!tabs.querySelector('[data-tab="account"]')){
       const b=document.createElement('button');b.className='s2tab';b.dataset.tab='account';b.textContent=getLanguage()==='en'?'ACCOUNT':'CUENTA';b.onclick=()=>this._renderTab('account');tabs.appendChild(b);
     }
-    if(window.__tdrSettingsAccountRequested){
+    if(this._requestedSettingsTab==='account'||window.__tdrSettingsAccountRequested){
+      this._requestedSettingsTab=null;
       window.__tdrSettingsAccountRequested=false;
       this._renderTab('account');
     }

@@ -69,7 +69,8 @@ export class TrackGarageScene extends CurrentTrackGarageScene {
     this._rallyCatalogOnly=!IS_PROD_BUILD&&data.rallyCatalogOnly===true;
     if(this._localAiRallyMode||this._rallyCatalogOnly){this._trackCategory='rallies';this._trackRallyGroup=null;}
     this._localAiRallyContinue=this._localAiRallyMode&&getRallyEdition(data.localAiRallyContinue)?data.localAiRallyContinue:null;
-    this._rallyCompetitionReturn=!IS_PROD_BUILD&&getRallyEdition(data.rallyCompetitionReturn)?data.rallyCompetitionReturn:null;
+    this._rallyCompetitionReturn=!IS_PROD_BUILD&&typeof data.rallyCompetitionReturn==='string'?data.rallyCompetitionReturn:null;
+    this._rallyReturnTrack=!IS_PROD_BUILD&&typeof data.rallyReturnTrack==='string'?data.rallyReturnTrack:null;
   }
 
   create(){
@@ -126,7 +127,7 @@ export class TrackGarageScene extends CurrentTrackGarageScene {
   _backTrackCategory(){
     if(this._trackRallyGroup){this._leaveTrackRallyGroup();return;}
     const category=this._trackCategory;
-    if(this._localAiRallyMode||this._rallyCatalogOnly){this.scene.start('menu',{openRally:true});return;}
+    if(this._localAiRallyMode||this._rallyCatalogOnly){this.scene.start('menu',{openProgram:'modes'});return;}
     if(category==='home'){this.scene.start('menu');return;}
     if(category==='circuits')this._lastCircuitIndex=this._index;
     this._trackCategory='home';
@@ -141,7 +142,10 @@ export class TrackGarageScene extends CurrentTrackGarageScene {
       if(group){
         this._trackCategory='rallies';
         this._trackRallyGroup=group.id;
-        this._index=selectRallyGroupIndex(group,this._index,i=>this._lockedTrack(this._tracks[i]))??this._index;
+        const picked=group.indices.find(i=>{
+          const track=this._tracks[i];return (track?.key||track?.id)===this._rallyReturnTrack&&!this._lockedTrack(track);
+        });
+        this._index=picked??selectRallyGroupIndex(group,this._index,i=>this._lockedTrack(this._tracks[i]))??this._index;
       }
     }
     ensureStyle();
@@ -156,7 +160,7 @@ export class TrackGarageScene extends CurrentTrackGarageScene {
       const lang=getLanguage()==='en'?'en':'es',track=this._tracks?.[this._index],locked=this._lockedTrack(track);
       const scrollY=root.querySelector('.tdr-ts-list')?.scrollTop||0;
       const {groups:allGroups,circuitIndices}=partitionSelectorTracks(this._tracks);
-      const groups=this._localAiRallyMode?allGroups.filter(g=>getRallyEdition(g.id)):allGroups;
+      const groups=this._localAiRallyMode&&!this._rallyCatalogOnly?allGroups.filter(g=>getRallyEdition(g.id)):allGroups;
       const category=this._trackCategory??'home';
       const group=category==='rallies'?groups.find(g=>g.id===this._trackRallyGroup):null;
       const isCatalog=category==='home'||(category==='rallies'&&!group);
@@ -219,6 +223,19 @@ export class TrackGarageScene extends CurrentTrackGarageScene {
         return `<div class="tdr-ts-body">${!IS_PROD_BUILD&&category==='circuits'?'<div class="tdr-ts-circuit-rail">':''}<div class="tdr-ts-list">${list}</div>${!IS_PROD_BUILD&&category==='circuits'?'</div>':''}<section class="tdr-ts-hero ${selectorTrackKind(track,locked)==='RALLY'?'is-rally':''}"><div class="tdr-ts-hero-head"><div class="tdr-ts-hero-kicker">${lang==='en'?'SELECTED TRACK':'CIRCUITO SELECCIONADO'}</div><div class="tdr-ts-hero-name">${locked?'???':publicName(track)}</div></div><div class="tdr-ts-preview ${heroPhoto?'has-photo':''}">${hero}</div><div class="tdr-ts-footer"><div class="tdr-ts-stats"><div class="tdr-ts-stat"><small>${lang==='en'?'LENGTH':'LONGITUD'}</small><strong>${locked?'—':`${lengthM(track)} m`}</strong></div><div class="tdr-ts-stat"><small>${lang==='en'?'SECTORS':'SECTORES'}</small><strong>${locked?'—':sectors(track)}</strong></div><div class="tdr-ts-stat"><small>${lang==='en'?'SURFACE':'SUPERFICIE'}</small><strong>${locked?'—':surface(track)}</strong></div></div><button class="tdr-ts-select" type="button" ${locked?'disabled':''}>${locked?(lang==='en'?'LOCKED':'BLOQUEADO'):(this._localAiRallyMode?(lang==='en'?'RATED STAGE':'TRAMO PUNTUABLE'):(lang==='en'?'SELECT TRACK':'SELECCIONAR'))}</button></div></section></div>`;
       })();
       // Jinámar belongs exclusively to Rally, including the shared catalogue.
+      if(this._rallyCatalogOnly&&category==='rallies'&&!group){
+        const shortcuts=document.createElement('nav');shortcuts.className='tdr-rally-catalog-shortcuts';
+        shortcuts.setAttribute('aria-label',lang==='en'?'Rally tools':'Opciones de Rally');
+        shortcuts.style.cssText='display:flex;gap:8px;flex-wrap:wrap;padding:6px 3px 4px';
+        for(const [view,es,en] of [['rally-duel','Amigos por turnos','Pass-and-play'],
+          ['rally-ai-history','Mis carreras IA','My AI races'],['rally-history','Palmarés de duelos','Duel history']]){
+          const button=document.createElement('button');button.type='button';button.className='tdr-ts-back';
+          button.dataset.rallyShortcut=view;button.textContent=lang==='en'?en:es;
+          button.onclick=()=>this.scene.start('menu',{openProgram:view});
+          shortcuts.append(button);
+        }
+        root.querySelector('.tdr-ts-event-list')?.prepend(shortcuts);
+      }
       if(!IS_PROD_BUILD&&category==='rallies'&&!group){
         const card=document.createElement('button');
         card.type='button';card.className='tdr-ts-rally-group tdr-ts-circuit-special';card.dataset.jinamarDuel='1';
@@ -229,7 +246,7 @@ export class TrackGarageScene extends CurrentTrackGarageScene {
           const dismiss=presentJinamarDuelIntro({onContinue:pilot=>{
             if(!root.isConnected)return;
             card.disabled=true;
-            this.scene.start('race',{trackKey:'jinamar-historico-v1',gameMode:'duel',jinamarPilotId:pilot.id});
+            this.scene.start('race',{trackKey:'jinamar-historico-v1',gameMode:'duel',jinamarPilotId:pilot.id,rallyFromCatalog:this._rallyCatalogOnly});
           }});
           this.events?.once?.('shutdown',dismiss);
         });
@@ -289,7 +306,7 @@ export class TrackGarageScene extends CurrentTrackGarageScene {
       if(getRallyEdition(group)?.stages.some(s=>s.trackId===id))
         return openRallyCompetition(this,group,{rated:true,soloTrackId:id});
       this.scene.start('race',{trackKey:id,gameMode:'timeattack',
-        carId:localStorage.getItem('tdr2:carId')||'helix_spark'});
+        carId:localStorage.getItem('tdr2:carId')||'helix_spark',rallyFromCatalog:true,rallyNavigation:{rallyId:group}});
       return;
     }
     return super._launchSelected(...args);

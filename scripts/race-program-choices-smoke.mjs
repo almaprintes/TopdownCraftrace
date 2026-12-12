@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
+import {normalizedProgramSetup,openRallyCatalogue} from '../src/game/navigation/gameNavigation.js';
 
 // Evaluate the actual menu handlers with a minimal document. Heavy game
 // imports (Phaser and Vite asset pipelines) are replaced with known stubs.
@@ -31,7 +32,7 @@ const storage=new Map();
 const localStorage={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)};
 let previewCar;
 const launch=runInNewContext(src+'\nmountRaceProgram;',{
-  __tdrWarmRaceScene:async()=>true,hasTrack:()=>true,renderStoryDashboard:card=>card.append(Object.assign(new Node('p'),{textContent:'CAMPAIGN QA'})),
+  normalizedProgramSetup,openRallyCatalogue,__tdrWarmRaceScene:async()=>true,hasTrack:()=>true,renderStoryDashboard:card=>card.append(Object.assign(new Node('p'),{textContent:'CAMPAIGN QA'})),
   renderWeeklyGp:card=>card.append(Object.assign(new Node('p'),{textContent:'WEEKLY GP QA'})),
   env:{},document:{body,createElement:t=>new Node(t)},localStorage,getLanguage:()=>'es',
   getTrackPublicName:id=>id,duelTurn:()=>null,getPilotProfile:()=>({name:'Piloto'}),
@@ -55,11 +56,11 @@ const launch=runInNewContext(src+'\nmountRaceProgram;',{
   },
   resultPortrait:()=>new Node(),formatRaceResultTime:ms=>ms/1000+'s',formatRaceResultGap:ms=>'+'+ms/1000+'s'
 });
-let action;
+let action,aiOptions;
 const lobby=new Node(),play=new Node(),scene={selectedCarId:'avenir_gripline',selectedTrackKey:'base',events:{once(){},off(){}},
   _startSelectedMode:(mode,opts)=>{action=[mode,localStorage.getItem('tdr2:trackKey'),localStorage.getItem('direction:base'),opts.practiceCarId];},
-  _openOfflineFourSetup:(n,opts)=>{action=['circuits',n,opts.rated,opts.practiceCarId,opts.practiceTrackKey];},scene:{start:(key,data)=>{action=[key,JSON.stringify(data)];}}};
-const open=()=>launch(scene,lobby,()=>{action=['legacy'];},play);
+  _openOfflineFourSetup:(n,opts)=>{aiOptions=opts;action=['circuits',n,opts.rated,opts.practiceCarId,opts.practiceTrackKey];},scene:{start:(key,data)=>{action=[key,JSON.stringify(data)];}}};
+const open=(initial)=>launch(scene,lobby,()=>{action=['legacy'];},play,{initial});
 const kind=id=>tree(body).find(n=>n.dataset.kind===id);
 const byLabel=s=>tree(body).find(n=>n.tag==='button'&&n.textContent===s);
 open();
@@ -84,18 +85,19 @@ assert.deepEqual(tree(lapSelect).filter(n=>n.tag==='option').map(n=>n.value),['b
 lapSelect.value='back';selectedCar.value='helix_spark';await byLabel('Entrar en pista').click();
 assert.deepEqual(action,['timeattack','base','inverse','helix_spark']);assert.equal(lobby.inert,false);
 open();kind('circuit').click();kind('ai').click();assert.deepEqual(action,['circuits',4,true,undefined,undefined]);
-open();kind('rally').click();kind('rally').click();
+aiOptions.onBack({rated:true,trackKey:'back'});assert.ok(tree(body).some(n=>n.textContent==='Circuito'));
+byLabel('Volver').click();kind('rally').click();
 assert.deepEqual(action,['TrackGarageScene','{"mode":"player","rallyCatalogOnly":true}']);
-open();kind('rally').click();kind('ai').click();
-assert.deepEqual(action,['TrackGarageScene','{"mode":"player","localAiRallyMode":true}']);
 open();kind('circuit').click();kind('duel').click();
 assert.ok(tree(body).some(n=>n.tag==='h1'&&n.textContent==='Duelo por turnos'));
 assert.deepEqual(tree(body).filter(n=>n.tag==='option').map(n=>n.value),['base','back','locked']);
 byLabel('Volver').click();byLabel('Palmarés · Duelos por turnos').click();
 assert.ok(tree(body).some(n=>n.tag==='h1'&&n.textContent==='Palmarés'));
-byLabel('Volver').click();byLabel('Volver').click();kind('rally').click();tree(body).filter(n=>n.dataset.kind==='duel').at(-1).click();
-assert.deepEqual(tree(body).filter(n=>n.tag==='option').map(n=>n.value),['stage','jinamar']);
-byLabel('Volver').click();byLabel('Mis carreras IA').click();
+byLabel('Volver').click();byLabel('Volver').click();byLabel('Volver').click();
+open('rally-duel');assert.deepEqual(tree(body).filter(n=>n.tag==='option').map(n=>n.value),['stage','jinamar']);
+byLabel('Volver').click();
+assert.deepEqual(action,['TrackGarageScene','{"mode":"player","rallyCatalogOnly":true}']);
+open('rally-ai-history');
 assert.ok(tree(body).some(n=>n.tag==='h1'&&n.textContent==='Mis carreras IA'));
 const race=tree(body).find(n=>n.className==='tdr-ai-archive-row');assert.ok(race);
 assert.ok(tree(race).some(n=>n.textContent==='P2 / 2'));race.click();

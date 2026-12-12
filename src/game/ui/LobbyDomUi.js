@@ -1,3 +1,4 @@
+import {profileReturn} from '../navigation/gameNavigation.js';
 import {duelEnabled} from '../localDuel/duelState.js';
 import {mountRaceProgram} from '../localDuel/duelUi.js';
 import {getEquippedCarSkin} from '../skins/carSkins.js';
@@ -233,8 +234,8 @@ export function installLobbyDom(scene) {
     lane?.classList.add('tdr-lobby-action-capsule');
     lane?.append(makeRewardShortcut('daily',scene),play,makeRewardShortcut('video',scene));
     if(scene._entryGameProgram&&duelEnabled(IS_PROD_BUILD)){
-      const initial=scene._entryGameProgram;scene._entryGameProgram=null;
-      requestAnimationFrame(()=>{if(root.isConnected)mountRaceProgram(scene,root,()=>startRaceFlow(scene),play,{initial});});
+      const initial=scene._entryGameProgram,setup=scene._entryGameProgramSetup;scene._entryGameProgram=null;
+      requestAnimationFrame(()=>{if(root.isConnected)mountRaceProgram(scene,root,()=>startRaceFlow(scene),play,{initial,setup});});
     }
     // Only LobbyDomUi owns the bottom navigation; polish must not replace it.
     const bottom=root.querySelector('.tdr-lobby-bottom-actions');
@@ -242,7 +243,7 @@ export function installLobbyDom(scene) {
       makeStatisticsShortcut(scene),
       makeButton({icon:'icon_garage.webp',label:tr('lobby.garage'),action:()=>goToPlayerGarageWithLift(scene)}),
       makeButton({cls:'tdr-lobby-button--factory',icon:'icon_factory.webp',label:tr('lobby.factory'),action:()=>scene.scene.start('upgrade-shop')}),
-      makeButton({cls:'tdr-lobby-button--gold',icon:'icon_tracks.webp',label:tr('lobby.tracks'),action:()=>scene.scene.start('TrackGarageScene',{mode:'player'})}),
+      makeButton({cls:'tdr-lobby-button--gold',icon:'icon_tracks.webp',label:duelEnabled(IS_PROD_BUILD)?(getLanguage()==='en'?'Tracks':'Pistas'):tr('lobby.tracks'),action:()=>scene.scene.start('TrackGarageScene',{mode:'player'})}),
       makeOnlineRecordsShortcut(scene)
     );
     if(!IS_PROD_BUILD){const brand=root.querySelector('.tdr-lobby-brand'); let adminTimer=0; const cancelAdmin=()=>{if(adminTimer)window.clearTimeout(adminTimer);adminTimer=0;}; brand.addEventListener('contextmenu',event=>event.preventDefault()); brand.addEventListener('dragstart',event=>event.preventDefault()); brand.addEventListener('pointerdown',event=>{event.preventDefault();cancelAdmin();adminTimer=window.setTimeout(()=>{const enabled=localStorage.getItem('tdr2:admin')==='1'?'0':'1';localStorage.setItem('tdr2:admin',enabled);if(enabled==='1')scene.scene.start('admin-hub');},700);}); ['pointerup','pointercancel','pointerleave'].forEach(name=>brand.addEventListener(name,cancelAdmin));}
@@ -255,22 +256,26 @@ export function installLobbyDom(scene) {
       avatarImage.hidden=true;avatarImage.removeAttribute('src');
       avatarFallback.hidden=false;
     };
-    const openStudioAccount=()=>{
-      window.__tdrSettingsAccountRequested=true;
-      scene.scene.start('SettingsScene');
+    const openStudioAccount=(origin=null)=>{
+      const ctx=profileReturn(origin);
+      scene.scene.start('SettingsScene',{settingsTab:'account',...ctx});
     };
     let closePilotDossier=null;
-    avatarButton?.addEventListener('click',async()=>{
+    const showPilot=async(restore=null)=>{
       try{
         const {openPilotDossier}=await import('./pilotDossier.js');
         if(!root.isConnected)return;
         closePilotDossier=openPilotDossier({
           en:getLanguage()==='en',trackCatalog:TRACK_REGISTRY,carCatalog:CAR_SPECS,
-          onAccount:openStudioAccount,onStats:()=>scene.scene.start('StatsScene',{statsView:'overview'}),
+          initialScroll:restore?.scroll,
+          onAccount:scroll=>openStudioAccount({returnPilot:true,pilotScroll:scroll}),
+          onStats:scroll=>scene.scene.start('StatsScene',{statsView:'overview',returnPilot:true,pilotScroll:scroll}),
           onReturn:()=>{closePilotDossier=null;avatarButton.focus();}
         });
       }catch(error){console.warn('[pilot-dossier] unavailable',error);if(root.isConnected)openStudioAccount();}
-    });
+    };
+    avatarButton?.addEventListener('click',()=>showPilot());
+    if(scene._entryPilot){const restore=scene._entryPilot;scene._entryPilot=null;void showPilot(restore);}
     scene.events.once('shutdown',()=>closePilotDossier?.());
     const studioAvatarBase='https://almaprintes.github.io/TopdownCraftrace/studio-assets/avatars/';
     const studioAvatarRaw='https://raw.githubusercontent.com/almaprintes/TopdownCraftrace/main/studio/assets/avatars/';
@@ -347,7 +352,7 @@ export function installLobbyDom(scene) {
     };
     // Keep the compact pilot ID in the lobby, but send account management to
     // the existing Settings > Cuenta tab. No duplicate full-screen manager.
-    accountButton?.addEventListener('click',openStudioAccount);
+    accountButton?.addEventListener('click',()=>openStudioAccount());
     updateCloudId();
     void loadStudioAvatar();
     window.addEventListener('tdr:studio-avatar-selected',loadStudioAvatar);

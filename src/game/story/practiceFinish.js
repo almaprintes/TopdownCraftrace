@@ -1,3 +1,4 @@
+import {returnFromRace} from '../navigation/gameNavigation.js';
 import {getLanguage} from '../i18n/index.js';
 import {formatRaceResultTime} from '../ui/raceResultTime.js';
 import './storyUi.css';
@@ -15,7 +16,7 @@ export function finishFreePractice(scene,ms){
  scene._raceStarted=false;scene.carBody?.setVelocity?.(0,0);
  scene._stopRaceAudioNow?.();scene.physics?.world?.pause?.();
  scene._setSharedRaceControlsVisible?.(false);
- const back=()=>scene.scene.start('menu',{openPractice:true});
+ const back=()=>returnFromRace(scene);
  dialog.addEventListener('cancel',e=>{e.preventDefault();back();});
  dialog.append(title,time,desc,mk(en?'Retry':'Repetir',()=>scene.scene.restart(scene._raceEntryData)),
    mk(en?'Back to practice':'Volver a Práctica',back));

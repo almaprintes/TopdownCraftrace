@@ -1,3 +1,4 @@
+import {profileReturn} from '../navigation/gameNavigation.js';
 import Phaser from 'phaser';
 import {observeAppHeader,appBackLabel,refreshAppWallets} from '../ui/TdrAppHeader.js';
 import {loadGarage} from '../garage/garageStore.js';
@@ -16,7 +17,14 @@ const MATERIAL_NAMES={scrap:{es:'Chatarra',en:'Scrap'},alloy:{es:'Aleación',en:
 
 export class SeasonScene extends Phaser.Scene {
   constructor(){super('season');this._claimInFlight=false;}
-  create(){this.cameras.main.setBackgroundColor('#061019');this._selectedStage=null;this._mount();this.events.once('shutdown',()=>this._unmount());}
+  create(data){this._raceControlReturn=data?.returnRaceControl||null;this.cameras.main.setBackgroundColor('#061019');this._selectedStage=null;this._mount();this.events.once('shutdown',()=>this._unmount());}
+  _backFromSeason(){
+    const ctx=this._raceControlReturn;
+    if(ctx)return this.scene.start('StatsScene',{reopenRaceControl:true,
+      onlineFromLobby:ctx.onlineFromLobby===true,raceControlTrackId:ctx.raceControlTrackId,
+      liveTrackId:ctx.liveTrackId,liveCarId:ctx.liveCarId,...profileReturn(ctx)});
+    return this.scene.start('menu');
+  }
   _unmount(){try{this._root?.dispatchEvent(new Event('tdr:season-closed'));}catch{}this._appHeaderDispose?.();this._appHeaderDispose=null;try{this._root?.remove();}catch{}this._root=null;document.getElementById('tdr-season-dom-style')?.remove?.();}
   _mount(){
     this._unmount();const style=document.createElement('style');style.id='tdr-season-dom-style';style.textContent=`
@@ -48,7 +56,7 @@ export class SeasonScene extends Phaser.Scene {
       const km=Math.max(0,Number(data.mileageMeters)||0)/1000,required=Number(data.requiredMeters)/1000;
       const ratio=clamp(km/Math.max(1,required),0,1);
       this._root.innerHTML=`<header class="s-head"><button class="s-back">${appBackLabel()}</button><div><div class="s-title">CROWN CUPER</div><div class="s-sub">${lang==='en'?'UNLOCK THE NEXT CAMPAIGN':'DESBLOQUEA LA SIGUIENTE TEMPORADA'}</div></div><div class="s-total"><span class="s-count">${Math.floor(km)} / ${required} KM</span><span class="s-bar"><i style="width:${ratio*100}%"></i></span></div></header><section class="s-gate"><h1>🏁 ${lang==='en'?'MASTER THE AVENIR GRIPLINE':'DOMINA EL AVENIR GRIPLINE'}</h1><p>${lang==='en'?'Induction complete! Drive 500 km in your reward car to unlock Crown Cuper. Your odometer has counted from the first movement and never resets.':'¡Inducción completada! Recorre 500 km con el Avenir Gripline para acceder a Crown Cuper. El cuentakilómetros cuenta desde el primer centímetro y nunca se reinicia.'}</p><strong>${km.toFixed(1)} / ${required} km</strong><div class="s-gate-meter"><i style="width:${ratio*100}%"></i></div><p>${lang==='en'?'You already have the Gripline in your garage.':'Ya tienes el Gripline en tu garaje. Selecciónalo y continúa conduciendo.'}</p><button class="s-help-trigger s-gate-go">${lang==='en'?'GO TO GARAGE':'IR AL GARAJE'}</button></section>`;
-      this._root.querySelector('.s-back')?.addEventListener('click',()=>this.scene.start('menu'));
+      this._root.querySelector('.s-back')?.addEventListener('click',()=>this._backFromSeason());
       this._root.querySelector('.s-gate-go')?.addEventListener('click',()=>this.scene.start('GarageScene',{mode:'player'}));
       return;
     }
@@ -81,7 +89,7 @@ export class SeasonScene extends Phaser.Scene {
     const claim=selectedActive&&data.progress?.complete?`<button class="claim">${lang==='en'?'CLAIM':'RECLAMAR'}</button>`:
       selectedLocked?`<div class="coming">🔒 ${L.locked}</div>`:`<div class="coming">${status}</div>`;
     this._root.innerHTML=`<header class="s-head"><button class="s-back">${appBackLabel()}</button><div><div class="s-title">${esc(title)}</div><div class="s-sub">${esc(subtitle)}</div></div><div class="s-total"><span class="s-count">${index} / ${stages.length}</span><span class="s-bar"><i style="width:${totalRatio*100}%"></i></span></div></header><main class="season-main"><div class="route-scroll"><div class="route-inner"><div class="route-scenery"></div>${nodes}</div></div><section class="detail-dock"><div class="detail-cell"><span class="detail-kicker">${L.stage} ${selected+1} · ${status}</span><strong class="detail-title">${esc(def?.title||stage?.[lang]||'')}</strong><span class="detail-desc">${esc(def?.description||'')}</span></div><div class="detail-cell"><span class="detail-label">${lang==='en'?'PROGRESS':'PROGRESO'}</span><strong class="detail-value">${progress?.value||0} / ${progress?.target||1}</strong><span class="s-bar"><i style="width:${clamp((progress?.value||0)/Math.max(1,progress?.target||1),0,1)*100}%"></i></span></div><div class="detail-cell"><span class="detail-label">${lang==='en'?'REWARD':'RECOMPENSA'}</span><div class="detail-reward">${rewardHtml}</div></div><div class="detail-cell">${claim}${help?`<button class="s-help-trigger" type="button">${lang==='en'?'HOW TO':'¿CÓMO SE HACE?'}</button>`:''}</div></section></main>`;
-    this._root.querySelector('.s-back')?.addEventListener('click',()=>this.scene.start('menu'));
+    this._root.querySelector('.s-back')?.addEventListener('click',()=>this._backFromSeason());
     this._root.querySelectorAll('.stage-node').forEach(node=>node.addEventListener('click',()=>{
       if(this._claimInFlight)return;this._selectedStage=Number(node.dataset.stage)||0;this._renderDom();
     }));

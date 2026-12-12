@@ -80,7 +80,7 @@ function portraitSources(account){
   return [];
 }
 
-export function openPilotDossier({en=false,trackCatalog={},carCatalog={},onAccount,onStats,onReturn}={}){
+export function openPilotDossier({en=false,trackCatalog={},carCatalog={},onAccount,onStats,onReturn,initialScroll}={}){
   const existing=document.getElementById(ID);
   if(existing?.open)return ()=>existing.close();
   const tx=(es,eng)=>en?eng:es;
@@ -212,8 +212,11 @@ export function openPilotDossier({en=false,trackCatalog={},carCatalog={},onAccou
   }
   back.addEventListener('click',close);
   dialog.addEventListener('close',dispose);
-  q('[data-pd-account]').addEventListener('click',()=>{close();onAccount?.();});
-  q('[data-pd-stats]').addEventListener('click',()=>{close();onStats?.();});
+  const openChild=fn=>{
+    const scroll=q('.pd-content')?.scrollTop||0;close();fn?.(scroll);
+  };
+  q('[data-pd-account]').addEventListener('click',()=>openChild(onAccount));
+  q('[data-pd-stats]').addEventListener('click',()=>openChild(onStats));
   function hideAvatars(){
     avatarRequest++;avatarPanel.hidden=true;avatarButton.setAttribute('aria-expanded','false');
   }
@@ -275,6 +278,7 @@ export function openPilotDossier({en=false,trackCatalog={},carCatalog={},onAccou
     avatarPanel.hidden=false;avatarButton.setAttribute('aria-expanded','true');void loadAvatars();
   });
   document.body.append(dialog);dialog.showModal();
+  if(Number.isFinite(initialScroll)&&initialScroll>0)requestAnimationFrame(()=>{const body=q('.pd-content');if(body)body.scrollTop=initialScroll;});
   const hasSession=hasSavedRaceControlSession();
   state.textContent=hasSession?tx('Comprobando identidad…','Checking account…'):tx('Piloto local','Local driver');
   if(hasSession) void getMyCraftStudioAccount().then(studio=>{

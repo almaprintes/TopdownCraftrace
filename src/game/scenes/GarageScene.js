@@ -53,6 +53,7 @@ this._garageDomCard = null;
 
   init(data) {
     this._mode = (data && data.mode === 'admin') ? 'admin' : 'player';
+    this._garageFocusCar=typeof data?.focusCar==='string'?data.focusCar:null;
   }
 
   create() {
@@ -67,7 +68,8 @@ this._garageDomCard = null;
       try { return localStorage.getItem('tdr2:carId'); } catch (e) { return null; }
     })();
 
-    const idx = this._cars.findIndex(c => c.id === savedCarId);
+    const focused=this._cars.findIndex(c=>c.id===this._garageFocusCar);
+    const idx = focused>=0?focused:this._cars.findIndex(c => c.id === savedCarId);
     this._selectedIndex = idx >= 0 ? idx : 0;
 
     this.scale.on('resize', this._rebuild, this);

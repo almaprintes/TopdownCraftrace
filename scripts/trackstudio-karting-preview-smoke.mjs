@@ -117,9 +117,9 @@ assert.ok(studioScene.includes("!project?.imageCanvas?.imageId") &&
   studioScene.includes("!project?.aiBezierLine?.nodes?.length"),
   'Allow photo-free edited Bézier recovery without accepting an empty project');
 assert.ok(pauseScene.includes("VOLVER A TRACK STUDIO"));
-assert.ok(pauseScene.includes("this.scene.start(this._returnSceneKey, this._returnSceneData || {})"));
-assert.ok(reportScene.includes("this.scene.start(this._returnSceneKey,this._returnSceneData||{})"));
-assert.ok(race.includes("this.scene.start(this._returnSceneKey, this._returnSceneData || {})"),
+assert.ok(pauseScene.includes("returnFromRace(this)"));
+assert.ok(reportScene.includes("returnFromRace(this)"));
+assert.ok(race.includes("returnFromRace(this)"),
   'MENU/escape return must use the editor destination');
 const materials=readFileSync('src/game/scenes/RaceWorldAlignedMaterialsScene.js','utf8');
 assert.ok(materials.includes('applyKartingPreviewPhysics(this)'),

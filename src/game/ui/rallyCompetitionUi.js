@@ -1,3 +1,4 @@
+import {returnFromRace} from '../navigation/gameNavigation.js';
 import {IS_PROD_BUILD} from '../buildTarget.js';
 import {RECALVI_PROCEDURE_TRACK} from '../rally/recalviProcedure.mjs';
 import {createRallyCompetition,getRallyCompetitionEdition} from '../rally/rallyCompetition.mjs';
@@ -32,9 +33,9 @@ const formatName=(opts)=>opts.rated
   ?opts.soloTrackId?T('TRAMO PUNTUABLE · IA','RATED STAGE · AI'):T('RALLY PUNTUABLE · IA','RATED RALLY · AI')
   :T('RALLY EN SOLITARIO · SIN RIVALES','SOLO RALLY · NO OPPONENTS');
 const route=(scene,context)=>scene.scene.start('race',{gameMode:'timeattack',
-  trackKey:context.trackId,carId:context.carId,rallyCompetitionEntry:context});
+  trackKey:context.trackId,carId:context.carId,rallyCompetitionEntry:context,rallyFromCatalog:scene._rallyCatalogOnly===true});
 const restart=(scene,context)=>scene.scene.restart({gameMode:'timeattack',trackKey:context.trackId,
-  carId:context.carId,rallyCompetitionEntry:context});
+  carId:context.carId,rallyCompetitionEntry:context,rallyFromCatalog:scene._raceEntryData?.rallyFromCatalog===true});
 const stateKey='data-tdr-rally-competition';
 function frame(scene,edition,{dismissible=true}={}){
   if(document.querySelector('['+stateKey+']'))return null;
@@ -98,6 +99,17 @@ export function openRallyCompetition(scene,rallyId,options={}){
     const competition=localCompetition(opts),active=competition.getActive(rallyId),results=competition.listResults(rallyId,{currentOnly:true});
     const car=active?.carId||(opts.rated?seasonCar:localStorage.getItem('tdr2:carId')||'stock');
     ui.kicker.textContent=formatName(opts);
+    // Same rally and same sheet; choose the session kind without reopening
+    // Jugar or a second track catalogue.
+    if(scene._rallyCatalogOnly&&!opts.soloTrackId){
+      const modes=node('div','','tdr-rally-scoreboard-filters');
+      for(const [rated,es,en] of [[false,'En solitario','Solo'],[true,'Contra la IA','Against AI']]){
+        const b=node('button',T(es,en),'');b.type='button';b.setAttribute('aria-pressed',String(rated===opts.rated));
+        b.onclick=()=>{if(rated!==opts.rated){ui.close();openRallyCompetition(scene,rallyId,{rated});}};
+        modes.append(b);
+      }
+      ui.body.append(modes);
+    }
     if(opts.rated&&active?.stages.length)competitionBoard(ui,edition,active);
     else summary(ui,edition,active);
     ui.body.append(node('p',active?T('Tu intento se guarda al completar cada tramo.','Your attempt is saved after every stage.'):
@@ -154,8 +166,15 @@ export function openRallyCompetition(scene,rallyId,options={}){
       };
       section.append(caption,label,launch);ui.body.append(section);
     }
-    if(!opts.rated)ui.button(T('Competir contra la IA','Race against AI'),()=>{
+    if(!opts.rated&&!scene._rallyCatalogOnly)ui.button(T('Competir contra la IA','Race against AI'),()=>{
       ui.close();openRallyCompetition(scene,rallyId,{rated:true});
+    });
+    if(scene._rallyCatalogOnly&&opts.soloTrackId)ui.button(T('Correr tramo en solitario','Race stage solo'),async()=>{
+      if(await globalThis.__tdrWarmRaceScene?.()!==true)throw Error(T('No se pudo cargar el tramo.','Could not load the stage.'));
+      if(ui.dialog.isConnected&&scene.sys?.isActive?.()!==false)scene.scene.start('race',{
+        gameMode:'timeattack',trackKey:opts.soloTrackId,carId:localStorage.getItem('tdr2:carId')||seasonCar,
+        rallyFromCatalog:true,rallyNavigation:{rallyId}
+      });
     });
     if(active)ui.button(T('Abandonar intento','Abandon attempt'),()=>{
       const warning=T('Se perderá solo el intento en curso. Tus resultados guardados no cambian.','Only the current attempt will be lost. Completed results stay saved.');
@@ -259,7 +278,7 @@ export function showRallyCompetitionFinish(scene,finish){
       scene._raceEntryData?.lapChallenge||scene._crafRaceLiveOnlineIntent||scene._raceEntryData?.gameMode!=='timeattack'||
       scene.track?.closed!==false||!scene._openStageFinished)return false;
   const ui=frame(scene,edition,{dismissible:false});if(!ui)return false;
-  const goBack=()=>{ui.close();scene.scene.start('TrackGarageScene',{mode:'player',rallyCompetitionReturn:edition.id,localAiRallyMode:opts.rated,rallyCatalogOnly:!opts.rated});};
+  const goBack=()=>{ui.close();returnFromRace(scene);};
   let attempt;
   try{
     const comp=localCompetition(opts);
@@ -301,7 +320,7 @@ export function showRallyCompetitionFinish(scene,finish){
           // Re-enter through the selector: a photo-native race restart can
           // retain the previous route or clear the rated entry on some devices.
           ui.close();scene.scene.start('TrackGarageScene',{mode:'player',
-            rallyCompetitionReturn:edition.id,localAiRallyMode:true,localAiRallyContinue:edition.id});
+            rallyCompetitionReturn:edition.id,localAiRallyMode:true,rallyCatalogOnly:scene._raceEntryData?.rallyFromCatalog===true,localAiRallyContinue:edition.id});
         }else{
           const context=comp.launch(edition.id);ui.close();restart(scene,context);
         }

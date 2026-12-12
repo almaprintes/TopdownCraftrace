@@ -18,14 +18,18 @@ export class StatsScene extends PreviousStatsScene {
     // StatsBroadcastRealReplayScene does not schedule a delayed direct render.
     // Preserve the selected track for when the player chooses Clasificaciones.
     const onlineEntry=data?.onlineFromLobby===true && data?.statsView!=='overview';
-    this._rc2PreferredTrack=onlineEntry?String(data?.raceControlTrackId||''):null;
+    const enterHub=onlineEntry||data?.reopenRaceControl===true;
+    this._rc2RecordsReturn=null;
+    this._rc2Visited=false;
+    this._rc2FromProfile=false;
+    this._rc2PreferredTrack=enterHub?String(data?.raceControlTrackId||''):null;
     // Preserve the exact NORMAL/INVERSO circuit and selected car across scenes.
-    this._rc2LiveTrack=onlineEntry?String(data?.liveTrackId||this._rc2PreferredTrack||''):null;
-    this._rc2LiveCar=onlineEntry?String(data?.liveCarId||''):null;
-    super.create(onlineEntry?{...data,raceControlTrackId:'',statsView:'overview'}:data);
+    this._rc2LiveTrack=enterHub?String(data?.liveTrackId||this._rc2PreferredTrack||''):null;
+    this._rc2LiveCar=enterHub?String(data?.liveCarId||''):null;
+    super.create(enterHub?{...data,raceControlTrackId:'',statsView:'overview'}:data);
     this.events.once('shutdown', () => this._disposeRaceControlHub());
     this.events.once('destroy', () => this._disposeRaceControlHub());
-    if(onlineEntry) this._showRaceControlHub();
+    if(enterHub) this._showRaceControlHub();
     // Revancha returns to RACE CONTROL with a NEW authorized waiting room.
     // This runs only on explicit host proposal or human acceptance; no auto
     // consent and no reuse of the previous locked grid/result rows.
@@ -64,6 +68,7 @@ export class StatsScene extends PreviousStatsScene {
     this._disposeRaceControlHub();
     this._rc2Visited=true;
     this._rc2FromProfile=false;
+    this._rc2RecordsReturn=null;
     this._rc2Dispose=mountRaceControlHub(this._root,{
       language:getLanguage(),legacyLiveEnabled,
       onExit:()=>this._onlineFromLobby?this.scene.start('menu'):this._renderCars(),
@@ -100,7 +105,9 @@ export class StatsScene extends PreviousStatsScene {
             this._showRaceControlDirectory(action);
             break;
           case 'seasons':
-            this.scene.start('season');
+            this.scene.start('season',{returnRaceControl:{onlineFromLobby:this._onlineFromLobby===true,
+              raceControlTrackId:this._rc2PreferredTrack,liveTrackId:this._rc2LiveTrack,liveCarId:this._rc2LiveCar,
+              ...this._statsNavigation}});
             break;
           default:break; // Upcoming features never launch fake rooms/events.
         }
@@ -114,7 +121,7 @@ export class StatsScene extends PreviousStatsScene {
     this._rc2Dispose=mountRaceControlDirectory(this._root,{
       type,language:getLanguage(),
       onBack:()=>this._showRaceControlHub(),
-      onTrack:trackId=>this._renderBroadcastRecords(trackId)
+      onTrack:trackId=>{this._rc2RecordsReturn=type;this._renderBroadcastRecords(trackId);}
     });
   }
 
@@ -127,7 +134,8 @@ export class StatsScene extends PreviousStatsScene {
       back.dataset.rc2Back='1';
       back.addEventListener('click',event=>{
         event.preventDefault();event.stopImmediatePropagation();
-        this._showRaceControlHub();
+        if(this._rc2RecordsReturn)this._showRaceControlDirectory(this._rc2RecordsReturn);
+        else this._showRaceControlHub();
       },true);
     }
   }

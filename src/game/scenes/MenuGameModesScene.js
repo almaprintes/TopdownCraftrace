@@ -44,7 +44,7 @@ export class MenuScene extends CurrentMenuScene{
     });
   }
 
-  _startSelectedMode(mode,{practiceCarId}={}){
+  _startSelectedMode(mode,{practiceCarId,raceProgramOrigin}={}){
     if(this._raceDeparturePending)return;
     // Supervivencia queda preservada en código para una actualización futura,
     // pero no es un modo publicable en 1.0. Cualquier estado antiguo guardado
@@ -74,7 +74,7 @@ export class MenuScene extends CurrentMenuScene{
     const launch=()=>{
       if(!this._raceDeparturePending)return;
       this._raceDeparturePending=false;
-      this.scene.start('race',{carId,trackKey:launchTrack,gameMode:mode});
+      this.scene.start('race',{carId,trackKey:launchTrack,gameMode:mode,...(!IS_PROD_BUILD&&raceProgramOrigin==='clock'?{raceProgramOrigin:'clock'}:{})});
     };
     // The departure animation clones the garage car, not the temporary pick.
     if(carId!==this.selectedCarId){launch();return;}

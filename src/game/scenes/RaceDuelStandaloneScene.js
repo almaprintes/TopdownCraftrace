@@ -1,3 +1,4 @@
+import {returnFromRace} from '../navigation/gameNavigation.js';
 import {finishFreePractice} from '../story/practiceFinish.js';
 import {newAiRaceId,saveRatedAiCareerRace,readAiRaceElo,currentAiPilotRatings,readAiRouteRepetitions,aiRouteFamiliarity} from '../ai/aiPilotCareer.js';
 import {aiRaceEloBadge} from '../ui/aiRaceEloBadge.js';
@@ -300,14 +301,14 @@ export class RaceScene extends CurrentRaceScene {
       const restart=(pilot)=>{
         root.remove();this._duelResultDom=null;
         try{this.physics?.world?.resume?.();}catch{}
-        this.scene.restart({carId:this.carId||this.selectedCarId,trackKey:this.trackKey,gameMode:'duel',jinamarPilotId:pilot?.id});
+        this.scene.restart({carId:this.carId||this.selectedCarId,trackKey:this.trackKey,gameMode:'duel',jinamarPilotId:pilot?.id,rallyFromCatalog:this._raceEntryData?.rallyFromCatalog===true});
       };
       if(!this._jinamarDuel){restart();return;}
       if(document.querySelector('.tdr-jinamar-intro'))return;
       const dismiss=presentJinamarDuelIntro({previousId:this._jinamarPilot?.id,onContinue:restart});
       this.events?.once?.('shutdown',dismiss);
     });
-    root.querySelector('[data-a="menu"]')?.addEventListener('click',()=>{try{root.remove();}catch{}this._duelResultDom=null;try{this.physics?.world?.resume?.();}catch{}this.scene.start('menu');});
+    root.querySelector('[data-a="menu"]')?.addEventListener('click',()=>{try{root.remove();}catch{}this._duelResultDom=null;try{this.physics?.world?.resume?.();}catch{}returnFromRace(this);});
   }
 
   _destroyStandaloneDuel(){

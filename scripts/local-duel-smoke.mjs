@@ -96,3 +96,5 @@ await import('./ai-pilot-career-smoke.mjs');
 await import("./story-campaign-smoke.mjs");
 
 await import('./weekly-gp-smoke.mjs');
+
+await import("./game-navigation-smoke.mjs");

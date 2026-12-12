@@ -58,7 +58,7 @@ assert.match(progression,/const groupCards=category==='rallies'&&!group/);
 assert.match(progression,/if\(!IS_PROD_BUILD&&category==='rallies'&&!group\)/,'Jinámar appears only in the Rally catalogue');
 assert.match(progression,/onBack:\(\)=>this\._backTrackCategory\(\)/);
 assert.match(progression,/if\(this\._trackRallyGroup\)\{this\._leaveTrackRallyGroup\(\);return;\}/);
-assert.match(progression,/if\(this\._localAiRallyMode\|\|this\._rallyCatalogOnly\)\{this\.scene\.start\('menu',\{openRally:true\}\);return;\}/,'Both entry routes leave the selector via Jugar');
+assert.match(progression,/if\(this\._localAiRallyMode\|\|this\._rallyCatalogOnly\)\{this\.scene\.start\('menu',\{openProgram:'modes'\}\);return;\}/,'Both entry routes leave the selector via Jugar');
 assert.match(touch,/Number\(card\.dataset\.index\)/);
 assert.match(touch,/const index=railIndices\[ordinal\]/);
 assert.match(touch,/const actionable=.*'\[data-index\],\.tdr-ts-select'/,'Only legacy stage/select actions synthesize touches; Back stays a native button');

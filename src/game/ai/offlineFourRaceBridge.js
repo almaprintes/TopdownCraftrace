@@ -1,3 +1,4 @@
+import {returnFromRace} from '../navigation/gameNavigation.js';
 import {finishWeeklyGp} from '../weeklyGp/weeklyGpRuntime.js';
 import {gpBestLap} from '../weeklyGp/weeklyGpState.js';
 import {completeStoryRace} from '../story/storyRuntime.js';
@@ -182,9 +183,9 @@ export function attachOfflineFourRace(scene,config){
     }
     const actions=element('div','tdr-offline-actions');
     if(allFinished&&!story&&!gp){const repeat=element('button','',tr('REVANCHA · MISMA PARRILLA','REMATCH · SAME GRID'));repeat.type='button';
-      repeat.onclick=()=>scene.scene.restart({gameMode:'offline-ai',offlineFourRace:config,trackKey:config.trackKey,carId:config.carId});actions.append(repeat);}
-    const back=element('button','',story?tr('VOLVER A CAMPAÑA','BACK TO CAMPAIGN'):gp?tr('VOLVER AL GRAN PREMIO','BACK TO GRAND PRIX'):tr('VOLVER AL MENÚ','BACK TO MENU'));
-    back.type='button';back.onclick=()=>scene.scene.start('menu',story?{openStory:true}:gp?{openWeeklyGp:true}:undefined);actions.append(back);
+      repeat.onclick=()=>scene.scene.restart({...scene._raceEntryData,gameMode:'offline-ai',offlineFourRace:config,trackKey:config.trackKey,carId:config.carId});actions.append(repeat);}
+    const back=element('button','',story?tr('VOLVER A CAMPAÑA','BACK TO CAMPAIGN'):gp?tr('VOLVER AL GRAN PREMIO','BACK TO GRAND PRIX'):scene._raceEntryData?.raceProgramOrigin==='circuit-ai'?tr('VOLVER A CARRERA IA','BACK TO AI RACE'):tr('VOLVER AL MENÚ','BACK TO MENU'));
+    back.type='button';back.onclick=()=>returnFromRace(scene);actions.append(back);
     panel.append(actions);
     results.append(panel);
   };

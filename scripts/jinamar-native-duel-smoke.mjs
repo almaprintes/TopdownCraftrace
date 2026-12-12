@@ -71,7 +71,7 @@ for(const seat of [A,B]){
   }
 }
 const selector=read('src/game/scenes/TrackGarageProgressionScene.js');
-assert.match(selector,/scene\.start\('race',\{trackKey:'jinamar-historico-v1',gameMode:'duel',jinamarPilotId:pilot\.id\}\)/);
+assert.match(selector,/scene\.start\('race',\{trackKey:'jinamar-historico-v1',gameMode:'duel',jinamarPilotId:pilot\.id,rallyFromCatalog:this\._rallyCatalogOnly\}\)/);
 assert.doesNotMatch(selector,/duelDialog|makeDuelView/);
 const scene=read('src/game/scenes/RaceDuelStandaloneScene.js');
 assert.match(scene,/visualCarSprite\(this\)/);

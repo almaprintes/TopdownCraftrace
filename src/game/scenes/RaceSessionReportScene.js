@@ -1,3 +1,4 @@
+import {returnFromRace} from '../navigation/gameNavigation.js';
 import {duelEnabled} from '../localDuel/duelState.js';
 import {mountArcadeFinish} from '../localDuel/arcadeFinish.js';
 import {mountLapChallengeResult} from '../ui/lapChallengeUi.js';
@@ -347,7 +348,7 @@ export class RaceScene extends CurrentRaceScene {
     root.querySelector('[data-a="exit"]')?.addEventListener('click',()=>{
       this._sessionReportLeaving=true;
       this._destroySessionReportUi();
-      if(this._testMode&&this._returnSceneKey)this.scene.start(this._returnSceneKey,this._returnSceneData||{}); else this.scene.start('menu');
+      returnFromRace(this);
     });
   }
 

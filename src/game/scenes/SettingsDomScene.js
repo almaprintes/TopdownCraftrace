@@ -1,3 +1,4 @@
+import {profileReturn,returnFromPilotChild} from '../navigation/gameNavigation.js';
 import Phaser from 'phaser';
 import {observeAppHeader,appBackLabel} from '../ui/TdrAppHeader.js';
 import { defaultControlLayout, saveControlLayout, resetControlLayout, sanitizeLayoutPoint } from '../controls/controlLayout.js';
@@ -31,7 +32,7 @@ function save(s){
 
 export class SettingsScene extends Phaser.Scene{
   constructor(){super({key:'SettingsScene'});this.settings=null;this.root=null;this._videoDirty=false;this._calRoot=null;this._calLayout=null;this._calSelected=null;this._calTesting=false;}
-  init(){this.settings=load();}
+  init(data){this.settings=load();this._settingsNavigation=profileReturn(data);this._requestedSettingsTab=data?.settingsTab==='account'?'account':null;}
   create(){
     this.cameras.main.setBackgroundColor('#071018');
     this._mount();
@@ -63,7 +64,7 @@ export class SettingsScene extends Phaser.Scene{
     root.innerHTML=`<div class="s2top"><button class="s2back">${appBackLabel()}</button><div class="s2title">${t('settings.title')}</div><div class="s2save">${getLanguage()==='en'?'SETTINGS SAVED':'AJUSTES GUARDADOS'}</div></div><div class="s2tabs"><button class="s2tab on" data-tab="controls">${t('settings.controls')}</button><button class="s2tab" data-tab="video">${t('settings.video')}</button><button class="s2tab" data-tab="audio">${t('settings.audio')}</button><button class="s2tab" data-tab="legal">${t('settings.legal')}</button></div><div class="s2body"></div>`;
     document.body.appendChild(root);
     this._appHeaderDispose=observeAppHeader(root,'.s2top');
-    root.querySelector('.s2back').onclick=()=>this.scene.start('menu');
+    root.querySelector('.s2back').onclick=()=>returnFromPilotChild(this,this._settingsNavigation);
     root.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>this._renderTab(b.dataset.tab));
     this._renderTab('controls');
   }

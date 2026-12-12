@@ -79,7 +79,8 @@ export class GarageScene extends CurrentGarageScene {
     this.cameras.main.setBackgroundColor('#09142d');
     this._cars=playableCars();
     let savedCarId=null;try{savedCarId=localStorage.getItem('tdr2:carId');}catch{}
-    let index=this._cars.findIndex(car=>car.id===savedCarId);
+    let index=this._cars.findIndex(car=>car.id===this._garageFocusCar);
+    if(index<0)index=this._cars.findIndex(car=>car.id===savedCarId);
     if(index<0||this._lockedCar(this._cars[index]?.id)){
       const starterIndex=this._cars.findIndex(car=>car.id===STARTER_CAR_ID);
       index=starterIndex>=0?starterIndex:0;

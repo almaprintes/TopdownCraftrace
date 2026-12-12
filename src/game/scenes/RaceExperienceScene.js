@@ -1,3 +1,4 @@
+import {returnFromRace} from '../navigation/gameNavigation.js';
 import {presentDuelFinish} from '../localDuel/duelUi.js';
 import { isPhotoRallyStage } from '../tracks/rallyDrivingProfile.js';
 import { RaceScene as CurrentRaceScene } from './RaceHandbrakePhysicsScene.js';
@@ -330,8 +331,7 @@ export class RaceScene extends CurrentRaceScene {
     try{this.physics?.world?.pause?.();}catch{}
     this._experienceHiddenUi=null;
     this._setSharedRaceControlsVisible(false);
-    if(this._testMode&&this._returnSceneKey)this.scene.start(this._returnSceneKey,this._returnSceneData||{});
-    else this.scene.start('menu');
+    returnFromRace(this);
   }
 
   _showSurvivalResults(){

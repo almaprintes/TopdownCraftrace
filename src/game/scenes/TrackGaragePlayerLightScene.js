@@ -80,7 +80,7 @@ export class TrackGarageScene extends CurrentTrackGarageScene {
   }
 
   _launchSelected(...args){
-    if(this._mode==='admin'||this._localAiRallyMode)return super._launchSelected(...args);
+    if(this._mode==='admin'||this._localAiRallyMode||this._rallyCatalogOnly)return super._launchSelected(...args);
     if(this._launchingTrackSelection)return;
     const track=this._tracks?.[this._index];
     const key=trackKey(track);

@@ -34,7 +34,7 @@ assert.doesNotMatch(polishCss,/tdr-lobby-bottom-actions--two/,
 const pos=lobby.indexOf('bottom.append(\n');
 assert.ok(pos>=0,'Bottom row append must exist');
 const actionRow=lobby.slice(pos,lobby.indexOf(');',pos)+2);
-for(const part of ['makeStatisticsShortcut(scene)',"label:tr('lobby.garage')","label:tr('lobby.factory')","label:tr('lobby.tracks')",'makeOnlineRecordsShortcut(scene)']){
+for(const part of ['makeStatisticsShortcut(scene)',"label:tr('lobby.garage')","label:tr('lobby.factory')","icon:'icon_tracks.webp'",'makeOnlineRecordsShortcut(scene)']){
   assert.ok(actionRow.includes(part),'Missing button: '+part);
 }
 assert.match(css,/grid-template-columns:repeat\(5,minmax\(0,1fr\)\)/);

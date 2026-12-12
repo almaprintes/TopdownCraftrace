@@ -151,7 +151,7 @@ export class GarageDetailScene extends Phaser.Scene {
     const spec = this._carId ? getEffectiveCarSpec(this._carId) : null;
 
     if (!spec) {
-      mountSceneAppHeader(this,{title:'FICHA',onBack:()=>this.scene.start('GarageScene',{mode:this._mode})});
+      mountSceneAppHeader(this,{title:'FICHA',onBack:()=>this.scene.start('GarageScene',{mode:this._mode,focusCar:this._carId})});
       this.add.text(width / 2, height / 2, 'Coche no encontrado', {
         fontFamily: 'system-ui',
         fontSize: '18px',
@@ -183,7 +183,7 @@ export class GarageDetailScene extends Phaser.Scene {
     ]:[];
     const premium=mountGarageDetailPaddock(this,{
       spec,carId:this._carId,mode:this._mode,rows:premiumRows,techInfo,
-      onBack:()=>this.scene.start('GarageScene',{mode:this._mode}),
+      onBack:()=>this.scene.start('GarageScene',{mode:this._mode,focusCar:this._carId}),
       onTune:()=>this._toast('Tienda de mejoras: próximamente'),
       onTest:()=>{
         localStorage.setItem('tdr2:carId',this._carId);
@@ -195,7 +195,7 @@ export class GarageDetailScene extends Phaser.Scene {
       return;
     }
     // Legacy Phaser card is kept only as a fallback when DOM isn't available.
-    mountSceneAppHeader(this,{title:'FICHA',onBack:()=>this.scene.start('GarageScene',{mode:this._mode})});
+    mountSceneAppHeader(this,{title:'FICHA',onBack:()=>this.scene.start('GarageScene',{mode:this._mode,focusCar:this._carId})});
 
     // Nombre grande
     const nameText = this.add.text(width / 2, Math.max(76,Math.min(90,height*.21)), (spec.name || this._carId).toUpperCase(), {

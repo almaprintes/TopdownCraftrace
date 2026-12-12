@@ -1,3 +1,4 @@
+import {profileReturn,returnFromPilotChild} from '../navigation/gameNavigation.js';
 import { formatOdometerKm } from '../stats/odometerFormat.js';
 import Phaser from 'phaser';
 import {observeAppHeader,appBackLabel} from '../ui/TdrAppHeader.js';
@@ -22,7 +23,8 @@ function bestForCar(car,playable){let best=null,bestTrack=null;for(const [trackI
 
 export class StatsScene extends Phaser.Scene{
   constructor(){super('StatsScene');this._root=null;this._selectedCar=null;this._selectedTrack=null;}
-  create(){
+  create(data){
+    this._statsNavigation=profileReturn(data);
     const host=this.game?.canvas?.parentElement||document.getElementById('app')||document.body;
     const root=document.createElement('div');root.className='tdr-stats-hub';host.appendChild(root);this._root=root;
     this._appHeaderDispose=observeAppHeader(root,'.sh-head');
@@ -51,7 +53,7 @@ export class StatsScene extends Phaser.Scene{
     this._root.innerHTML=this._shell(t('stats.statistics'),t('common.back'));
     const body=this._root.querySelector('.sh-body');
     body.innerHTML=`<section class="sh-summary"><article class="sh-sum cyan"><small>${t('stats.totalDistance')}</small><strong>${fmtKm(totalMeters,lang)} KM</strong></article><article class="sh-sum"><small>${t('stats.timedLaps')}</small><strong>${totalLaps}</strong></article><article class="sh-sum green"><small>${t('stats.races')}</small><strong>${totalRaces}</strong></article><article class="sh-sum gold"><small>${t('stats.bestLap')}</small><strong>${fastest?fmtLap(fastest.best):'—'}</strong></article></section><section class="sh-cars">${rows.map(r=>`<article class="sh-car" data-car="${esc(r.id)}"><div class="sh-car__art"><img src="${BASE}assets/skins/${encodeURIComponent(r.spec.skin||'')}" alt="${esc(r.spec.name||r.id)}"></div><div class="sh-car__info"><div class="sh-car__top"><div class="sh-car__name"><strong>${esc(r.spec.name||r.id)}</strong><small>${esc(r.spec.brand||'')} · ${esc(r.spec.category||'')}</small></div><div class="sh-car__badge"><img src="${masteryWheelDataUri(r.mastery.level,{size:128,blackBackground:true})}" alt=""></div></div><div></div><div class="sh-car__stats"><div><small>${t('stats.distance')}</small><strong>${fmtKm(r.car.meters,lang)} KM</strong></div><div><small>${t('stats.bestLap')}</small><strong>${fmtLap(r.best)}</strong></div><div><small>${t('stats.mastery')}</small><strong>${r.mastery.level}/9</strong></div></div></div></article>`).join('')}</section>`;
-    this._root.querySelector('.sh-back')?.addEventListener('click',()=>this.scene.start('menu'));
+    this._root.querySelector('.sh-back')?.addEventListener('click',()=>returnFromPilotChild(this,this._statsNavigation));
     this._root.querySelectorAll('[data-car]').forEach(el=>el.addEventListener('click',()=>this._renderCarDetail(el.dataset.car)));
   }
   _ranking(rows,trackId,selectedCarId,lang){

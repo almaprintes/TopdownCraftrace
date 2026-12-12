@@ -58,7 +58,7 @@ assert.equal(called,2,'Android still launches if lobby imagery is not ready, nev
 const scene=read('src/game/scenes/MenuGameModesScene.js');
 assert.match(scene,/if\(this\._raceDeparturePending\)return/);
 assert.match(scene,/runLobbyRaceDeparture\(this,launch,\{prod:IS_PROD_BUILD\}\)/);
-assert.match(scene,/this\.scene\.start\('race',\{carId,trackKey:launchTrack,gameMode:mode\}\)/);
+assert.match(scene,/this\.scene\.start\('race',\{carId,trackKey:launchTrack,gameMode:mode,\.\.\.\(/);
 assert.match(scene,/this\._closeGameModeModal\(\)/);
 assert.match(read('src/game/scenes/MenuGameModeSnapScene.js'),/this\._startSelectedMode\?\.\(key\)/);
 const warm=read('src/game/game.js');

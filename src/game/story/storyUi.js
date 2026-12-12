@@ -1,3 +1,4 @@
+import {returnFromRace} from '../navigation/gameNavigation.js';
 import {currentAiCareerScope} from '../ai/aiPilotCareerScope.js';
 import {currentAiPilotRatings} from '../ai/aiPilotCareer.js';
 import {makeOfflineFourRace,prepareOfflineFourLaunch} from '../ai/offlineFourRace.js';
@@ -218,7 +219,7 @@ export function showStoryStageFinish(scene,finish){
   dialog.append(resultsTable(result),detail(T('Clasificación completa','Full standings'),resultsTable(result,{full:true})),
    node('p',Object.entries(result.skillGain).map(([skill,xp])=>skillName(skill)+' +'+xp+' XP').join(' · ')));
  }else dialog.append(node('p',T('La prueba sigue pendiente en Campaña.','The event is still pending in Campaign.')));
- dialog.append(button(T('Volver a Campaña','Back to Campaign'),()=>scene.scene.start('menu',{openStory:true}),'is-primary'));
+ dialog.append(button(T('Volver a Campaña','Back to Campaign'),()=>returnFromRace(scene),'is-primary'));
  scene.events.once('shutdown',()=>dialog.remove());document.body.append(dialog);dialog.showModal();
  return true;
 }

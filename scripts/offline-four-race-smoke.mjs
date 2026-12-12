@@ -63,7 +63,7 @@ const menu=read('src/game/scenes/MenuGameModeSnapScene.js');
 assert.match(menu,/await prepareOfflineFourLaunch/);
 assert.match(menu,/if\(rated\)\{\s+diffPills.wrap.remove\(\)/);
 assert.match(menu,/await globalThis\.__tdrWarmRaceScene\(\)/);
-assert.match(menu,/this\.scene\.start\('race',data\)/);
+assert.match(menu,/this\.scene\.start\('race',\{\.\.\.data,/);
 console.log('PASS: offline launch waits for scene and AI module; failed preflight retains retry UI.');
 
 import {makeOfflineStandingsRoute,offlineRouteProgress,rankOfflineLive,offlineCommonLapGap,offlineFastestLap} from '../src/game/ai/offlineFourStandings.js';
@@ -212,7 +212,7 @@ for(const [actual,expected] of checks)if(actual!==expected)throw Error(actual+' 
 assert.match(bridge,/formatRaceResultTime as fmt,formatRaceResultGap as gapFmt/);
 console.log('PASS: minute-second-millisecond presentation and signed gaps');
 
-assert.match(menu,/contact.value=OFFLINE_DEFAULT_CONTACT/);
+assert.match(menu,/contact.value=restored.contact\|\|OFFLINE_DEFAULT_CONTACT/);
 for(const capacity of [2,4,17]){
  const c=makeOfflineFourRace({...launchConfig,capacity,humanSeat:0,contact:undefined});
  assert.equal(c.contact,'soft');assert.equal(makeOfflineFourRace({...c,contact:'ghost'}).contact,'ghost');

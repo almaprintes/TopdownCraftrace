@@ -178,7 +178,7 @@ assert.ok(scene.includes('installSessionReportNavigation(root,{keepExitVisible:a
 assert.ok(scene.includes('resolveSessionReportTrackName(this,getTrackPublicName)'),
   'Both in-app report and HTML export must use the same active-track identity');
 assert.ok(scene.includes('this._exportSessionReport(r)'),'Export action remains intact');
-assert.ok(scene.includes("this.scene.start('menu')"),'Exit action stays available on final page');
+assert.ok(scene.includes("returnFromRace(this)"),'Exit uses the race origin from the final page');
 assert.match(scene,/_openSessionReport\(\)[\s\S]*?this\._sessionReportOpen=true;\s*this\._sessionReportHudState=hideRaceUi\(this\);/,
   'Report must hide the driving instrument HUD and Phaser UI before mounting');
 assert.match(scene,/_destroySessionReportUi\(\)\{[\s\S]*?this\._sessionReportHudState=null;\s*destroyRaceInstrumentHud\(this\);/,

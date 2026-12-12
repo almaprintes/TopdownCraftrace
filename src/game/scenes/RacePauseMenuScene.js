@@ -1,3 +1,4 @@
+import {returnFromRace} from '../navigation/gameNavigation.js';
 import { RaceScene as CurrentRaceScene } from './RaceWeightTransferScene.js';
 
 const norm = (s) => String(s ?? '')
@@ -181,8 +182,7 @@ export class RaceScene extends CurrentRaceScene {
     }
     root.querySelector('[data-a="menu"]')?.addEventListener('click', () => {
       this._closePauseMenu(false);
-      if (this._testMode && this._returnSceneKey) this.scene.start(this._returnSceneKey, this._returnSceneData || {});
-      else this.scene.start('menu');
+      returnFromRace(this);
     });
 
     document.body.appendChild(root);

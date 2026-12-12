@@ -13,9 +13,9 @@ assert.match(ui,/data-lobby-avatar-fallback/);
 assert.match(ui,/studioAvatarRaw\+file/);
 assert.match(ui,/studioAvatarBase/);
 const dossier=fs.readFileSync('src/game/ui/pilotDossier.js','utf8');
-assert.match(ui,/avatarButton\?\.addEventListener\('click',async/);
+assert.match(ui,/avatarButton\?\.addEventListener\('click',\(\)=>showPilot\(\)/);
 assert.match(ui,/openPilotDossier\(\{/,'Avatar opens the dedicated driver page');
-assert.match(ui,/accountButton\?\.addEventListener\('click',openStudioAccount\)/,
+assert.match(ui,/accountButton\?\.addEventListener\('click',\(\)=>openStudioAccount\(\)\)/,
   'Account settings remain a separate action');
 assert.match(dossier,/dialog\.showModal\(\)/,'Driver page blocks background interaction');
 assert.match(dossier,/getMyCraftStudioAccount/,'Use the existing authenticated identity');
