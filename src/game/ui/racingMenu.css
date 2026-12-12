@@ -189,3 +189,11 @@
  .tdr-racing-menu .tdr-ai-laps{grid-column:1/-1}
  .tdr-racing-menu .tdr-ai-extra-fields{grid-template-columns:minmax(0,1fr)}
 }
+.tdr-racing-menu .tdr-story-debut-actions{
+ display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:start;gap:7px;margin-top:8px;
+}
+.tdr-racing-menu .tdr-story-debut-actions button{margin:0}
+.tdr-racing-menu .tdr-story-debut-actions .tdr-story-detail{margin:0;background:#171e27}
+@media(max-width:620px) and (orientation:portrait){
+ .tdr-racing-menu .tdr-story-debut-actions{grid-template-columns:1fr}
+}

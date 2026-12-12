@@ -126,10 +126,12 @@ export function renderStoryDashboard(card,scene){
    input.required=true;input.maxLength=32;input.autocomplete='off';input.value=getPilotProfile().name||'';
    label.append(input);
    const appearance=storyIdentityFields({required:true,prefix:'debut'});
+   const extras=detail(T('Personalizar piloto','Customize driver'),appearance.element.querySelector('.tdr-story-identity-meta'));
    const debut=node('button',T('Debutar a los 18','Make your debut at 18'),'is-primary');debut.type='submit';
-   form.append(node('small',T('LICENCIA DE PILOTO · GENERACIÓN 01','DRIVER LICENCE · GENERATION 01'),'tdr-story-round-label'),
-    node('p',T('18 años. Diez pruebas por temporada. Dieciséis rivales y toda una carrera por delante.',
-     'Age 18. Ten events per season. Sixteen rivals and a whole career ahead.')),label,appearance.element,debut,status);
+   const actions=node('div','','tdr-story-debut-actions');
+   actions.append(debut,extras);
+   form.append(node('p',T('Tu primera temporada empieza aquí.','Your first season starts here.')),
+     label,appearance.element,actions,status);
    form.onsubmit=e=>{e.preventDefault();try{
     const identity=appearance.read();if(!identity.avatar)return;
     const fresh=createStory(input.value,currentAiPilotRatings(scope),undefined,identity);
