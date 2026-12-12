@@ -1,7 +1,10 @@
+import {renderStoryDashboard} from '../story/storyUi.js';
+import {hasTrack} from '../tracks/trackRegistry.js';
+import {presentJinamarDuelIntro} from '../ui/jinamarDuelIntro.js';
 import {duelTrackGroups,isDuelCourse} from './duelCatalog.js';
 import {getTrackPublicName} from '../tracks/trackPublicNames.js';
 import {circuitVariantParent,circuitVariantFor,isCircuitAlternate,saveCircuitDirection,selectedCircuitRaceId} from '../tracks/trackReverseVariant.js';
-import {devFullTrackAccessEnabled,isDevSelectableStage,isTrackUnlocked} from '../tracks/trackUnlocks.js';
+import {devFullTrackAccessEnabled,isTrackUnlocked} from '../tracks/trackUnlocks.js';
 import {selectorPhotoPath} from '../tracks/trackSelectorPhotos.js';
 import {JINAMAR_NATIVE_TRACK} from '../jinamar/nativeVenue.mjs';
 import {practiceGarageCars} from '../cars/practiceCars.js';
@@ -59,7 +62,7 @@ function tile(parent,title,kicker,description,kind,action){
   return b;
 }
 
-export function mountRaceProgram(scene,lobby,openOriginal,play){
+export function mountRaceProgram(scene,lobby,_openOriginal,play,{initial}={}){
   if(!lobby?.isConnected||lobby.inert)return;
   lobby.inert=true;
   const host=el('div');document.body.append(host);
@@ -75,25 +78,74 @@ export function mountRaceProgram(scene,lobby,openOriginal,play){
     card.append(grid);
     return grid;
   }
-  function legacy(){
-    close();openOriginal();
-  }
-  function arena(previous){
+  let discipline='circuit';
+  function lobbyModes(){
     host.replaceChildren();
     const {card}=sheet(host,msg('Elige tu carrera','Choose your race'),msg('PROGRAMA DE CARRERA','RACE PROGRAMME'),()=>{
       close();play?.focus({preventScroll:true});
     });
+    const grid=raceTiles(card);
+    tile(grid,msg('Campaña','Campaign'),msg('01 · MODO HISTORIA','01 · STORY MODE'),
+      msg('Tu carrera, tu parrilla y tu sucesor','Your career, your grid and your successor'),'story',story);
+    tile(grid,msg('Circuito','Circuit'),msg('02 · CARRERAS POR VUELTAS','02 · LAP RACING'),
+      msg('Contrarreloj, IA y amigos por turnos','Time trial, AI and pass-and-play'),'circuit',()=>arena());
+    tile(grid,msg('Rally','Rally'),msg('03 · TRAMOS Y JINÁMAR','03 · STAGES AND JINÁMAR'),
+      msg('Tramos, rallies completos y el duelo de Jinámar','Stages, full rallies and the Jinámar duel'),'rally',rallyMenu);
+    tile(grid,msg('Práctica','Practice'),msg('04 · SIN PROGRESO','04 · NO PROGRESSION'),
+      msg('Todas las pistas, sin Elo ni premios','Every track, no Elo or rewards'),'practice',()=>practise(true));
+  }
+  function story(){
+    host.replaceChildren();
+    const {card}=sheet(host,msg('Campaña','Campaign'),msg('CRAFTRACE · MODO HISTORIA','CRAFTRACE · STORY MODE'),lobbyModes);
+    renderStoryDashboard(card,scene);
+  }
+  function rallyMenu(){
+    discipline='rally';host.replaceChildren();
+    const {card}=sheet(host,msg('Rally','Rally'),msg('TRAMOS, RALLIES Y JINÁMAR','STAGES, RALLIES AND JINÁMAR'),lobbyModes);
+    const grid=raceTiles(card);
+    tile(grid,msg('Todos los rallies','All rallies'),msg('01 · CATÁLOGO','01 · CATALOGUE'),
+      msg('Corre un tramo o un rally completo','Race a stage or a full rally'),'rally',()=>{
+        close();scene.scene.start('TrackGarageScene',{mode:'player',rallyCatalogOnly:true});
+      });
+    tile(grid,msg('Contra la IA','Against AI'),msg('02 · COMPETICIÓN PUNTUABLE','02 · RATED COMPETITION'),
+      msg('Ediciones con clasificación','Editions with standings'),'ai',()=>{
+        close();scene.scene.start('TrackGarageScene',{mode:'player',localAiRallyMode:true});
+      });
+    tile(grid,'Jinámar',msg('03 · DOS CARRILES','03 · TWO LANES'),
+      msg('Carrera de Campeones contra la IA','Race of Champions against AI'),'duel',()=>{
+        if(document.querySelector('.tdr-jinamar-intro'))return;
+        const dismiss=presentJinamarDuelIntro({onContinue:pilot=>{
+          if(card.isConnected)scene.scene.start('race',{trackKey:JINAMAR_NATIVE_TRACK,gameMode:'duel',jinamarPilotId:pilot.id});
+        }});
+        scene.events.once('shutdown',dismiss);
+      });
+    tile(grid,msg('Amigos por turnos','Pass-and-play'),msg('04 · MISMO DISPOSITIVO','04 · SAME DEVICE'),
+      msg('Tramos y Jinámar','Stages and Jinámar'),'duel',setup);
+    const foot=el('div','','tdr-program-footer');
+    foot.append(button(msg('Mis carreras IA','My AI races'),()=>aiArchive(rallyMenu)),
+      button(msg('Palmarés · Duelos por turnos','History · Pass-and-play'),archive));card.append(foot);
+  }
+  const goDiscipline=()=>discipline==='rally'?rallyMenu():arena('duel');
+  const modeTrack=(id,mode)=>{
+   if(!isDuelCourse(id))return false;
+   const {circuits}=duelTrackGroups();
+   const isCircuit=id!==JINAMAR_NATIVE_TRACK&&circuits.includes(id);
+   return mode==='circuit'?isCircuit:!isCircuit;
+  };
+  function arena(previous){
+    discipline='circuit';host.replaceChildren();
+    const {card}=sheet(host,msg('Circuito','Circuit'),msg('CARRERAS POR VUELTAS','LAP RACING'),lobbyModes);
     let pending=null;
     try{pending=readDuels().pending;}catch{}
-    const grid=raceTiles(card);
-    const practice=tile(grid,msg('Practicar','Practice'),msg('01 · EN SOLITARIO','01 · SOLO'),
-      msg('Conduce a tu ritmo, sin Elo','Drive at your own pace, without Elo'),'practice',practise);
+    const grid=raceTiles(card);grid.classList.add('tdr-duel-tiles--three');
+    const practice=tile(grid,msg('Contrarreloj','Time trial'),msg('01 · EN SOLITARIO','01 · SOLO'),
+      msg('Tus marcas y la progresión de siempre','Your times and regular progression'),'practice',()=>practise(false));
     tile(grid,msg('Contra la IA','Against AI'),msg('02 · COMPETICIÓN LOCAL','02 · LOCAL COMPETITION'),
-      msg('Circuitos, tramos y rallies','Circuits, stages and rallies'),'ai',versusAi);
+      msg('Carreras y duelos por vueltas','Lap races and duels'),'ai',()=>{
+        close();scene._openOfflineFourSetup(4,{rated:true});
+      });
     tile(grid,msg('Amigos por turnos','Pass-and-play'),msg('03 · MISMO DISPOSITIVO','03 · SAME DEVICE'),
       pending?msg('Duelo en curso · Continuar','Duel in progress · Continue'):msg('Dos pilotos, un mismo reto','Two drivers, one challenge'),'duel',setup);
-    tile(grid,msg('Online','Online'),msg('04 · EN PREPARACIÓN','04 · IN DEVELOPMENT'),
-      msg('Jinámar en directo aún no está disponible','Live Jinámar is not available yet'),'online');
     const foot=el('div','','tdr-program-footer');
     const history=button(msg('Palmarés · Duelos por turnos','History · Pass-and-play'),archive);
     const aiHistory=button(msg('Mis carreras IA','My AI races'),()=>aiArchive(()=>arena('ai-history')));
@@ -101,16 +153,18 @@ export function mountRaceProgram(scene,lobby,openOriginal,play){
     const target=previous==='ai-history'?aiHistory:previous==='history'?history:previous?grid.querySelector(`[data-kind="${previous}"]`):practice;
     target?.focus({preventScroll:true});
   }
-  function practise(){
+  function practise(isolated){
     host.replaceChildren();
-    const {card}=sheet(host,msg('Practicar','Practice'),msg('EN SOLITARIO · SIN ELO','SOLO · NO ELO'),()=>arena('practice'));
+    const {card}=sheet(host,isolated?msg('Práctica','Practice'):msg('Contrarreloj','Time trial'),
+     isolated?msg('SIN ELO, RÉCORDS NI PREMIOS','NO ELO, RECORDS OR REWARDS'):msg('CIRCUITO · EN SOLITARIO','CIRCUIT · SOLO'),
+     isolated?lobbyModes:()=>arena('practice'));
     const layout=el('div','','tdr-program-practice');
     const venue=mountDuelVenueCard({name:course,photo:trackArt,english:en()});
     const options=el('section','','tdr-program-practice-controls');
     const label=el('label',msg('Pista','Track'));
     const select=el('select');select.setAttribute('aria-label',msg('Pista','Track'));
-    const available=id=>id!==JINAMAR_NATIVE_TRACK&&isDuelCourse(id)&&
-      (devFullTrackAccessEnabled()||isDevSelectableStage(id)||isTrackUnlocked(id));
+    const available=id=>isolated?hasTrack(id)&&isDuelCourse(id):modeTrack(id,'circuit')&&
+      (devFullTrackAccessEnabled()||isTrackUnlocked(id));
     const {circuits,rallies}=duelTrackGroups();
     function add(label,ids){
       const group=el('optgroup');group.label=label;
@@ -119,8 +173,10 @@ export function mountRaceProgram(scene,lobby,openOriginal,play){
       }
       if(group.children.length)select.append(group);
     }
-    add(msg('Circuitos','Circuits'),circuits);
-    for(const rally of rallies)add(rally.name,rally.tracks);
+    add(msg('Circuitos','Circuits'),circuits.filter(id=>id!==JINAMAR_NATIVE_TRACK));
+    if(isolated){
+      for(const rally of rallies)add(rally.name,rally.tracks);
+    }
     try{
       const current=selectedCircuitRaceId(scene.selectedTrackKey,localStorage);
       if(available(current))select.value=current;
@@ -138,10 +194,20 @@ export function mountRaceProgram(scene,lobby,openOriginal,play){
     select.addEventListener('change',()=>venue.update(select.value));
     const issue=el('p','','tdr-duel-error');issue.setAttribute('role','status');
     if(!cars.size)issue.textContent=msg('No hay coches disponibles en tu garaje.','No cars are available in your garage.');
-    const go=button(msg('Entrar en pista','Start time trial'),()=>{
+    const go=button(msg('Entrar en pista','Start driving'),async()=>{
       const id=select.value;
       const practiceCarId=carSelect.value;
       if(!cars.has(practiceCarId)||!available(id)||typeof scene._startSelectedMode!=='function')return;
+      if(isolated){
+        go.disabled=true;
+        try{
+          if(await globalThis.__tdrWarmRaceScene?.()!==true)throw Error();
+          if(!card.isConnected)return;
+          scene.scene.start('race',{gameMode:'timeattack',trackKey:id,carId:practiceCarId,practiceSession:true});
+        }catch{issue.textContent=msg('No se pudo cargar la pista.','Could not load the track.');}
+        finally{go.disabled=false;}
+        return;
+      }
       // Preserve the same track preferences and normal time-trial departure.
       // Tenerife's historic base is anti-clockwise; other bases are normal.
       try{
@@ -158,8 +224,10 @@ export function mountRaceProgram(scene,lobby,openOriginal,play){
     go.disabled=!cars.size||!select.value||typeof scene._startSelectedMode!=='function';
     label.append(select);carLabel.append(carSelect);
     const picks=el('div','','tdr-program-practice-picks');picks.append(label,carLabel);
-    options.append(picks,el('p',msg('Corre contra tu propio tiempo. No altera el Elo.','Race against your own time. Elo is not affected.')),go);
-    if(typeof scene._openOfflineFourSetup==='function'){
+    options.append(picks,el('p',isolated?
+      msg('No se guardan récords ni se ganan materiales, XP o Elo.','No records, materials, XP or Elo are saved.'):
+      msg('Corre contra tu propio tiempo. No altera el Elo.','Race against your own time. Elo is not affected.')),go);
+    if(!isolated&&typeof scene._openOfflineFourSetup==='function'){
       const ai=button(msg('Practicar contra la IA','Practice against AI'),()=>{
         const practiceCarId=carSelect.value;
         if(!cars.has(practiceCarId))return;
@@ -167,26 +235,9 @@ export function mountRaceProgram(scene,lobby,openOriginal,play){
       });
       ai.disabled=!cars.size;options.append(ai);
     }
-    options.append(button(msg('Modos clásicos','Classic modes'),legacy),issue);
+    options.append(issue);
     layout.append(venue.root,options);card.append(layout);
     select.focus({preventScroll:true});
-  }
-  function versusAi(previous){
-    host.replaceChildren();
-    const {card}=sheet(host,msg('Contra la IA','Against AI'),msg('COMPETICIÓN LOCAL','LOCAL COMPETITION'),()=>arena('ai'));
-    const grid=raceTiles(card,true);
-    const circuits=tile(grid,msg('Circuitos','Circuits'),msg('01 · COMPETICIÓN PUNTUABLE','01 · RATED COMPETITION'),
-      msg('Carreras y duelos contra la IA','Races and duels against AI'),'ai',()=>{
-        if(typeof scene._openOfflineFourSetup!=='function'){legacy();return;}
-        close();scene._openOfflineFourSetup(4,{rated:true});
-      });
-    tile(grid,msg('Tramos y rallies','Stages and rallies'),msg('02 · COMPETICIÓN PUNTUABLE','02 · RATED COMPETITION'),
-      msg('Corre un tramo suelto o el rally completo','Race a single stage or the full rally'),'duel',()=>{
-        close();scene.scene.start('TrackGarageScene',{mode:'player',localAiRallyMode:true});
-      });
-    const aiHistory=button(msg('Mis carreras IA','My AI races'),()=>aiArchive(()=>versusAi('ai-history')));
-    const foot=el('div','','tdr-program-footer');foot.append(aiHistory);card.append(foot);
-    (previous==='ai-history'?aiHistory:circuits).focus({preventScroll:true});
   }
   function aiArchive(returnTo,restore=null){
     host.replaceChildren();
@@ -247,7 +298,7 @@ export function mountRaceProgram(scene,lobby,openOriginal,play){
   }
   function setup(){
     host.replaceChildren();
-    const {root,card}=sheet(host,msg('Duelo por turnos','Pass-and-play'),msg('CRAFTRACE · CARA A CARA','CRAFTRACE · HEAD TO HEAD'),()=>arena('duel'));
+    const {root,card}=sheet(host,msg('Duelo por turnos','Pass-and-play'),msg('CRAFTRACE · CARA A CARA','CRAFTRACE · HEAD TO HEAD'),goDiscipline);
     root.classList.add('tdr-grid-shell');
     const venue=mountDuelVenueCard({name:course,photo:trackArt,english:en()});
     const cockpit=el('section','','tdr-grid-cockpit');
@@ -257,6 +308,13 @@ export function mountRaceProgram(scene,lobby,openOriginal,play){
       error.textContent=msg('No se pudo leer el duelo guardado.','Could not read the saved duel.');card.append(error);return;
     }
     const turn=duelTurn(entry);
+    if(turn&&!modeTrack(turn.track,discipline)&&isDuelCourse(turn.track)){
+      const mode=discipline==='circuit'?'rally':'circuit';
+      card.append(el('p',msg('Tu duelo pendiente está en '+(mode==='rally'?'Rally.':'Circuito.'),
+        'Your saved duel is in '+(mode==='rally'?'Rally.':'Circuit.'))),
+        button(msg('Abrir el duelo pendiente','Open saved duel'),()=>{discipline=mode;setup();}));
+      return;
+    }
     if(turn){
       const available=isDuelCourse(turn.track);
       venue.update(turn.track);
@@ -320,12 +378,14 @@ export function mountRaceProgram(scene,lobby,openOriginal,play){
       for(const id of ids){const opt=el('option',course(id));opt.value=id;group.append(opt);}
       if(ids.length)select.append(group);
     }
-    options(msg('Circuitos','Circuits'),circuits);
-    for(const rally of rallies)options(rally.name,rally.tracks);
+    if(discipline==='circuit')options(msg('Circuitos','Circuits'),circuits.filter(id=>modeTrack(id,'circuit')));
+    else{
+      for(const rally of rallies)options(rally.name,rally.tracks);
+    }
     const selected=scene.selectedTrackKey;
     try{
       const startTrack=isCircuitAlternate(selected)?selected:selectedCircuitRaceId(selected,localStorage);
-      if(isDuelCourse(startTrack))select.value=startTrack;
+      if(modeTrack(startTrack,discipline))select.value=startTrack;
     }catch{}
     pick.append(el('span',msg('Pista','Track')),select);cockpit.append(pick);
     venue.update(select.value);
@@ -335,7 +395,7 @@ export function mountRaceProgram(scene,lobby,openOriginal,play){
     form.addEventListener('submit',e=>{
       e.preventDefault();
       try{
-        if(isDuelCourse(select.value)&&createDuel([a.value,b.value],select.value))setup();
+        if(modeTrack(select.value,discipline)&&createDuel([a.value,b.value],select.value))setup();
         else error.textContent=msg('Escribe dos nombres distintos de al menos tres caracteres.','Enter two different names with at least three characters.');
       }catch{error.textContent=msg('No se pudo guardar el duelo en este dispositivo.','Could not save the duel on this device.');}
     });
@@ -343,7 +403,7 @@ export function mountRaceProgram(scene,lobby,openOriginal,play){
   }
   function archive(){
     host.replaceChildren();
-    const {card}=sheet(host,msg('Palmarés','Duel history'),msg('ARCHIVO · DUELOS LOCALES','ARCHIVE · LOCAL DUELS'),()=>arena('history'));
+    const {card}=sheet(host,msg('Palmarés','Duel history'),msg('ARCHIVO · DUELOS LOCALES','ARCHIVE · LOCAL DUELS'),goDiscipline);
     let list;
     try{list=readDuels().history;}catch{card.append(el('p',msg('No se pudo leer el palmarés.','Could not read duel history.')));return;}
     if(!list.length){card.append(el('p',msg('Termina un duelo para ver aquí los dos tiempos y la diferencia.','Finish a duel to see both times and the margin here.')));return;}
@@ -369,7 +429,8 @@ export function mountRaceProgram(scene,lobby,openOriginal,play){
     }
     card.append(roster);
   }
-  arena();
+  if(initial==='story')story();else if(initial==='practice')practise(true);
+  else if(initial==='rally')rallyMenu();else lobbyModes();
 }
 
 function driverOrder(entry,turn,{compact=false}={}){

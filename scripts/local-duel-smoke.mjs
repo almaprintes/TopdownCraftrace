@@ -79,11 +79,11 @@ const penalty={_cpState:2,_raceStarted:true,_lapCooldownMs:0,_rallyStageStartCro
 assert.equal(duelCrossing(penalty,{directed:true,now:40100}),true);
 assert.equal(penalty.result,43000);
 const jinamar=readFileSync('src/game/scenes/RaceDuelStandaloneScene.js','utf8');
-assert.match(jinamar,/cpu:this\._jinamarLocal\?null:makeJinamarClock/);
+assert.match(jinamar,/cpu:\(this\._jinamarLocal\|\|this\._jinamarPractice\)\?null:makeJinamarClock/);
 assert.match(jinamar,/_updateJinamarDuel\(this\.carBody,null,delta/);
 assert.match(jinamar,/_completeLocalDuelLap\?\.\(a\.invalid\?NaN:a\.elapsedMs\)/);
 const race=readFileSync('src/game/scenes/RaceScene.js','utf8');
-assert.match(race,/if\(!this\._localDuelIsolation&&!data\?\.lapChallenge/);
+assert.match(race,/if\(!this\._localDuelIsolation&&!this\._practiceSession&&!this\._storyRaceContext&&!data\?\.lapChallenge/);
 assert.match(race,/duelCrossing\(this,[\s\S]{0,300}if \(!this\._localDuelIsolation && !this\._jinamarDuel/);
 console.log('Duelo local: stock, checkpoint y salida, sin doble llegada, reanudación, empate, margen exacto y almacenamiento independiente.');
 
@@ -92,3 +92,5 @@ await import('./race-program-choices-smoke.mjs');
 await import('./local-duel-driver-label-smoke.mjs');
 
 await import('./ai-pilot-career-smoke.mjs');
+
+await import("./story-campaign-smoke.mjs");

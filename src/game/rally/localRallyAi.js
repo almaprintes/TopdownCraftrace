@@ -113,7 +113,8 @@ export function timedRallyAiRunIn(scene){
 
 export function simulateLocalRallyGrid(options){
   const {points,distanceM,stockParams,seed,trackId,eloSnapshot={},
-    paceVersion=RALLY_AI_PACE_VERSION,trackMeta,runInM=0,chicane,repetitions={},splitFractions,onPilotSplits}=options;
+    paceVersion=RALLY_AI_PACE_VERSION,trackMeta,runInM=0,chicane,repetitions={},splitFractions,onPilotSplits,
+    pilots=AI_ELO_PILOTS,storyJudgment}=options;
   if(paceVersion===1)return legacyGrid(options);
   const {ds,bend,length,width}=sampleRoad(points,distanceM,true);
   const profile=getRallyDrivingProfile(trackId,trackMeta,true);
@@ -143,7 +144,7 @@ export function simulateLocalRallyGrid(options){
   });
   const recalviBends=recalvi?averageBends(3):null;
   const learnedBends=hasPractice?averageBends(4):null;
-  return Object.fromEntries(AI_ELO_PILOTS.map(p=>{
+  return Object.fromEntries(pilots.map(p=>{
     const elo=Number(eloSnapshot[p.id]??p.elo);
     const skill=clamp((elo-900)/900,0,1.15);
     const key=seed+'|'+trackId+'|'+p.id;
@@ -154,7 +155,8 @@ export function simulateLocalRallyGrid(options){
     const pace=clamp(.79+.21*skill,.78,.997);
     // Arcade cornering envelope calibrated against the timed stage geometry.
     // These are estimates, not the actual lateral forces on the player's car.
-    const brake=serviceBrake*(.73+.27*Math.min(1,skill));
+    const margin=Number(storyJudgment?.[p.id]?.margin)||0;
+    const brake=serviceBrake*(.73+.27*Math.min(1,skill))*(1-margin*.65);
     // V5 removes the steep line-reading penalty just below the top rating.
     // Nobody borrows another driver's Elo, straight-line speed or braking.
     const lineSkill=recalvi?clamp((elo-1400)/400,0,1):0;
@@ -174,7 +176,7 @@ export function simulateLocalRallyGrid(options){
       // part; no change to the die, the straight-line speed or the chicane.
       const learned=familiarity>0?Math.max(base*.88,Math.min(base,learnedBends[i])):base;
       const corner=base+(learned-base)*familiarity;
-      return Math.min(ceiling*pace,Math.sqrt(grip/Math.max(.00025,corner)));
+      return Math.min(ceiling*pace,Math.sqrt(grip/Math.max(.00025,corner*(1+margin))));
     });
     if(zone>0&&zone<v.length)v[zone]=Math.min(v[zone],(chicane.limit-1)/3.6);
     for(let i=v.length-2;i>=0;i--)v[i]=Math.min(v[i],Math.sqrt(v[i+1]**2+2*brake*ds));

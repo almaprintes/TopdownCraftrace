@@ -83,7 +83,7 @@ assert.doesNotMatch(src('src/game/social/cloudProgress.js'),/aiGarageCareer/);
 const dossier=src('src/game/ui/pilotDossier.js');
 assert.match(dossier,/Elo local/);
 assert.match(dossier,/data-pd-elo[^\n]+readCurrentPlayerAiElo\(currentAiCareerScope\(\)\)/);
-assert.match(src('src/game/ai/offlineFourRaceBridge.js'),/if\(allFinished\)[\s\S]{0,750}if\(config.rated\)[\s\S]{0,100}saveRatedAiCareerRace/);
+assert.match(src('src/game/ai/offlineFourRaceBridge.js'),/if\(allFinished\)[\s\S]{0,1700}if\(config.rated\)[\s\S]{0,100}saveRatedAiCareerRace/);
 assert.doesNotMatch(src('src/game/online/craftraceLiveV2RaceBridge.js'),/saveAiCareerRace/);
 assert.match(src('src/game/ui/raceControlDirectory.js'),/resultPortrait\(\{name:p.name,aiId:p.id\}\)/);
 console.log('PASS AI career: account/device isolation, finalized races, duplicates, Elo, podiums, one-on-one archive and existing portraits.');

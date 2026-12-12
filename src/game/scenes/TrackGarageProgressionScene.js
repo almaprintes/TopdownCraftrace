@@ -66,7 +66,8 @@ export class TrackGarageScene extends CurrentTrackGarageScene {
   init(data={}){
     super.init(data);
     this._localAiRallyMode=!IS_PROD_BUILD&&data.localAiRallyMode===true;
-    if(this._localAiRallyMode){this._trackCategory='rallies';this._trackRallyGroup=null;}
+    this._rallyCatalogOnly=!IS_PROD_BUILD&&data.rallyCatalogOnly===true;
+    if(this._localAiRallyMode||this._rallyCatalogOnly){this._trackCategory='rallies';this._trackRallyGroup=null;}
     this._localAiRallyContinue=this._localAiRallyMode&&getRallyEdition(data.localAiRallyContinue)?data.localAiRallyContinue:null;
     this._rallyCompetitionReturn=!IS_PROD_BUILD&&getRallyEdition(data.rallyCompetitionReturn)?data.rallyCompetitionReturn:null;
   }
@@ -125,7 +126,8 @@ export class TrackGarageScene extends CurrentTrackGarageScene {
   _backTrackCategory(){
     if(this._trackRallyGroup){this._leaveTrackRallyGroup();return;}
     const category=this._trackCategory;
-    if(category==='home'||this._localAiRallyMode){this.scene.start('menu');return;}
+    if(this._localAiRallyMode||this._rallyCatalogOnly){this.scene.start('menu',{openRally:true});return;}
+    if(category==='home'){this.scene.start('menu');return;}
     if(category==='circuits')this._lastCircuitIndex=this._index;
     this._trackCategory='home';
     this._installDomSelector();
@@ -216,12 +218,12 @@ export class TrackGarageScene extends CurrentTrackGarageScene {
             <span class="tdr-ts-hero-caption">${publicName(track)}</span><span class="tdr-ts-route-mark">${trackSvg(track,false)}</span>`;
         return `<div class="tdr-ts-body">${!IS_PROD_BUILD&&category==='circuits'?'<div class="tdr-ts-circuit-rail">':''}<div class="tdr-ts-list">${list}</div>${!IS_PROD_BUILD&&category==='circuits'?'</div>':''}<section class="tdr-ts-hero ${selectorTrackKind(track,locked)==='RALLY'?'is-rally':''}"><div class="tdr-ts-hero-head"><div class="tdr-ts-hero-kicker">${lang==='en'?'SELECTED TRACK':'CIRCUITO SELECCIONADO'}</div><div class="tdr-ts-hero-name">${locked?'???':publicName(track)}</div></div><div class="tdr-ts-preview ${heroPhoto?'has-photo':''}">${hero}</div><div class="tdr-ts-footer"><div class="tdr-ts-stats"><div class="tdr-ts-stat"><small>${lang==='en'?'LENGTH':'LONGITUD'}</small><strong>${locked?'—':`${lengthM(track)} m`}</strong></div><div class="tdr-ts-stat"><small>${lang==='en'?'SECTORS':'SECTORES'}</small><strong>${locked?'—':sectors(track)}</strong></div><div class="tdr-ts-stat"><small>${lang==='en'?'SURFACE':'SUPERFICIE'}</small><strong>${locked?'—':surface(track)}</strong></div></div><button class="tdr-ts-select" type="button" ${locked?'disabled':''}>${locked?(lang==='en'?'LOCKED':'BLOQUEADO'):(this._localAiRallyMode?(lang==='en'?'RATED STAGE':'TRAMO PUNTUABLE'):(lang==='en'?'SELECT TRACK':'SELECCIONAR'))}</button></div></section></div>`;
       })();
-      // Enter the same Phaser race as every other circuit. Only format and route differ.
-      if(!IS_PROD_BUILD&&category==='circuits'){
+      // Jinámar belongs exclusively to Rally, including the shared catalogue.
+      if(!IS_PROD_BUILD&&category==='rallies'&&!group){
         const card=document.createElement('button');
         card.type='button';card.className='tdr-ts-rally-group tdr-ts-circuit-special';card.dataset.jinamarDuel='1';
         card.innerHTML='<span class="tdr-ts-rally-icon" aria-hidden="true">›</span><span class="tdr-ts-rally-name">Circuito Islas Canarias · Jinámar</span><span class="tdr-ts-rally-count">'+(lang==='en'?'DUEL VS AI · TWO LANES':'DUELO CONTRA LA IA · DOS CARRILES')+'</span>';
-        root.querySelector('.tdr-ts-circuit-rail')?.prepend(card);
+        root.querySelector('[data-rally-group]')?.parentElement.prepend(card);
         card.addEventListener('click',()=>{
           if(card.disabled||document.querySelector('.tdr-jinamar-intro'))return;
           const dismiss=presentJinamarDuelIntro({onContinue:pilot=>{
@@ -279,6 +281,15 @@ export class TrackGarageScene extends CurrentTrackGarageScene {
       const group=this._trackRallyGroup,soloTrackId=track?.key||track?.id;
       if(getRallyEdition(group)?.stages.some(s=>s.trackId===soloTrackId))
         return openRallyCompetition(this,group,{rated:true,soloTrackId});
+      return;
+    }
+    if(this._rallyCatalogOnly){
+      const id=track?.key||track?.id,group=this._trackRallyGroup;
+      if(!group||!id)return;
+      if(getRallyEdition(group)?.stages.some(s=>s.trackId===id))
+        return openRallyCompetition(this,group,{rated:true,soloTrackId:id});
+      this.scene.start('race',{trackKey:id,gameMode:'timeattack',
+        carId:localStorage.getItem('tdr2:carId')||'helix_spark'});
       return;
     }
     return super._launchSelected(...args);

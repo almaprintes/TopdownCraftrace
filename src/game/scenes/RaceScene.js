@@ -1,3 +1,6 @@
+import {storyRaceContext} from '../story/storyRuntime.js';
+import {showStoryStageFinish} from '../story/storyUi.js';
+import {finishFreePractice} from '../story/practiceFinish.js';
 import {isDuelCourse} from '../localDuel/duelCatalog.js';
 import {DUEL_CAR,duelEnabled,matchTurn,duelCrossing} from '../localDuel/duelState.js';
 import {rallyStageBest,saveRallyStageBest,stageResultFromRace} from '../stats/rallyStageRecords.js';
@@ -130,7 +133,7 @@ function isPointOnTrackWorld(px, py, geom) {
 export class RaceScene extends BaseScene {
 preload() {
   this.load.image('banner-inferior', 'assets/ui/banner-inferior.webp');
-  if(!IS_PROD_BUILD&&this.trackKey===JINAMAR_NATIVE_TRACK&&(this._raceEntryData?.gameMode==='duel'||this._localDuelIsolation))queueJinamarScenery(this,jinamarSceneryPlan);
+  if(!IS_PROD_BUILD&&this.trackKey===JINAMAR_NATIVE_TRACK&&(this._raceEntryData?.gameMode==='duel'||this._localDuelIsolation||this._practiceSession))queueJinamarScenery(this,jinamarSceneryPlan);
 }
   constructor() {
     super('race');
@@ -544,8 +547,15 @@ init(data) {
     this._rallyStageStartCrossed=false;
     this._completedRallyStageRecord=null;
     this._savedRallyStageBest=null;
+    const storyToken=!IS_PROD_BUILD&&typeof data?.storyRoundToken==='string';
+    this._storyRaceContext=storyToken?storyRaceContext(data):null;
+    if(storyToken&&!this._storyRaceContext)throw Error('La prueba de Campaña ya no está disponible.');
+    this._freePracticeBest=null;
+    this._practiceSession=!IS_PROD_BUILD&&data?.practiceSession===true&&
+      data.gameMode==='timeattack'&&!storyToken&&!data?.localDuelTurn&&!data?.rallyCompetitionEntry&&
+      !data?.testMode&&!data?.lapChallenge&&!data?.factorySpec;
     const rallyEntry=data?.rallyCompetitionEntry;
-    this._usesRallyCompetitionSpec=!!this._recalviProcedureSetup||this._localDuelIsolation||!IS_PROD_BUILD&&data?.gameMode==='timeattack'&&!!rallyEntry?.entryId&&
+    this._usesRallyCompetitionSpec=!!this._storyRaceContext||!!this._recalviProcedureSetup||this._localDuelIsolation||!IS_PROD_BUILD&&data?.gameMode==='timeattack'&&!!rallyEntry?.entryId&&
       rallyEntry.trackId===data.trackKey&&rallyEntry.carId===data.carId&&
       isPhotoRallyStage(data.trackKey)&&!data.testMode&&!data.factorySpec&&!data.isoraStudioTrack&&!data.lapChallenge;
     this._offlineFourRace=!IS_PROD_BUILD&&data?.gameMode==='offline-ai'?
@@ -582,7 +592,7 @@ init(data) {
     data?.isoraStudioTrack?.meta?.trackId===data?.trackKey?data.isoraStudioTrack:null;
   const isTrackStudioPreview = !IS_PROD_BUILD && (data?.trackKey === LOCAL_KARTING_PREVIEW_KEY ||
     data?.trackKey === LOCAL_STUDIO_VECTOR_PREVIEW_KEY || !!this._isoraStudioTrack);
-  this._testMode = !!data?.testMode || isTrackStudioPreview || Boolean(this._crafRaceLiveV2RoomId) || this._crafRaceDirectorPreview || Boolean(this._offlineFourRace);
+  this._testMode = !!data?.testMode || isTrackStudioPreview || Boolean(this._crafRaceLiveV2RoomId) || this._crafRaceDirectorPreview || Boolean(this._offlineFourRace) || Boolean(this._storyRaceContext) || this._practiceSession;
   if (isTrackStudioPreview) {
     this._returnSceneKey = ['Track','Studio','Scene'].join('');
     this._returnSceneData = { fromTrackStudioPreview: true };
@@ -590,7 +600,7 @@ init(data) {
       data?.directorFromPaddock===true&&data?.trackKey==='santa-cruz'){
     this._returnSceneKey='admin-hub';
     this._returnSceneData={fromPaddockDirector:true};
-  } else if (this._testMode && !this._crafRaceLiveV2RoomId && !this._crafRaceDirectorPreview && !this._offlineFourRace) {
+  } else if (this._testMode && !this._crafRaceLiveV2RoomId && !this._crafRaceDirectorPreview && !this._offlineFourRace && !this._storyRaceContext && !this._practiceSession) {
     // Preserve the existing Vehicle Lab test-drive return path.
     const carId = data?.carId || this.carId || 'stock';
     this._returnSceneKey = 'car-editor';
@@ -635,12 +645,12 @@ this.trackKey =
   pick(savedTrack) ||
   'track02';
 this._arafoBrakePilot=useArafoBrakePilot(this.trackKey,IS_PROD_BUILD,window.location.search) &&
-  !this._useFactorySpec && (!this._testMode || !!this._isoraStudioTrack) && (!data?.gameMode || data.gameMode==='timeattack');
+  !this._useFactorySpec && (!this._testMode || !!this._isoraStudioTrack || !!this._storyRaceContext || this._practiceSession) && (!data?.gameMode || data.gameMode==='timeattack');
 this._sharedRallyScale=sharedRallyWorldScale(this.trackKey,this._arafoBrakePilot);
 
 // Preserve the existing player-facing circuit card after a variant race;
 // the variant's own trackKey still keys all lap, ghost and leaderboard data.
-if(!this._localDuelIsolation&&!data?.lapChallenge&&data?.directorFromPaddock!==true&&this.trackKey!==JINAMAR_NATIVE_TRACK&&!isPhotoRallyStage(this.trackKey))
+if(!this._localDuelIsolation&&!this._practiceSession&&!this._storyRaceContext&&!data?.lapChallenge&&data?.directorFromPaddock!==true&&this.trackKey!==JINAMAR_NATIVE_TRACK&&!isPhotoRallyStage(this.trackKey))
   localStorage.setItem('tdr2:trackKey', physicalCircuitId(this.trackKey));
   // ========================================
   // Time Trial: histórico de vueltas (por pista) — máx 500
@@ -654,7 +664,7 @@ if(!this._localDuelIsolation&&!data?.lapChallenge&&data?.directorFromPaddock!==t
     ? `${abPracticePrefix}:laps`
     : `tdr2:ttHist:${this.trackKey}`;
   if(this._arafoBrakePilot)this.ttHistKey=null;
-  if(this._localDuelIsolation)this.ttHistKey=null;
+  if(this._localDuelIsolation||this._practiceSession||this._storyRaceContext)this.ttHistKey=null;
   if(isPhotoRallyStage(this.trackKey))this.ttHistKey=null;
   if(this.trackKey===JINAMAR_NATIVE_TRACK)this.ttHistKey=null;
   this.ttHistory = [];
@@ -679,7 +689,7 @@ if(!this._localDuelIsolation&&!data?.lapChallenge&&data?.directorFromPaddock!==t
     ? `${abPracticePrefix}:best`
     : `tdr2:ttBest:${this.trackKey}`;
   if(this._arafoBrakePilot)this.ttKey=null;
-  if(this._localDuelIsolation)this.ttKey=null;
+  if(this._localDuelIsolation||this._practiceSession||this._storyRaceContext)this.ttKey=null;
   if(isPhotoRallyStage(this.trackKey))this.ttKey=null;
   if(this.trackKey===JINAMAR_NATIVE_TRACK)this.ttKey=null;
   this.ttBest = null;
@@ -1161,7 +1171,7 @@ if (!meta) {
   meta = this._resolveTrackMeta(this.trackKey);
 }
 
-const arcadeRally=(!IS_PROD_BUILD&&this._arafoBrakePilot&&!this._isoraStudioTrack&&!this._testMode&&isPhotoRallyStage(this.trackKey));
+const arcadeRally=(!IS_PROD_BUILD&&this._arafoBrakePilot&&!this._isoraStudioTrack&&(!this._testMode||this._storyRaceContext||this._practiceSession)&&isPhotoRallyStage(this.trackKey));
 const raceTrack = arcadeRally ? prepareRallyCurveTrack(meta) : meta;
 const t01 = this._recalviProcedureSetup ? recalviControlTrack(raceTrack) : raceTrack;
 // Topología canónica: los tracks que declaran una puerta de SALIDA
@@ -4412,11 +4422,14 @@ if (this.timing) {
   const lapTime = now - this.timing.lapStart;
   const chicanePenaltyMs=this._virtualStageChicane?.penaltyMs??0;
   const resultLapTime=lapTime+chicanePenaltyMs;
+  if(this._practiceSession&&resultLapTime>1000&&(!this._freePracticeBest||resultLapTime<this._freePracticeBest))
+    this._freePracticeBest=Math.round(resultLapTime);
   // Experimental hold-at-line starts must not write a rolling-start record,
   // Ghost, reward, competition attempt or career event.
   if(this._recalviProcedureSetup&&finishRecalviTimedPortion(this,resultLapTime))return;
   if(isPhotoRallyStage(this.trackKey)&&!this._completedRallyStageRecord){
     const stageRecord=stageResultFromRace(this,{
+      story:Boolean(this._storyRaceContext),
       timedMs:lapTime,penaltyMs:chicanePenaltyMs,
       directedFinish:crossesDirectedFinishGate(
         this.finishLine,{x:x0,y:y0},{x:x1,y:y1},body.velocity
@@ -4424,7 +4437,7 @@ if (this.timing) {
     });
     if(stageRecord){
       this._completedRallyStageRecord=stageRecord;
-      this._savedRallyStageBest=saveRallyStageBest(stageRecord);
+      if(!this._storyRaceContext&&!this._practiceSession)this._savedRallyStageBest=saveRallyStageBest(stageRecord);
     }
   }
   // DEV: comparar el cruce geométrico con la marca real, sin cambiar récords,
@@ -4530,6 +4543,8 @@ if (this.ttHistory && (this.ttHistKey || this._arafoBrakePilot)) {
     // La clase final de RaceScene aporta _finishSessionWithRewards(): botín -> informe -> salir.
     this.time.delayedCall(250,()=>{
       try{
+        if(this._practiceSession&&finishFreePractice(this,Math.round(resultLapTime)))return;
+        if(!IS_PROD_BUILD&&showStoryStageFinish(this,rallyFinish))return;
         if(!IS_PROD_BUILD&&showRallyCompetitionFinish(this,rallyFinish))return;
         if(typeof this._finishSessionWithRewards==='function') this._finishSessionWithRewards();
         else if(typeof this._openSessionReport==='function') this._openSessionReport();

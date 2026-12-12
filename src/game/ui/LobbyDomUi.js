@@ -232,6 +232,10 @@ export function installLobbyDom(scene) {
     const lane=root.querySelector('.tdr-lobby-play-slot');
     lane?.classList.add('tdr-lobby-action-capsule');
     lane?.append(makeRewardShortcut('daily',scene),play,makeRewardShortcut('video',scene));
+    if(scene._entryGameProgram&&duelEnabled(IS_PROD_BUILD)){
+      const initial=scene._entryGameProgram;scene._entryGameProgram=null;
+      requestAnimationFrame(()=>{if(root.isConnected)mountRaceProgram(scene,root,()=>startRaceFlow(scene),play,{initial});});
+    }
     // Only LobbyDomUi owns the bottom navigation; polish must not replace it.
     const bottom=root.querySelector('.tdr-lobby-bottom-actions');
     bottom.append(

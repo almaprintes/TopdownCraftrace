@@ -1,3 +1,4 @@
+import {finishFreePractice} from '../story/practiceFinish.js';
 import {newAiRaceId,saveRatedAiCareerRace,readAiRaceElo,currentAiPilotRatings,readAiRouteRepetitions,aiRouteFamiliarity} from '../ai/aiPilotCareer.js';
 import {aiRaceEloBadge} from '../ui/aiRaceEloBadge.js';
 import {currentAiCareerScope} from '../ai/aiPilotCareerScope.js';
@@ -100,14 +101,15 @@ export class RaceScene extends CurrentRaceScene {
     this._jinamarDuel=!IS_PROD_BUILD&&this._duelStandalone&&(data?.trackKey||entry.trackKey)===JINAMAR_NATIVE_TRACK?getJinamarVenue():null;
     const introPilotId=data?.jinamarPilotId||entry.jinamarPilotId;
     this._jinamarLocal=!!this._localDuelIsolation&&this.trackKey===JINAMAR_NATIVE_TRACK;
-    if(this._jinamarLocal)this._jinamarDuel=getJinamarVenue();
-    this._jinamarPilot=this._jinamarDuel&&!this._jinamarLocal
+    this._jinamarPractice=this._practiceSession&&this.trackKey===JINAMAR_NATIVE_TRACK;
+    if(this._jinamarLocal||this._jinamarPractice)this._jinamarDuel=getJinamarVenue();
+    this._jinamarPilot=this._jinamarDuel&&!this._jinamarLocal&&!this._jinamarPractice
       ?AI_ELO_PILOTS.find(p=>p.id===introPilotId)||
         selectJinamarPilot({previousId:data?.jinamarPreviousPilotId||entry.jinamarPreviousPilotId})
       :null;
 
     this._jinamarSceneryActive=!!this._jinamarDuel&&jinamarSceneryAvailable(this,jinamarSceneryPlan);
-    this._jinamarClocks=this._jinamarDuel?{player:makeJinamarClock(this._jinamarDuel.seats.A,{recoverEdge:true}),cpu:this._jinamarLocal?null:makeJinamarClock(this._jinamarDuel.seats.B,{recoverEdge:true}),elapsed:0}:null;
+    this._jinamarClocks=this._jinamarDuel?{player:makeJinamarClock(this._jinamarDuel.seats.A,{recoverEdge:true}),cpu:(this._jinamarLocal||this._jinamarPractice)?null:makeJinamarClock(this._jinamarDuel.seats.B,{recoverEdge:true}),elapsed:0}:null;
     this._duelLapTarget=this._jinamarDuel?1:this._duelStandalone?readDuelLaps():0;
     this._duelBot=null;
     this._duelProfile=null;
@@ -132,7 +134,7 @@ export class RaceScene extends CurrentRaceScene {
     // itself for the literal 'survival', so none of its grid/elimination code runs.
     const result=super.create(data);
     if(this._jinamarSceneryActive)this._jinamarScenery=mountJinamarScenery(this,jinamarSceneryPlan);
-    if(this._jinamarLocal)this._installJinamarDeck();
+    if(this._jinamarLocal||this._jinamarPractice)this._installJinamarDeck();
     if(this._duelStandalone){
       this._tdrGameMode='duel';
       this.time?.delayedCall?.(300,()=>this._initStandaloneDuel());
@@ -353,10 +355,11 @@ export class RaceScene extends CurrentRaceScene {
       }
     }
     const a=c.player,b=c.cpu;
-    if(this._jinamarLocal){
+    if(this._jinamarLocal||this._jinamarPractice){
       if(a.elapsedMs!==null||a.invalid){
         this._duelFinished=true;
-        this._completeLocalDuelLap?.(a.invalid?NaN:a.elapsedMs);
+        if(this._jinamarPractice)finishFreePractice(this,a.invalid?NaN:a.elapsedMs);
+        else this._completeLocalDuelLap?.(a.invalid?NaN:a.elapsedMs);
       }
       return;
     }
@@ -381,7 +384,7 @@ export class RaceScene extends CurrentRaceScene {
   update(time,delta){
     const result=super.update?.(time,delta);
     if(this._tdrPauseMenuOpen)return result;
-    if(this._jinamarLocal){
+    if(this._jinamarLocal||this._jinamarPractice){
       if(!this._duelFinished&&this._raceStarted&&this.carBody?.body)
         this._updateJinamarDuel(this.carBody,null,delta,Math.max(80,Number(this.maxFwd||this.carParams?.maxFwd||420)));
       return result;

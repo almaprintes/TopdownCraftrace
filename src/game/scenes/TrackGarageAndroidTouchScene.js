@@ -18,7 +18,7 @@ function syncCanonicalLengths(root,tracks,index){if(!root)return;root.querySelec
 
 export class TrackGarageScene extends CurrentTrackGarageScene {
   create(...args){
-    this._trackCategory=this._localAiRallyMode?'rallies':'home';
+    this._trackCategory=(this._localAiRallyMode||this._rallyCatalogOnly)?'rallies':'home';
     this._trackRallyGroup=null;
     this._lastCircuitIndex=undefined;
     this._rallyGroupLast={};
@@ -28,7 +28,7 @@ export class TrackGarageScene extends CurrentTrackGarageScene {
       const id=this._localAiRallyContinue;
       this._localAiRallyContinue=null;
       void resumeRatedRally(this,id);
-    }else if(!this._localAiRallyMode)showFirstVisitTutorial('tracks',{delay:260});
+    }else if(!this._localAiRallyMode&&!this._rallyCatalogOnly)showFirstVisitTutorial('tracks',{delay:260});
   }
 
   _selectTrackCard(index){

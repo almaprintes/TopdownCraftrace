@@ -1,3 +1,6 @@
+import {completeStoryRace} from '../story/storyRuntime.js';
+import {AI_ELO_PILOTS} from './craftraceAiEloLeague.js';
+import {storyRivalJudgment} from '../story/storyState.js';
 import {newAiRaceId,saveRatedAiCareerRace,readAiRaceElo,saveAiCareerRace,currentAiPilotRatings,readAiRouteRepetitions} from './aiPilotCareer.js';
 import {aiRaceEloBadge} from '../ui/aiRaceEloBadge.js';
 import {currentAiCareerScope} from './aiPilotCareerScope.js';
@@ -18,18 +21,29 @@ import {offlineFourRoster,rankOfflineFour,offlineFullPilotIds,offlineHudEntries}
 import {formatRaceResultTime as fmt,formatRaceResultGap as gapFmt} from '../ui/raceResultTime.js';
 export function attachOfflineFourRace(scene,config){
   const roster=offlineFourRoster(config.difficulty,config.humanSeat,config.capacity),hostId='local-player';
-  const seed=config.seed,careerScope=currentAiCareerScope(),careerId=newAiRaceId();
-  let careerSaved=false,careerElo=null;
+  const story=scene._storyRaceContext;
+  const seed=config.seed,careerScope=story?null:currentAiCareerScope(),careerId=newAiRaceId();
+  let careerSaved=false,careerElo=null,storyResult=null,storyError=null;
   const en=getLanguage()==='en',tr=(es,eng)=>en?eng:es;
   const guided=isLive4GuidedGSupported({trackId:config.trackKey,dev:true,aiDifficulty:config.difficulty})||(config.difficulty===3&&matchesAtlanticoAuthorWorld(scene.track?.meta));
   const full=config.capacity===17,aiPilotIds=full?offlineFullPilotIds(roster,seed):null;
-  const name=entry=>entry.kind==='human'?tr('TÚ','YOU'):live4SeatName(entry,[],seed,aiPilotIds);
+  let storyPilots=null;
+  if(story){
+    const ref=new Map(story.state.grid.map((p,i)=>[AI_ELO_PILOTS[i].id,{
+      ...p,storyMargin:storyRivalJudgment(p).margin}]));
+    storyPilots=Object.fromEntries(roster.filter(row=>row.kind==='ai')
+      .map(row=>[row.seat,ref.get(aiPilotIds[row.seat])]));
+  }
+  const name=entry=>entry.kind==='human'?(story?.state.human.name||tr('TÚ','YOU')):
+    storyPilots?.[entry.seat]?.name||live4SeatName(entry,[],seed,aiPilotIds);
   const director=new CrafRaceLive4BotDirector(scene,{roster,hostId,localId:hostId,
     startingGrid:scene._crafRaceLiveV2Grid,laps:config.laps,
-    live4GuidedGTrial:guided,aiIdentitySeed:seed,aiPilotIds,
-    offlineCareerRatings:config.rated?currentAiPilotRatings(careerScope):null,
-    offlineLearningScope:config.rated?careerScope:null,
-    offlineRouteRepetitions:config.rated?readAiRouteRepetitions(careerScope,[config.trackKey])[config.trackKey]:null});
+    live4GuidedGTrial:guided,aiIdentitySeed:seed,aiPilotIds,storyPilots,
+    offlineCareerRatings:story?Object.fromEntries(story.state.grid.map(p=>[p.id,p.elo])):
+      config.rated?currentAiPilotRatings(careerScope):null,
+    offlineLearningScope:story?'story-'+story.state.id:config.rated?careerScope:null,
+    offlineRouteRepetitions:story?Object.fromEntries(story.state.grid.map(p=>[p.id,p.reps?.[config.trackKey]||0])):
+      config.rated?readAiRouteRepetitions(careerScope,[config.trackKey])[config.trackKey]:null});
   const contacts=config.contact==='ghost'?null:createOfflineContactPhysics(scene,director,config);
   const centerline=scene.track?.meta?.raceCenterline||scene.track?.meta?.centerline;
   const route=makeOfflineStandingsRoute(centerline,director.lapGates,scene._crafRaceLiveV2Grid?.gridBackDistance);
@@ -103,20 +117,31 @@ export function attachOfflineFourRace(scene,config){
     results.replaceChildren();
     const panel=document.createElement('div');panel.className='cr4-result-panel';dressResultPanel(panel);
     const body=element('div','tdr-result-body');panel.append(body);
-    const title=element('h2','',config.capacity===2?tr('DUELO IA · RESULTADOS','AI DUEL · RESULTS'):full?tr('PARRILLA COMPLETA · RESULTADOS','FULL GRID · RESULTS'):tr('CARRERA IA · RESULTADOS','AI RACE · RESULTS'));body.append(title);
-    const status=element('p','',allFinished?(config.rated?tr('CLASIFICACIÓN FINAL · ELO LOCAL','FINAL CLASSIFICATION · LOCAL ELO'):tr('CLASIFICACIÓN FINAL · SIN ELO','FINAL CLASSIFICATION · NO ELO')):tr('ESPERANDO A LOS RIVALES…','WAITING FOR RIVALS…'));body.append(status);
+    const title=element('h2','',story?tr('CAMPAÑA · RESULTADO','CAMPAIGN · RESULT'):config.capacity===2?tr('DUELO IA · RESULTADOS','AI DUEL · RESULTS'):full?tr('PARRILLA COMPLETA · RESULTADOS','FULL GRID · RESULTS'):tr('CARRERA IA · RESULTADOS','AI RACE · RESULTS'));body.append(title);
+    const status=element('p','',allFinished?(story?tr('CLASIFICACIÓN FINAL · CAMPAÑA','FINAL CLASSIFICATION · CAMPAIGN'):config.rated?tr('CLASIFICACIÓN FINAL · ELO LOCAL','FINAL CLASSIFICATION · LOCAL ELO'):tr('CLASIFICACIÓN FINAL · SIN ELO','FINAL CLASSIFICATION · NO ELO')):tr('ESPERANDO A LOS RIVALES…','WAITING FOR RIVALS…'));body.append(status);
     if(contacts)body.append(element('p','tdr-offline-hud-foot',contactLabel+' · '+contacts.playerImpacts+' '+tr('contactos del jugador','player contacts')));
     if(allFinished){
       if(!careerSaved){
         careerSaved=true;
         const record={id:careerId,at:Date.now(),track:getTrackPublicName(config.trackKey),routes:[config.trackKey],
           finishers:rows.map(r=>({id:r.human?'human':r.aiId,elapsedMs:Math.round(r.elapsedMs)}))};
-        if(config.rated){
+        if(story){
+          const times=playerFinish.lapTimes.slice(1);
+          try{
+            storyResult=completeStoryRace(story,record.finishers,{clean:!contacts||contacts.playerImpacts===0,
+              consistent:times.length>1&&(Math.max(...times)-Math.min(...times))/Math.min(...times)<.035});
+            if(!storyResult)throw Error();
+            careerElo=new Map(storyResult.results.at(-1).rows.map(r=>[r.id,{before:r.before,after:r.after,delta:r.after-r.before}]));
+          }catch{storyError=tr('No se guardó el resultado de Campaña.','Campaign result was not saved.');}
+        }else if(config.rated){
           if(saveRatedAiCareerRace(careerScope,record))careerElo=readAiRaceElo(careerScope,careerId);
         }else saveAiCareerRace(careerScope,{...record,unrated:true});
       }
       body.append(resultHero(rows.map(r=>({...r,time:fmt(r.elapsedMs)}))));
-      const preview=competitionRewardPreview(config,rows,route.metrics.total);
+      if(storyResult)body.append(element('p','tdr-offline-hud-foot',
+        Object.entries(storyResult.results.at(-1).skillGain).map(([skill,xp])=>skill+' +'+xp+' XP').join(' · ')));
+      if(storyError)body.append(element('p','tdr-offline-hud-foot',storyError));
+      const preview=!story?competitionRewardPreview(config,rows,route.metrics.total):null;
       if(preview){
         const reward=element('section','tdr-offline-reward-preview');
         reward.append(element('strong','',tr('PREMIO SIMULADO','SIMULATED PRIZE')+' · '+preview.total+' '+tr('monedas','coins')),
@@ -147,9 +172,10 @@ export function attachOfflineFourRace(scene,config){
       scroll.append(table);body.append(scroll);
     }
     const actions=element('div','tdr-offline-actions');
-    if(allFinished){const repeat=element('button','',tr('REVANCHA · MISMA PARRILLA','REMATCH · SAME GRID'));repeat.type='button';
+    if(allFinished&&!story){const repeat=element('button','',tr('REVANCHA · MISMA PARRILLA','REMATCH · SAME GRID'));repeat.type='button';
       repeat.onclick=()=>scene.scene.restart({gameMode:'offline-ai',offlineFourRace:config,trackKey:config.trackKey,carId:config.carId});actions.append(repeat);}
-    const back=element('button','',tr('VOLVER AL MENÚ','BACK TO MENU'));back.type='button';back.onclick=()=>scene.scene.start('menu');actions.append(back);
+    const back=element('button','',story?tr('VOLVER A CAMPAÑA','BACK TO CAMPAIGN'):tr('VOLVER AL MENÚ','BACK TO MENU'));
+    back.type='button';back.onclick=()=>scene.scene.start('menu',story?{openStory:true}:undefined);actions.append(back);
     panel.append(actions);
     results.append(panel);
   };

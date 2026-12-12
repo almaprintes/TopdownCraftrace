@@ -58,11 +58,11 @@ export function readRallyStageBests(storage=globalThis.localStorage){
     .map(row=>({...row,recordState:isCurrent(row,trackId)?'current':'historical'})));
 }
 
-export function stageResultFromRace(scene,{timedMs,penaltyMs=0,recordedAt=Date.now(),directedFinish=false}={}){
+export function stageResultFromRace(scene,{timedMs,penaltyMs=0,recordedAt=Date.now(),directedFinish=false,story=false}={}){
   const trackId=scene?.trackKey,stageRevision=rallyStageEdition(trackId);
   const entry=scene?._raceEntryData||{};
   if(!stageRevision||scene.track?.closed!==false||scene.track?.meta?.raceType!=='stage'||
-    scene._arafoBrakePilot!==true||scene._testMode||scene._useFactorySpec||
+    scene._arafoBrakePilot!==true||(scene._testMode&&!(story&&scene._storyRaceContext?.round?.kind==='rally'))||scene._useFactorySpec||
     scene._physicsABPractice||scene._isoraStudioTrack||scene._crafRaceLiveOnlineIntent||
     scene._lapChallenge||entry.lapChallenge||scene._duelStandalone||
     scene._stageWaitingForStart!==false||scene._rallyStageStartCrossed!==true||scene._openStageFinished||

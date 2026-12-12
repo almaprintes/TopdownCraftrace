@@ -13,7 +13,8 @@ export function isDuelCourse(id){
 export function duelTrackGroups(){
   const tracks=Object.values(TRACK_REGISTRY).filter(t=>isDuelCourse(t.id));
   const parts=partitionSelectorTracks(tracks);
-  const circuits=parts.circuitIndices.map(i=>tracks[i].id);
-  if(isDuelCourse(JINAMAR_NATIVE_TRACK))circuits.push(JINAMAR_NATIVE_TRACK);
-  return {circuits,rallies:parts.groups.map(g=>({id:g.id,name:g.name,tracks:g.indices.map(i=>tracks[i].id)}))};
+  const circuits=parts.circuitIndices.map(i=>tracks[i].id).filter(id=>id!==JINAMAR_NATIVE_TRACK);
+  const rallies=parts.groups.map(g=>({id:g.id,name:g.name,tracks:g.indices.map(i=>tracks[i].id)}));
+  if(isDuelCourse(JINAMAR_NATIVE_TRACK))rallies.push({id:'jinamar',name:'Jinámar · Carrera de Campeones',tracks:[JINAMAR_NATIVE_TRACK]});
+  return {circuits,rallies};
 }

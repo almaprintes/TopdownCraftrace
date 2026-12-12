@@ -50,15 +50,15 @@ assert.equal(selectRallyGroupIndex(groups[2],2,()=>true),5,'All locked still sho
 const progression=readFileSync('src/game/scenes/TrackGarageProgressionScene.js','utf8');
 const touch=readFileSync('src/game/scenes/TrackGarageAndroidTouchScene.js','utf8');
 assert.match(progression,/group\?\.indices\?\?circuitIndices/);
-assert.match(touch,/this\._trackCategory=this\._localAiRallyMode\?'rallies':'home'/,'Standard entry keeps both categories; rated rally entry opens the rally catalogue');
+assert.match(touch,/this\._trackCategory=\(this\._localAiRallyMode\|\|this\._rallyCatalogOnly\)\?'rallies':'home'/,'Standard entry keeps both categories; rated rally entry opens the rally catalogue');
 assert.match(progression,/allGroups\.filter\(g=>getRallyEdition\(g\.id\)\)/,'Rated entry shows only authored rally editions');
 assert.match(progression,/categoryTile\('circuits',circuitLabel/);
 assert.match(progression,/categoryTile\('rallies',rallyLabel/);
 assert.match(progression,/const groupCards=category==='rallies'&&!group/);
-assert.match(progression,/if\(!IS_PROD_BUILD&&category==='circuits'\)/,'Jinámar is a circuit, not a rally or home tile');
+assert.match(progression,/if\(!IS_PROD_BUILD&&category==='rallies'&&!group\)/,'Jinámar appears only in the Rally catalogue');
 assert.match(progression,/onBack:\(\)=>this\._backTrackCategory\(\)/);
 assert.match(progression,/if\(this\._trackRallyGroup\)\{this\._leaveTrackRallyGroup\(\);return;\}/);
-assert.match(progression,/if\(category==='home'\|\|this\._localAiRallyMode\)\{this\.scene\.start\('menu'\);return;\}/,'Both entry routes leave the selector via Jugar');
+assert.match(progression,/if\(this\._localAiRallyMode\|\|this\._rallyCatalogOnly\)\{this\.scene\.start\('menu',\{openRally:true\}\);return;\}/,'Both entry routes leave the selector via Jugar');
 assert.match(touch,/Number\(card\.dataset\.index\)/);
 assert.match(touch,/const index=railIndices\[ordinal\]/);
 assert.match(touch,/const actionable=.*'\[data-index\],\.tdr-ts-select'/,'Only legacy stage/select actions synthesize touches; Back stays a native button');

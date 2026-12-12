@@ -21,7 +21,7 @@ class Node {
     return tree(this).find(n=>kind?n.dataset.kind===kind:n.tag===selector);
   }
   focus(){}
-  click(){if(!this.disabled)this.handlers.click?.();}
+  click(){if(!this.disabled)return this.handlers.click?.();}
   set value(v){this._value=v;}
   get value(){return this._value??tree(this).find(n=>n.tag==='option')?.value??'';}
 }
@@ -31,9 +31,10 @@ const storage=new Map();
 const localStorage={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)};
 let previewCar;
 const launch=runInNewContext(src+'\nmountRaceProgram;',{
+  __tdrWarmRaceScene:async()=>true,hasTrack:()=>true,renderStoryDashboard:card=>card.append(Object.assign(new Node('p'),{textContent:'CAMPAIGN QA'})),
   env:{},document:{body,createElement:t=>new Node(t)},localStorage,getLanguage:()=>'es',
   getTrackPublicName:id=>id,duelTurn:()=>null,getPilotProfile:()=>({name:'Piloto'}),
-  duelTrackGroups:()=>({circuits:['base','back','locked','jinamar'],rallies:[{name:'Rally',tracks:['stage']}]}),
+  duelTrackGroups:()=>({circuits:['base','back','locked'],rallies:[{name:'Rally',tracks:['stage']},{name:'Jinámar',tracks:['jinamar']}]}),
   JINAMAR_NATIVE_TRACK:'jinamar',isDuelCourse:()=>true,isCircuitAlternate:id=>id==='back',isTrackUnlocked:id=>id!=='locked',
   devFullTrackAccessEnabled:()=>false,isDevSelectableStage:id=>id==='stage',
   circuitVariantParent:id=>id==='back'?'base':null,circuitVariantFor:id=>id==='base',
@@ -61,26 +62,37 @@ const open=()=>launch(scene,lobby,()=>{action=['legacy'];},play);
 const kind=id=>tree(body).find(n=>n.dataset.kind===id);
 const byLabel=s=>tree(body).find(n=>n.tag==='button'&&n.textContent===s);
 open();
-assert.deepEqual(tree(body).filter(n=>n.dataset.kind).map(n=>n.dataset.kind),['practice','ai','duel','online']);
-assert.equal(kind('online').disabled,true);kind('online').click();assert.equal(action,undefined);
-kind('practice').click();
+assert.deepEqual(tree(body).filter(n=>n.dataset.kind).map(n=>n.dataset.kind),['story','circuit','rally','practice']);
+kind('story').click();assert.ok(tree(body).some(n=>n.textContent==='CAMPAIGN QA'));
+byLabel('Volver').click();kind('practice').click();
 const [select,carSelect]=tree(body).filter(n=>n.tag==='select');
+assert.deepEqual(tree(select).filter(n=>n.tag==='option').map(n=>n.value),['base','back','locked','stage','jinamar']);
 assert.deepEqual(tree(carSelect).filter(n=>n.tag==='option').map(n=>n.value),['helix_spark','avenir_gripline']);
 assert.equal(carSelect.value,'avenir_gripline');assert.equal(previewCar,'avenir_gripline');
-carSelect.value='helix_spark';carSelect.handlers.change();assert.equal(previewCar,'helix_spark');
-assert.deepEqual(tree(select).filter(n=>n.tag==='option').map(n=>n.value),['base','back','stage']);
-select.value='back';byLabel('Entrar en pista').click();
-assert.deepEqual(action,['timeattack','base','inverse','helix_spark']);assert.equal(lobby.inert,false);assert.equal(scene.selectedCarId,'avenir_gripline');
-open();kind('practice').click();byLabel('Modos clásicos').click();assert.deepEqual(action,['legacy']);
-open();kind('practice').click();byLabel('Practicar contra la IA').click();assert.deepEqual(action,['circuits',4,false,'avenir_gripline','back']);
-open();kind('ai').click();kind('ai').click();assert.deepEqual(action,['circuits',4,true,undefined,undefined]);
-open();kind('ai').click();kind('duel').click();
+carSelect.value='helix_spark';carSelect.handlers.change();
+select.value='jinamar';await byLabel('Entrar en pista').click();
+assert.deepEqual(action,['race','{"gameMode":"timeattack","trackKey":"jinamar","carId":"helix_spark","practiceSession":true}']);
+assert.equal(localStorage.getItem('tdr2:trackKey'),null);
+byLabel('Volver').click();kind('circuit').click();
+assert.equal(kind('online'),undefined);
+kind('practice').click();
+const [lapSelect,selectedCar]=tree(body).filter(n=>n.tag==='select');
+assert.deepEqual(tree(lapSelect).filter(n=>n.tag==='option').map(n=>n.value),['base','back']);
+lapSelect.value='back';selectedCar.value='helix_spark';await byLabel('Entrar en pista').click();
+assert.deepEqual(action,['timeattack','base','inverse','helix_spark']);assert.equal(lobby.inert,false);
+open();kind('circuit').click();kind('ai').click();assert.deepEqual(action,['circuits',4,true,undefined,undefined]);
+open();kind('rally').click();kind('rally').click();
+assert.deepEqual(action,['TrackGarageScene','{"mode":"player","rallyCatalogOnly":true}']);
+open();kind('rally').click();kind('ai').click();
 assert.deepEqual(action,['TrackGarageScene','{"mode":"player","localAiRallyMode":true}']);
-open();kind('duel').click();assert.ok(tree(body).some(n=>n.tag==='h1'&&n.textContent==='Duelo por turnos'));
+open();kind('circuit').click();kind('duel').click();
+assert.ok(tree(body).some(n=>n.tag==='h1'&&n.textContent==='Duelo por turnos'));
+assert.deepEqual(tree(body).filter(n=>n.tag==='option').map(n=>n.value),['base','back','locked']);
 byLabel('Volver').click();byLabel('Palmarés · Duelos por turnos').click();
 assert.ok(tree(body).some(n=>n.tag==='h1'&&n.textContent==='Palmarés'));
-byLabel('Volver').click();byLabel('Volver').click();assert.equal(lobby.inert,false);
-open();byLabel('Mis carreras IA').click();
+byLabel('Volver').click();byLabel('Volver').click();kind('rally').click();tree(body).filter(n=>n.dataset.kind==='duel').at(-1).click();
+assert.deepEqual(tree(body).filter(n=>n.tag==='option').map(n=>n.value),['stage','jinamar']);
+byLabel('Volver').click();byLabel('Mis carreras IA').click();
 assert.ok(tree(body).some(n=>n.tag==='h1'&&n.textContent==='Mis carreras IA'));
 const race=tree(body).find(n=>n.className==='tdr-ai-archive-row');assert.ok(race);
 assert.ok(tree(race).some(n=>n.textContent==='P2 / 2'));race.click();
@@ -89,8 +101,6 @@ assert.ok(tree(body).some(n=>n.textContent==='Vera Cometa'));
 assert.ok(tree(body).some(n=>n.textContent==='Elo 1350 → 1354 (+4)'));
 assert.ok(tree(body).some(n=>n.textContent==='+2s'));byLabel('Volver').click();
 assert.ok(tree(body).find(n=>n.textContent==='Mis carreras IA'));
-byLabel('Volver').click();kind('ai').click();byLabel('Mis carreras IA').click();byLabel('Volver').click();
-assert.ok(tree(body).find(n=>n.textContent==='Contra la IA'));
 // Test the real departure handler, including race data and untouched garage selection.
 const menu=readFileSync(new URL('../src/game/scenes/MenuGameModesScene.js',import.meta.url),'utf8')
   .replace(/^import .*$/gm,'').replace(/^export /gm,'');
@@ -117,4 +127,4 @@ const Wide=runInNewContext(wideSource+'\nRaceScene;',{
 const practiceRace=Object.create(Wide.prototype);
 practiceRace.init({carId:'helix_spark',trackKey:'back'});
 assert.equal(practiceRace.ttCarBestKey,'tdr2:ttBestCar:back:helix_spark');
-console.log('PASS race programme: four choices, unlocked practice and reverse, classics, AI circuit/rally, local duel, archive and blocked online.');
+console.log('PASS four-mode programme: independent career, lap racing, rallies incl. Jinámar, isolated free practice and duel filters.');

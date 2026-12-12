@@ -87,7 +87,7 @@ export const LIVE4_AI_LEVELS=Object.freeze({
 const speedOf=body=>Math.hypot(body?.body?.velocity?.x||0,body?.body?.velocity?.y||0);
 
 export class CrafRaceLive4BotDirector{
- constructor(scene,{roster,hostId,localId,startingGrid,laps=3,preview=false,live4GuidedGTrial=false,aiIdentitySeed=null,aiPilotIds=null,offlineCareerRatings=null,offlineRouteRepetitions=null,offlineLearningScope=null,offlineLearningStorage}={}){
+ constructor(scene,{roster,hostId,localId,startingGrid,laps=3,preview=false,live4GuidedGTrial=false,aiIdentitySeed=null,aiPilotIds=null,offlineCareerRatings=null,offlineRouteRepetitions=null,offlineLearningScope=null,offlineLearningStorage,storyPilots}={}){
   if(!scene?.physics?.add?.sprite||!Array.isArray(roster)||hostId!==localId)
     throw Error('Only a physics-ready host can drive LIVE AI');
   const ai=roster.filter(x=>x.kind==='ai');
@@ -289,7 +289,8 @@ export class CrafRaceLive4BotDirector{
     const p=profile.samples[i],dist=(p.x-x)**2+(p.y-y)**2;
     if(dist<bd){best=i;bd=dist;}
    }
-   const identity=((this.live4GuidedGTrial||offlineFull)?live4AiPilotById(this.aiPilotIds?.[item.seat]):null)||
+   const identity=(this.offlineRated?storyPilots?.[item.seat]:null)||
+     ((this.live4GuidedGTrial||offlineFull)?live4AiPilotById(this.aiPilotIds?.[item.seat]):null)||
      (this.aiIdentitySeed?live4AiPilotForSeat(this.aiIdentitySeed,item.seat):null);
    const careerElo=this.offlineRated?offlineCareerRatings[identity?.id]:null;
    const bot={seat:item.seat,difficulty:item.difficulty,
@@ -352,9 +353,11 @@ export class CrafRaceLive4BotDirector{
   return profile;
  }
  _setBezierDieForLap(bot,lap){
-  bot._live4GDriverSkill=this.offlineRated
+  const driverSkill=this.offlineRated
     ?offlineRatedDriverSkill(bot.aiPilot?.elo,bot.guidedRoll,bot.routeFamiliarity)
     :this.live4GuidedGTrial?live4GDriverSkill(bot.aiPilot?.elo,bot.guidedRoll):null;
+  bot._live4GDriverSkill=driverSkill&&Number.isFinite(bot.aiPilot?.storyMargin)?
+    {...driverSkill,hesitation:Math.min(1,driverSkill.hesitation+bot.aiPilot.storyMargin)}:driverSkill;
   // Ranked pilots share the validated line and speed plan. The die affects
   // steering precision, not their pace decisions or path geometry.
   const profile=this.offlineRated&&this.previewBezierActive

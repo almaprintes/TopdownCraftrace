@@ -259,7 +259,7 @@ export function showRallyCompetitionFinish(scene,finish){
       scene._raceEntryData?.lapChallenge||scene._crafRaceLiveOnlineIntent||scene._raceEntryData?.gameMode!=='timeattack'||
       scene.track?.closed!==false||!scene._openStageFinished)return false;
   const ui=frame(scene,edition,{dismissible:false});if(!ui)return false;
-  const goBack=()=>{ui.close();scene.scene.start('TrackGarageScene',{mode:'player',rallyCompetitionReturn:edition.id,localAiRallyMode:opts.rated});};
+  const goBack=()=>{ui.close();scene.scene.start('TrackGarageScene',{mode:'player',rallyCompetitionReturn:edition.id,localAiRallyMode:opts.rated,rallyCatalogOnly:!opts.rated});};
   let attempt;
   try{
     const comp=localCompetition(opts);
