@@ -77,3 +77,7 @@
  .tdr-press-mast {gap:4px 10px}
  .tdr-press-mast strong {order:-1;flex-basis:100%}
 }
+.tdr-press-debut-driver {display:flex;align-items:center;gap:10px;border-block:1px solid var(--press-rule);margin:10px 0 12px;padding:5px 0}
+.tdr-press-debut-driver :is(.tdr-story-helmet,.tdr-result-portrait) {width:42px;height:42px;flex-shrink:0}
+.tdr-story-content .tdr-press-debut-driver button {min-height:44px;padding:3px 4px;margin:0;font-size:.86rem}
+.tdr-press-debut-driver small {color:var(--press-muted);margin-left:.5em}

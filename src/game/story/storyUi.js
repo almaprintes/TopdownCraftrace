@@ -24,7 +24,8 @@ import {finishStoryStage} from './storyRuntime.js';
 import {createStory,storyRound,storyAge,storySkillLevel,
  nominateStorySuccessor,retireStoryHuman,pickStoryObjective,storyObjective,STORY_GOALS,STORY_CAR,STORY_EVENTS,STORY_SKILLS,STORY_SEASON_LENGTH} from './storyState.js';
 import './storyUi.css';
-import {campaignPressArticle,pressMasthead,pressTrackFigure} from './storyPressUi.js';
+import {storyDebutStory} from './storyDebut.js';
+import {campaignPressArticle,campaignDebutArticle,pressMasthead,pressTrackFigure} from './storyPressUi.js';
 
 const T=(es,en)=>getLanguage()==='en'?en:es;
 const course=id=>getTrackPublicName(id,getLanguage())||id;
@@ -111,17 +112,18 @@ export function renderStoryDashboard(card,scene){
  };
  const openDriver=id=>go({kind:'driver',id});
  const openReport=event=>go({kind:'report',event});
+ const openDebut=()=>go({kind:'debut-article'});
  const render=()=>{
   container.replaceChildren();
   const status=node('p','','tdr-story-status');status.setAttribute('role','status');
   const s=currentStory(scope);
   if(notice){status.textContent=notice;notice='';}
-  const save=async n=>{
+  const save=async (n,afterSave)=>{
    if(writing)return;writing=true;status.textContent=T('Guardando…','Saving…');
    try{
     if(currentAiCareerScope()!==scope)throw Error('campaign-owner-changed');
-    await mutateStory(scope,latest=>sameStoryVersion(latest,s)?n:null);
-    if(card.isConnected)render();
+    const saved=await mutateStory(scope,latest=>sameStoryVersion(latest,s)?n:null);
+    if(card.isConnected){if(saved&&afterSave)afterSave();else render();}
    }catch{showSaveError(status);}
    finally{writing=false;}
   };
@@ -140,7 +142,7 @@ export function renderStoryDashboard(card,scene){
    form.onsubmit=e=>{e.preventDefault();try{
     const identity=appearance.read();if(!identity.avatar)return;
     const fresh=createStory(input.value,currentAiPilotRatings(scope),undefined,identity);
-    save(fresh);heading?.focus({preventScroll:true});
+    save(fresh,openDebut);
    }catch(err){status.textContent=err.message;}};
    container.append(form);return;
   }
@@ -156,16 +158,23 @@ export function renderStoryDashboard(card,scene){
    const event=recent.get(id);
    return event&&storyChronicleTeaser(event,{venue:course(event.track),language:getLanguage()});
   };
+  const firstVenue=course(STORY_EVENTS[0].key);
+  const debutNews=storyDebutStory(s,{venue:firstVenue,language:getLanguage()});
   const editOwn=()=>go({kind:'driver',id:playerId,edit:true});
   heading.textContent=({league:T('Campaña','Campaign'),driver:T('Ficha de piloto','Driver profile'),
     news:T('Noticias de la parrilla','Grid news'),report:T('Crónica de la prueba','Race report'),recovery:T('Recuperar resultado','Recover result'),archive:T('Archivo deportivo','Race archives'),
-    season:T('Temporada ','Season ')+view.season})[view.kind]||T('Campaña','Campaign');
+    'debut-article':T('El debut','The debut'),season:T('Temporada ','Season ')+view.season})[view.kind]||T('Campaña','Campaign');
   if(view.kind==='news'){
    const panel=node('section','','tdr-press tdr-press-front');
    const feed=storyJournal(s,36),latest=feed.find(e=>e.kind==='result');
-   panel.append(pressMasthead(latest?T('TEMPORADA ','SEASON ')+latest.season:T('EDICIÓN DE TEMPORADA','SEASON EDITION')),
-    journalUi(feed,course,openDriver,{openReport,teaser,frontPage:true,pressTrackFigure}));
+   if(debutNews)feed.push(debutNews);
+   panel.append(pressMasthead(latest?T('TEMPORADA ','SEASON ')+latest.season:T('TEMPORADA 1 · EDICIÓN INAUGURAL','SEASON 1 · INAUGURAL EDITION')),
+    journalUi(feed,course,openDriver,{openReport,openDebut,teaser,frontPage:true,pressTrackFigure}));
    container.append(panel);return;
+  }
+  if(view.kind==='debut-article'&&debutNews){
+   container.append(campaignDebutArticle(debutNews,firstVenue,()=>openDriver(storyDriverKey(debutNews.pilot)),
+    stack.at(-1)?.view.kind==='league'?()=>back():null));return;
   }
   if(view.kind==='report'){
    const event=s.results.find(x=>x.event+1===view.event);
@@ -362,6 +371,7 @@ export function renderStoryDashboard(card,scene){
   bar.setAttribute('aria-label',T('Progreso de temporada','Season progress'));
   next.append(node('small',T('PRÓXIMA PRUEBA ','NEXT EVENT ')+(r.slot+1)+'/10 · '+(r.kind==='rally'?'RALLY':T('CIRCUITO','CIRCUIT'))),
     node('h2',course(r.key)),node('p',r.rally||T('Gran Premio','Grand Prix')),bar);
+  if(s.eventNumber===0&&debutNews)next.append(button(T('Leer la noticia del debut','Read the debut story'),openDebut));
   if(p.careerRaces===0)next.append(node('p',T(
    'Tu debut. Termina la prueba y gana experiencia.',
    'Your debut. Finish the event to gain experience.')));
