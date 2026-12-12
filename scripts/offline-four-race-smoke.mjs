@@ -1,5 +1,14 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {live4GCornerDecisions,offlineRatedDriverSkill} from '../src/game/ai/craftraceLive4GDriverSkill.js';
+const expertRated=offlineRatedDriverSkill(1800,1);
+const sameExpertGoodRoll=offlineRatedDriverSkill(1800,6);
+assert.ok(live4GCornerDecisions(expertRated,1).throttleFactor>.99,
+ 'An expert should not lift significantly just because a corner is ahead');
+assert.ok(live4GCornerDecisions(offlineRatedDriverSkill(900,6),1).throttleFactor<.90);
+assert.deepEqual(live4GCornerDecisions(expertRated,1),
+ live4GCornerDecisions(sameExpertGoodRoll,1),'The die must not affect throttle or braking decisions');
+assert.notEqual(expertRated.lineUncertainty,sameExpertGoodRoll.lineUncertainty);
 import {offlineRacecraftFitsGates} from '../src/game/ai/offlineRatedTrace.js';
 import {makeOfflineFourRace,prepareOfflineFourLaunch,offlineFourRoster,offlineFullPilotIds,offlineHudEntries,rankOfflineFour,OFFLINE_FOUR_TRACKS,OFFLINE_FOUR_LAPS,OFFLINE_DEFAULT_CONTACT} from '../src/game/ai/offlineFourRace.js';
 const testLoop=[{x:0,y:0},{x:100,y:0},{x:100,y:100},{x:0,y:100}];

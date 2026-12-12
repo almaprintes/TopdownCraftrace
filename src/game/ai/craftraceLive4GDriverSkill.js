@@ -22,7 +22,10 @@ export function offlineRatedDriverSkill(elo,face,familiarity=0){
  const skill=live4GDriverSkill(elo,face);
  if(!skill)return null;
  const experience=clamp((skill.elo-900)/900,0,1);
- return Object.freeze({...skill,quality:experience,hesitation:.49-.31*experience-.03*clamp(Number(familiarity)||0,0,1),
+ // The front of the grid should not carry a permanent lift penalty.
+ // Elo reduces hesitation; route familiarity can remove the last margin.
+ const hesitation=clamp(.49-.46*experience-.03*clamp(Number(familiarity)||0,0,1),0,1);
+ return Object.freeze({...skill,quality:experience,hesitation,
   lineUncertainty:(6-skill.die)/5,offlineRated:true});
 }
 export function offlineRatedTraceBlend(skill,curveDemand,steps,lineDistance){

@@ -199,13 +199,14 @@ export function updateSurvivalPhysicalBot(bot,profile,params={}){
   // At racing speed, waiting for the near sample left the car changing
   // direction all the way through the exit. Anticipate along the very same
   // precision line, still clamped before a guided apex or when recovering.
-  const anticipation=ratedCircuit?.14:0;
+  const roomToLookAhead=ratedCircuit?clamp(1-peakTurn/.085,0,1):0;
+  const anticipation=ratedCircuit?.30+.34*roomToLookAhead:0;
   const precisionAimPx=clamp(
     25+20*adaptiveHorizon+
     speed*(.11+.04*adaptiveHorizon+anticipation)-curveSeverity*26,
-    22,110)*gDecisions.aimFactor;
-  const precisionSteps=clamp(Math.round(precisionAimPx/spacing),2,8);
-  const recoverySteps=nearest.distance>45?Math.min(3,precisionSteps):precisionSteps;
+    22,ratedCircuit?135+75*roomToLookAhead:110)*gDecisions.aimFactor;
+  const precisionSteps=clamp(Math.round(precisionAimPx/spacing),2,ratedCircuit?20:8);
+  const recoverySteps=nearest.distance>(ratedCircuit?30:45)?Math.min(3,precisionSteps):precisionSteps;
   // Only the experimental G Realizador provides a die and authored apexes.
   // Use the ordered guide only for local horizon and speed planning, NEVER
   // as a direct steering destination across another bend or a straight.
