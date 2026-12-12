@@ -21,7 +21,7 @@ export function pacenoteGuideKind(scene,prod=IS_PROD_BUILD){
      scene.trackKey==='jinamar-historico-v1')return null;
   const timeAttack=scene._tdrGameMode==='timeattack';
   if(!timeAttack&&!offlineCircuit)return null;
-  if(isSoloRallyTrack(scene.trackKey))return timeAttack&&!offlineCircuit?'stage':null;
+  if(isSoloRallyTrack(scene.trackKey))return timeAttack?'stage':null;
   if(scene.track?.meta?.closed!==false&&scene.track?.closed!==false&&scene.track?.meta?.raceType!=='stage')return 'circuit';
   return null;
 }
