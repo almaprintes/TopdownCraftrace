@@ -108,6 +108,17 @@ export class CrafRaceLive4BotDirector{
   // Competition skills must never leak into online or the director preview.
   this.offlineRated=!this.preview&&hostId==='local-player'&&
     scene._offlineFourRace?.rated===true&&!scene._crafRaceLiveV2RoomId&&offlineCareerRatings!=null;
+  // The offline bridge runs inside the human scene's input wrappers. Those
+  // temporarily scale scene.accel, brakeForce and turnRate for analogue
+  // controls. Use the same prepared car, not the human's live pedal/steering.
+  if(hostId==='local-player'&&scene._offlineFourRace&&!scene._crafRaceLiveV2RoomId){
+    const car=scene.carParams||{};
+    this.offlineVehicle=Object.freeze({
+      maxFwd:car.maxFwd??scene.maxFwd,accel:car.accel??scene.accel,
+      brakeForce:car.brakeForce??scene.brakeForce,linearDrag:car.linearDrag??scene.linearDrag,
+      turnRate:car.turnRate??scene.turnRate,steering:Object.freeze({...car.steering})
+    });
+  }
   this.live4GuidedGTrial=!this.preview&&live4GuidedGTrial===true&&
     (isLive4GuidedGSupported({trackId:scene.trackKey,dev:true,aiDifficulty:3})||(hostId==='local-player'&&!scene._crafRaceLiveV2RoomId&&scene._offlineFourRace?.difficulty===3&&matchesAtlanticoAuthorWorld(scene.track?.meta)));
   this.timingAudit=makeLive4TimingAudit();
@@ -171,14 +182,14 @@ export class CrafRaceLive4BotDirector{
   // Previously the planner assumed 520px/s while the actual car was limited
   // to ~420px/s. The controller normalized twice and drove every bot too slowly.
   // Plan against the host's actual car envelope; never grant extra physics.
-  const maxFwd=Math.max(80,Number(scene.maxFwd||scene.carParams?.maxFwd||420));
-  const driveAccel=Math.max(20,Number(scene.accel||scene.carParams?.accel||520));
-  const brakeDecel=Math.max(20,Number(scene.brakeForce||scene.carParams?.brakeForce||720));
+  const maxFwd=Math.max(80,Number(this.offlineVehicle?.maxFwd||scene.maxFwd||scene.carParams?.maxFwd||420));
+  const driveAccel=Math.max(20,Number(this.offlineVehicle?.accel||scene.accel||scene.carParams?.accel||520));
+  const brakeDecel=Math.max(20,Number(this.offlineVehicle?.brakeForce||scene.brakeForce||scene.carParams?.brakeForce||720));
   // Steering physics limits speed in tight corners; lateral grip alone
   // overestimates hairpin entry speed. LIVE4-only expert envelope.
   // Planner uses the nominal steering bound. Physical steering continues
   // respecting speed-dependent grip and turn factors inside the controller.
-  const yawAtSpeed=Math.max(.1,Number(scene.turnRate||scene.carParams?.turnRate||2.4));
+  const yawAtSpeed=Math.max(.1,Number(this.offlineVehicle?.turnRate||scene.turnRate||scene.carParams?.turnRate||2.4));
   for(const [level,settings] of Object.entries(LIVE4_AI_LEVELS)){
     const expert=Number(level)===3;
     const profile=buildTrackManeuverPlan(buildTrackSpeedProfile(expert?expertLine:line,{
@@ -376,7 +387,7 @@ export class CrafRaceLive4BotDirector{
   observeLive4Timing(this.timingAudit,Number(deltaMs));
   const startedCpu=performance.now();
   const dt=clamp((Number(deltaMs)||16.667)/1000,.001,.05),packets=[];
-  const maxSpeed=Math.max(80,Number(scene.maxFwd||scene.carParams?.maxFwd||420));
+  const maxSpeed=Math.max(80,Number(this.offlineVehicle?.maxFwd||scene.maxFwd||scene.carParams?.maxFwd||420));
   for(const bot of this.bots){
    if(bot.finished)continue;
    const settings=LIVE4_AI_LEVELS[bot.difficulty];
@@ -397,11 +408,11 @@ export class CrafRaceLive4BotDirector{
        guides:this.previewGuideTargets,tolerancePx:this.offlineRated?12:bot.guidedTolerancePx}:
        bezierActive?{continuousOnly:true,guides:[]}:null,
      cornerRisk:settings.cornerRisk,
-     accel:Number(scene.accel||scene.carParams?.accel||520),
-     brakeForce:Number(scene.brakeForce||scene.carParams?.brakeForce||720),
-     linearDrag:Number(scene.linearDrag||scene.carParams?.linearDrag||.004),
-     turnRate:Number(scene.turnRate||scene.carParams?.turnRate||2.4),
-     steering:scene.carParams?.steering||{}
+     accel:Number(this.offlineVehicle?.accel||scene.accel||scene.carParams?.accel||520),
+     brakeForce:Number(this.offlineVehicle?.brakeForce||scene.brakeForce||scene.carParams?.brakeForce||720),
+     linearDrag:Number(this.offlineVehicle?.linearDrag||scene.linearDrag||scene.carParams?.linearDrag||.004),
+     turnRate:Number(this.offlineVehicle?.turnRate||scene.turnRate||scene.carParams?.turnRate||2.4),
+     steering:this.offlineVehicle?.steering||scene.carParams?.steering||{}
    });
    const body=bot.plannerBody;
    bot.rig.setPosition(body.x,body.y).setRotation(body.rotation+(scene._carVisualRotOffset||0));
