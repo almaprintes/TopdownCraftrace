@@ -1,3 +1,4 @@
+import {advanceLive4PhysicalLap} from '../online/craftraceLive4LapGates.js';
 import {returnFromRace} from '../navigation/gameNavigation.js';
 import {finishWeeklyGp} from '../weeklyGp/weeklyGpRuntime.js';
 import {gpBestLap} from '../weeklyGp/weeklyGpState.js';
@@ -51,6 +52,8 @@ export function attachOfflineFourRace(scene,config){
       !gp&&config.rated?readAiRouteRepetitions(careerScope,[config.trackKey])[config.trackKey]:null});
   const contacts=config.contact==='ghost'?null:createOfflineContactPhysics(scene,director,config);
   const centerline=scene.track?.meta?.raceCenterline||scene.track?.meta?.centerline;
+  const extension=scene.track?.meta?.meta?.paddockFinishLine;
+  if(config.trackKey.startsWith('karting-americas')&&extension)director.lapGates.localFinishExtension=extension;
   const route=makeOfflineStandingsRoute(centerline,director.lapGates,scene._crafRaceLiveV2Grid?.gridBackDistance);
   const element=(tag,cls,copy)=>{const node=document.createElement(tag);if(cls)node.className=cls;if(copy!=null)node.textContent=copy;return node;};
   const hud=element('aside','tdr-offline-hud');hud.style.display='none';hud.dataset.tdrRaceUi='1';
@@ -68,7 +71,9 @@ export function attachOfflineFourRace(scene,config){
   results.setAttribute('role','dialog');
   results.setAttribute('aria-label','Resultados carrera IA');
   document.body.append(results);
-  let stopped=false,started=false,clock=1,startClock=1,lapTimes=[],playerFinish=null,lastSnapshot='',lastHudAt=-Infinity,frameSum=0,frameCount=0;
+  let stopped=false,started=false,clock=1,lapTimes=[],playerFinish=null,lastSnapshot='',lastHudAt=-Infinity,frameSum=0,frameCount=0;
+  const playerLap={plannerBody:scene.carBody,gatePhase:0,completedLaps:0,lapTimes,
+    lastPhysicalPosition:{x:scene.carBody.x,y:scene.carBody.y},lastLapAt:null,finished:false};
   const lastProgress=new Map();
   const liveRows=()=>rankOfflineLive(roster.map(entry=>{
     const human=entry.kind==='human',bot=human?null:director.bots.find(b=>b.seat===entry.seat);
@@ -251,20 +256,28 @@ export function attachOfflineFourRace(scene,config){
     if(stopped)return;
     if(full&&Number.isFinite(deltaMs)&&deltaMs>0){frameSum+=deltaMs;frameCount++;}
     // Use the same local active-frame clock for both human and AI. Ignore long app suspension gaps.
-    if(scene._raceStarted||playerFinish)clock+=Math.max(0,Math.min(250,Number(deltaMs)||0));
-    if(scene._raceStarted&&!started){started=true;startClock=clock;}
+    const frameMs=Math.max(0,Math.min(250,Number(deltaMs)||0));
+    if(scene._raceStarted||playerFinish)clock+=frameMs;
+    if(scene._raceStarted&&!started){
+      started=true;
+      playerLap.lastLapAt=clock;
+      playerLap.localLapOrigin=clock;
+      playerLap.lastPhysicalPosition={x:scene.carBody.x,y:scene.carBody.y};
+    }
     if(started&&!playerFinish&&scene._raceStarted){
-      const done=Math.floor(Number(scene.lapCount)||0);
-      if(done===lapTimes.length+1&&done<=config.laps){
-        const total=Math.round(clock-startClock),previous=lapTimes.reduce((a,b)=>a+b,0);
-        if(total>previous)lapTimes.push(total-previous);
+      const recorded=advanceLive4PhysicalLap(playerLap,director.lapGates,clock,config.laps,frameMs);
+      scene._cpState=playerLap.gatePhase;
+      if(recorded){
+        scene.lapCount=playerLap.completedLaps;
+        scene.lapStartTick=scene.simTick;
+        if(scene.timing)scene.timing.lapStart=performance.now();
       }
-      if(lapTimes.length===config.laps){
-        playerFinish={lapTimes:[...lapTimes],elapsedMs:lapTimes.reduce((a,b)=>a+b,0)};
+      if(playerLap.finished){
+        playerFinish={lapTimes:[...lapTimes],elapsedMs:playerLap.localLapTotal};
         scene._raceStarted=false;scene.carBody?.body?.setVelocity?.(0,0);scene.carBody?.body?.setAngularVelocity?.(0);
       }
     }
-    director.update(deltaMs,clock,started);
+    director.update(deltaMs,clock,started,frameMs);
     if(contacts&&started&&!scene.physics?.world?.isPaused)contacts.update(deltaMs,clock,Boolean(playerFinish));
     paintLabels();renderHud();
     if(playerFinish)show();

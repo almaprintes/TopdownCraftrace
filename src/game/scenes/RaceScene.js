@@ -4349,7 +4349,7 @@ if(this._virtualStageChicane&&this.timing?.started&&!this._openStageFinished){
 const cp1 = this.checkpoints?.cp1;
 const cp2 = this.checkpoints?.cp2;
 
-if (!this._stageWaitingForStart && cp1 && this._cpCooldown1Ms === 0 && _crossGate(cp1)) {
+if (!this._offlineFourRace && !this._stageWaitingForStart && cp1 && this._cpCooldown1Ms === 0 && _crossGate(cp1)) {
   if ((this._cpState || 0) === 0) {
     this._cpState = 1;
 
@@ -4372,7 +4372,7 @@ this.timing.s1Tick = (this.lapStartTick != null) ? (this.simTick - this.lapStart
   this._cpCooldown1Ms = 500;
 }
 
-if (!this._stageWaitingForStart && cp2 && this._cpCooldown2Ms === 0 && _crossGate(cp2)) {
+if (!this._offlineFourRace && !this._stageWaitingForStart && cp2 && this._cpCooldown2Ms === 0 && _crossGate(cp2)) {
   if ((this._cpState || 0) === 1) {
     this._cpState = 2;
 
@@ -4415,7 +4415,7 @@ const validFinishCrossing = (within && crossed && forward) || paddockFinishCross
 if(this._localDuelIsolation&&!this._jinamarDuel&&duelCrossing(this,{
   directed:(_crossGate(this.finishLine)||paddockFinishCrossed)&&(x1-x0)*n.x+(y1-y0)*n.y>0,now:performance.now()
 }))return;
-if (!this._localDuelIsolation && !this._jinamarDuel && !this._stageWaitingForStart && !this._openStageFinished && validFinishCrossing && this._lapCooldownMs === 0) {
+if (!this._offlineFourRace && !this._localDuelIsolation && !this._jinamarDuel && !this._stageWaitingForStart && !this._openStageFinished && validFinishCrossing && this._lapCooldownMs === 0) {
   if ((this._cpState || 0) === 2) {
 if (this.timing) {
   const now = performance.now();

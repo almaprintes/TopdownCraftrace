@@ -84,7 +84,7 @@ assert.match(jinamar,/_updateJinamarDuel\(this\.carBody,null,delta/);
 assert.match(jinamar,/_completeLocalDuelLap\?\.\(a\.invalid\?NaN:a\.elapsedMs\)/);
 const race=readFileSync('src/game/scenes/RaceScene.js','utf8');
 assert.match(race,/if\(!this\._localDuelIsolation&&!this\._practiceSession&&!this\._storyRaceContext&&!this\._weeklyGpContext&&!data\?\.lapChallenge/);
-assert.match(race,/duelCrossing\(this,[\s\S]{0,300}if \(!this\._localDuelIsolation && !this\._jinamarDuel/);
+assert.match(race,/duelCrossing\(this,[\s\S]{0,300}if \(!this\._offlineFourRace && !this\._localDuelIsolation && !this\._jinamarDuel/);
 console.log('Duelo local: stock, checkpoint y salida, sin doble llegada, reanudación, empate, margen exacto y almacenamiento independiente.');
 
 await import('./race-program-choices-smoke.mjs');
@@ -97,5 +97,6 @@ await import("./story-campaign-smoke.mjs");
 await import('./story-handling-smoke.mjs');
 
 await import('./weekly-gp-smoke.mjs');
+await import('./offline-finish-shared-smoke.mjs');
 
 await import("./game-navigation-smoke.mjs");

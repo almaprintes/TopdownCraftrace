@@ -396,7 +396,7 @@ export class CrafRaceLive4BotDirector{
   const line=this.previewActiveLine();
   return{centerline:line?.centerline||[],target:line?.racingLine||[]};
  }
- update(deltaMs,now,started){
+ update(deltaMs,now,started,localFrameMs=null){
   if(!this.bots.length)return [];
   const scene=this.scene;
   // Refresh even during countdown, after the host's skin promise resolves.
@@ -480,7 +480,7 @@ export class CrafRaceLive4BotDirector{
    bot.lastIndex=next;
    // Sample progress remains telemetry only. Require swept physical crossings
    // of both checkpoints and the REAL finish gate, in race direction.
-   const lapPassed=advanceLive4PhysicalLap(bot,this.lapGates,now,this.laps);
+   const lapPassed=advanceLive4PhysicalLap(bot,this.lapGates,now,this.laps,localFrameMs);
    if(lapPassed)this.cornerLearner?.finishLap(bot);
    if((guidedActive||bezierActive)&&lapPassed){
      if(bezierActive){

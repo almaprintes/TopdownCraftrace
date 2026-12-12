@@ -135,7 +135,7 @@ assert.ok(scene.includes('live4Grid?.trackAligned ? 0 : 44'),
 assert.ok(localProducer.includes('centerline:scene.track?.meta?.raceCenterline'),
  'Director must use real race centerline for its grid');
 const hostBot=file('src/game/online/craftraceLiveV2BotDirector.js');
-assert.ok(hostBot.includes('advanceLive4PhysicalLap(bot,this.lapGates,now,this.laps)'),
+assert.ok(hostBot.includes('advanceLive4PhysicalLap(bot,this.lapGates,now,this.laps,localFrameMs)'),
  'Bot laps must require real CP1/CP2/finish crossings, not sample counts');
 assert.ok(hostBot.includes('startingGrid.trackAligned?0:44'),
  'AI starting body must stay at its aligned physical grid center');
