@@ -102,7 +102,7 @@ export function buildRallyPacenotes(center,metrics,worldScale=1) {
 }
 
 // Called with the existing HUD progress. No extra position search or timer.
-export function upcomingRallyPacenote(notes,meters,kmh,held=null,loopLength=0) {
+export function upcomingRallyPacenote(notes,meters,kmh,held=null,loopLength=0,mode=null) {
   if (!notes?.length || !Number.isFinite(meters) || !Number.isFinite(kmh)) return null;
   if(loopLength>0)meters=wrapDistance(meters,loopLength);
   let lo=0, hi=notes.length;
@@ -112,12 +112,14 @@ export function upcomingRallyPacenote(notes,meters,kmh,held=null,loopLength=0) {
   }
   const wraps=lo>=notes.length&&loopLength>0;
   const note=wraps?notes[0]:notes[lo];
-  if (!note) return null;
+  const keep=()=>mode?.keepAtEntry&&held&&meters>=held.enter&&meters<=Math.min(held.end,held.enter+mode.keepAtEntry)
+    ? {note:held,meters:0}:null;
+  if (!note) return keep();
   const distance=Math.max(0,note.enter-meters+(wraps?loopLength:0));
   const speed=Math.max(0,kmh)/3.6;
   const extra=note.severity==='hairpin'?1.3:note.severity==='tight'?0.75:0;
-  const lead=Math.min(MAX_LEAD_M,Math.max(28,speed*(2.9+extra)+18*pacenotePresence(kmh)));
-  if (distance>lead && !(held===note && distance<=MAX_LEAD_M)) return null;
+  const lead=Math.min(MAX_LEAD_M,Math.max(mode?.minimumLead??28,speed*(2.9+extra)+18*pacenotePresence(kmh)));
+  if (distance>lead && !(held===note && distance<=MAX_LEAD_M)) return keep();
   return {note,meters:Math.ceil(distance/5)*5};
 }
 

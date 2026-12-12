@@ -3,18 +3,21 @@ import { buildRallyPacenotes, upcomingRallyPacenote, rallyPacenoteArrow, rallyPa
 import { pxToMeters, pxpsToKmh } from '../cars/speedUnits.js';
 import { IS_PROD_BUILD } from '../buildTarget.js';
 
+const RECALVI_CUES={minimumLead:48,keepAtEntry:14};
 const COLOR={bend:0x79ecff,tight:0xffcf64,hairpin:0xff5d68};
 
 // Keep the guide local and DEV/PWA-only. Regular offline circuit races and
 // the timed stage share the playable route. Jinámar needs lane-specific notes.
 export function pacenoteGuideKind(scene,prod=IS_PROD_BUILD){
-  if(prod||scene._testMode||
+  const offlineCircuit=scene._tdrGameMode==='offline-ai'&&!!scene._offlineFourRace;
+  // Offline grid races use the shared QA flag internally, even when launched
+  // through the normal player menu. Only exclude actual editor/test sessions.
+  if(prod||(scene._testMode&&(!offlineCircuit||scene._returnSceneData?.fromTrackStudioPreview||scene._raceEntryData?.testMode))||
      scene._tdrEmbeddedReplay||scene.statsEmbeddedReplay||scene._replayActive||
      scene._crafRaceLiveOnlineIntent||scene._crafRaceLiveRoomId||scene._crafRaceLiveV2RoomId||
      scene._crafRaceDirectorPreview||scene._jinamarDuel||
      scene.trackKey==='jinamar-historico-v1')return null;
   const timeAttack=scene._tdrGameMode==='timeattack';
-  const offlineCircuit=scene._tdrGameMode==='offline-ai'&&!!scene._offlineFourRace;
   if(!timeAttack&&!offlineCircuit)return null;
   if(isSoloRallyTrack(scene.trackKey))return timeAttack?'stage':null;
   if(scene.track?.meta?.closed!==false&&scene.track?.closed!==false&&scene.track?.meta?.raceType!=='stage')return 'circuit';
@@ -54,11 +57,11 @@ function mountHudArrow(hud){
   const doc=hud?.ownerDocument;
   if(!doc)return null;
   const make=tag=>doc.createElementNS('http://www.w3.org/2000/svg',tag);
-  const root=make('svg'),outline=make('path'),ink=make('path'),glow=make('path'),highlight=make('path');
-  root.setAttribute('viewBox','-40 -40 80 80');
+  const root=make('svg'),group=make('g'),outline=make('path'),ink=make('path'),glow=make('path'),highlight=make('path');
+  root.setAttribute('preserveAspectRatio','none');
   root.setAttribute('aria-hidden','true');
   root.setAttribute('data-rally-arrow','');
-  root.style.cssText='position:absolute;display:none;pointer-events:none;transform:translate(-50%,-50%);overflow:visible';
+  root.style.cssText='position:absolute;inset:0;display:none;pointer-events:none;width:100%;height:100%;overflow:hidden';
   for(const [path,width] of [[outline,15],[ink,9],[glow,29],[highlight,2]]){
     path.setAttribute('stroke-width',String(width));
     path.setAttribute('stroke-linecap','round');
@@ -69,9 +72,10 @@ function mountHudArrow(hud){
   glow.setAttribute('stroke-opacity','0');
   highlight.setAttribute('stroke','#ffffff');
   highlight.setAttribute('stroke-opacity','.28');
-  root.append(glow,outline,ink,highlight);
+  group.append(glow,outline,ink,highlight);
+  root.append(group);
   hud.prepend(root);
-  return {root,outline,ink,glow,highlight,screen:{x:0,y:0}};
+  return {root,group,outline,ink,glow,highlight,screen:{x:0,y:0}};
 }
 
 function drawHudArrow(svg,shape,color){
@@ -98,13 +102,14 @@ function placeHudArrow(svg,scene,cam,p,scale){
   if(!cam.matrix?.transformPoint||!(width>0&&height>0))return false;
   cam.matrix.transformPoint(p.x-cam.scrollX,p.y-cam.scrollY,screen);
   if(!Number.isFinite(screen.x)||!Number.isFinite(screen.y))return false;
-  const size=80*scale;
-  root.style.left=(100*screen.x/width).toFixed(3)+'%';
-  root.style.top=(100*screen.y/height).toFixed(3)+'%';
-  if(svg.size!==size||svg.width!==width||svg.height!==height){
-    root.style.width=(100*size/width)+'%';
-    root.style.height=(100*size/height)+'%';
-    Object.assign(svg,{size,width,height});
+  if(svg.width!==width||svg.height!==height){
+    root.setAttribute('viewBox','0 0 '+width+' '+height);
+    Object.assign(svg,{width,height});
+  }
+  const position='translate('+screen.x.toFixed(2)+' '+screen.y.toFixed(2)+') scale('+scale.toFixed(3)+')';
+  if(svg.position!==position){
+    svg.group.setAttribute('transform',position);
+    svg.position=position;
   }
   if(root.style.display!=='block')root.style.display='block';
   return true;
@@ -131,9 +136,11 @@ export function updateRallyPacenoteGuide(scene){
   if(!g)return;
   const {arrow,svg,notes,route}=g;
   const car=scene.car,body=car?.body,cam=scene.cameras?.main;
-  const eligible=cam&&body&&scene._raceStarted&&scene.timing?.started&&
+  const procedure=scene._recalviProcedure;
+  const run=scene._recalviProcedureSetup?procedure?.phase==='run':true;
+  const eligible=run&&cam&&body&&scene._raceStarted&&scene.timing?.started&&
     !scene._openStageFinished&&!scene._sessionReportOpen&&!scene._devModalOpen&&!scene._replayActive&&
-    !scene._stageWaitingForStart&&!scene._pauseMenuOpen;
+    !scene._stageWaitingForStart&&!scene._pauseMenuOpen&&!scene._tdrPauseMenuOpen;
   let cue=null,meters=0,speed=0;
   // Keep the already-authored event notice legible; the advisory guide never
   // changes a chicane, speed, clock or controls.
@@ -146,7 +153,7 @@ export function updateRallyPacenoteGuide(scene){
     if(g.projectStage||Number.isInteger(index)){
       meters=g.projectStage?g.projectStage(car.x,car.y,scene._cpState):route.project(car.x,car.y,index);
       speed=pxpsToKmh(rallyReferenceSpeedPxps(scene,Math.hypot(body.velocity.x,body.velocity.y)));
-      cue=upcomingRallyPacenote(notes,meters,speed,g.active,route.loop?route.length:0);
+      cue=upcomingRallyPacenote(notes,meters,speed,g.active,route.loop?route.length:0,procedure?RECALVI_CUES:null);
     }
   }
   if(!cue){
