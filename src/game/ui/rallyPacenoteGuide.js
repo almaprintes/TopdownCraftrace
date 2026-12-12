@@ -1,4 +1,4 @@
-import { isSoloRallyTrack,rallyReferenceSpeedPxps } from '../tracks/rallyDrivingProfile.js';
+import { isSoloRallyTrack,isoraGateDistance,rallyReferenceSpeedPxps } from '../tracks/rallyDrivingProfile.js';
 import { buildRallyPacenotes, upcomingRallyPacenote, rallyPacenoteArrow, rallyPacenoteTrack, pacenoteCircuitMetrics } from '../tracks/rallyPacenotes.js';
 import { pxToMeters, pxpsToKmh } from '../cars/speedUnits.js';
 import { IS_PROD_BUILD } from '../buildTarget.js';
@@ -39,7 +39,10 @@ export function mountRallyPacenoteGuide(scene){
   const svg=mountHudArrow(scene._raceHudDom);
   const arrow=svg?null:scene.add.graphics().setDepth(90).setVisible(false);
   if(arrow)scene.uiCam?.ignore(arrow);
-  const guide={arrow,svg,notes,route:rallyPacenoteTrack(center,metrics,worldScale),active:null,drawn:null};
+  const route=rallyPacenoteTrack(center,metrics,worldScale);
+  const gates=[scene.checkpoints?.cp1,scene.checkpoints?.cp2];
+  const projectStage=kind==='stage'?route.timedProjector(gates.map(g=>isoraGateDistance(center,metrics.cum,g))):null;
+  const guide={arrow,svg,notes,route,projectStage,active:null,drawn:null};
   scene.events.once('shutdown',()=>{
     svg?.root.remove();
     if(scene._rallyPacenoteGuide===guide)scene._rallyPacenoteGuide=null;
@@ -126,10 +129,10 @@ export function updateRallyPacenoteGuide(scene){
   const showingChicane=chicane?.phase&&performance.now()<chicane.phaseUntil;
   if(eligible&&!showingChicane){
     // Do not depend on the old stopwatch widgets to track the car on the road.
-    if(!scene.ttHud)scene._computeLapProgress01?.(car.x,car.y);
+    if(!g.projectStage&&!scene.ttHud)scene._computeLapProgress01?.(car.x,car.y);
     const index=scene._ttProg?.idx;
-    if(Number.isInteger(index)){
-      meters=route.project(car.x,car.y,index);
+    if(g.projectStage||Number.isInteger(index)){
+      meters=g.projectStage?g.projectStage(car.x,car.y,scene._cpState):route.project(car.x,car.y,index);
       speed=pxpsToKmh(rallyReferenceSpeedPxps(scene,Math.hypot(body.velocity.x,body.velocity.y)));
       cue=upcomingRallyPacenote(notes,meters,speed,g.active,route.loop?route.length:0);
     }

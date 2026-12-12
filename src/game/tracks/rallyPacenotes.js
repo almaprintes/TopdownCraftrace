@@ -114,7 +114,37 @@ export function rallyPacenoteTrack(center,{cum,stageFrom,stageTo,loop=false},wor
     }
     return pxToMeters(atDistance-stageFrom)/worldScale;
   };
-  return {length,at,project,worldScale,loop};
+  function timedProjector(checkpoints=[]){
+    const cuts=[stageFrom,...checkpoints.filter(d=>d>stageFrom&&d<stageTo).sort((a,b)=>a-b),stageTo];
+    const segmentAt=d=>{
+      let lo=0,hi=cum.length-1;
+      while(hi-lo>1){const mid=(lo+hi)>>1;if(cum[mid]<=d)lo=mid;else hi=mid;}
+      return lo;
+    };
+    let segment=null,previous=-1;
+    return (x,y,checkpoint=0)=>{
+      const phase=Math.max(0,Math.min(cuts.length-2,Math.trunc(Number(checkpoint)||0)));
+      const from=cuts[phase],to=cuts[phase+1];
+      const first=segmentAt(from),last=segmentAt(to);
+      const reuse=phase===previous&&segment!==null;
+      // Never match a bend from a different timed sector, even when two
+      // branches overlap. Search the current sector only once per gate.
+      const lo=reuse?Math.max(first,segment-28):first;
+      const hi=reuse?Math.min(last,segment+28):last;
+      let error=Infinity,distance=from,best=lo;
+      for(let i=lo;i<=hi;i++){
+        const a=center[i],b=center[i+1],dx=b.x-a.x,dy=b.y-a.y,ds=cum[i+1]-cum[i];
+        if(!(ds>1e-6))continue;
+        const t=Math.max(Math.max(0,(from-cum[i])/ds),Math.min(Math.min(1,(to-cum[i])/ds),
+          ((x-a.x)*dx+(y-a.y)*dy)/(ds*ds)));
+        const d=(x-a.x-dx*t)**2+(y-a.y-dy*t)**2;
+        if(d<error){error=d;distance=cum[i]+ds*t;best=i;}
+      }
+      segment=best;previous=phase;
+      return pxToMeters(distance-stageFrom)/worldScale;
+    };
+  }
+  return {length,at,project,timedProjector,worldScale,loop};
 }
 
 // Draw a miniature trace of the NEXT bend with its real map orientation.

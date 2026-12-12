@@ -33,7 +33,7 @@ function mock(trackKey,t,{reverse=false,...state}={}){
  let onShutdown=null;
  return {trackKey,track:{closed:t.closed,meta:{...t,centerline:center}},
   _sharedRallyScale:sharedRallyWorldScale(trackKey,true)??1,_tdrGameMode:'timeattack',_raceStarted:true,timing:{started:true},
-  _ttCl:{cum,stageFrom,stageTo},_ttProg:{idx:0},car:{x:center[0].x,y:center[0].y,rotation:0,body:{velocity:{x:330,y:0}}},
+  _ttCl:{cum,stageFrom,stageTo},checkpoints:t.checkpoints,_ttProg:{idx:0},car:{x:center[0].x,y:center[0].y,rotation:0,body:{velocity:{x:330,y:0}}},
   cameras:{main:{zoom:1.75,height:430}},uiCam:{ignore(what){assert.equal(what,graphics);}},
   add:{graphics:()=>graphics,text(){assert.fail('The co-driver must not create text');}},
   events:{once(name,fn){assert.equal(name,'shutdown');onShutdown=fn;}},
@@ -139,6 +139,7 @@ Object.assign(cam,{width:932,scrollX:0,scrollY:0,matrix:{transformPoint(x,y,out)
 const htmlGuide=mobile._rallyPacenoteGuide=mountRallyPacenoteGuide(mobile);
 const cue=htmlGuide.notes.find((n,i)=>n.enter>16&&n.end+10<htmlGuide.route.length&&(i===0||n.enter-htmlGuide.notes[i-1].enter>=21));
 at(mobile,cue.enter-15);
+mobile._ttProg.idx=mobile.track.meta.centerline.length-6;
 cam.scrollX=mobile.car.x-466/cam.zoom;
 cam.scrollY=mobile.car.y-215/cam.zoom;
 updateRallyPacenoteGuide(mobile);
