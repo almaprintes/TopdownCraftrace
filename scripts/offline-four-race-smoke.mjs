@@ -1,6 +1,15 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {offlineRacecraftFitsGates} from '../src/game/ai/offlineRatedTrace.js';
 import {makeOfflineFourRace,prepareOfflineFourLaunch,offlineFourRoster,offlineFullPilotIds,offlineHudEntries,rankOfflineFour,OFFLINE_FOUR_TRACKS,OFFLINE_FOUR_LAPS,OFFLINE_DEFAULT_CONTACT} from '../src/game/ai/offlineFourRace.js';
+const testLoop=[{x:0,y:0},{x:100,y:0},{x:100,y:100},{x:0,y:100}];
+const gate=(x,y,half)=>({a:{x,y:y-half},b:{x,y:y+half}});
+const validStripes=[gate(25,0,20),gate(75,0,20),gate(50,100,20)];
+assert.equal(offlineRacecraftFitsGates(testLoop,validStripes),true);
+assert.equal(offlineRacecraftFitsGates(testLoop,[gate(25,18,20),...validStripes.slice(1)]),false,
+ 'An intersection near a gate end keeps the conservative controller');
+assert.equal(offlineRacecraftFitsGates(testLoop,[gate(25,25,20),...validStripes.slice(1)]),false,
+ 'Do not increase turn-in if a planned line misses an actual timing stripe');
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 for(const trackKey of OFFLINE_FOUR_TRACKS)for(const laps of OFFLINE_FOUR_LAPS)for(const difficulty of [1,2,3])for(const humanSeat of [0,1,2,3]){
   const config=makeOfflineFourRace({trackKey,carId:'avenir_gripline',laps,difficulty,humanSeat,seed:'smoke'});

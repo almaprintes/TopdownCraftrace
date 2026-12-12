@@ -19,7 +19,7 @@ import {makeLive4TimingAudit,observeLive4Timing,summarizeLive4Timing} from './cr
 import {rollGuidedDie,GUIDED_DIE_TOLERANCE_PX,measureGuidedPass,closeGuidedLap} from './craftraceGuidedDie.js';
 import {live4AiPilotForSeat} from './craftraceLive4AiIdentity.js';
 import {live4AiPilotById} from './craftraceLive4AiSelection.js';
-import {buildOfflineRatedTraceOffsets} from '../ai/offlineRatedTrace.js';
+import {buildOfflineRatedTraceOffsets,offlineRacecraftFitsGates} from '../ai/offlineRatedTrace.js';
 import {rollEloAiDie} from '../ai/craftraceAiEloLeague.js';
 import {makeAiLabLayout,newAiLabLap,observeAiLabLap,closeAiLabLap} from './craftraceAiLab.js';
 import {live4GDriverSkill,offlineRatedDriverSkill} from '../ai/craftraceLive4GDriverSkill.js';
@@ -246,8 +246,12 @@ export class CrafRaceLive4BotDirector{
   };
   this.aiLabLayout=this.live4GuidedGTrial?makeAiLabLayout(this.previewGuidedProfile?.samples):null;
   this.profile=this.profiles.get(3);this.spacing=Number(line.spacing||10);
-  if(this.offlineRated)this.profile.offlineTraceOffsets=buildOfflineRatedTraceOffsets(
-    this.profile.samples,scene.track.meta,this.lapGates.gates,this.standardExpertLine.centerline);
+  if(this.offlineRated){
+    this.profile.offlineTraceOffsets=buildOfflineRatedTraceOffsets(
+      this.profile.samples,scene.track.meta,this.lapGates.gates,this.standardExpertLine.centerline);
+    this.profile.offlineRacecraftSafe=offlineRacecraftFitsGates(
+      this.profile.samples,this.lapGates.gates,scene.track.meta?.carScale);
+  }
   const sprite=scene.carRig?.list?.find?.(item=>item?.texture?.key);
   if(!sprite)throw Error('Player car visuals unavailable');
   for(const item of ai){

@@ -47,6 +47,8 @@ export function updateSurvivalPhysicalBot(bot,profile,params={}){
   // LIVE 4 expert only: precision mode must not change Survival physics or
   // the existing two-player racing controller.
   const precisionCornering=params.live4PrecisionCornering===true;
+  const ratedCircuit=precisionCornering&&params.live4GDriverSkill?.offlineRated===true&&
+    profile.offlineRacecraftSafe===true;
   const velocity=body.body.velocity;
   const speed=Math.hypot(Number(velocity.x)||0,Number(velocity.y)||0);
   const guidance=params.live4GuidedApex;
@@ -194,9 +196,13 @@ export function updateSurvivalPhysicalBot(bot,profile,params={}){
   const technicality=clamp((curveComplexity-.043)/.005,0,1);
   const sustainedSequence=clamp((samples.length-365)/100,0,1);
   const adaptiveHorizon=technicality*sustainedSequence;
+  // At racing speed, waiting for the near sample left the car changing
+  // direction all the way through the exit. Anticipate along the very same
+  // precision line, still clamped before a guided apex or when recovering.
+  const anticipation=ratedCircuit?.14:0;
   const precisionAimPx=clamp(
     25+20*adaptiveHorizon+
-    speed*(.11+.04*adaptiveHorizon)-curveSeverity*26,
+    speed*(.11+.04*adaptiveHorizon+anticipation)-curveSeverity*26,
     22,110)*gDecisions.aimFactor;
   const precisionSteps=clamp(Math.round(precisionAimPx/spacing),2,8);
   const recoverySteps=nearest.distance>45?Math.min(3,precisionSteps):precisionSteps;
@@ -229,7 +235,7 @@ export function updateSurvivalPhysicalBot(bot,profile,params={}){
     Number(target.x)-Number(body.x));
   const headingError=wrapAngle(desiredHeading-Number(body.rotation||0));
   let rawSteer=clamp(headingError/(precisionCornering
-    ?(straightLock?.50:.33):(straightLock?.62:.48)),-1,1);
+    ?(straightLock?.50:(ratedCircuit?.27:.33)):(straightLock?.62:.48)),-1,1);
   const previousSteer=Number(bot._plannerSteerCommand||0);
   const oppositeDuringRelease=!precisionCornering&&maneuverRelease&&
     Math.sign(rawSteer)!==Math.sign(previousSteer)&&
@@ -347,7 +353,10 @@ export function updateSurvivalPhysicalBot(bot,profile,params={}){
   // FRONT-STEER del coche del jugador, pero proporcional al mando aplicado.
   const lateral=velocity.x*rx+velocity.y*ry;
   const grip=Math.max(0,Number(steering.lateralGrip||6));
-  const lateralKeep=1-clamp(grip*(.25+.75*Math.abs(steer))*dt,0,1);
+  // Match the player's front-steer tyre response while actively turning.
+  // The opponent uses the same configured grip, never a higher tyre limit.
+  const tyreUsage=ratedCircuit?(Math.abs(steer)>.02?1:0):(.25+.75*Math.abs(steer));
+  const lateralKeep=1-clamp(grip*tyreUsage*dt,0,1);
   const forwardAfter=velocity.x*fx+velocity.y*fy;
   velocity.x=fx*forwardAfter+rx*lateral*lateralKeep;
   velocity.y=fy*forwardAfter+ry*lateral*lateralKeep;

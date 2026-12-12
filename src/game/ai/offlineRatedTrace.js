@@ -1,8 +1,24 @@
+import {gateOnLoop,loopPathMetrics} from '../tracks/closedCircuitGateOrder.js';
 import {shapeIsValid} from '../studio/trackShapeGeometry.js';
 import {makeKartingShapeMask} from '../tracks/localKartingPreview.js';
 import {physicalPointSegmentDistance as gateDistance} from '../online/craftraceGuidedDie.js';
 
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
+// Earlier turn-in needs a line that crosses each actual gate, with a
+// full side clearance for the car. A narrow or offset legacy stripe keeps
+// the previous conservative controller; do not extend gates or fake passes.
+export function offlineRacecraftFitsGates(samples,gates,carScale=1){
+ if(!Array.isArray(samples)||samples.length<4||gates?.length!==3)return false;
+ const metrics=loopPathMetrics(samples);
+ const clearance=Math.max(8,14*(Number(carScale)||1));
+ return gates.every(g=>{
+   const hit=gateOnLoop(metrics,g);
+   if(!hit?.hit)return false;
+   const p=hit.position;
+   return Math.min(Math.hypot(p.x-g.a.x,p.y-g.a.y),Math.hypot(p.x-g.b.x,p.y-g.b.y))>=clearance;
+ });
+}
+
 // One steering-only envelope per race. A low die aims wider in corners;
 // the normal nearest sample, speed profile and timing gates stay unchanged.
 export function buildOfflineRatedTraceOffsets(samples,track,gates,centerline){
