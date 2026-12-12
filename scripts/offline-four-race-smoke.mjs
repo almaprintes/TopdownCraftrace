@@ -42,7 +42,8 @@ assert.throws(()=>offlineFourRoster(3,4));
 assert.deepEqual(rankOfflineFour([{seat:0,elapsedMs:null},{seat:1,elapsedMs:1200},{seat:2,elapsedMs:1000},{seat:3,elapsedMs:1200}]).map(x=>x.seat),[2,1,3,0]);
 const bridge=read('src/game/ai/offlineFourRaceBridge.js');
 assert.match(bridge,/CrafRaceLive4BotDirector/);
-assert.match(bridge,/director\.update\(deltaMs,clock,started\)/);
+assert.match(bridge,/director\.update\(deltaMs,clock,started,frameMs\)/);
+assert.match(bridge,/advanceLive4PhysicalLap\(playerLap,director\.lapGates,clock,config\.laps,frameMs\)/);
 assert.match(bridge,/scene\.events\.once\('shutdown',stop\)/);
 assert.doesNotMatch(bridge,/fetch\(|WebSocket|PositionLink|LobbyMonitor|finishLiveV2Lobby|showRewardedAd|requestLiveV2Rematch/);
 const scene=read('src/game/scenes/RaceScene.js');
@@ -332,3 +333,5 @@ assert.equal(validateRallyOnline({trackId:'rally-arafo-los-loros',carId:'stock',
 assert.match(menu,/_isRallySelected\(\)\?MODES\.filter\(m=>m.key==='timeattack'\)/);
 assert.match(scene,/MAX_GRID_CARS = this\._offlineFourRace\?0:\(onlineGrid\|\|this\._crafRaceDirectorPreview\)\?0:isStage\?0:gridSpawns\.length/);
 console.log('PASS: Arafo solo time trial, no AI or online grids');
+
+await import('./offline-finish-shared-smoke.mjs');
