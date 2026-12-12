@@ -28,6 +28,7 @@ export function attachOfflineFourRace(scene,config){
     startingGrid:scene._crafRaceLiveV2Grid,laps:config.laps,
     live4GuidedGTrial:guided,aiIdentitySeed:seed,aiPilotIds,
     offlineCareerRatings:config.rated?currentAiPilotRatings(careerScope):null,
+    offlineLearningScope:config.rated?careerScope:null,
     offlineRouteRepetitions:config.rated?readAiRouteRepetitions(careerScope,[config.trackKey])[config.trackKey]:null});
   const contacts=config.contact==='ghost'?null:createOfflineContactPhysics(scene,director,config);
   const centerline=scene.track?.meta?.raceCenterline||scene.track?.meta?.centerline;
@@ -96,6 +97,7 @@ export function attachOfflineFourRace(scene,config){
     if(snapshot===lastSnapshot)return;
     lastSnapshot=snapshot;
     const allFinished=rows.every(x=>x.elapsedMs!==null);
+    if(allFinished)director.cornerLearner?.save();
     results.style.display='flex';
     results.classList.toggle('cr4-results-waiting',!allFinished);
     results.replaceChildren();

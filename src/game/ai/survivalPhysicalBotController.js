@@ -232,6 +232,12 @@ export function updateSurvivalPhysicalBot(bot,profile,params={}){
     const sample=profile.offlineTraceOffsets?.[targetIndex];
     if(sample)target={x:target.x+sample.x*traceBlend,y:target.y+sample.y*traceBlend};
   }
+  const cornerTrial=ratedCircuit&&params.cornerLearning?params.cornerLearning(bot,{
+    index:nearest.index,targetIndex,body,speed,now:params.cornerLearningNow,
+    dtMs:params.cornerLearningDtMs,distance:nearest.distance
+  }):null;
+  if(cornerTrial&&(cornerTrial.x||cornerTrial.y))
+    target={x:target.x+cornerTrial.x,y:target.y+cornerTrial.y};
   const desiredHeading=Math.atan2(Number(target.y)-Number(body.y),
     Number(target.x)-Number(body.x));
   const headingError=wrapAngle(desiredHeading-Number(body.rotation||0));
@@ -306,7 +312,7 @@ export function updateSurvivalPhysicalBot(bot,profile,params={}){
   // corner entry sooner. The exact same acceleration, braking, grip and
   // maximum speed integrate the resulting controls; no timed penalty.
   const controlledTargetSpeed=targetSpeed*controlScale*(1-.28*missRisk)*
-    gDecisions.cornerSpeedFactor;
+    gDecisions.cornerSpeedFactor*(cornerTrial?.speedFactor??1);
   const speedError=controlledTargetSpeed-speed;
   // DEV G pilot judgment: a less confident driver deliberately eases off
   // the gas in a bend even when a high-power car cannot reach the planner's

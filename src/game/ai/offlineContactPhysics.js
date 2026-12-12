@@ -137,13 +137,13 @@ export function createOfflineContactPhysics(scene,director,config){
   const dt=clamp(Number(deltaMs)/1000||0,0,.05);if(!dt)return;
   const maxSpeed=Math.max(80,Number(scene.maxFwd||scene.carParams?.maxFwd)||420);
   const entries=[];
-  function add(sprite,visual,seat,human){
+  function add(sprite,visual,seat,human,bot=null){
    const v=sprite?.body?.velocity;if(!v||sprite.body.enable===false)return;
    const box=contactBoxFromVisual(sprite,visual,Number(scene._carVisualRotOffset)||0);
-   if(box)entries.push({...box,sprite,seat,human,yawDelta:0});
+   if(box)entries.push({...box,sprite,seat,human,bot,yawDelta:0});
   }
   if(!playerFinished)add(scene.carBody,scene.carRig?.list?.find(item=>item?.texture?.key),config.humanSeat,true);
-  for(const bot of director.bots)if(!bot.finished)add(bot.plannerBody,bot.visual,bot.seat,false);
+  for(const bot of director.bots)if(!bot.finished)add(bot.plannerBody,bot.visual,bot.seat,false,bot);
   const seen=new Set();
   // Only 136 pairs at 17 cars. Cheap radius rejection before SAT/traffic.
   for(let i=0;i<entries.length;i++)for(let j=i+1;j<entries.length;j++){
@@ -152,6 +152,9 @@ export function createOfflineContactPhysics(scene,director,config){
    // No pre-contact braking/velocity changes. First require painted bodies to touch.
    const result=resolveContact(a,b,tuning,maxSpeed,dt);if(!result)continue;
    a.yawDelta+=result.yawA;b.yawDelta+=result.yawB;
+   // Mark both participants; a contact-assisted time cannot train the model.
+   if(a.bot?._offlineCornerLap)a.bot._offlineCornerLap.dirty=true;
+   if(b.bot?._offlineCornerLap)b.bot._offlineCornerLap.dirty=true;
    const key=Math.min(a.seat,b.seat)+':'+Math.max(a.seat,b.seat);
    seen.add(key);
    if((a.human||b.human)&&!activePairs.has(key))state.playerImpacts++;

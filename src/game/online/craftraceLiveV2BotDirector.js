@@ -22,6 +22,7 @@ import {live4AiPilotById} from './craftraceLive4AiSelection.js';
 import {buildOfflineRatedTraceOffsets,offlineRacecraftFitsGates} from '../ai/offlineRatedTrace.js';
 import {rollEloAiDie} from '../ai/craftraceAiEloLeague.js';
 import {makeAiLabLayout,newAiLabLap,observeAiLabLap,closeAiLabLap} from './craftraceAiLab.js';
+import {cornerLearningCalibration,createOfflineCornerLearner} from '../ai/offlineCornerLearning.js';
 import {live4GDriverSkill,offlineRatedDriverSkill} from '../ai/craftraceLive4GDriverSkill.js';
 
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
@@ -85,7 +86,7 @@ export const LIVE4_AI_LEVELS=Object.freeze({
 const speedOf=body=>Math.hypot(body?.body?.velocity?.x||0,body?.body?.velocity?.y||0);
 
 export class CrafRaceLive4BotDirector{
- constructor(scene,{roster,hostId,localId,startingGrid,laps=3,preview=false,live4GuidedGTrial=false,aiIdentitySeed=null,aiPilotIds=null,offlineCareerRatings=null,offlineRouteRepetitions=null}={}){
+ constructor(scene,{roster,hostId,localId,startingGrid,laps=3,preview=false,live4GuidedGTrial=false,aiIdentitySeed=null,aiPilotIds=null,offlineCareerRatings=null,offlineRouteRepetitions=null,offlineLearningScope=null,offlineLearningStorage}={}){
   if(!scene?.physics?.add?.sprite||!Array.isArray(roster)||hostId!==localId)
     throw Error('Only a physics-ready host can drive LIVE AI');
   const ai=roster.filter(x=>x.kind==='ai');
@@ -252,6 +253,13 @@ export class CrafRaceLive4BotDirector{
     this.profile.offlineRacecraftSafe=offlineRacecraftFitsGates(
       this.profile.samples,this.lapGates.gates,scene.track.meta?.carScale);
   }
+  if(this.offlineRated&&offlineLearningScope&&this.profile.offlineRacecraftSafe){
+    const calibration=cornerLearningCalibration(scene.track.meta,this.profile.samples,
+      this.standardExpertLine.centerline,this.lapGates.gates,this.spacing);
+    this.cornerLearner=createOfflineCornerLearner({scope:offlineLearningScope,
+      trackKey:scene.trackKey,carId:scene._offlineFourRace.carId,
+      vehicle:this.offlineVehicle,calibration,storage:offlineLearningStorage});
+  }
   const sprite=scene.carRig?.list?.find?.(item=>item?.texture?.key);
   if(!sprite)throw Error('Player car visuals unavailable');
   for(const item of ai){
@@ -411,6 +419,8 @@ export class CrafRaceLive4BotDirector{
      live4GuidedApex:guidedActive?{
        guides:this.previewGuideTargets,tolerancePx:this.offlineRated?12:bot.guidedTolerancePx}:
        bezierActive?{continuousOnly:true,guides:[]}:null,
+     cornerLearning:this.cornerLearner?.drive,cornerLearningNow:now,
+     cornerLearningDtMs:Number(deltaMs),
      cornerRisk:settings.cornerRisk,
      accel:Number(this.offlineVehicle?.accel||scene.accel||scene.carParams?.accel||520),
      brakeForce:Number(this.offlineVehicle?.brakeForce||scene.brakeForce||scene.carParams?.brakeForce||720),
@@ -464,6 +474,7 @@ export class CrafRaceLive4BotDirector{
    // Sample progress remains telemetry only. Require swept physical crossings
    // of both checkpoints and the REAL finish gate, in race direction.
    const lapPassed=advanceLive4PhysicalLap(bot,this.lapGates,now,this.laps);
+   if(lapPassed)this.cornerLearner?.finishLap(bot);
    if((guidedActive||bezierActive)&&lapPassed){
      if(bezierActive){
        const lapMeasure=summarizeLive4GPhysicalLap(bot._bezierLapTelemetry,bot.completedLaps);
