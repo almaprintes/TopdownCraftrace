@@ -58,7 +58,7 @@ export function attachOfflineFourRace(scene,config){
   hudHead.append(position,lap);hud.append(hudHead);
   const hudRows=roster.slice(0,4).map(()=>{const row=element('div','tdr-offline-hud-row');const cells=[element('span'),element('span'),element('span')];row.append(...cells);hud.append(row);return {row,cells};});
   const contactLabel=config.contact==='soft'?tr('CONTACTO SUAVE','SOFT CONTACT'):config.contact==='full'?tr('CONTACTO COMPLETO','FULL CONTACT'):tr('FANTASMA','GHOST');
-  const foot=element('div','tdr-offline-hud-foot',qual?tr('Mejor vuelta lanzada','Best flying lap'):tr('Δ en última vuelta común','Δ at last common lap'));hud.append(foot);const perf=full?element('div','tdr-offline-hud-foot','17 · EXP'):null;if(perf)hud.append(perf);const contactHud=contacts?element('div','tdr-offline-hud-foot',contactLabel+' · EXP'):null;if(contactHud)hud.append(contactHud);document.body.append(hud);
+  const foot=element('div','tdr-offline-hud-foot',qual?tr('Mejor vuelta lanzada','Best flying lap'):tr('Posición en pista · Δ última vuelta común','On-track position · Δ last common lap'));hud.append(foot);const perf=full?element('div','tdr-offline-hud-foot','17 · EXP'):null;if(perf)hud.append(perf);const contactHud=contacts?element('div','tdr-offline-hud-foot',contactLabel+' · EXP'):null;if(contactHud)hud.append(contactHud);document.body.append(hud);
   const labels=director.bots.map(bot=>({bot,label:scene.add.text(0,0,name(roster.find(r=>r.seat===bot.seat)),{
     fontFamily:'system-ui,sans-serif',fontSize:'11px',fontStyle:'bold',color:'#ffffff',stroke:'#07111d',strokeThickness:3
   }).setOrigin(.5,1).setDepth(75).setVisible(false)}));
@@ -69,13 +69,17 @@ export function attachOfflineFourRace(scene,config){
   results.setAttribute('aria-label','Resultados carrera IA');
   document.body.append(results);
   let stopped=false,started=false,clock=1,startClock=1,lapTimes=[],playerFinish=null,lastSnapshot='',lastHudAt=-Infinity,frameSum=0,frameCount=0;
+  const lastProgress=new Map();
   const liveRows=()=>rankOfflineLive(roster.map(entry=>{
     const human=entry.kind==='human',bot=human?null:director.bots.find(b=>b.seat===entry.seat);
     const body=human?scene.carBody:bot?.plannerBody;
     const times=human?lapTimes:(bot?.lapTimes||[]);
     const elapsedMs=human?playerFinish?.elapsedMs:bot?.finished?times.reduce((a,b)=>a+b,0):null;
-    return {seat:entry.seat,name:name(entry),human,elapsedMs,lapTimes:times,
-      progress:offlineRouteProgress(route,{x:body?.x,y:body?.y,laps:times.length,phase:human?scene._cpState:bot?.gatePhase})};
+    const here={x:body?.x,y:body?.y,laps:times.length,phase:Math.max(0,Math.min(2,
+      Math.floor(human?scene._cpState:bot?.gatePhase)||0))};
+    const progress=offlineRouteProgress(route,here,lastProgress.get(entry.seat));
+    lastProgress.set(entry.seat,{...here,progress});
+    return {seat:entry.seat,name:name(entry),human,elapsedMs,lapTimes:times,progress};
   }));
   const renderHud=()=>{
     if(playerFinish){hud.style.display='none';return;}
@@ -127,6 +131,13 @@ export function attachOfflineFourRace(scene,config){
     const body=element('div','tdr-result-body');panel.append(body);
     const title=element('h2','',story?tr('CAMPAÑA · RESULTADO','CAMPAIGN · RESULT'):gp?(qual?tr('CLASIFICACIÓN · GRAN PREMIO','QUALIFYING · GRAND PRIX'):tr('GRAN PREMIO · RESULTADO','GRAND PRIX · RESULT')):config.capacity===2?tr('DUELO IA · RESULTADOS','AI DUEL · RESULTS'):full?tr('PARRILLA COMPLETA · RESULTADOS','FULL GRID · RESULTS'):tr('CARRERA IA · RESULTADOS','AI RACE · RESULTS'));body.append(title);
     const status=element('p','',allFinished?(story?tr('CLASIFICACIÓN FINAL · CAMPAÑA','FINAL CLASSIFICATION · CAMPAIGN'):gp?tr('CLASIFICACIÓN FINAL · GRAN PREMIO','FINAL CLASSIFICATION · GRAND PRIX'):config.rated?tr('CLASIFICACIÓN FINAL · ELO LOCAL','FINAL CLASSIFICATION · LOCAL ELO'):tr('CLASIFICACIÓN FINAL · SIN ELO','FINAL CLASSIFICATION · NO ELO')):tr('ESPERANDO A LOS RIVALES…','WAITING FOR RIVALS…'));body.append(status);
+    if(!qual){
+      // A checked finish uses the same timed rows as the final classification.
+      // Never promote the last proximity-based HUD estimate to a finish place.
+      const place=rows.findIndex(r=>r.human&&Number.isFinite(r.elapsedMs))+1;
+      if(place>0)body.append(element('p','tdr-offline-finish-place',
+        tr('PUESTO EN META · ','FINISH POSITION · ')+'P'+place+' / '+config.capacity+' · '+fmt(playerFinish.elapsedMs)));
+    }
     if(gp&&!allFinished)body.append(element('p','',
       tr('Tu crono está listo. Espera a que terminen los rivales para guardar la parrilla o el resultado.',
         'Your time is ready. Wait for rivals to finish to save the grid or result.')+

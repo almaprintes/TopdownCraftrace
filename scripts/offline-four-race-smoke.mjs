@@ -74,6 +74,16 @@ const route=makeOfflineStandingsRoute(line,gates);
 const before=offlineRouteProgress(route,{x:0,y:25,laps:0,phase:0}),after=offlineRouteProgress(route,{x:50,y:0,laps:0,phase:0});
 assert.ok(before<0&&after>before,'Grid behind finish is not one lap ahead');
 assert.ok(offlineRouteProgress(route,{x:50,y:0,laps:1,phase:0})>4000);
+// Two branches within one gate sector: drifting slightly nearer the inbound
+// branch must not jump several grid spots before an actual pass.
+const foldedLine=[{x:0,y:0},{x:500,y:0},{x:500,y:20},{x:0,y:20},
+ {x:-200,y:200},{x:-200,y:-600},{x:0,y:-600}];
+const folded=makeOfflineStandingsRoute(foldedLine,makeLive4LapGates({centerline:foldedLine}));
+folded.limits=[0,folded.metrics.total*.55,folded.metrics.total*.8,folded.metrics.total];
+const here={x:200,y:11,laps:0,phase:0},prior={x:190,y:0,laps:0,phase:0,progress:190};
+assert.ok(offlineRouteProgress(folded,here)>600);
+assert.equal(offlineRouteProgress(folded,here,prior),200);
+assert.ok(offlineRouteProgress(folded,here,{...prior,laps:1})>600);
 const standings=rankOfflineLive([{seat:0,progress:10,elapsedMs:null},{seat:1,progress:20,elapsedMs:null},{seat:2,progress:1,elapsedMs:5000}]);
 assert.deepEqual(standings.map(r=>r.seat),[2,1,0]);
 assert.deepEqual(offlineCommonLapGap({lapTimes:[1100,900]},{lapTimes:[1000]}),{lap:1,ms:100});
