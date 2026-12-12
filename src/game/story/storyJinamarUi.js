@@ -28,7 +28,7 @@ export function storyJinamarTile(s,onOpen){
 export function storyJinamarPanel(s,scene,scope,refresh){
  const panel=el('section','','tdr-story-round tdr-story-jinamar-panel'),season=storyJinamarSeason(s),t=currentStoryJinamar(s);
  panel.append(el('small',T('ESPECIAL · TEMPORADA ','SPECIAL EVENT · SEASON ')+season));
- if(!t){panel.append(el('p',T('El cuadro se sortea tras la quinta prueba.','The bracket opens after round five.')));return panel;}
+ if(!t){panel.append(el('p',T('El cuadro se fija tras la quinta prueba.','The bracket opens after round five.')));return panel;}
  const names=roundNames(),seedById=new Map(t.seeds.map(row=>[row.id,row]));
  const human=seedById.get('human:'+s.human.generation);
  const live=nextStoryJinamarHumanHeat(s,t);
@@ -36,7 +36,7 @@ export function storyJinamarPanel(s,scene,scope,refresh){
  const champion=seedById.get(t.champion);
  panel.append(el('p',T('Los cruces se fijan con la clasificación tras cinco pruebas. No reparten puntos ni Elo.','Seeded from the standings after five rounds. No championship points or Elo.')));
  if(!human)panel.append(el('p',T('Tu piloto no entró en los 16 clasificados. Puedes consultar el cuadro completo.','Your driver did not make the top 16. You can still view the full bracket.')));
- else panel.append(el('p',T('Tu puesto en la siembra: ','Your seed: ')+human.seed+'/16'));
+ else panel.append(el('p',T('Entras como cabeza de serie n.º ','Your seed: ')+human.seed+'/16'));
  if(champion)panel.append(el('h3',T('Campeón: ','Champion: ')+champion.name,'tdr-story-jinamar-champion'));
  const status=el('p','','tdr-story-status');status.setAttribute('role','status');
  const actions=el('div','','tdr-story-jinamar-actions');

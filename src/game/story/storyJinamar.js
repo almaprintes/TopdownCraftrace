@@ -69,14 +69,17 @@ export function simulateStoryJinamar(s,season=storyJinamarSeason(s)){
  }
  return changed?{...s,jinamarSpecials:{...saved(s),[season]:next}}:null;
 }
-export function recordStoryJinamarHeat(s,expected,{humanMs,rivalMs,rivalDnf=false}={}){
+export function recordStoryJinamarHeat(s,expected,{humanMs,rivalMs,rivalDnf=false,playerWon}={}){
  const t=currentStoryJinamar(s),next=nextStoryJinamarHumanHeat(s,t);
  const validMs=ms=>Number.isSafeInteger(ms)&&ms>=1000&&ms<=900000;
  if(!next||next.token!==expected||!validMs(humanMs)||(!rivalDnf&&!validMs(rivalMs)))return null;
  const h=next.h,player=currentPlayer(s);
  const times=h.ids.map(id=>id===player?humanMs:rivalDnf?null:rivalMs);
- // Preserve Jinámar's physical timer tie convention: a truly equal total goes to lane A.
- const winner=rivalDnf||humanMs<=rivalMs?player:next.rival.id;
+ // Retain the physical winner when the times round to the same millisecond.
+ // The native clock awards an exact (unrounded) tie to lane A.
+ const playerFirst=rivalDnf||humanMs<rivalMs||(humanMs===rivalMs&&playerWon!==false);
+ if(typeof playerWon==='boolean'&&playerWon!==playerFirst)return null;
+ const winner=playerFirst?player:next.rival.id;
  const result={winner,times,simulated:false};
  const tournament={...t,heats:{...t.heats,[h.key]:result},champion:h.round===3?winner:null};
  return {...s,jinamarSpecials:{...saved(s),[t.season]:tournament}};

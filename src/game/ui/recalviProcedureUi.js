@@ -172,9 +172,15 @@ export function startRecalviProcedure(scene){
 
   const hud=make('aside','','tdr-recalvi-head');hud.hidden=true;hud.dataset.tdrRaceUi='1';
   const head=make('strong'),detail=make('span');hud.append(head,detail);document.body.append(hud);
+  const ahead=button(hud,T('Ir a la cuenta atrás','Go to countdown'),()=>{
+    const view=scene._rallyBroadcast,deadline=human.startsAt-RALLY_COUNTDOWN_MS;
+    if(scene._recalviProcedure?.phase==='hold'&&view?.clock.phase==='control'&&view.clock.ms<deadline)
+      view.clock.ms=deadline;
+  });
+  ahead.hidden=true;
   const approachGap=Math.hypot(start.x-control.x,start.y-control.y);
   const stopGap=Math.hypot(finish.x-stop.x,finish.y-stop.y);
-  const state={rows,rivals,human,names,start,stop,controls,approachGap,stopGap,hud,head,detail,startLabel,campaign,generic,phase:'control',lastSplit:-1,elapsed:0};
+  const state={rows,rivals,human,names,start,stop,controls,approachGap,stopGap,hud,head,detail,ahead,startLabel,campaign,generic,phase:'control',lastSplit:-1,elapsed:0};
   scene._recalviProcedure=state;
   const live=mountRallyRoadTraffic(scene,rows.map(row=>({...row,name:names.get(row.id)})),motions);
   if(live&&rated){live.entryId=rated.entry.entryId;live.rivals=rivals;}
@@ -191,7 +197,7 @@ export function startRecalviProcedure(scene){
 
 function missedWindow(scene,p,title,detail){
   cancelRallyBroadcastClock(scene);
-  p.phase='missed';p.hud.hidden=true;scene._raceStarted=false;
+  p.phase='missed';p.ahead.hidden=true;p.hud.hidden=true;scene._raceStarted=false;
   scene.carBody?.setVelocity?.(0,0);
   const {actions}=sheet(scene,p,title,detail);
   button(actions,T('Repetir manga','Restart heat'),()=>scene.scene.restart({...scene._raceEntryData}),true);
@@ -226,9 +232,11 @@ export function tickRecalviProcedure(scene,body){
   }else if(p.phase==='hold'||p.phase==='countdown'){
     const left=p.human.startsAt-now;
     if(left>RALLY_COUNTDOWN_MS){
+      p.ahead.hidden=false;
       header(scene,p,T('EN POSICIÓN','IN POSITION'),T('Tu salida en ','Your start in ')+Math.ceil(left/1000)+' s');
       return;
     }
+    p.ahead.hidden=true;
     if(left>0){
       p.phase='countdown';
       header(scene,p,String(Math.min(5,Math.max(1,Math.ceil(left/1000)))),T('SALIDA','START'));

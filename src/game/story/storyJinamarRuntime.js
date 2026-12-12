@@ -48,7 +48,7 @@ export function showStoryJinamarOutcome(scene){
    try{
     if(currentAiCareerScope()!==ctx.scope)throw Error('campaign-owner-changed');
     saved=await mutateStory(ctx.scope,s=>s&&recordStoryJinamarHeat(s,ctx.heat.token,{
-      humanMs:Math.round(a.elapsedMs),rivalMs:b.elapsedMs==null?null:Math.round(b.elapsedMs),rivalDnf:outcome.rivalDnf===true}));
+      humanMs:Math.round(a.elapsedMs),rivalMs:b.elapsedMs==null?null:Math.round(b.elapsedMs),rivalDnf:outcome.rivalDnf===true,playerWon:outcome.winner==='player'}));
    }catch{}
    if(!dialog.isConnected)return;
    status.textContent=saved?T('Cuadro actualizado.','Bracket updated.'):T('No se pudo guardar la eliminatoria.','Could not save this heat.');
