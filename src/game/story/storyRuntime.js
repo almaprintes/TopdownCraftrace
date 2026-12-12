@@ -1,5 +1,6 @@
 import {currentAiCareerScope} from '../ai/aiPilotCareerScope.js';
-import {finishStoryRound,readStory,storyEntry,storyRivalJudgment,writeStory} from './storyState.js';
+import {readStory,storyEntry,storyRivalJudgment} from './storyState.js';
+import {clearPendingStoryResult,commitStoryReceipt,makeStoryResultReceipt,stashStoryResult} from './storyResultRecovery.js';
 import {simulateLocalRallyGrid,timedRallyAiLine,timedRallyAiRunIn} from '../rally/localRallyAi.js';
 
 export function storyRaceContext(data){
@@ -10,12 +11,14 @@ export function storyRaceContext(data){
  return round?{scope,state,round}:null;
 }
 export function completeStoryRace(ctx,finishers,quality){
- // A second tab or reload may already have completed this event.
- if(!ctx||ctx.scope!==currentAiCareerScope())return null;
- const latest=readStory(ctx.scope);
- if(latest?.id!==ctx.state.id)return null;
- const result=finishStoryRound(latest,{token:ctx.round.token,track:ctx.round.key,finishers,quality});
- return result?writeStory(ctx.scope,result):null;
+ if(!ctx)return null;
+ // Pin the destination to the save that started the race. A renewal of
+ // the login session cannot write into another account or drop a result.
+ const receipt=makeStoryResultReceipt(ctx,finishers,quality);
+ stashStoryResult(ctx.scope,receipt);
+ const saved=commitStoryReceipt(ctx.scope,receipt);
+ if(saved)clearPendingStoryResult(ctx.scope);
+ return saved;
 }
 export function finishStoryStage(scene,finish){
  const ctx=scene._storyRaceContext,r=ctx?.round;

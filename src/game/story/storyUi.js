@@ -9,6 +9,7 @@ import {formatRaceResultTime} from '../ui/raceResultTime.js';
 import {raceChronicle} from '../ui/raceChronicle.js';
 import {raceChronicleArticle} from '../ui/raceChronicleUi.js';
 import {normalizeStoryIdentity} from './storyIdentity.js';
+import {clearPendingStoryResult,commitStoryReceipt,pendingStoryResult,prepareStoryRecovery} from './storyResultRecovery.js';
 import {storyDriver,storyDriverKey,storyStandings,storyJournal,storyPoints} from './storyLeague.js';
 import {storyPortrait,storyIdentityFields,styleName,standingsUi,journalUi} from './storyLeagueUi.js';
 import {finishStoryStage} from './storyRuntime.js';
@@ -131,7 +132,7 @@ export function renderStoryDashboard(card,scene){
   const own=()=>openDriver(playerId);
   const editOwn=()=>go({kind:'driver',id:playerId,edit:true});
   heading.textContent=({league:T('Campaña','Campaign'),driver:T('Ficha de piloto','Driver profile'),
-    news:T('Noticias de la parrilla','Grid news'),report:T('Crónica de la prueba','Race report'),archive:T('Archivo deportivo','Race archives'),
+    news:T('Noticias de la parrilla','Grid news'),report:T('Crónica de la prueba','Race report'),recovery:T('Recuperar resultado','Recover result'),archive:T('Archivo deportivo','Race archives'),
     season:T('Temporada ','Season ')+view.season})[view.kind]||T('Campaña','Campaign');
   if(view.kind==='news'){
    const panel=node('section','','tdr-story-sidebar');
@@ -148,6 +149,23 @@ export function renderStoryDashboard(card,scene){
     name,portrait,points:report.player?storyPoints(report.player.rank):null,
     results:()=>resultsTable(event,{full:true,state:s})
    }));return;
+  }
+  if(view.kind==='recovery'){
+   const panel=node('section','','tdr-story-sidebar'),receipt=pendingStoryResult(scope);
+   const result=prepareStoryRecovery(s,receipt)?.results?.at(-1);
+   if(result){
+    const human=result.rows.find(x=>x.id==='human');
+    panel.append(node('p',course(result.track)+' · P'+human.place+' · '+formatRaceResultTime(human.ms)+' · '+storyPoints(human.place)+' pts'),
+     button(T('Guardar este resultado','Save this result'),()=>{
+      try{
+       if(currentAiCareerScope()!==scope||!commitStoryReceipt(scope,receipt))throw Error();
+       clearPendingStoryResult(scope);
+       view={kind:'league'};stack.length=0;render();scroller.scrollTop=0;heading?.focus({preventScroll:true});
+      }catch{status.textContent=T('No se pudo confirmar el guardado. Vuelve a intentarlo sin repetir la carrera.',
+       'The save could not be confirmed. Retry without racing again.');}
+     },'is-primary'));
+   }else panel.append(node('p',T('No hay un resultado pendiente de esta partida.','No pending result for this save.')));
+   panel.append(status);container.append(panel);return;
   }
   if(view.kind==='archive'){
    const panel=node('section','','tdr-story-sidebar');
@@ -319,6 +337,9 @@ export function renderStoryDashboard(card,scene){
    button(T('Preparar el relevo','Prepare the handover'),own,'is-primary'));
   if(tips.childElementCount)next.append(detail(T('Consejos del piloto','Driving tips'),tips));
   if(!normalizeStoryIdentity(p.identity).avatar)next.append(button(T('Elegir mi avatar','Choose my avatar'),editOwn));
+  const pending=pendingStoryResult(scope);
+  if(pending&&prepareStoryRecovery(s,pending))
+   next.prepend(button(T('Recuperar resultado pendiente','Recover unsaved result'),()=>go({kind:'recovery'})));
   side.append(next,status);
   const news=node('aside','','tdr-story-news');
   news.append(node('h2',T('Desde el paddock','From the paddock')),journalUi(storyJournal(s,2),course,openDriver,{compact:true}));

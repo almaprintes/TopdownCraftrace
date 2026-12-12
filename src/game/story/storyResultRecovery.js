@@ -1,0 +1,44 @@
+import {finishStoryRound,readStory,storyRound,writeStory} from './storyState.js';
+
+const format='tdr-campaign-result-v1';
+const key=scope=>'tdr2:campaign-pending:v1:'+scope;
+const pending=new Map();
+const sameName=(a,b)=>typeof a==='string'&&typeof b==='string'&&a.trim().toLowerCase()===b.trim().toLowerCase();
+export function makeStoryResultReceipt(ctx,finishers,quality){
+ return {format,pilot:ctx.state.human.name,token:ctx.round.token,track:ctx.round.key,
+  event:ctx.state.eventNumber,generation:ctx.state.human.generation,
+  finishers,quality:{clean:quality?.clean===true,consistent:quality?.consistent===true}};
+}
+export function stashStoryResult(scope,receipt,storage=globalThis.sessionStorage){
+ pending.delete(scope);pending.set(scope,receipt);
+ if(pending.size>4)pending.delete(pending.keys().next().value);
+ try{storage?.setItem(key(scope),JSON.stringify(receipt));}catch{}
+}
+export function pendingStoryResult(scope,storage=globalThis.sessionStorage){
+ if(pending.has(scope))return pending.get(scope);
+ try{return JSON.parse(storage?.getItem(key(scope))||'null');}catch{return null;}
+}
+export function clearPendingStoryResult(scope,storage=globalThis.sessionStorage){
+ pending.delete(scope);
+ try{storage?.removeItem(key(scope));}catch{}
+}
+export function prepareStoryRecovery(s,receipt){
+ if(!s||receipt?.format!==format||!sameName(s.human.name,receipt.pilot)||
+  receipt.event!==s.eventNumber||receipt.generation!==s.human.generation)return null;
+ const r=storyRound(s);
+ // A pending receipt is only valid for the exact campaign and round that
+ // issued it. Never overwrite an existing result or carry it across pilots.
+ if(r.key!==receipt.track||receipt.token!==r.token)return null;
+ return finishStoryRound(s,{token:r.token,track:r.key,finishers:receipt.finishers,
+  quality:{clean:receipt.quality?.clean===true,consistent:receipt.quality?.consistent===true}});
+}
+export function commitStoryReceipt(scope,receipt,storage=globalThis.localStorage){
+ const latest=readStory(scope,storage);
+ const next=prepareStoryRecovery(latest,receipt);
+ if(!next)return null;
+ writeStory(scope,next,storage);
+ const verified=readStory(scope,storage);
+ if(verified?.id!==next.id||verified.eventNumber!==next.eventNumber||
+    verified.results.at(-1)?.event!==next.results.at(-1)?.event)throw Error('campaign-write-not-persisted');
+ return verified;
+}

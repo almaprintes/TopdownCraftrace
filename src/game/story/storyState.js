@@ -103,7 +103,8 @@ export function finishStoryRound(s,{token,track,finishers,quality={}}){
  if(!r.playable||r.token!==token||r.key!==track||!Array.isArray(finishers)||finishers.length!==17||
   new Set(finishers.map(x=>x?.id)).size!==17||finishers.some(f=>!expected.has(f?.id)||
     !Number.isSafeInteger(f.elapsedMs)||f.elapsedMs<1000||f.elapsedMs>7200000))return null;
- const n=structuredClone(s);
+ // Campaign is already JSON on disk; don't depend on a browser clone API.
+ const n=JSON.parse(JSON.stringify(s));
  const rows=finishers.slice().sort(chronological);
  const rate=calculateAiRaceElo([n.human,...n.grid],rows,{k:24,ratingDifferenceCap:400});
  if(!rate.updated)return null;

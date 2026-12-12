@@ -27,6 +27,7 @@ export function attachOfflineFourRace(scene,config){
   const story=scene._storyRaceContext,gp=scene._weeklyGpContext,qual=gp?.phase==='qualifying';
   const seed=config.seed,careerScope=story||gp?null:currentAiCareerScope(),careerId=newAiRaceId();
   let careerSaved=false,careerElo=null,storyResult=null,storyError=null;
+  let saveStoryClassification=null;
   const en=getLanguage()==='en',tr=(es,eng)=>en?eng:es;
   const guided=isLive4GuidedGSupported({trackId:config.trackKey,dev:true,aiDifficulty:config.difficulty})||(config.difficulty===3&&matchesAtlanticoAuthorWorld(scene.track?.meta));
   const full=config.capacity===17,aiPilotIds=gp?.grid?.aiIds??(full?offlineFullPilotIds(roster,seed):null);
@@ -111,7 +112,7 @@ export function attachOfflineFourRace(scene,config){
     const bots=director.results();
     const rows=rankOfflineFour(roster.map(entry=>{
       const result=entry.kind==='human'?playerFinish:bots.find(b=>b.seat===entry.seat);
-      return {seat:entry.seat,name:result?.aiPilotName||name(entry),human:entry.kind==='human',aiId:director.bots.find(b=>b.seat===entry.seat)?.aiPilot?.id,elapsedMs:result?.elapsedMs??null,lapTimes:result?.lapTimes||[]};
+      return {seat:entry.seat,name:result?.aiPilotName||name(entry),human:entry.kind==='human',aiId:storyPilots?.[entry.seat]?.id||director.bots.find(b=>b.seat===entry.seat)?.aiPilot?.id,elapsedMs:result?.elapsedMs??null,lapTimes:result?.lapTimes||[]};
     }));
     if(qual)rows.sort((a,b)=>(gpBestLap(a.lapTimes)??Infinity)-(gpBestLap(b.lapTimes)??Infinity)||a.seat-b.seat);
     const snapshot=JSON.stringify(rows);
@@ -137,12 +138,20 @@ export function attachOfflineFourRace(scene,config){
           catch{storyError=tr('No se guardó el Gran Premio.','Grand Prix result was not saved.');}
         }else if(story){
           const times=playerFinish.lapTimes.slice(1);
-          try{
-            storyResult=completeStoryRace(story,record.finishers,{clean:!contacts||contacts.playerImpacts===0,
-              consistent:times.length>1&&(Math.max(...times)-Math.min(...times))/Math.min(...times)<.035});
-            if(!storyResult)throw Error();
-            careerElo=new Map(storyResult.results.at(-1).rows.map(r=>[r.id,{before:r.before,after:r.after,delta:r.after-r.before}]));
-          }catch{storyError=tr('No se guardó el resultado de Campaña.','Campaign result was not saved.');}
+          saveStoryClassification=()=>{
+            try{
+              storyResult=completeStoryRace(story,record.finishers,{clean:!contacts||contacts.playerImpacts===0,
+                consistent:times.length>1&&(Math.max(...times)-Math.min(...times))/Math.min(...times)<.035});
+              if(!storyResult)throw Error('campaign-result-rejected');
+              careerElo=new Map(storyResult.results.at(-1).rows.map(r=>[r.id,{before:r.before,after:r.after,delta:r.after-r.before}]));
+              storyError=null;
+            }catch(error){
+              console.warn('[campaign] Could not confirm the finished round',error);
+              storyError=tr('No se guardó el resultado de Campaña. Puedes volver a intentarlo sin repetir la carrera.',
+                'The Campaign result was not saved. You can retry without racing again.');
+            }
+          };
+          saveStoryClassification();
         }else if(config.rated){
           if(saveRatedAiCareerRace(careerScope,record))careerElo=readAiRaceElo(careerScope,careerId);
         }else saveAiCareerRace(careerScope,{...record,unrated:true});
@@ -185,6 +194,10 @@ export function attachOfflineFourRace(scene,config){
     if(allFinished&&!story&&!gp){const repeat=element('button','',tr('REVANCHA · MISMA PARRILLA','REMATCH · SAME GRID'));repeat.type='button';
       repeat.onclick=()=>scene.scene.restart({...scene._raceEntryData,gameMode:'offline-ai',offlineFourRace:config,trackKey:config.trackKey,carId:config.carId});actions.append(repeat);}
     const back=element('button','',story?tr('VOLVER A CAMPAÑA','BACK TO CAMPAIGN'):gp?tr('VOLVER AL GRAN PREMIO','BACK TO GRAND PRIX'):scene._raceEntryData?.raceProgramOrigin==='circuit-ai'?tr('VOLVER A CARRERA IA','BACK TO AI RACE'):tr('VOLVER AL MENÚ','BACK TO MENU'));
+    if(story&&storyError&&saveStoryClassification){
+      const retry=element('button','',tr('REINTENTAR GUARDADO','RETRY SAVE'));
+      retry.type='button';retry.onclick=()=>{saveStoryClassification();lastSnapshot='';show();};actions.append(retry);
+    }
     back.type='button';back.onclick=()=>returnFromRace(scene);actions.append(back);
     panel.append(actions);
     results.append(panel);
