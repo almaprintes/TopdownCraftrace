@@ -6,7 +6,9 @@ import {getPilotProfile} from '../social/pilotProfile.js';
 import {getLanguage} from '../i18n/index.js';
 import {getTrackPublicName} from '../tracks/trackPublicNames.js';
 import {formatRaceResultTime} from '../ui/raceResultTime.js';
-import {resultPortrait} from '../ui/raceResultsPresentation.js';
+import {normalizeStoryIdentity} from './storyIdentity.js';
+import {storyDriver,storyDriverKey,storyStandings,storyJournal,storyPoints} from './storyLeague.js';
+import {storyPortrait,storyIdentityFields,styleName,standingsUi,journalUi} from './storyLeagueUi.js';
 import {finishStoryStage} from './storyRuntime.js';
 import {createStory,readStory,writeStory,storyRound,storyAge,storySkillLevel,
  nominateStorySuccessor,retireStoryHuman,pickStoryObjective,storyObjective,STORY_GOALS,STORY_CAR,STORY_SKILLS,STORY_SEASON_LENGTH} from './storyState.js';
@@ -38,14 +40,14 @@ function lazyDetail(label,build){
  });
  return box;
 }
-function driverLine(p,{human=false,archived=false}={}){
+function driverLine(p,{archived=false}={}){
  const row=node('div','','tdr-story-driver');
- row.append(resultPortrait({name:p.name,aiId:human?null:p.id,human}),
- node('strong',p.name),node('span',(archived?p.retiredAge:storyAge(p))+' '+T('años','yrs')+' · '+Math.round(p.elo)+' Elo'));
+ row.append(storyPortrait(p),
+ node('strong',p.name),node('span',(archived?p.retiredAge:storyAge(p))+' '+T('años','yrs')+' · '+Math.round(p.elo)+' Elo · '+(archived?T('Retirado','Retired'):T('Activo','Active'))));
  return row;
 }
 function driverRecord(p,archived=false){
- const wrap=node('div');wrap.append(driverLine(p,{human:p.id==='human',archived}),
+ const wrap=node('div');wrap.append(driverLine(p,{archived}),
    node('p',T('Pruebas: ','Events: ')+p.starts+' · '+T('Victorias: ','Wins: ')+p.wins+' · '+T('Podios: ','Podiums: ')+p.podiums),
    node('p',T('Mejor Elo: ','Peak Elo: ')+Math.round(p.peakElo)));
  if(p.eloTrail?.length>=2){
@@ -61,63 +63,219 @@ function driverRecord(p,archived=false){
  }
  return wrap;
 }
-function resultsTable(result,{full=false}={}){
+function resultsTable(result,{full=false,state=null}={}){
  const table=node('ol','','tdr-story-results');
  for(const line of result.rows.filter((r,i)=>full||i<3||r.id==='human')){
   const row=node('li','','tdr-story-result');
-  row.append(node('b',line.place+'º'),resultPortrait({human:line.id==='human',name:line.name,aiId:line.id}),
+  const pilot=state&&storyDriver(state,storyDriverKey({id:line.id,generation:result.generation}));
+  row.append(node('b',line.place+'º'),storyPortrait(pilot??line),
     node('strong',line.name),node('time',formatRaceResultTime(line.ms)));
   const d=line.after-line.before;
-  row.append(node('small',(d>0?'+':'')+d+' Elo'));
+  row.append(node('small',storyPoints(line.place)+' pts · '+(d>0?'+':'')+d+' Elo'));
   table.append(row);
  }
  return table;
 }
-function historyBlock(s){
- const wrap=node('div');
- for(const row of s.results.slice(-10).reverse())
-   wrap.append(detail(T('T','S')+row.season+' · '+(row.slot+1)+' · '+course(row.track),resultsTable(row,{full:true})));
- return wrap;
-}
 function showSaveError(target){target.textContent=T('No se pudo guardar en este dispositivo.','Could not save on this device.');}
 export function renderStoryDashboard(card,scene){
  const scope=currentAiCareerScope();
- if(!scope){card.append(node('p',T('Falta el perfil local de piloto.','Local pilot profile is missing.')));return;}
- const container=node('div','','tdr-story-content');
+ if(!scope){card.append(node('p',T('Falta el perfil local de piloto.','Local pilot profile is missing.')));return ()=>false;}
+ card.classList.add('tdr-story-page');
+ const container=node('div','','tdr-story-content'),scroller=card.parentElement;
+ const heading=card.querySelector('h1'),stack=[];
+ const focusName=b=>b?.getAttribute('aria-label')||b?.textContent?.trim();
+ let view={kind:'league'};
  card.append(container);
+ const go=(next)=>{
+  stack.push({view,scroll:scroller.scrollTop,focus:focusName(document.activeElement)});
+  view=next;render();scroller.scrollTop=0;heading?.focus({preventScroll:true});
+ };
+ if(heading)heading.tabIndex=-1;
+ const back=()=>{
+  const past=stack.pop();if(!past)return false;
+  view=past.view;render();scroller.scrollTop=past.scroll;
+  [...container.querySelectorAll('button')].find(x=>past.focus&&focusName(x)===past.focus)?.focus({preventScroll:true});return true;
+ };
+ const openDriver=id=>go({kind:'driver',id});
  const render=()=>{
   container.replaceChildren();
   const status=node('p','','tdr-story-status');status.setAttribute('role','status');
-  const save=s=>{try{writeStory(scope,s);render();}catch{showSaveError(status);}};
   const s=readStory(scope);
+  const save=n=>{try{
+   const latest=readStory(scope);
+   if(latest?.id!==s?.id||latest?.eventNumber!==s?.eventNumber||
+       latest?.human.generation!==s?.human.generation){render();return;}
+   writeStory(scope,n);render();
+  }catch{showSaveError(status);}};
   if(!s){
+   heading.textContent=T('Debut en Campaña','Campaign debut');
    const form=node('form','','tdr-story-intro'),label=node('label',T('Nombre del piloto','Driver name')),input=node('input');
    input.required=true;input.maxLength=32;input.autocomplete='off';input.value=getPilotProfile().name||'';
    label.append(input);
+   const appearance=storyIdentityFields({required:true,prefix:'debut'});
    const debut=node('button',T('Debutar a los 18','Make your debut at 18'),'is-primary');debut.type='submit';
-   form.append(node('p',T('Diez pruebas por temporada: circuitos y tramos, 16 rivales y una historia que puedes continuar con un sucesor.',
-    'Ten events per season: circuits and stages, 16 rivals and a story you can continue with a successor.')),label,debut,status);
-   form.onsubmit=e=>{e.preventDefault();try{save(createStory(input.value,currentAiPilotRatings(scope)));}catch(err){status.textContent=err.message;}};
+   form.append(node('small',T('LICENCIA DE PILOTO · GENERACIÓN 01','DRIVER LICENCE · GENERATION 01'),'tdr-story-round-label'),
+    node('p',T('18 años. Diez pruebas por temporada. Dieciséis rivales y toda una carrera por delante.',
+     'Age 18. Ten events per season. Sixteen rivals and a whole career ahead.')),label,appearance.element,debut,status);
+   form.onsubmit=e=>{e.preventDefault();try{
+    const identity=appearance.read();if(!identity.avatar)return;
+    const fresh=createStory(input.value,currentAiPilotRatings(scope),undefined,identity);
+    save(fresh);heading?.focus({preventScroll:true});
+   }catch(err){status.textContent=err.message;}};
    container.append(form);return;
   }
-  const p=s.human,r=storyRound(s),panel=node('section','','tdr-story-live'),summary=node('div','','tdr-story-metrics');
-  summary.append(metric(T('Generación','Generation'),p.generation),metric(T('Edad','Age'),storyAge(p)),
-    metric(T('Pruebas','Events'),p.starts),metric('Elo',Math.round(p.elo)));
-  panel.append(driverLine(p,{human:true}),summary);
+  const p=s.human,r=storyRound(s),playerId=storyDriverKey(p);
+  const own=()=>openDriver(playerId);
+  const editOwn=()=>go({kind:'driver',id:playerId,edit:true});
+  heading.textContent=({league:T('Campaña','Campaign'),driver:T('Ficha de piloto','Driver profile'),
+    news:T('Noticias de la parrilla','Grid news'),archive:T('Archivo deportivo','Race archives'),
+    season:T('Temporada ','Season ')+view.season})[view.kind]||T('Campaña','Campaign');
+  if(view.kind==='news'){
+   const panel=node('section','','tdr-story-sidebar');
+   panel.append(journalUi(storyJournal(s,36),course,openDriver));container.append(panel);return;
+  }
+  if(view.kind==='archive'){
+   const panel=node('section','','tdr-story-sidebar');
+   panel.append(node('h2',T('Temporadas y resultados','Seasons and results')));
+   for(let season=r.season;season>=1;season--){
+    if(season!==r.season&&!s.results.some(x=>x.season===season))continue;
+    panel.append(button(T('Temporada ','Season ')+season,()=>go({kind:'season',season})));
+   }
+   if(!s.results.length)panel.append(node('p',T('Todavía no hay resultados.','There are no results yet.')));
+   if(s.lineage.length||s.legends.length){
+    panel.append(node('h2',T('Salón de la Fama','Hall of Fame')));
+    for(const pilot of [...s.lineage,...s.legends].reverse()){
+     const link=button('',()=>openDriver(storyDriverKey(pilot)),'tdr-story-archive-pilot');
+     link.append(storyPortrait(pilot),node('span',pilot.name));panel.append(link);
+    }
+   }
+   container.append(panel);return;
+  }
+  if(view.kind==='season'){
+   const result=node('section','','tdr-story-sidebar');
+   result.append(node('h2',T('Resultados por prueba','Event results')));
+   const events=s.results.filter(x=>x.season===view.season);
+   for(let slot=0;slot<STORY_SEASON_LENGTH;slot++){
+    const event=events.find(e=>e.slot===slot);
+    if(event)result.append(lazyDetail((slot+1)+'. '+course(event.track),()=>resultsTable(event,{full:true,state:s})));
+    else{
+     const planned=storyRound({...s,eventNumber:(view.season-1)*STORY_SEASON_LENGTH+slot});
+     const row=node('div','','tdr-story-scheduled');
+     row.append(node('b',(slot+1)+'. '+course(planned.key)),
+      node('small',planned.token===r.token?T('PRÓXIMA','NEXT'):T('PENDIENTE','UPCOMING')));
+     result.append(row);
+    }
+   }
+   const layout=node('div','','tdr-story-columns');
+   layout.append(standingsUi(s,storyStandings(s,view.season),openDriver,{activeCount:view.season===r.season?17:null}),result);
+   container.append(layout);return;
+  }
+  if(view.kind==='driver'){
+   const pilot=storyDriver(s,view.id);
+   if(!pilot){container.append(node('p',T('No se encuentra la ficha.','Driver card not found.')));return;}
+   const mine=view.id===playerId,retired=Number.isFinite(pilot.retiredAge);
+   const profile=node('section','','tdr-story-sidebar'),extra=node('section','','tdr-story-sidebar');
+   profile.append(driverRecord(pilot,retired));
+   const identity=normalizeStoryIdentity(pilot.identity);
+   const copy=[identity.number?'#'+identity.number:'',identity.home,styleName(identity.style||pilot.style||'')].filter(Boolean);
+   if(copy.length)profile.append(node('p',copy.join(' · ')));
+   if(mine||pilot.generation)profile.append(metric(T('Generación','Generation'),pilot.generation));
+   const seasonRank=storyStandings(s,r.season).find(x=>x.id===view.id);
+   if(seasonRank)profile.append(node('p',T('Temporada ','Season ')+r.season+' · '+(seasonRank.rank?'P'+seasonRank.rank+' · ':'')+seasonRank.points+' pts'));
+   const pilotRows=s.results.filter(ev=>ev.rows.some(row=>
+    storyDriverKey({id:row.id,generation:ev.generation})===view.id)).slice(-8).reverse();
+   if(pilotRows.length)extra.append(lazyDetail(T('Últimos resultados','Recent results'),()=>{
+    const history=node('div');
+    for(const row of pilotRows)history.append(lazyDetail(T('T','S')+row.season+' · '+(row.slot+1)+' · '+course(row.track),()=>resultsTable(row,{full:true,state:s})));
+    return history;
+   }));
+   if(mine){
+    const skills=node('div','','tdr-story-skills');
+    for(const k of STORY_SKILLS){
+     const xp=pilot.skills[k],level=storySkillLevel(xp),next=4*(level+1)**2;
+     skills.append(metric(skillName(k),T('Nivel ','Level ')+level+' · '+xp+' XP'),
+      node('small',Math.max(0,next-xp)+' XP '+T('hasta el siguiente nivel','to next level')));
+    }
+    const sk=detail(T('Habilidades del piloto','Driver skills'),skills);sk.open=true;extra.prepend(sk);
+    const edit=lazyDetail(T('Editar avatar y ficha','Edit avatar and profile'),()=>{
+     const form=node('form'),fields=storyIdentityFields({identity,required:true,prefix:'edit'});
+     const apply=node('button',T('Guardar ficha','Save driver profile'),'is-primary');apply.type='submit';
+     form.append(fields.element,apply);
+     form.onsubmit=e=>{e.preventDefault();const choice=fields.read();if(choice.avatar)save({...s,human:{...p,identity:choice}});};
+     return form;
+    });
+    edit.open=!!view.edit;extra.append(edit);
+    const goal=storyObjective(s),targets=node('div');
+    targets.append(node('p',T('Tu rival: ','Your rival: ')+goal.rivalName+' · '+goal.rivalWins+'–'+goal.rivalLosses));
+    if(goal.goal)targets.append(node('p',goalName(goal.goal)+' · '+goal.score+'/'+STORY_GOALS[goal.goal].target+
+     (goal.met?T(' · Cumplido',' · Complete'):'')));
+    else if(r.playable){
+     const pick=node('select');pick.setAttribute('aria-label',T('Objetivo de temporada','Season goal'));
+     for(const k of Object.keys(STORY_GOALS)){const o=node('option',goalName(k));o.value=k;pick.append(o);}
+     targets.append(pick,button(T('Elegir objetivo','Choose goal'),()=>{
+      const n=pickStoryObjective(s,pick.value);if(n)save(n);
+     }));
+    }
+    extra.append(detail(T('Objetivo y rival de la temporada','Season goal and rival'),targets));
+    if(storyAge(p)>=35){
+     const f=node('form','','tdr-story-mentor'),field=node('label',T('Nombre del sucesor','Successor name')),inp=node('input');
+     inp.value=s.mentee?.name||'';inp.maxLength=32;inp.required=true;field.append(inp);
+     const pick=node('select');pick.setAttribute('aria-label',T('Habilidad que transmites','Skill to pass on'));
+     for(const k of STORY_SKILLS){const o=node('option',skillName(k));o.value=k;pick.append(o);}
+     if(s.mentee)pick.value=s.mentee.skill;
+     const fields=storyIdentityFields({identity:s.mentee?.identity,required:true,prefix:'successor'});
+     const submit=node('button',T('Nombrar sucesor','Name successor'));submit.type='submit';
+     f.append(field,pick,fields.element,submit);
+     f.onsubmit=e=>{e.preventDefault();const nextIdentity=fields.read();if(!nextIdentity.avatar)return;
+      const n=nominateStorySuccessor(s,{name:inp.value,skill:pick.value,identity:nextIdentity});
+      if(n)save(n);else status.textContent=T('Escribe un nombre válido para el sucesor.','Enter a valid successor name.');
+     };
+     const handover=node('div');handover.append(f);
+     if(s.mentee){
+      let confirm=false;
+      const retire=button(T('Retirarme y empezar generación '+(p.generation+1),'Retire and start generation '+(p.generation+1)),()=>{
+       if(!confirm){confirm=true;retire.textContent=T('Confirmar el relevo a '+s.mentee.name,'Confirm handover to '+s.mentee.name);return;}
+       const n=retireStoryHuman(s);if(n){view={kind:'league'};stack.length=0;save(n);scroller.scrollTop=0;}
+      },'is-primary');
+      handover.append(node('p',s.mentee.name+' · '+skillName(s.mentee.skill)),retire);
+     }
+     const d=detail(T('Sucesión · Preparar el relevo','Succession · Prepare a handover'),handover);
+     if(!r.playable)d.open=true;
+     extra.append(d);
+    }
+   }
+   if(!extra.childElementCount)extra.append(node('p',T('Este piloto aún no tiene resultados en la liga.','This driver has no league results yet.')));
+   const layout=node('div','','tdr-story-columns');
+   layout.append(profile,extra);container.append(layout,status);return;
+  }
+  const side=node('section','','tdr-story-sidebar tdr-story-event-panel'),rows=storyStandings(s,r.season);
+  const top=node('div','','tdr-story-strip'),live=node('div','','tdr-story-season-tag');
+  live.append(node('small',T('CAMPEONATO DE PILOTOS','DRIVERS’ CHAMPIONSHIP')),
+    node('b',T('Temporada ','Season ')+String(r.season).padStart(2,'0')),
+    node('span',r.slot+'/'+STORY_SEASON_LENGTH+T(' pruebas completadas',' events completed')));
+  const avatar=button('',own,'tdr-story-own');
+  avatar.setAttribute('aria-label',T('Abrir mi ficha de piloto','Open my driver profile'));
+  const userStanding=rows.find(x=>x.id===playerId);
+  avatar.append(storyPortrait(p),node('span',(userStanding?.rank?'P'+userStanding.rank+' · ':'')+p.name));
+  const links=node('nav','','tdr-story-links');
+  links.setAttribute('aria-label',T('Secciones de Campaña','Campaign sections'));
+  links.append(button(T('Noticias','News'),()=>go({kind:'news'})),
+    button(T('Temporadas','Seasons'),()=>go({kind:'archive'})),avatar);
+  top.append(live,links);container.append(top);
+  const next=node('section','','tdr-story-round');
   const bar=node('progress');bar.max=STORY_SEASON_LENGTH;bar.value=r.slot;
   bar.setAttribute('aria-label',T('Progreso de temporada','Season progress'));
-  panel.append(node('p',T('Temporada ','Season ')+r.season+' · '+r.slot*10+' % · '+r.slot+'/10'),bar);
-  const next=node('section','','tdr-story-round');
   next.append(node('small',T('PRÓXIMA PRUEBA ','NEXT EVENT ')+(r.slot+1)+'/10 · '+(r.kind==='rally'?'RALLY':T('CIRCUITO','CIRCUIT'))),
-    node('h2',course(r.key)),node('p',(r.rally?r.rally+' · ':r.laps+' '+T('vueltas','laps')+' · ')+T('Hélix Spark de serie','Stock Hélix Spark')));
+    node('h2',course(r.key)),node('p',(r.rally?r.rally+' · ':r.laps+' '+T('vueltas','laps')+' · ')+T('Hélix Spark de serie','Stock Hélix Spark')),bar);
   const target=s.results.filter(x=>x.track===r.key&&x.generation===p.generation).flatMap(x=>x.rows.filter(y=>y.id==='human'));
+  const tips=node('div');
   if(storySkillLevel(p.skills.trazada)>=2&&target.length)
-    next.append(node('p',T('Trazada · Tu referencia: ','Racing line · Your benchmark: ')+formatRaceResultTime(Math.min(...target.map(x=>x.ms)))));
+    tips.append(node('p',T('Trazada · Tu referencia: ','Racing line · Your benchmark: ')+formatRaceResultTime(Math.min(...target.map(x=>x.ms)))));
   if(storySkillLevel(p.skills.frenada)>=2)
-    next.append(node('p',r.kind==='rally'?T('Frenada · Asegura los controles y evita penalizaciones.','Braking · Make each checkpoint and avoid penalties.'):
+    tips.append(node('p',r.kind==='rally'?T('Frenada · Asegura los controles y evita penalizaciones.','Braking · Make each checkpoint and avoid penalties.'):
       T('Frenada · Frena antes de girar; vuelve al gas al enderezar.','Braking · Slow before turn-in; feed in throttle as you unwind.')));
   if(storySkillLevel(p.skills.regularidad)>=2)
-    next.append(node('p',r.kind==='rally'?T('Regularidad · Mantén un ritmo limpio en los tres sectores.','Consistency · Keep a clean pace across all three sectors.'):
+    tips.append(node('p',r.kind==='rally'?T('Regularidad · Mantén un ritmo limpio en los tres sectores.','Consistency · Keep a clean pace across all three sectors.'):
       T('Regularidad · Busca dos vueltas lanzadas con menos de un 3,5 % de diferencia.','Consistency · Aim for two flying laps within 3.5%.')));
   const start=button(T('Tomar la salida','Start next event'),async()=>{
     start.disabled=true;status.textContent=T('Preparando la pista…','Loading track…');
@@ -131,81 +289,22 @@ export function renderStoryDashboard(card,scene){
           typeof (await import('../ai/offlineFourRaceBridge.js')).attachOfflineFourRace==='function')
        :await warm()===true?{gameMode:'timeattack',trackKey:r.key,carId:STORY_CAR}:null;
      if(!entry)throw Error(T('No se pudo cargar la prueba.','Could not load the event.'));
-     if(!card.isConnected||scene.sys?.isActive?.()===false)return;
+     if(!card.isConnected||!start.isConnected||scene.sys?.isActive?.()===false)return;
      scene.scene.start('race',{...entry,storyRoundToken:r.token});
     }catch(err){status.textContent=err.message;}finally{start.disabled=false;}
   },'is-primary');
-  if(r.playable)next.append(start);else next.append(node('p',T('Has llegado a los 40. Nombra un sucesor para continuar.','You reached 40. Name a successor to continue.')));
-  panel.append(next,status);
-  if(s.news.length){const news=node('aside','','tdr-story-news');for(const n of s.news)
-   news.append(node('p',T(n.retired+' se retira a los '+n.age+'. Debuta '+n.joined+'.',
-     n.retired+' retires at '+n.age+'. '+n.joined+' makes their debut.')));
-   panel.append(news);}
-  const content=node('div','','tdr-story-columns');content.append(panel);
-  const side=node('section','','tdr-story-sidebar'),skills=node('div','','tdr-story-skills');
-  for(const k of STORY_SKILLS){
-   const xp=p.skills[k],level=storySkillLevel(xp),next=4*(level+1)**2;
-   skills.append(metric(skillName(k),T('Nivel ','Level ')+level+' · '+xp+' XP'),
-    node('small',Math.max(0,next-xp)+' XP '+T('hasta el siguiente nivel','to next level')));
-  }
-  side.append(detail(T('Habilidades del piloto','Driver skills'),skills));side.firstElementChild.open=true;
-  const goal=storyObjective(s),targets=node('div');
-  targets.append(node('p',T('Tu rival: ','Your rival: ')+goal.rivalName+' · '+goal.rivalWins+'–'+goal.rivalLosses));
-  if(goal.goal)targets.append(node('p',goalName(goal.goal)+' · '+goal.score+'/'+STORY_GOALS[goal.goal].target+
-    (goal.met?T(' · Cumplido',' · Complete'):'')));
-  else if(r.playable){
-   const pick=node('select');pick.setAttribute('aria-label',T('Objetivo de temporada','Season goal'));
-   for(const k of Object.keys(STORY_GOALS)){const o=node('option',goalName(k));o.value=k;pick.append(o);}
-   targets.append(pick,button(T('Elegir objetivo','Choose goal'),()=>{
-    const n=pickStoryObjective(s,pick.value);if(n)save(n);
-   }));
-  }
-  side.append(detail(T('Objetivo y rival de la temporada','Season goal and rival'),targets));
-  const drivers=node('div');for(const rival of [...s.grid].sort((a,b)=>b.elo-a.elo))
-   drivers.append(detail(rival.name+' · '+Math.round(rival.elo),driverRecord(rival)));
-  side.append(detail(T('Parrilla · 16 rivales','Grid · 16 rivals'),drivers));
-  side.append(detail(T('Últimos resultados','Recent results'),historyBlock(s)));
-  const hall=node('div');
-  if(!s.lineage.length&&!s.legends.length)hall.append(node('p',T('Tu historia acaba de empezar.','Your story has just begun.')));
-  for(const retired of [...s.lineage,...s.legends].reverse())
-   hall.append(detail(retired.name+(retired.generation?' · G'+retired.generation:''),driverRecord(retired,true)));
-  if(s.results.length)hall.append(lazyDetail(T('Archivo de temporadas','Season archives'),()=>{
-   const archive=node('div');
-   for(let season=1;season<=s.results.at(-1).season;season++)
-    archive.append(lazyDetail(T('Temporada ','Season ')+season,()=>{
-     const block=node('div');
-     for(const result of s.results.filter(x=>x.season===season))
-      block.append(lazyDetail(course(result.track),()=>resultsTable(result,{full:true})));
-     return block;
-    }));
-   return archive;
-  }));
-  side.append(detail(T('Salón de la Fama','Hall of Fame'),hall));
-  if(storyAge(p)>=35){
-   const f=node('div','','tdr-story-mentor'),field=node('label',T('Nombre del sucesor','Successor name')),inp=node('input');
-   inp.value=s.mentee?.name||'';inp.maxLength=32;field.append(inp);
-   const pick=node('select');pick.setAttribute('aria-label',T('Habilidad que transmites','Skill to pass on'));
-   for(const k of STORY_SKILLS){const o=node('option',skillName(k));o.value=k;pick.append(o);}
-   if(s.mentee)pick.value=s.mentee.skill;
-   f.append(field,pick,button(T('Nombrar sucesor','Name successor'),()=>{
-    const n=nominateStorySuccessor(s,{name:inp.value,skill:pick.value});
-    if(n)save(n);else status.textContent=T('Escribe un nombre válido para el sucesor.','Enter a valid successor name.');
-   }));
-   if(s.mentee){
-    let confirm=false;
-    const retire=button(T('Retirarme y empezar generación '+(p.generation+1),'Retire and start generation '+(p.generation+1)),()=>{
-     if(!confirm){confirm=true;retire.textContent=T('Confirmar el relevo a '+s.mentee.name,'Confirm handover to '+s.mentee.name);return;}
-     const n=retireStoryHuman(s);if(n)save(n);
-    },'is-primary');
-    f.append(node('p',s.mentee.name+' · '+skillName(s.mentee.skill)),retire);
-   }
-   const d=detail(T('Sucesión · Preparar el relevo','Succession · Prepare a handover'),f);
-   if(!r.playable)d.open=true;
-   side.append(d);
-  }
-  content.append(side);container.append(content);
+  if(r.playable)next.append(start);else next.append(node('p',T('Has llegado a los 40. Nombra un sucesor para continuar.','You reached 40. Name a successor to continue.')),
+   button(T('Preparar el relevo','Prepare the handover'),own,'is-primary'));
+  if(tips.childElementCount)next.append(detail(T('Consejos del piloto','Driving tips'),tips));
+  if(!normalizeStoryIdentity(p.identity).avatar)next.append(button(T('Elegir mi avatar','Choose my avatar'),editOwn));
+  side.append(next,status);
+  const news=node('aside','','tdr-story-news');
+  news.append(node('h2',T('Desde el paddock','From the paddock')),journalUi(storyJournal(s,2),course,openDriver,{compact:true}));
+  side.append(news);
+  const layout=node('div','','tdr-story-columns tdr-story-main');
+  layout.append(standingsUi(s,rows,openDriver,{activeCount:1+s.grid.length}),side);container.append(layout);
  };
- render();
+ render();return back;
 }
 export function showStoryStageFinish(scene,finish){
  if(scene._storyRaceContext?.round.kind!=='rally')return false;
@@ -216,7 +315,7 @@ export function showStoryStageFinish(scene,finish){
  dialog.append(node('h2',s?T('Tramo de Campaña','Campaign stage'):T('Tramo no registrado','Stage not recorded')));
  if(s){
   const result=s.results.at(-1);
-  dialog.append(resultsTable(result),detail(T('Clasificación completa','Full standings'),resultsTable(result,{full:true})),
+  dialog.append(resultsTable(result,{state:s}),detail(T('Clasificación completa','Full standings'),resultsTable(result,{full:true,state:s})),
    node('p',Object.entries(result.skillGain).map(([skill,xp])=>skillName(skill)+' +'+xp+' XP').join(' · ')));
  }else dialog.append(node('p',T('La prueba sigue pendiente en Campaña.','The event is still pending in Campaign.')));
  dialog.append(button(T('Volver a Campaña','Back to Campaign'),()=>returnFromRace(scene),'is-primary'));

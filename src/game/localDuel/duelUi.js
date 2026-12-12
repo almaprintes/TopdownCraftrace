@@ -46,13 +46,13 @@ const archiveKind=r=>r.unrated?msg('Práctica IA','AI practice'):r.id.startsWith
 const raceStamp=at=>new Intl.DateTimeFormat(en()?'en':'es',{dateStyle:'medium',timeStyle:'short'}).format(at);
 const logo=()=>{const n=el('img');n.src=BASE+'assets/logo.webp';n.alt='';return n;};
 const trackRaceData=turn=>({gameMode:'timeattack',trackKey:turn.track,carId:DUEL_CAR,localDuelTurn:turn});
-function sheet(host,title,label,back,focusFrom){
+function sheet(host,title,label,back,focusFrom,beforeBack){
   const root=el('section','','tdr-duel-sheet tdr-duel-program');
   root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.setAttribute('aria-label',title);
   const card=el('div','','tdr-duel-page'),header=el('header','','tdr-duel-top');
   const brand=el('div','','tdr-duel-brand');brand.append(logo(),el('span',label));
   header.append(brand);
-  if(back)header.append(button(msg('Volver','Back'),()=>{root.remove();back();focusFrom?.focus({preventScroll:true});}));
+  if(back)header.append(button(msg('Volver','Back'),()=>{if(beforeBack?.())return;root.remove();back();focusFrom?.focus({preventScroll:true});}));
   card.append(header,el('h1',title));root.append(card);host.append(root);
   return {root,card};
 }
@@ -97,8 +97,9 @@ export function mountRaceProgram(scene,lobby,_openOriginal,play,{initial,setup:r
   }
   function story(){
     host.replaceChildren();
-    const {card}=sheet(host,msg('Campaña','Campaign'),msg('CRAFTRACE · MODO HISTORIA','CRAFTRACE · STORY MODE'),lobbyModes);
-    renderStoryDashboard(card,scene);
+    let returnToStory;
+    const {card}=sheet(host,msg('Campaña','Campaign'),msg('CRAFTRACE · MODO HISTORIA','CRAFTRACE · STORY MODE'),lobbyModes,null,()=>returnToStory?.());
+    returnToStory=renderStoryDashboard(card,scene);
   }
   function rallyCatalogue(){
     discipline='rally';close();openRallyCatalogue(scene);

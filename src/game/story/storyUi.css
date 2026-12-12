@@ -32,3 +32,89 @@
 .tdr-duel-tiles [data-kind='rally']{border-bottom-color:#fe957f;background-image:linear-gradient(0deg,#120e14 1%,#120e14ed 31%,#33201c65),var(--duel-rally)}
 .tdr-duel-tiles.tdr-duel-tiles--three{grid-template-columns:repeat(3,minmax(0,1fr))}
 @media(max-width:550px){.tdr-duel-tiles.tdr-duel-tiles--three{grid-template-columns:1fr}}
+
+/* Championship broadcast: dark timing tower, one warm player accent. */
+.tdr-duel-page.tdr-story-page{width:min(100%,1120px)}
+.tdr-story-content{--story-gold:#f1bf79;--story-muted:#aabdc8;--story-line:#3b4b55;--story-panel:#0d1922}
+.tdr-story-page h1{font-size:clamp(28px,6.1vh,52px);margin:7px 0 9px}
+.tdr-story-content button:focus-visible,.tdr-story-content input:focus-visible,.tdr-story-content select:focus-visible{outline:2px solid #9deafa;outline-offset:2px}
+.tdr-story-strip{border:1px solid var(--story-line);border-left:3px solid var(--story-gold);border-radius:8px;
+ display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 11px;margin-bottom:10px;
+ background:linear-gradient(112deg,#18303b,#111b26 44%,#101920)}
+.tdr-story-season-tag{display:grid;min-width:0;gap:2px}
+.tdr-story-season-tag small,.tdr-story-round-label,.tdr-story-news-kicker{font-size:.64rem;letter-spacing:.115em;color:#a8c9d7;font-weight:900}
+.tdr-story-season-tag b{font-size:1.04rem;color:#f5fbff}
+.tdr-story-season-tag>span{font-size:.72rem;color:var(--story-muted)}
+.tdr-story-links{display:flex;align-items:center;justify-content:flex-end;gap:4px;flex-wrap:wrap}
+.tdr-story-content .tdr-story-own,.tdr-story-content .tdr-story-archive-pilot{display:inline-flex;align-items:center;gap:7px;padding:3px 8px;max-width:210px}
+.tdr-story-own>span:last-child,.tdr-story-archive-pilot>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.tdr-story-helmet,.tdr-story-content .tdr-result-portrait{display:inline-grid;flex:none;width:32px;height:32px;place-items:center;overflow:hidden;border-radius:6px;border:1px solid #5b7788;box-sizing:border-box}
+.tdr-story-helmet>svg{width:100%;height:100%;display:block}
+.tdr-story-main{grid-template-columns:minmax(0,1.66fr) minmax(0,1fr);align-items:start}
+.tdr-story-board{min-width:0;border:1px solid var(--story-line);border-radius:8px;overflow:hidden;background:var(--story-panel)}
+.tdr-story-board-head{padding:10px 12px 6px;display:flex;gap:6px;align-items:center;justify-content:space-between}
+.tdr-story-board-head h2,.tdr-story-event-panel h2{color:#f6fafc;font-size:1.01rem;font-weight:900;margin:0}
+.tdr-story-board-head>span{font-size:.68rem;color:#b9e2d4}
+.tdr-story-board>p{margin:0;padding:4px 12px 8px;color:#b6c8d3;font-size:.73rem}
+.tdr-story-rank-columns,.tdr-story-rank-row{display:grid;grid-template-columns:37px minmax(0,1fr) 44px 40px;gap:6px;align-items:center;text-align:left}
+.tdr-story-rank-columns{padding:7px 10px;background:#233843;color:#c1d5df;font-size:.63rem;letter-spacing:.06em}
+.tdr-story-rank-columns>:nth-last-child(-n+2),.tdr-story-rank-row>:nth-last-child(-n+2){text-align:right}
+.tdr-story-standings{padding:0;margin:0;list-style:none;max-height:clamp(170px,46vh,540px);overflow:auto;overscroll-behavior:contain}
+.tdr-story-content .tdr-story-rank-row{font-family:system-ui;min-height:44px;width:100%;margin:0;padding:4px 10px;border:0;border-radius:0;border-bottom:1px solid #243b49;
+ background:#10212c;font-size:.79rem;box-sizing:border-box;font-variant-numeric:tabular-nums}
+.tdr-story-standings li:nth-child(even) .tdr-story-rank-row{background:#152631}
+.tdr-story-content .tdr-story-rank-row:hover,.tdr-story-content .tdr-story-rank-row:focus-visible{background:#274452}
+.tdr-story-content .tdr-story-rank-row:has(.tdr-story-you){background:#403528;color:#fff4db;box-shadow:inset 3px 0 var(--story-gold);position:sticky}
+.tdr-story-rank-place{font-weight:900;color:#b4cfdf}
+.tdr-story-rank-driver{display:flex;align-items:center;gap:7px;min-width:0}
+.tdr-story-rank-driver strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tdr-story-rank-last{color:#b6c9d3}
+.tdr-story-you,.tdr-story-retired{font-size:.55rem;color:#ffdd9e;border:1px solid #9e7946;padding:2px 3px;border-radius:3px;white-space:nowrap;line-height:1}
+.tdr-story-retired{border-color:#5b7381;color:#c2d5e0}
+.tdr-story-board>.tdr-story-detail{margin:5px 8px 8px}
+.tdr-story-board .tdr-story-detail p{font-size:.73rem;color:#bfd0d9}
+.tdr-story-event-panel{background:linear-gradient(150deg,#1d2e37,#0d1922 62%);border-top:2px solid var(--story-gold)}
+.tdr-story-event-panel .tdr-story-round{margin:0;padding:0;border:0}
+.tdr-story-event-panel .tdr-story-round h2{font-size:1.22rem;margin:5px 0}
+.tdr-story-round progress{width:100%;height:6px;margin:6px 0;accent-color:var(--story-gold)}
+.tdr-story-round .is-primary{width:100%;margin-left:0;margin-right:0}
+.tdr-story-event-panel .tdr-story-news{border:0;border-top:1px solid var(--story-line);padding:11px 0 0;margin-top:8px}
+.tdr-story-journal{list-style:none;margin:4px 0;padding:0;display:grid;gap:6px}
+.tdr-story-journal li{padding:10px;border-left:2px solid #659aac;background:#162631;font-size:.82rem}
+.tdr-story-journal li[data-kind=roster],.tdr-story-journal li[data-kind=succession]{border-left-color:var(--story-gold)}
+.tdr-story-journal li.is-compact{padding:6px}
+.tdr-story-journal li p{margin:2px 0;line-height:1.5}
+.tdr-story-content .tdr-story-link{min-height:36px;margin:0;padding:2px 3px;border:0;background:transparent;color:#ffe0a6;text-decoration:underline;font-size:inherit}
+.tdr-story-identity{display:grid;gap:8px}
+.tdr-story-choices{border:1px solid var(--story-line);border-radius:7px;min-width:0;padding:8px;margin:5px 0 0}
+.tdr-story-choices legend{font-size:.79rem;padding:0 6px}
+.tdr-story-avatar-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(57px,1fr));gap:5px}
+.tdr-story-content label.tdr-story-avatar-option{position:relative;display:grid;place-items:center;min-height:54px;margin:0;
+ padding:5px 2px;box-sizing:border-box;border:1px solid #516570;border-radius:6px;background:#192934;cursor:pointer}
+.tdr-story-content .tdr-story-avatar-option input{position:absolute;inset:0;opacity:0;margin:0;width:100%;height:100%;cursor:pointer}
+.tdr-story-avatar-option:has(input:checked){outline:2px solid var(--story-gold);outline-offset:-2px;background:#453726}
+.tdr-story-avatar-option:has(input:focus-visible){outline:2px solid #9deafa;outline-offset:1px}
+.tdr-story-avatar-option small{font-size:.58rem;margin-top:3px;color:#dfeaf1}
+.tdr-story-avatar-option .tdr-story-helmet,.tdr-story-avatar-option .tdr-result-portrait{width:37px;height:37px}
+.tdr-story-identity-meta{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.tdr-story-identity-meta label{font-size:.73rem;line-height:1.4;min-width:0}
+.tdr-story-intro{max-width:760px;margin:0 auto}
+.tdr-story-driver .tdr-story-helmet,.tdr-story-driver .tdr-result-portrait{width:44px;height:44px}
+.tdr-story-sidebar .tdr-story-driver{margin-bottom:8px}
+.tdr-story-result .tdr-story-helmet{width:23px;height:23px}
+@media(max-width:620px){
+ .tdr-story-main{grid-template-columns:1fr}
+ .tdr-story-strip{padding:7px 8px;align-items:flex-start}
+ .tdr-story-content .tdr-story-own{max-width:125px}
+ .tdr-story-links{gap:1px}
+ .tdr-story-links button{padding:4px 6px}
+ .tdr-story-main .tdr-story-event-panel{grid-row:1}
+ .tdr-story-event-panel .tdr-story-news{display:none}
+}
+@media(max-width:395px){
+ .tdr-story-identity-meta{grid-template-columns:1fr 1fr}
+ .tdr-story-rank-columns,.tdr-story-rank-row{grid-template-columns:27px minmax(0,1fr) 36px 32px}
+ .tdr-story-season-tag>span{font-size:.66rem}
+}
+.tdr-story-scheduled{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:33px;padding:4px 8px;border-bottom:1px solid var(--story-line);font-size:.77rem}
+.tdr-story-scheduled small{font-size:.58rem;letter-spacing:.07em;color:#aac0cf}

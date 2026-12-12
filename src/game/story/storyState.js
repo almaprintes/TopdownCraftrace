@@ -1,3 +1,4 @@
+import {normalizeStoryIdentity} from './storyIdentity.js';
 import {AI_ELO_PILOTS,calculateAiRaceElo} from '../ai/craftraceAiEloLeague.js';
 import {RALLY_EDITIONS} from '../rally/rallyEditions.mjs';
 export const STORY_CAR='helix_spark';
@@ -40,17 +41,17 @@ function bot(id,name,elo,debutAge,careerRaces,seed,style){
  return {id,name,elo,startElo:elo,peakElo:elo,debutAge,careerRaces,starts:0,podiums:0,wins:0,
   primeAge:peak,stopAge:Math.min(40,Math.max(35,peak+1,35+(h>>>7)%6)),style,form:[],reps:{},eloTrail:[]};
 }
-function human(name,generation,heritage){
+function human(name,generation,heritage,identity){
  const bonus=(generation-1)*2,start=Object.fromEntries(STORY_SKILLS.map(k=>[k,4*bonus**2]));
  for(const skill of heritage)if(STORY_SKILLS.includes(skill))start[skill]+=4*(bonus+2)**2-4*bonus**2;
  return {id:'human',name,generation,debutAge:18,careerRaces:0,elo:1350,peakElo:1350,starts:0,wins:0,podiums:0,
-  start,skills:{...start},heritage,eloTrail:[]};
+  start,skills:{...start},heritage,identity:normalizeStoryIdentity(identity),eloTrail:[]};
 }
 const nowId=()=>globalThis.crypto?.randomUUID?.()??'career-'+Date.now()+'-'+Math.random().toString(36).slice(2);
-export function createStory(name,ratings={},id=nowId()){
+export function createStory(name,ratings={},id=nowId(),identity){
  const playerName=cleanName(name);
  if(!playerName)throw Error('Escribe el nombre del piloto.');
- return {version:1,id,eventNumber:0,nextRival:0,human:human(playerName,1,[]),
+ return {version:1,id,eventNumber:0,nextRival:0,human:human(playerName,1,[],identity),
   grid:AI_ELO_PILOTS.map((p,i)=>{
    const debutAge=18+(hash(id+p.id)%3),age=Math.max(debutAge,firstAges[i]);
    return bot(p.id,p.name,Number.isFinite(ratings[p.id])?ratings[p.id]:p.elo,debutAge,
@@ -169,13 +170,13 @@ export function finishStoryRound(s,{token,track,finishers,quality={}}){
  }
  return n;
 }
-export function nominateStorySuccessor(s,{name,skill}){
+export function nominateStorySuccessor(s,{name,skill,identity}){
  if(storyAge(s.human)<35||!cleanName(name)||!STORY_SKILLS.includes(skill))return null;
- return {...s,mentee:{name:cleanName(name),skill}};
+ return {...s,mentee:{name:cleanName(name),skill,identity:normalizeStoryIdentity(identity)}};
 }
 export function retireStoryHuman(s){
  if(storyAge(s.human)<35||!s.mentee)return null;
  const p=s.human,heritage=[...new Set([s.mentee.skill,...p.heritage])].slice(0,3);
  return {...s,lineage:[...s.lineage,{...p,retiredAge:storyAge(p),successor:s.mentee.name}],
-   human:human(s.mentee.name,p.generation+1,heritage),mentee:null,objective:null};
+   human:human(s.mentee.name,p.generation+1,heritage,s.mentee.identity),mentee:null,objective:null};
 }
