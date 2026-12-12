@@ -9,7 +9,9 @@ const COLOR={bend:0x79ecff,tight:0xffcf64,hairpin:0xff5d68};
 // Keep the guide local and DEV/PWA-only. Regular offline circuit races and
 // the timed stage share the playable route. Jinámar needs lane-specific notes.
 export function pacenoteGuideKind(scene,prod=IS_PROD_BUILD){
-  const offlineCircuit=scene._tdrGameMode==='offline-ai'&&!!scene._offlineFourRace;
+  // Some race wrappers expose the shared time-attack stopwatch mode even
+  // when the local bridge owns an actual AI grid. Trust the validated grid.
+  const offlineCircuit=!!scene._offlineFourRace;
   // Offline grid races use the shared QA flag internally, even when launched
   // through the normal player menu. Only exclude actual editor/test sessions.
   if(prod||(scene._testMode&&(!offlineCircuit||scene._returnSceneData?.fromTrackStudioPreview||scene._raceEntryData?.testMode))||
@@ -19,7 +21,7 @@ export function pacenoteGuideKind(scene,prod=IS_PROD_BUILD){
      scene.trackKey==='jinamar-historico-v1')return null;
   const timeAttack=scene._tdrGameMode==='timeattack';
   if(!timeAttack&&!offlineCircuit)return null;
-  if(isSoloRallyTrack(scene.trackKey))return timeAttack?'stage':null;
+  if(isSoloRallyTrack(scene.trackKey))return timeAttack&&!offlineCircuit?'stage':null;
   if(scene.track?.meta?.closed!==false&&scene.track?.closed!==false&&scene.track?.meta?.raceType!=='stage')return 'circuit';
   return null;
 }

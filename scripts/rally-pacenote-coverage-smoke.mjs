@@ -147,6 +147,10 @@ for(const id of circuits)for(const reverse of [false,true]){
  auditShapes(g);
  const offline=mock(id,read(id),{reverse,_testMode:true,_tdrGameMode:'offline-ai',_offlineFourRace:{rated:true}});
  const local=offline._rallyPacenoteGuide=mountRallyPacenoteGuide(offline);
+ // The real offline bridge may leave the stopwatch wrapper in timeattack.
+ const trackWrapper=mock(id,read(id),{reverse,_testMode:true,_tdrGameMode:'timeattack',_offlineFourRace:{rated:true}});
+ assert.equal(pacenoteGuideKind(trackWrapper),'circuit');
+ assert.deepEqual(mountRallyPacenoteGuide(trackWrapper)?.notes,g.notes,'valid AI entry ignores legacy stopwatch mode');
  assert.deepEqual(local?.notes,g.notes,'offline and solo share direction-safe advice');
  const cue=g.notes.find((n,i)=>n.enter>16&&n.end+10<g.route.length&&(i===0||n.enter-g.notes[i-1].enter>=21));
  assert(cue,[id,reverse]);
