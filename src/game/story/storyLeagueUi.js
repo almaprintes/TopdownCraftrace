@@ -110,7 +110,7 @@ export function standingsUi(s,rows,openDriver,{activeCount=null}={}){
    'Best finishes break points ties. Points reset each season; Elo does not.')));
  table.append(rules);return table;
 }
-export function journalUi(feed,course,openDriver,{compact=false,openReport=null}={}){
+export function journalUi(feed,course,openDriver,{compact=false,openReport=null,teaser=null}={}){
  const has=(id,name)=>id?control(name,()=>openDriver(id),'tdr-story-link'):node('b',name);
  const list=node('ol','','tdr-story-journal');
  if(!feed.length){
@@ -124,14 +124,18 @@ export function journalUi(feed,course,openDriver,{compact=false,openReport=null}
    season:T('CAMPEONATO','CHAMPIONSHIP'),roster:T('RELEVO EN PARRILLA','GRID CHANGE'),
    succession:T('NUEVA GENERACIÓN','NEW GENERATION')}[e.kind];
   item.append(node('small',tag+' · T'+e.season+' / '+(T('P','R'))+e.slot,'tdr-story-news-kicker'));
+  const editorial=e.kind==='result'?teaser?.(e.event):null;
   const line=node('p');
-  if(['result','season'].includes(e.kind)){
+  if(editorial){
+   line.append(node('strong',editorial.headline));
+  }else if(['result','season'].includes(e.kind)){
    e.names.forEach((name,i)=>{if(i)line.append(' / ');line.append(has(e.ids[i],name));});
    if(e.kind==='result')line.append(e.names.length>1?T(' ganan en ',' win at '):T(' gana en ',' wins at '),course(e.track),'.');
    else line.append(e.names.length>1?T(' ganan la temporada',' win the season'):T(' gana la temporada',' wins the season'),' · '+e.points+' pts.');
   }else if(e.kind==='leader')line.append(has(e.id,e.name),T(' lidera con ',' leads on ')+e.points+' pts.');
   else line.append(has(e.id,e.name),T(' se retira a los ',' retires at ')+e.age+'. ',has(e.nextId,e.nextName),T(' toma su plaza.',' takes their seat.'));
   item.append(line);
+  if(editorial&&!compact)item.append(node('p',editorial.lead,'tdr-story-news-teaser'));
   if(e.kind==='result'&&openReport){
    const read=control(T('Leer crónica','Read report'),()=>openReport(e.event),'tdr-story-article-link');
    read.setAttribute('aria-label',T('Leer crónica de ','Read report for ')+course(e.track)+' · T'+e.season+'/'+e.slot);

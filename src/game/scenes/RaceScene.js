@@ -9,6 +9,7 @@ import {DUEL_CAR,duelEnabled,matchTurn,duelCrossing} from '../localDuel/duelStat
 import {rallyStageBest,saveRallyStageBest,stageResultFromRace} from '../stats/rallyStageRecords.js';
 import {showRallyCompetitionFinish} from '../ui/rallyCompetitionUi.js';
 import {recalviControlTrack,attachRecalviSectorRibbons} from '../rally/recalviControlGeometry.js';
+import {storyRallyControls} from '../rally/storyRallyControls.js';
 import {RECALVI_PROCEDURE_TRACK} from '../rally/recalviProcedure.mjs';
 import {tickRecalviProcedure,finishRecalviTimedPortion} from '../ui/recalviProcedureUi.js';
 import { mountIsoraBackdrop } from '../tracks/isoraBackdrop.js';
@@ -553,6 +554,7 @@ init(data) {
     const storyToken=!IS_PROD_BUILD&&typeof data?.storyRoundToken==='string';
     this._storyRaceContext=storyToken?storyRaceContext(data):null;
     if(storyToken&&!this._storyRaceContext)throw Error('La prueba de Campaña ya no está disponible.');
+    if(this._storyRaceContext?.round.kind==='rally')this._recalviProcedureSetup={campaign:true};
     this._freePracticeBest=null;
     this._practiceSession=!IS_PROD_BUILD&&data?.practiceSession===true&&
       data.gameMode==='timeattack'&&!storyToken&&!data?.localDuelTurn&&!data?.rallyCompetitionEntry&&
@@ -1179,7 +1181,14 @@ if (!meta) {
 
 const arcadeRally=(!IS_PROD_BUILD&&this._arafoBrakePilot&&!this._isoraStudioTrack&&(!this._testMode||this._storyRaceContext||this._practiceSession)&&isPhotoRallyStage(this.trackKey));
 const raceTrack = arcadeRally ? prepareRallyCurveTrack(meta) : meta;
-const t01 = this._recalviProcedureSetup ? recalviControlTrack(raceTrack) : raceTrack;
+const campaignRally=this._recalviProcedureSetup?.campaign===true;
+const recControls=this._recalviProcedureSetup&&this.trackKey===RECALVI_PROCEDURE_TRACK;
+this._campaignRallyControls=campaignRally&&!recControls
+  ?storyRallyControls(raceTrack,this._storyRaceContext.round.distanceM):null;
+const campaignControl=this._campaignRallyControls?.control;
+const t01 = recControls ? recalviControlTrack(raceTrack) : campaignControl
+  ?{...raceTrack,start:{x:campaignControl.x,y:campaignControl.y,r:Math.atan2(campaignControl.ny,campaignControl.nx)}}
+  :raceTrack;
 // Topología canónica: los tracks que declaran una puerta de SALIDA
 // distinta de META son tramos abiertos. No dependemos únicamente de raceType.
 const hasIndependentStageStart = !!(
@@ -1214,7 +1223,7 @@ if(this._isoraStudioTrack||geom.originalEdges) {
   t01.checkpoints=widened.checkpoints;
 }
 // Widen the original timing gates first, on the immutable timed ribbon.
-if(this._recalviProcedureSetup)attachRecalviSectorRibbons(geom,t01);
+if(recControls)attachRecalviSectorRibbons(geom,t01);
 this.track = {
   meta: t01,
   closed: !isStage,
@@ -4409,7 +4418,11 @@ const paddockFinishCrossed = physicalCircuitId(this.trackKey) === 'karting-ameri
     {x:this.prevCarX ?? this.car.x,y:this.prevCarY ?? this.car.y},
     {x:this.car.x,y:this.car.y},body.velocity
   );
-const validFinishCrossing = (within && crossed && forward) || paddockFinishCrossed;
+const campaignRallyFinish=this._recalviProcedureSetup?.campaign===true;
+const campaignDirectedFinish=campaignRallyFinish&&crossesDirectedFinishGate(
+  this.finishLine,{x:x0,y:y0},{x:x1,y:y1},body.velocity
+)&&(x1-x0)*n.x+(y1-y0)*n.y>0;
+const validFinishCrossing = campaignRallyFinish?campaignDirectedFinish:(within && crossed && forward) || paddockFinishCrossed;
 // The shared kart/tramo gates still decide the result. A guest turn does not
 // enter lap history, rally records, ghosts, season missions or garage payouts.
 if(this._localDuelIsolation&&!this._jinamarDuel&&duelCrossing(this,{
@@ -4424,9 +4437,17 @@ if (this.timing) {
   const resultLapTime=lapTime+chicanePenaltyMs;
   if(this._practiceSession&&resultLapTime>1000&&(!this._freePracticeBest||resultLapTime<this._freePracticeBest))
     this._freePracticeBest=Math.round(resultLapTime);
-  // Experimental hold-at-line starts must not write a rolling-start record,
-  // Ghost, reward, competition attempt or career event.
-  if(this._recalviProcedureSetup&&finishRecalviTimedPortion(this,resultLapTime))return;
+  // Stop the clock at the gate. Campaign saves its own receipt only at
+  // STOP; neither procedure writes a rolling-start record or reward.
+  if(this._recalviProcedureSetup){
+    const campaign=this._recalviProcedureSetup.campaign;
+    const stageRecord=campaign?stageResultFromRace(this,{
+      story:true,timedMs:lapTime,penaltyMs:chicanePenaltyMs,
+      directedFinish:campaignDirectedFinish
+    }):null;
+    if(campaign&&!stageRecord)return;
+    if(finishRecalviTimedPortion(this,resultLapTime,stageRecord))return;
+  }
   if(isPhotoRallyStage(this.trackKey)&&!this._completedRallyStageRecord){
     const stageRecord=stageResultFromRace(this,{
       story:Boolean(this._storyRaceContext),

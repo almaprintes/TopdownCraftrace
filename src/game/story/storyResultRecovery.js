@@ -1,3 +1,4 @@
+import {normalizeStoryRaceFacts} from './storyRaceFacts.js';
 import {mutateStory} from './storyPersistence.js';
 import {finishStoryRound,readStory,storyRound,writeStory} from './storyState.js';
 
@@ -6,9 +7,10 @@ const key=scope=>'tdr2:campaign-pending:v1:'+scope;
 const pending=new Map();
 const sameName=(a,b)=>typeof a==='string'&&typeof b==='string'&&a.trim().toLowerCase()===b.trim().toLowerCase();
 export function makeStoryResultReceipt(ctx,finishers,quality){
+ const facts=normalizeStoryRaceFacts(quality?.facts,Array.isArray(finishers)?finishers:[],ctx.round.kind);
  return {format,pilot:ctx.state.human.name,token:ctx.round.token,track:ctx.round.key,
   event:ctx.state.eventNumber,generation:ctx.state.human.generation,
-  finishers,quality:{clean:quality?.clean===true,consistent:quality?.consistent===true}};
+  finishers,quality:{clean:quality?.clean===true,consistent:quality?.consistent===true,...(facts&&{facts})}};
 }
 export function stashStoryResult(scope,receipt,storage){
  pending.delete(scope);pending.set(scope,receipt);
@@ -31,7 +33,7 @@ export function prepareStoryRecovery(s,receipt){
  // issued it. Never overwrite an existing result or carry it across pilots.
  if(r.key!==receipt.track||receipt.token!==r.token)return null;
  return finishStoryRound(s,{token:r.token,track:r.key,finishers:receipt.finishers,
-  quality:{clean:receipt.quality?.clean===true,consistent:receipt.quality?.consistent===true}});
+  quality:{clean:receipt.quality?.clean===true,consistent:receipt.quality?.consistent===true,facts:receipt.quality?.facts}});
 }
 export function commitStoryReceipt(scope,receipt,storage=globalThis.localStorage){
  const latest=readStory(scope,storage);

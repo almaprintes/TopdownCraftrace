@@ -158,3 +158,60 @@ try{
  if(oldLocal)Object.defineProperty(globalThis,'localStorage',oldLocal);else delete globalThis.localStorage;
 }
 console.log('PASS Campaign storage compatibility: legacy storage if database unavailable, revision guard and one result.');
+const {storyCircuitConfig,storyCircuitQualifying,buildStoryQualifying,
+ finishStoryQualifying,pendingStoryQualifying,persistStoryQualifying}=await import('../src/game/story/storyCircuitWeekend.js');
+const rookieWeekend=createStory('Prueba de parrilla',{},'rookie-weekend');
+rookieWeekend.grid[0].id='story-rookie-1';
+const thisRound=storyRound(rookieWeekend);
+const qualReceipt={
+ token:thisRound.token,key:thisRound.key,generation:1,
+ rows:[{id:'human',seat:0,lapTimes:[54000,40100,39000]},...rookieWeekend.grid.map((p,i)=>
+   // Rookie starts at seat 2 and earns pole; index 1 ties the human, so seat breaks the tie.
+   ({id:p.id,seat:i+1,lapTimes:[9000,43000+i*500,i===0?38500:i===1?39000:42000+i*100]}))]
+};
+assert.equal(storyCircuitConfig(rookieWeekend,'race'),null);
+assert.deepEqual([storyCircuitConfig(rookieWeekend,'qualifying').laps,storyCircuitConfig(rookieWeekend,'qualifying').contact],[3,'ghost']);
+assert.equal(buildStoryQualifying(rookieWeekend,{...qualReceipt,generation:2}),null);
+assert.equal(buildStoryQualifying(rookieWeekend,{...qualReceipt,rows:qualReceipt.rows.slice(1)}),null);
+const qualified=buildStoryQualifying(rookieWeekend,qualReceipt);
+assert.equal(qualified.eventNumber,rookieWeekend.eventNumber);
+assert.deepEqual(qualified.human,rookieWeekend.human);
+assert.deepEqual(qualified.grid,rookieWeekend.grid);
+assert.deepEqual(qualified.results,[]);
+assert.equal(storyCircuitQualifying(qualified)[0].id,'story-rookie-1');
+assert.deepEqual(storyCircuitQualifying(qualified)[1],{id:'human',seat:0,lapMs:39000});
+assert.equal(storyCircuitConfig(qualified,'qualifying'),null);
+assert.equal(storyCircuitConfig(qualified,'race').humanSeat,1);
+assert.deepEqual([storyCircuitConfig(qualified,'race').laps,storyCircuitConfig(qualified,'race').contact],[5,'soft']);
+assert.equal(buildStoryQualifying(qualified,qualReceipt),null);
+assert.equal(storyCircuitQualifying({...qualified,eventNumber:1}),null);
+assert.equal(storyCircuitQualifying({...qualified,human:{...qualified.human,generation:2}}),null);
+const completedWeekend=finish(qualified);
+assert.equal(completedWeekend.eventNumber,1);
+assert.equal(completedWeekend.circuitQualifying,undefined);
+assert.equal(completedWeekend.results.length,1);
+const oldSession=Object.getOwnPropertyDescriptor(globalThis,'sessionStorage');
+const scratch=new Map();
+const session={getItem:k=>scratch.get(k),setItem:(k,v)=>scratch.set(k,v),removeItem:k=>scratch.delete(k)};
+Object.defineProperty(globalThis,'sessionStorage',{configurable:true,value:session});
+Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:k=>pocket.getItem(k),setItem(){throw Error('quota');}}});
+const gpScope='guest:career-gp';
+writeStory(gpScope,rookieWeekend,pocket);
+try{
+ const ctx={scope:gpScope,phase:'qualifying',state:rookieWeekend,round:thisRound};
+ const bridgeRows=qualReceipt.rows.map(r=>({...r,human:r.id==='human',aiId:r.id}));
+ await assert.rejects(finishStoryQualifying(ctx,bridgeRows),/campaign-storage-unavailable/);
+ assert.equal(pendingStoryQualifying('guest:someone-else',rookieWeekend),null);
+ assert.deepEqual(pendingStoryQualifying(gpScope,rookieWeekend),qualReceipt);
+ Object.defineProperty(globalThis,'localStorage',{configurable:true,value:pocket});
+ assert.ok(await persistStoryQualifying(gpScope,pendingStoryQualifying(gpScope,rookieWeekend)));
+ const reloaded=readStory(gpScope,pocket);
+ assert.equal(storyCircuitConfig(reloaded,'race').humanSeat,1);
+ assert.equal(storyCircuitQualifying(reloaded)[0].id,'story-rookie-1');
+ assert.equal(pendingStoryQualifying(gpScope,reloaded),null);
+ assert.equal(await persistStoryQualifying(gpScope,qualReceipt),null);
+}finally{
+ if(oldLocal)Object.defineProperty(globalThis,'localStorage',oldLocal);else delete globalThis.localStorage;
+ if(oldSession)Object.defineProperty(globalThis,'sessionStorage',oldSession);else delete globalThis.sessionStorage;
+}
+console.log('PASS Campaign GP: flying laps, 17-person grid with rookies, reload, quota/retry, and no XP/Elo before race.');

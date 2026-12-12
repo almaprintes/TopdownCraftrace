@@ -1,14 +1,16 @@
+import {pendingStoryQualifying,persistStoryQualifying,storyCircuitConfig,storyCircuitQualifying} from './storyCircuitWeekend.js';
+import {GP_QUAL_LAPS} from '../weeklyGp/weeklyGpState.js';
 import {storyHandling} from './storyHandling.js';
 import {currentStory,hydrateStory,mutateStory,sameStoryVersion} from './storyPersistence.js';
 import {returnFromRace} from '../navigation/gameNavigation.js';
 import {currentAiCareerScope} from '../ai/aiPilotCareerScope.js';
 import {currentAiPilotRatings} from '../ai/aiPilotCareer.js';
-import {makeOfflineFourRace,prepareOfflineFourLaunch} from '../ai/offlineFourRace.js';
+import {prepareOfflineFourLaunch} from '../ai/offlineFourRace.js';
 import {getPilotProfile} from '../social/pilotProfile.js';
 import {getLanguage} from '../i18n/index.js';
 import {getTrackPublicName} from '../tracks/trackPublicNames.js';
 import {formatRaceResultTime} from '../ui/raceResultTime.js';
-import {raceChronicle} from '../ui/raceChronicle.js';
+import {storyChronicle,storyChronicleTeaser} from './storyChronicle.js';
 import {raceChronicleArticle} from '../ui/raceChronicleUi.js';
 import {normalizeStoryIdentity} from './storyIdentity.js';
 import {commitDurableStoryReceipt,pendingStoryResult,prepareStoryRecovery} from './storyResultRecovery.js';
@@ -16,7 +18,7 @@ import {storyDriver,storyDriverKey,storyStandings,storyJournal,storyPoints} from
 import {storyPortrait,storyIdentityFields,styleName,standingsUi,journalUi} from './storyLeagueUi.js';
 import {finishStoryStage} from './storyRuntime.js';
 import {createStory,storyRound,storyAge,storySkillLevel,
- nominateStorySuccessor,retireStoryHuman,pickStoryObjective,storyObjective,STORY_GOALS,STORY_CAR,STORY_SKILLS,STORY_SEASON_LENGTH} from './storyState.js';
+ nominateStorySuccessor,retireStoryHuman,pickStoryObjective,storyObjective,STORY_GOALS,STORY_CAR,STORY_EVENTS,STORY_SKILLS,STORY_SEASON_LENGTH} from './storyState.js';
 import './storyUi.css';
 
 const T=(es,en)=>getLanguage()==='en'?en:es;
@@ -136,23 +138,30 @@ export function renderStoryDashboard(card,scene){
   }
   const p=s.human,r=storyRound(s),playerId=storyDriverKey(p);
   const own=()=>openDriver(playerId);
+  const recent=new Map(s.results.slice(-36).map(event=>[event.event+1,event]));
+  const teaser=id=>{
+   const event=recent.get(id);
+   return event&&storyChronicleTeaser(event,{venue:course(event.track),language:getLanguage()});
+  };
   const editOwn=()=>go({kind:'driver',id:playerId,edit:true});
   heading.textContent=({league:T('Campaña','Campaign'),driver:T('Ficha de piloto','Driver profile'),
     news:T('Noticias de la parrilla','Grid news'),report:T('Crónica de la prueba','Race report'),recovery:T('Recuperar resultado','Recover result'),archive:T('Archivo deportivo','Race archives'),
     season:T('Temporada ','Season ')+view.season})[view.kind]||T('Campaña','Campaign');
   if(view.kind==='news'){
    const panel=node('section','','tdr-story-sidebar');
-   panel.append(journalUi(storyJournal(s,36),course,openDriver,{openReport}));container.append(panel);return;
+   panel.append(journalUi(storyJournal(s,36),course,openDriver,{openReport,teaser}));container.append(panel);return;
   }
   if(view.kind==='report'){
    const event=s.results.find(x=>x.event+1===view.event);
-   const report=event&&raceChronicle(event.rows,{timeKey:'ms',honorRanks:true});
-   if(!report){container.append(node('p',T('No hay resultado oficial.','No official result.')));return;}
-   const name=id=>event.rows.find(row=>row.id===id)?.name||id;
+   const editorial=event&&storyChronicle(s,event,{
+    venue:course(event.track),language:getLanguage(),kind:STORY_EVENTS.find(x=>x.key===event.track)?.kind
+   });
+   if(!editorial){container.append(node('p',T('No hay resultado oficial.','No official result.')));return;}
+   const {report,name}=editorial;
    const portrait=id=>storyPortrait(storyDriver(s,storyDriverKey({id,generation:event.generation}))??{id,name:name(id)});
    container.append(raceChronicleArticle(report,{
     venue:course(event.track),label:T('CAMPAÑA · TEMPORADA ','CAMPAIGN · SEASON ')+event.season+' · '+T('PRUEBA ','EVENT ')+(event.slot+1),
-    name,portrait,points:report.player?storyPoints(report.player.rank):null,
+    name,portrait,editorial,points:report.player?storyPoints(report.player.rank):null,
     results:()=>resultsTable(event,{full:true,state:s})
    }));return;
   }
@@ -347,21 +356,51 @@ export function renderStoryDashboard(card,scene){
   if(storySkillLevel(p.skills.regularidad)>=2)
     tips.append(node('p',r.kind==='rally'?T('Regularidad · Mantén un ritmo limpio en los tres sectores.','Consistency · Keep a clean pace across all three sectors.'):
       T('Regularidad · Busca dos vueltas lanzadas con menos de un 3,5 % de diferencia.','Consistency · Aim for two flying laps within 3.5%.')));
-  const start=button(T('Tomar la salida','Start next event'),async()=>{
+  const qualifying=storyCircuitQualifying(s);
+  const phase=r.kind==='circuit'?(qualifying?'race':'qualifying'):null;
+  const pendingQualifying=phase==='qualifying'?pendingStoryQualifying(scope,s):null;
+  if(r.kind==='rally')next.append(node('p',T(
+   'Control horario → Salida con cuenta de 5 s → Meta → Control STOP. Los enlaces no cuentan en el crono.',
+   'Time control → Five-second countdown → Finish → STOP control. Link sections are untimed.')));
+  if(phase==='qualifying')next.append(node('p',T(
+   'Clasificación: '+GP_QUAL_LAPS+' vueltas sin contacto. La primera es de lanzamiento; la mejor de las dos siguientes decide la parrilla.',
+   'Qualifying: '+GP_QUAL_LAPS+' contact-free laps. Your best of the final two sets your grid position.')));
+  if(qualifying){
+    const place=qualifying.findIndex(row=>row.id==='human')+1;
+    const names=new Map([s.human,...s.grid].map(driver=>[driver.id,driver.name]));
+    const grid=node('ol','','tdr-story-qualifying-grid');
+    qualifying.forEach((row,i)=>{
+      const item=node('li');
+      if(row.id==='human')item.dataset.human='1';
+      item.append(node('b','P'+(i+1)),node('span',names.get(row.id)),node('time',formatRaceResultTime(row.lapMs)));
+      grid.append(item);
+    });
+    next.append(node('p',T('Gran Premio: ','Grand Prix: ')+r.laps+T(' vueltas. Sales P',' laps. You start P')+place+'.'),
+      detail(T('Parrilla de salida','Starting grid'),grid));
+  }
+  const start=button(pendingQualifying?T('Guardar clasificación pendiente','Save pending qualifying'):
+   phase==='qualifying'?T('Empezar clasificación','Start qualifying'):
+   phase==='race'?T('Correr el Gran Premio','Race the Grand Prix'):T('Tomar la salida','Start next event'),async()=>{
     start.disabled=true;status.textContent=T('Preparando la pista…','Loading track…');
     try{
      const latest=await hydrateStory(scope);
     if(writing||!latest||currentAiCareerScope()!==scope||storyRound(latest).token!==r.token)throw Error(T('La prueba cambió.','The event changed.'));
+     if(pendingQualifying){
+       status.textContent=T('Guardando clasificación…','Saving qualifying…');
+       if(!await persistStoryQualifying(scope,pendingQualifying))
+         throw Error(T('No se pudo guardar la clasificación.','Qualifying could not be saved.'));
+       if(card.isConnected)render();
+       return;
+     }
      const warm=()=>globalThis.__tdrWarmRaceScene?.();
-     const entry=r.kind==='circuit'
-       ?await prepareOfflineFourLaunch(makeOfflineFourRace({trackKey:r.key,carId:STORY_CAR,
-          capacity:17,laps:r.laps,rated:true,seed:r.token.replace(':','-'),
-          humanSeat:(s.eventNumber*7+4)%17}),async()=>await warm()===true&&
+     const cfg=phase?storyCircuitConfig(latest,phase):null;
+     const entry=phase
+       ?cfg&&await prepareOfflineFourLaunch(cfg,async()=>await warm()===true&&
           typeof (await import('../ai/offlineFourRaceBridge.js')).attachOfflineFourRace==='function')
        :await warm()===true?{gameMode:'timeattack',trackKey:r.key,carId:STORY_CAR}:null;
      if(!entry)throw Error(T('No se pudo cargar la prueba.','Could not load the event.'));
      if(!card.isConnected||!start.isConnected||scene.sys?.isActive?.()===false)return;
-     scene.scene.start('race',{...entry,storyRoundToken:r.token});
+     scene.scene.start('race',{...entry,storyRoundToken:r.token,...(phase&&{storyCircuitPhase:phase})});
     }catch(err){status.textContent=err.message;}finally{start.disabled=false;}
   },'is-primary');
   if(r.playable)next.append(start);else next.append(node('p',T('Has llegado a los 40. Nombra un sucesor para continuar.','You reached 40. Name a successor to continue.')),
@@ -373,7 +412,7 @@ export function renderStoryDashboard(card,scene){
    next.prepend(button(T('Recuperar resultado pendiente','Recover unsaved result'),()=>go({kind:'recovery'})));
   side.append(next,status);
   const news=node('aside','','tdr-story-news');
-  news.append(node('h2',T('Desde el paddock','From the paddock')),journalUi(storyJournal(s,2),course,openDriver,{compact:true}));
+  news.append(node('h2',T('Desde el paddock','From the paddock')),journalUi(storyJournal(s,2),course,openDriver,{compact:true,teaser}));
   side.append(news);
   const layout=node('div','','tdr-story-columns tdr-story-main');
   layout.append(standingsUi(s,rows,openDriver,{activeCount:1+s.grid.length}),side);container.append(layout);

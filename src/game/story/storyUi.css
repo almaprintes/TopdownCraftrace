@@ -119,3 +119,9 @@
 .tdr-story-scheduled{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:33px;padding:4px 8px;border-bottom:1px solid var(--story-line);font-size:.77rem}
 .tdr-story-scheduled small{font-size:.58rem;letter-spacing:.07em;color:#aac0cf}
 .tdr-story-content .tdr-story-article-link{min-height:44px;background:#253643;border-color:#587181;font-size:.73rem;margin:5px 0 0}
+
+.tdr-story-qualifying-grid{list-style:none;padding:0;margin:.55rem 0 0;max-height:14rem;overflow:auto}
+.tdr-story-qualifying-grid li{display:grid;grid-template-columns:2.5rem minmax(0,1fr) auto;gap:.45rem;align-items:center;padding:.3rem .4rem;border-bottom:1px solid #ffffff20}
+.tdr-story-qualifying-grid li[data-human="1"]{background:#65dafa25;color:#b9f4ff}
+.tdr-story-qualifying-grid time{font-variant-numeric:tabular-nums}
+.tdr-story-journal .tdr-story-news-teaser{font-weight:450;color:#c5d6e3;line-height:1.45}

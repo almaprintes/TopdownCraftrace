@@ -1,6 +1,8 @@
+import {normalizeStoryRaceFacts} from './storyRaceFacts.js';
 import {normalizeStoryIdentity} from './storyIdentity.js';
 import {AI_ELO_PILOTS,calculateAiRaceElo} from '../ai/craftraceAiEloLeague.js';
 import {RALLY_EDITIONS} from '../rally/rallyEditions.mjs';
+import {GP_RACE_LAPS} from '../weeklyGp/weeklyGpState.js';
 export const STORY_CAR='helix_spark';
 export const STORY_SEASON_LENGTH=10;
 const ids=['karting-canarias-4096','rally-adeje-karting-club-tenerife-recalvi-short','circuito-atlantico',
@@ -8,7 +10,7 @@ const ids=['karting-canarias-4096','rally-adeje-karting-club-tenerife-recalvi-sh
  'circuito-atlantico-inverso','rally-isla-arafo-los-loros','siete-picos'];
 const stages=new Map(RALLY_EDITIONS.flatMap(r=>r.stages.map(s=>[s.trackId,{...s,rally:r.name}])));
 export const STORY_EVENTS=Object.freeze(ids.map(key=>Object.freeze({key,...(stages.has(key)?
- {kind:'rally',...stages.get(key)}:{kind:'circuit',laps:3})})));
+ {kind:'rally',...stages.get(key)}:{kind:'circuit',laps:GP_RACE_LAPS})})));
 export const STORY_SKILLS=Object.freeze(['trazada','frenada','regularidad']);
 const firstAges=[28,27,26,25,24,24,23,23,22,22,21,21,20,20,19,18];
 const pool=['Cora','Max','Leire','Gael','Noa','Ariel','Tania','Óscar','Naira','Bruno','Lía','Darío','Aina','Izan','Elia','Ayoze'];
@@ -115,6 +117,8 @@ export function finishStoryRound(s,{token,track,finishers,quality={}}){
  const result={event:n.eventNumber,generation:n.human.generation,season:r.season,slot:r.slot,track,
   rows:rows.map((f,i)=>({id:f.id,name:expected.get(f.id).name,ms:f.elapsedMs,place:1+rows.findIndex(x=>x.elapsedMs===f.elapsedMs),
     before:Math.round(expected.get(f.id).elo),after:Math.round(scores.get(f.id))}))};
+ const facts=normalizeStoryRaceFacts(quality.facts,rows,r.kind);
+ if(facts)result.facts=facts;
  const ranks=new Map(result.rows.map(row=>[row.id,row.place]));
  for(const p of [n.human,...n.grid]){
    const rank=ranks.get(p.id);
@@ -143,6 +147,7 @@ export function finishStoryRound(s,{token,track,finishers,quality={}}){
  }
  for(const k of STORY_SKILLS)xp[k]+=result.skillGain[k];
  n.results.push(result);
+ delete n.circuitQualifying;
  n.eventNumber++;
  n.news=[];
  // Process birthdays and any retirements only after the classification.
@@ -180,7 +185,8 @@ export function nominateStorySuccessor(s,{name,skill,identity}){
 }
 export function retireStoryHuman(s){
  if(storyAge(s.human)<35||!s.mentee)return null;
+ const {circuitQualifying,...career}=s;
  const p=s.human,heritage=[...new Set([s.mentee.skill,...p.heritage])].slice(0,3);
- return {...s,lineage:[...s.lineage,{...p,retiredAge:storyAge(p),successor:s.mentee.name}],
+ return {...career,lineage:[...s.lineage,{...p,retiredAge:storyAge(p),successor:s.mentee.name}],
    human:human(s.mentee.name,p.generation+1,heritage,s.mentee.identity),mentee:null,objective:null};
 }

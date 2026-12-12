@@ -8,12 +8,16 @@ import {isoraGateDistance} from '../tracks/rallyDrivingProfile.js';
 import {kmhToPxps} from '../cars/speedUnits.js';
 import {getLanguage} from '../i18n/index.js';
 import {getPilotProfile} from '../social/pilotProfile.js';
+import {storyRallyRemaining} from '../rally/storyRallyControls.js';
+import {simulateStoryRallyProcedure} from '../rally/storyRallyProcedure.js';
+import {returnFromRace} from '../navigation/gameNavigation.js';
+import {showStoryStageFinish} from '../story/storyUi.js';
 import {resultPortrait} from './raceResultsPresentation.js';
 import './recalviProcedure.css';
 
 const T=(es,en)=>getLanguage()==='en'?en:es;
 const make=(tag,text='',cls='')=>{const el=document.createElement(tag);el.className=cls;el.textContent=text;return el;};
-const names=new Map(AI_ELO_PILOTS.map(p=>[p.id,p.name]));
+const defaultNames=new Map(AI_ELO_PILOTS.map(p=>[p.id,p.name]));
 const clock=ms=>Math.floor(ms/60000)+':'+((ms%60000)/1000).toFixed(3).padStart(6,'0');
 const slot=ms=>String(14+Math.floor(ms/3600000)).padStart(2,'0')+':'+String(Math.floor(ms/60000)%60).padStart(2,'0')+':00';
 const gap=ms=>(ms>0?'+':ms<0?'−':'±')+(Math.abs(ms)/1000).toLocaleString(getLanguage(),{minimumFractionDigits:2,maximumFractionDigits:2})+' s';
@@ -75,7 +79,7 @@ function sheet(scene,state,title,subtitle){
   dialog.addEventListener('cancel',e=>e.preventDefault());
   const h=make('h2',title);h.id='tdr-recalvi-title';dialog.setAttribute('aria-labelledby',h.id);
   const body=make('div','','tdr-recalvi-sheet-body'), actions=make('div','','tdr-recalvi-sheet-actions');
-  dialog.append(make('p',T('RECALVI · PRUEBA SIN ELO','RECALVI · UNRATED TEST'),'tdr-recalvi-kicker'),h,make('p',subtitle),body,actions);
+  dialog.append(make('p',scene._recalviProcedureSetup?.campaign?T('CAMPAÑA · RALLY','CAMPAIGN · RALLY'):T('RECALVI · PRUEBA SIN ELO','RECALVI · UNRATED TEST'),'tdr-recalvi-kicker'),h,make('p',subtitle),body,actions);
   document.body.append(dialog);dialog.showModal();state.dialog=dialog;
   return {body,actions};
 }
@@ -83,9 +87,11 @@ function button(parent,text,fn,primary=false){
   const b=make('button',text,primary?'primary':'');b.type='button';b.onclick=fn;parent.append(b);return b;
 }
 export function leaveRecalviProcedure(scene){
+  if(scene._recalviProcedureSetup?.campaign)return returnFromRace(scene);
   scene.scene.start('TrackGarageScene',{mode:'player',rallyCompetitionReturn:'adeje',localAiRallyMode:true});
 }
 function finishSheet(scene,state,runoutMs){
+  const names=state.names;
   const {body,actions}=sheet(scene,state,T('Parada registrada','Stop registered'),T('Tu crono se cerró en meta.','Your time stopped at the finish line.')+' '+clock(state.elapsed));
   const content=make('div');body.append(content);
   function paint(settled){
@@ -115,53 +121,62 @@ export function startRecalviProcedure(scene){
   const setup=scene._recalviProcedureSetup;
   if(!setup)return false;
   const start=gateCenter(scene.startLine),finish=gateCenter(scene.finishLine);
-  const {control,stop}=recalviControls;
+  const campaign=setup.campaign===true,ctx=campaign?scene._storyRaceContext:null;
+  const isRecalvi=scene.trackKey===RECALVI_PROCEDURE_TRACK;
+  const controls=isRecalvi?recalviControls:scene._campaignRallyControls;
+  const control=controls?.control,stop=controls?.stop;
   const metrics=scene._ttCl;
-  const scope=currentAiCareerScope(),career=readAiCareer(scope);
-  const racers=buildAiPilotCareers(career),eloSnapshot=Object.fromEntries(racers.map(p=>[p.id,p.elo]));
+  const scope=campaign?ctx.scope:currentAiCareerScope();
+  const racers=campaign?ctx.state.grid:buildAiPilotCareers(readAiCareer(scope));
+  const names=campaign?new Map([...racers,ctx.state.human].map(p=>[p.id,p.name])):defaultNames;
   const span=metrics?.stageTo-metrics?.stageFrom;
   const points=scene.centerlinePoints;
   const fractions=[scene.checkpoints?.cp1,scene.checkpoints?.cp2].map(g=>(isoraGateDistance(points,metrics?.cum,g)-metrics?.stageFrom)/span);
   const mountFailure=()=>{
     const state={};scene.events.once('shutdown',()=>state.dialog?.remove());
-    const {actions}=sheet(scene,state,T('Controles no disponibles','Controls unavailable'),T('No se pudo preparar esta salida. Tu rally habitual sigue intacto.','This start could not be prepared. Your regular rally is unchanged.'));
-    button(actions,T('Volver a Adeje','Back to Adeje'),()=>leaveRecalviProcedure(scene),true);return true;
+    const {actions}=sheet(scene,state,T('Controles no disponibles','Controls unavailable'),T('No se pudo preparar esta salida. Tu resultado no se ha modificado.','This start could not be prepared. Your result has not changed.'));
+    button(actions,campaign?T('Volver a Campaña','Back to Campaign'):T('Volver a Adeje','Back to Adeje'),()=>leaveRecalviProcedure(scene),true);return true;
   };
-  if(!start||!finish||!stop||!(0<fractions[0]&&fractions[0]<fractions[1]&&fractions[1]<1))return mountFailure();
-  const times={};
+  if(!start||!finish||!control||!stop||!(0<fractions[0]&&fractions[0]<fractions[1]&&fractions[1]<1))return mountFailure();
+  const times={},onPilotSplits=(id,splits)=>{times[id]=splits;};
+  let rivals;
   try{
-    simulateLocalRallyGrid({points:timedRallyAiLine(scene),distanceM:1790,stockParams:scene.carParams,
-      seed:setup.seed,trackId:RECALVI_PROCEDURE_TRACK,trackMeta:scene.track?.meta,eloSnapshot,
-      repetitions:readAiRouteRepetitions(scope,[RECALVI_PROCEDURE_TRACK])[RECALVI_PROCEDURE_TRACK],
-      runInM:0,splitFractions:fractions,onPilotSplits:(id,splits)=>{times[id]=splits;}});
-  }catch(error){console.warn('[Recalvi procedure]',error);return mountFailure();}
-  const humanElo=setup.humanElo;
+    rivals=campaign?simulateStoryRallyProcedure(scene,{splitFractions:fractions,onPilotSplits}):
+      simulateLocalRallyGrid({points:timedRallyAiLine(scene),distanceM:1790,stockParams:scene.carParams,
+        seed:setup.seed,trackId:RECALVI_PROCEDURE_TRACK,trackMeta:scene.track?.meta,
+        eloSnapshot:Object.fromEntries(racers.map(p=>[p.id,p.elo])),
+        repetitions:readAiRouteRepetitions(scope,[RECALVI_PROCEDURE_TRACK])[RECALVI_PROCEDURE_TRACK],
+        runInM:0,splitFractions:fractions,onPilotSplits});
+  }catch(error){console.warn('[Rally procedure]',error);return mountFailure();}
+  const humanElo=campaign?ctx.state.human.elo:setup.humanElo;
   const rows=procedureOrder(racers,humanElo,setup.reverse).map(r=>({...r,times:times[r.id]}));
   const human=rows.find(r=>r.id==='human');
-  drawMark(scene,control,0xd94743,'CH 6',{symbol:'◷',podium:true});
-  drawMark(scene,start,0xd94743,T('SALIDA TC6','TC6 START'),{symbol:'⚑',stripe:true,podium:true});
-  drawMark(scene,stepBefore(finish,420),0xf1ba49,T('PREAVISO','WARNING'),{symbol:'⚑'});
-  drawMark(scene,finish,0xd94743,T('META TC6','TC6 FINISH'),{symbol:'▦',stripe:true});
+  const startLabel=isRecalvi?T('SALIDA TC6','TC6 START'):T('SALIDA','START');
+  drawMark(scene,control,0xd94743,isRecalvi?'CH 6':'CH',{symbol:'◷',podium:true});
+  drawMark(scene,start,0xd94743,startLabel,{symbol:'⚑',stripe:true,podium:true});
+  drawMark(scene,controls.warning??stepBefore(finish,420),0xf1ba49,T('PREAVISO','WARNING'),{symbol:'⚑'});
+  drawMark(scene,finish,0xd94743,isRecalvi?T('META TC6','TC6 FINISH'):T('META','FINISH'),{symbol:'▦',stripe:true});
   drawMark(scene,stop,0xd94743,'CONTROL STOP',{symbol:'STOP',podium:true});
 
   const hud=make('aside','','tdr-recalvi-head');hud.hidden=true;hud.dataset.tdrRaceUi='1';
   const head=make('strong'),detail=make('span');hud.append(head,detail);document.body.append(hud);
   const approachGap=Math.hypot(start.x-control.x,start.y-control.y);
   const stopGap=Math.hypot(finish.x-stop.x,finish.y-stop.y);
-  const state={rows,human,start,stop,approachGap,stopGap,hud,head,detail,phase:'control',lastSplit:-1,elapsed:0};
+  const state={rows,rivals,human,names,start,stop,controls,approachGap,stopGap,hud,head,detail,startLabel,campaign,phase:'control',lastSplit:-1,elapsed:0};
   scene._recalviProcedure=state;
   scene.events.once('shutdown',()=>{hud.remove();state.dialog?.remove();});
   scene._startModal?.setVisible(false);
   const lead=postedAt(rows,2,human.startsAt)[0];
   const info=T('Tu turno','Your slot')+' '+(human.index+1)+' / '+rows.length+' · '+slot(human.startsAt);
   const {body,actions}=sheet(scene,state,T('Control horario','Time control'),info);
-  body.append(make('p',T('CH 6 → Salida: 270 m · Meta → STOP: 340 m. Los enlaces no cuentan en el crono.',
-    'CH 6 → Start: 270 m · Finish → STOP: 340 m. Link sections are untimed.')));
+  const links=(isRecalvi?'CH 6':'CH')+T(' → Salida: ',' → Start: ')+controls.approachMeters+
+    T(' m · Meta → STOP: ',' m · Finish → STOP: ')+controls.stopMeters+' m.';
+  body.append(make('p',links+' '+T('Los enlaces no cuentan en el crono.','Link sections are untimed.')));
   body.append(make('p',T('Salidas cada minuto de rally. El reloj avanza hasta tu turno sin esperas.','Starts are one rally minute apart. Skip the wait and move straight to your slot.')));
-  body.append(make('p',lead?T('Mejor tiempo publicado: ','Best published time: ')+names.get(lead.id)+' · '+clock(lead.elapsedMs):T('Todavía no hay tiempos en meta.','No finish times have been posted yet.')));
+  body.append(make('p',lead?T('Mejor tiempo publicado: ','Best published time: ')+(names.get(lead.id)??lead.id)+' · '+clock(lead.elapsedMs):T('Todavía no hay tiempos en meta.','No finish times have been posted yet.')));
   const order=make('details');order.append(make('summary',T('Ver orden de salida','View start order')));
   const list=make('ol','','tdr-recalvi-results');
-  for(const r of rows){const li=make('li',slot(r.startsAt)+' · '+(r.id==='human'?getPilotProfile().name||T('Tú','You'):names.get(r.id)));if(r.id==='human')li.dataset.human='';list.append(li);}
+  for(const r of rows){const li=make('li',slot(r.startsAt)+' · '+(names.get(r.id)??(r.id==='human'?getPilotProfile().name||T('Tú','You'):r.id)));if(r.id==='human')li.dataset.human='';list.append(li);}
   order.append(list);body.append(order);
   button(actions,T('Acercarme a la salida','Approach the start'),()=>{
     state.dialog.remove();state.dialog=null;
@@ -176,9 +191,11 @@ export function tickRecalviProcedure(scene,body){
   const p=scene._recalviProcedure;if(!p)return;
   if(p.phase==='approach'){
     const g=p.start,x=scene.car.x,y=scene.car.y,d=pos(g,x,y),side=lateral(g,x,y);
-    const metres=roadMetres(Math.hypot(x-g.x,y-g.y),p.approachGap,recalviControls.approachMeters);
+    const c=p.controls;
+    const metres=c.approachPath?storyRallyRemaining(c.approachPath,x,y,c.from,c.metresPerPx):
+      roadMetres(Math.hypot(x-g.x,y-g.y),p.approachGap,c.approachMeters);
     limit(body,metres>65?53:metres>28?35:metres>8?22:14);
-    header(scene,p,T('SALIDA TC6','TC6 START')+' · '+metres+' m',T('Enlace sin cronómetro','Untimed approach'));
+    header(scene,p,p.startLabel+' · '+metres+' m',T('Enlace sin cronómetro','Untimed approach'));
 
     if(d>=-18&&Math.abs(side)<=g.width*.55){
       const offset=Math.max(-g.width*.28,Math.min(g.width*.28,side));
@@ -203,12 +220,15 @@ export function tickRecalviProcedure(scene,body){
       const best=postedAt(p.rows,index,p.human.startsAt+elapsed)[0];
       p.hideAt=scene.time.now+4300;
       header(scene,p,T('PARCIAL ','SPLIT ')+(index+1)+' · '+clock(Math.round(elapsed)),
-        best?gap(elapsed-best.elapsedMs)+' · '+names.get(best.id):T('Sin referencia publicada','No reference posted yet'));
+        best?gap(elapsed-best.elapsedMs)+' · '+(p.names.get(best.id)??best.id):T('Sin referencia publicada','No reference posted yet'));
     }else if(p.hideAt&&scene.time.now>=p.hideAt){p.hud.hidden=true;p.hideAt=0;}
   }else if(p.phase==='stop'){
     const g=p.stop,x=scene.car.x,y=scene.car.y,d=pos(g,x,y);
-    const metres=roadMetres(Math.hypot(x-g.x,y-g.y),p.stopGap,recalviControls.stopMeters);
-    const speedLimit=recalviStopSpeedLimit(metres);
+    const c=p.controls;
+    const metres=c.stopPath?storyRallyRemaining(c.stopPath,x,y,c.stopAt,c.metresPerPx):
+      roadMetres(Math.hypot(x-g.x,y-g.y),p.stopGap,c.stopMeters);
+    // Keep shorter authored links entirely manual until the last metres.
+    const speedLimit=c.stopPath&&metres>Math.min(60,c.stopMeters*.5)?null:recalviStopSpeedLimit(metres);
     if(speedLimit!==null)limit(body,speedLimit,.15);
     if(d>40)header(scene,p,'STOP',T('Has pasado la zona · vuelve despacio','You passed the zone · reverse slowly'));
     else{
@@ -220,20 +240,20 @@ export function tickRecalviProcedure(scene,body){
       p.phase='done';p.hud.hidden=true;scene._raceStarted=false;body.setVelocity(0,0);
       const runoutMs=p.neutralClock.getElapsed();
       p.neutralClock.remove();
-      finishSheet(scene,p,runoutMs);
+      if(!p.campaign||!showStoryStageFinish(scene,p.stageRecord))finishSheet(scene,p,runoutMs);
     }
   }
 }
 
-export function finishRecalviTimedPortion(scene,lapMs){
+export function finishRecalviTimedPortion(scene,lapMs,stageRecord=null){
   const p=scene._recalviProcedure;
   if(!p||p.phase!=='run')return false;
-  p.elapsed=Math.round(lapMs);p.phase='stop';
+  p.elapsed=Math.round(lapMs);p.phase='stop';p.stageRecord=stageRecord;
   scene.timing.started=false;scene.timing.lapStart=null;
   scene._openStageFinished=true;
   // The stopwatch stays frozen but the rally timeline keeps running to STOP.
   // This uses the same pausable scene clock as the starting lights.
   p.neutralClock=scene.time.addEvent({delay:15*60*1000});
-  header(scene,p,T('META · ','FINISH · ')+clock(p.elapsed),'CONTROL STOP · '+recalviControls.stopMeters+' m');
+  header(scene,p,T('META · ','FINISH · ')+clock(p.elapsed),'CONTROL STOP · '+p.controls.stopMeters+' m');
   return true;
 }

@@ -13,3 +13,6 @@
 .tdr-chronicle-mine{display:flex;align-items:baseline;gap:4px 10px;flex-wrap:wrap;background:#25343e;border-left:3px solid #f1bf79;padding:7px 8px;margin:9px 0}
 .tdr-chronicle-mine p{width:100%;margin:1px 0;font-size:.72rem}
 .tdr-chronicle summary{font-size:.8rem;margin-top:8px;cursor:pointer;font-weight:800}
+.tdr-chronicle-copy{max-width:71ch;overflow-wrap:anywhere;margin:0 0 16px}
+.tdr-chronicle-copy p{margin:0 0 .72em;color:#d7e3ed;font-size:.86rem;line-height:1.55}
+.tdr-chronicle-copy .tdr-chronicle-lead{font-weight:750;color:#fff4e5;font-size:.98rem}
