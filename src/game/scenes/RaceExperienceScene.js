@@ -410,7 +410,8 @@ export class RaceScene extends CurrentRaceScene {
   }
 
   _guardCompletedLapRewards(){
-    if(this._practiceSession||isPhotoRallyStage(this.trackKey))return; // Rehearsals never award parts.
+    if(isPhotoRallyStage(this.trackKey))return; // This rehearsal never awards parts.
+    if(this._practiceSession)return; // Free practice never awards parts either.
     const hist=Array.isArray(this.ttHistory)?this.ttHistory:[];
     const seen=Math.max(0,Number(this._tdrRewardHistorySeen)||0);
     if(hist.length<=seen)return;
