@@ -24,6 +24,7 @@ import {finishStoryStage} from './storyRuntime.js';
 import {createStory,storyRound,storyAge,storySkillLevel,
  nominateStorySuccessor,retireStoryHuman,pickStoryObjective,storyObjective,STORY_GOALS,STORY_CAR,STORY_EVENTS,STORY_SKILLS,STORY_SEASON_LENGTH} from './storyState.js';
 import './storyUi.css';
+import {campaignPressArticle,pressMasthead,pressTrackFigure} from './storyPressUi.js';
 
 const T=(es,en)=>getLanguage()==='en'?en:es;
 const course=id=>getTrackPublicName(id,getLanguage())||id;
@@ -160,8 +161,11 @@ export function renderStoryDashboard(card,scene){
     news:T('Noticias de la parrilla','Grid news'),report:T('Crónica de la prueba','Race report'),recovery:T('Recuperar resultado','Recover result'),archive:T('Archivo deportivo','Race archives'),
     season:T('Temporada ','Season ')+view.season})[view.kind]||T('Campaña','Campaign');
   if(view.kind==='news'){
-   const panel=node('section','','tdr-story-sidebar');
-   panel.append(journalUi(storyJournal(s,36),course,openDriver,{openReport,teaser}));container.append(panel);return;
+   const panel=node('section','','tdr-press tdr-press-front');
+   const feed=storyJournal(s,36),latest=feed.find(e=>e.kind==='result');
+   panel.append(pressMasthead(latest?T('TEMPORADA ','SEASON ')+latest.season:T('EDICIÓN DE TEMPORADA','SEASON EDITION')),
+    journalUi(feed,course,openDriver,{openReport,teaser,frontPage:true,pressTrackFigure}));
+   container.append(panel);return;
   }
   if(view.kind==='report'){
    const event=s.results.find(x=>x.event+1===view.event);
@@ -171,11 +175,12 @@ export function renderStoryDashboard(card,scene){
    if(!editorial){container.append(node('p',T('No hay resultado oficial.','No official result.')));return;}
    const {report,name}=editorial;
    const portrait=id=>storyPortrait(storyDriver(s,storyDriverKey({id,generation:event.generation}))??{id,name:name(id)});
-   container.append(raceChronicleArticle(report,{
+   const article=raceChronicleArticle(report,{
     venue:course(event.track),label:T('CAMPAÑA · TEMPORADA ','CAMPAIGN · SEASON ')+event.season+' · '+T('PRUEBA ','EVENT ')+(event.slot+1),
     name,portrait,editorial,points:report.player?storyPoints(report.player.rank):null,
     results:()=>resultsTable(event,{full:true,state:s})
-   }));return;
+   });
+   container.append(campaignPressArticle(article,{track:event.track,venue:course(event.track),edition:T('EDICIÓN ','EDITION ')+String(event.event+1).padStart(2,'0')}));return;
   }
   if(view.kind==='recovery'){
    const panel=node('section','','tdr-story-sidebar'),receipt=pendingStoryResult(scope);
@@ -432,7 +437,7 @@ export function renderStoryDashboard(card,scene){
    next.prepend(button(T('Recuperar resultado pendiente','Recover unsaved result'),()=>go({kind:'recovery'})));
   side.append(next,storyJinamarTile(s,()=>go({kind:'jinamar'})),status);
   const news=node('aside','','tdr-story-news');
-  news.append(node('h2',T('Desde el paddock','From the paddock')),journalUi(storyJournal(s,2),course,openDriver,{compact:true,teaser}));
+  news.append(node('h2',T('Desde el paddock','From the paddock')),journalUi(storyJournal(s,2),course,openDriver,{compact:true,teaser,openReport}));
   side.append(news);
   const layout=node('div','','tdr-story-columns tdr-story-main');
   layout.append(standingsUi(s,rows,openDriver,{activeCount:1+s.grid.length}),side);container.append(layout);
