@@ -1,11 +1,12 @@
+import {currentStory} from './storyPersistence.js';
 import {currentAiCareerScope} from '../ai/aiPilotCareerScope.js';
-import {readStory,storyEntry,storyRivalJudgment} from './storyState.js';
-import {clearPendingStoryResult,commitStoryReceipt,makeStoryResultReceipt,stashStoryResult} from './storyResultRecovery.js';
+import {storyEntry,storyRivalJudgment} from './storyState.js';
+import {commitDurableStoryReceipt,makeStoryResultReceipt,stashStoryResult} from './storyResultRecovery.js';
 import {simulateLocalRallyGrid,timedRallyAiLine,timedRallyAiRunIn} from '../rally/localRallyAi.js';
 
 export function storyRaceContext(data){
  if(typeof data?.storyRoundToken!=='string')return null;
- const scope=currentAiCareerScope(),state=readStory(scope);
+ const scope=currentAiCareerScope(),state=currentStory(scope);
  const kind=data.gameMode==='offline-ai'?'circuit':data.gameMode==='timeattack'?'rally':null;
  const round=storyEntry(state,data.storyRoundToken,data.trackKey,kind,data.carId);
  return round?{scope,state,round}:null;
@@ -16,9 +17,7 @@ export function completeStoryRace(ctx,finishers,quality){
  // the login session cannot write into another account or drop a result.
  const receipt=makeStoryResultReceipt(ctx,finishers,quality);
  stashStoryResult(ctx.scope,receipt);
- const saved=commitStoryReceipt(ctx.scope,receipt);
- if(saved)clearPendingStoryResult(ctx.scope);
- return saved;
+ return commitDurableStoryReceipt(ctx.scope,receipt);
 }
 export function finishStoryStage(scene,finish){
  const ctx=scene._storyRaceContext,r=ctx?.round;

@@ -141,3 +141,20 @@ assert.equal(storyStandings(saved,1).find(r=>r.id==='human:1').points,15);
 assert.equal(commitStoryReceipt(scope,receipt,pocket),null);
 assert.equal(readStory(scope,pocket).eventNumber,1);
 console.log('PASS Campaign persistence: full debut classification, no native clone API, confirmed write, same-pilot recovery and duplicate guard.');
+const {mutateStory,currentStory,sameStoryVersion}=await import('../src/game/story/storyPersistence.js');
+const oldLocal=Object.getOwnPropertyDescriptor(globalThis,'localStorage');
+Object.defineProperty(globalThis,'localStorage',{configurable:true,value:pocket});
+try{
+ const localScope='guest:no-indexeddb';
+ const first=await mutateStory(localScope,s=>s?null:recoveredStory);
+ assert.equal(first.storageRevision,1);
+ assert.ok(sameStoryVersion(currentStory(localScope),first));
+ const next=await mutateStory(localScope,s=>prepareStoryRecovery(s,receipt));
+ assert.equal(next.eventNumber,1);
+ assert.equal(next.storageRevision,2);
+ assert.equal(await mutateStory(localScope,s=>prepareStoryRecovery(s,receipt)),null);
+ assert.equal(readStory(localScope,pocket).results.length,1);
+}finally{
+ if(oldLocal)Object.defineProperty(globalThis,'localStorage',oldLocal);else delete globalThis.localStorage;
+}
+console.log('PASS Campaign storage compatibility: legacy storage if database unavailable, revision guard and one result.');

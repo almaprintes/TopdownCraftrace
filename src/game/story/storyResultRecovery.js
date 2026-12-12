@@ -1,3 +1,4 @@
+import {mutateStory} from './storyPersistence.js';
 import {finishStoryRound,readStory,storyRound,writeStory} from './storyState.js';
 
 const format='tdr-campaign-result-v1';
@@ -9,18 +10,18 @@ export function makeStoryResultReceipt(ctx,finishers,quality){
   event:ctx.state.eventNumber,generation:ctx.state.human.generation,
   finishers,quality:{clean:quality?.clean===true,consistent:quality?.consistent===true}};
 }
-export function stashStoryResult(scope,receipt,storage=globalThis.sessionStorage){
+export function stashStoryResult(scope,receipt,storage){
  pending.delete(scope);pending.set(scope,receipt);
  if(pending.size>4)pending.delete(pending.keys().next().value);
- try{storage?.setItem(key(scope),JSON.stringify(receipt));}catch{}
+ try{(storage??globalThis.sessionStorage)?.setItem(key(scope),JSON.stringify(receipt));}catch{}
 }
-export function pendingStoryResult(scope,storage=globalThis.sessionStorage){
+export function pendingStoryResult(scope,storage){
  if(pending.has(scope))return pending.get(scope);
- try{return JSON.parse(storage?.getItem(key(scope))||'null');}catch{return null;}
+ try{return JSON.parse((storage??globalThis.sessionStorage)?.getItem(key(scope))||'null');}catch{return null;}
 }
-export function clearPendingStoryResult(scope,storage=globalThis.sessionStorage){
+export function clearPendingStoryResult(scope,storage){
  pending.delete(scope);
- try{storage?.removeItem(key(scope));}catch{}
+ try{(storage??globalThis.sessionStorage)?.removeItem(key(scope));}catch{}
 }
 export function prepareStoryRecovery(s,receipt){
  if(!s||receipt?.format!==format||!sameName(s.human.name,receipt.pilot)||
@@ -41,4 +42,10 @@ export function commitStoryReceipt(scope,receipt,storage=globalThis.localStorage
  if(verified?.id!==next.id||verified.eventNumber!==next.eventNumber||
     verified.results.at(-1)?.event!==next.results.at(-1)?.event)throw Error('campaign-write-not-persisted');
  return verified;
+}
+
+export async function commitDurableStoryReceipt(scope,receipt){
+ const saved=await mutateStory(scope,latest=>prepareStoryRecovery(latest,receipt));
+ if(saved)clearPendingStoryResult(scope);
+ return saved;
 }

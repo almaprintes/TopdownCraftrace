@@ -58,12 +58,15 @@ export function createStory(name,ratings={},id=nowId(),identity){
     (age-debutAge)*10+(i*3)%10,id,p.style);
   }),legends:[],lineage:[],results:[],news:[],pastSeasons:[],mentee:null};
 }
-export function readStory(scope,storage=globalThis.localStorage){
+export function validStorySave(s){
+ return s?.version===1&&typeof s.id==='string'&&Number.isSafeInteger(s.eventNumber)&&s.eventNumber>=0&&
+  Array.isArray(s.grid)&&s.grid.length===16&&s.human?.id==='human'&&Array.isArray(s.results)&&
+  Array.isArray(s.legends)&&Array.isArray(s.lineage);
+}
+export function readStory(scope,storage){
  try{
-   const s=JSON.parse(storage?.getItem(key(scope))||'null');
-   return s?.version===1&&typeof s.id==='string'&&Number.isSafeInteger(s.eventNumber)&&s.eventNumber>=0&&
-    Array.isArray(s.grid)&&s.grid.length===16&&s.human?.id==='human'&&Array.isArray(s.results)&&
-    Array.isArray(s.legends)&&Array.isArray(s.lineage)?s:null;
+   const s=JSON.parse((storage??globalThis.localStorage)?.getItem(key(scope))||'null');
+   return validStorySave(s)?s:null;
  }catch{return null;}
 }
 export function writeStory(scope,state,storage=globalThis.localStorage){

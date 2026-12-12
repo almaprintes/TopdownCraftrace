@@ -1,3 +1,4 @@
+import {currentStory,hydrateStory,mutateStory,sameStoryVersion} from './storyPersistence.js';
 import {returnFromRace} from '../navigation/gameNavigation.js';
 import {currentAiCareerScope} from '../ai/aiPilotCareerScope.js';
 import {currentAiPilotRatings} from '../ai/aiPilotCareer.js';
@@ -9,11 +10,11 @@ import {formatRaceResultTime} from '../ui/raceResultTime.js';
 import {raceChronicle} from '../ui/raceChronicle.js';
 import {raceChronicleArticle} from '../ui/raceChronicleUi.js';
 import {normalizeStoryIdentity} from './storyIdentity.js';
-import {clearPendingStoryResult,commitStoryReceipt,pendingStoryResult,prepareStoryRecovery} from './storyResultRecovery.js';
+import {commitDurableStoryReceipt,pendingStoryResult,prepareStoryRecovery} from './storyResultRecovery.js';
 import {storyDriver,storyDriverKey,storyStandings,storyJournal,storyPoints} from './storyLeague.js';
 import {storyPortrait,storyIdentityFields,styleName,standingsUi,journalUi} from './storyLeagueUi.js';
 import {finishStoryStage} from './storyRuntime.js';
-import {createStory,readStory,writeStory,storyRound,storyAge,storySkillLevel,
+import {createStory,storyRound,storyAge,storySkillLevel,
  nominateStorySuccessor,retireStoryHuman,pickStoryObjective,storyObjective,STORY_GOALS,STORY_CAR,STORY_SKILLS,STORY_SEASON_LENGTH} from './storyState.js';
 import './storyUi.css';
 
@@ -87,7 +88,7 @@ export function renderStoryDashboard(card,scene){
  const container=node('div','','tdr-story-content'),scroller=card.parentElement;
  const heading=card.querySelector('h1'),stack=[];
  const focusName=b=>b?.getAttribute('aria-label')||b?.textContent?.trim();
- let view={kind:'league'};
+ let view={kind:'league'},writing=false,notice='';
  card.append(container);
  const go=(next)=>{
   stack.push({view,scroll:scroller.scrollTop,focus:focusName(document.activeElement)});
@@ -104,13 +105,17 @@ export function renderStoryDashboard(card,scene){
  const render=()=>{
   container.replaceChildren();
   const status=node('p','','tdr-story-status');status.setAttribute('role','status');
-  const s=readStory(scope);
-  const save=n=>{try{
-   const latest=readStory(scope);
-   if(latest?.id!==s?.id||latest?.eventNumber!==s?.eventNumber||
-       latest?.human.generation!==s?.human.generation){render();return;}
-   writeStory(scope,n);render();
-  }catch{showSaveError(status);}};
+  const s=currentStory(scope);
+  if(notice){status.textContent=notice;notice='';}
+  const save=async n=>{
+   if(writing)return;writing=true;status.textContent=T('Guardando…','Saving…');
+   try{
+    if(currentAiCareerScope()!==scope)throw Error('campaign-owner-changed');
+    await mutateStory(scope,latest=>sameStoryVersion(latest,s)?n:null);
+    if(card.isConnected)render();
+   }catch{showSaveError(status);}
+   finally{writing=false;}
+  };
   if(!s){
    heading.textContent=T('Debut en Campaña','Campaign debut');
    const form=node('form','','tdr-story-intro'),label=node('label',T('Nombre del piloto','Driver name')),input=node('input');
@@ -156,13 +161,25 @@ export function renderStoryDashboard(card,scene){
    if(result){
     const human=result.rows.find(x=>x.id==='human');
     panel.append(node('p',course(result.track)+' · P'+human.place+' · '+formatRaceResultTime(human.ms)+' · '+storyPoints(human.place)+' pts'),
-     button(T('Guardar este resultado','Save this result'),()=>{
+     button(T('Guardar este resultado','Save this result'),async()=>{
+      if(writing)return;writing=true;
+      status.textContent=T('Guardando clasificación…','Saving standings…');
       try{
-       if(currentAiCareerScope()!==scope||!commitStoryReceipt(scope,receipt))throw Error();
-       clearPendingStoryResult(scope);
-       view={kind:'league'};stack.length=0;render();scroller.scrollTop=0;heading?.focus({preventScroll:true});
-      }catch{status.textContent=T('No se pudo confirmar el guardado. Vuelve a intentarlo sin repetir la carrera.',
-       'The save could not be confirmed. Retry without racing again.');}
+       if(currentAiCareerScope()!==scope){
+        status.textContent=T('La cuenta ha cambiado. Vuelve a abrir la Campaña de este piloto.',
+          'The account changed. Reopen this driver’s Campaign.');return;
+       }
+       if(!await commitDurableStoryReceipt(scope,receipt)){
+        status.textContent=T('El resultado ya no corresponde a la prueba pendiente.',
+          'The result no longer matches the pending event.');return;
+       }
+       view={kind:'league'};stack.length=0;notice=T('Resultado guardado.','Result saved.');
+       if(card.isConnected){render();scroller.scrollTop=0;heading?.focus({preventScroll:true});}
+      }catch(error){
+       console.warn('[campaign] Could not recover the race',error);
+       status.textContent=T('No se pudo guardar en el dispositivo. El resultado sigue pendiente.',
+        'Could not save on this device. The result remains pending.');
+      }finally{writing=false;}
      },'is-primary'));
    }else panel.append(node('p',T('No hay un resultado pendiente de esta partida.','No pending result for this save.')));
    panel.append(status);container.append(panel);return;
@@ -320,7 +337,8 @@ export function renderStoryDashboard(card,scene){
   const start=button(T('Tomar la salida','Start next event'),async()=>{
     start.disabled=true;status.textContent=T('Preparando la pista…','Loading track…');
     try{
-     if(currentAiCareerScope()!==scope||storyRound(readStory(scope)).token!==r.token)throw Error(T('La prueba cambió.','The event changed.'));
+     const latest=await hydrateStory(scope);
+    if(writing||!latest||currentAiCareerScope()!==scope||storyRound(latest).token!==r.token)throw Error(T('La prueba cambió.','The event changed.'));
      const warm=()=>globalThis.__tdrWarmRaceScene?.();
      const entry=r.kind==='circuit'
        ?await prepareOfflineFourLaunch(makeOfflineFourRace({trackKey:r.key,carId:STORY_CAR,
@@ -347,21 +365,31 @@ export function renderStoryDashboard(card,scene){
   const layout=node('div','','tdr-story-columns tdr-story-main');
   layout.append(standingsUi(s,rows,openDriver,{activeCount:1+s.grid.length}),side);container.append(layout);
  };
- render();return back;
+ container.append(node('p',T('Cargando Campaña…','Loading Campaign…')));
+ void hydrateStory(scope).then(()=>{if(card.isConnected)render();});
+ return back;
 }
 export function showStoryStageFinish(scene,finish){
  if(scene._storyRaceContext?.round.kind!=='rally')return false;
  const dialog=node('dialog','','tdr-story-stage-end');
  dialog.addEventListener('cancel',e=>e.preventDefault());
- let s=null;
- try{s=finishStoryStage(scene,finish);}catch{}
- dialog.append(node('h2',s?T('Tramo de Campaña','Campaign stage'):T('Tramo no registrado','Stage not recorded')));
- if(s){
-  const result=s.results.at(-1);
-  dialog.append(resultsTable(result,{state:s}),detail(T('Clasificación completa','Full standings'),resultsTable(result,{full:true,state:s})),
-   node('p',Object.entries(result.skillGain).map(([skill,xp])=>skillName(skill)+' +'+xp+' XP').join(' · ')));
- }else dialog.append(node('p',T('La prueba sigue pendiente en Campaña.','The event is still pending in Campaign.')));
- dialog.append(button(T('Volver a Campaña','Back to Campaign'),()=>returnFromRace(scene),'is-primary'));
+ const submit=async()=>{
+  dialog.replaceChildren(node('h2',T('Tramo de Campaña','Campaign stage')),
+   node('p',T('Guardando clasificación…','Saving standings…')));
+  let s=null;
+  try{s=await finishStoryStage(scene,finish);}catch(error){console.warn('[campaign] Could not save stage',error);}
+  if(!dialog.isConnected)return;
+  dialog.replaceChildren(node('h2',s?T('Tramo de Campaña','Campaign stage'):T('Tramo no registrado','Stage not recorded')));
+  if(s){
+   const result=s.results.at(-1);
+   dialog.append(node('p',T('Resultado guardado.','Result saved.')),
+    resultsTable(result,{state:s}),detail(T('Clasificación completa','Full standings'),resultsTable(result,{full:true,state:s})),
+    node('p',Object.entries(result.skillGain).map(([skill,xp])=>skillName(skill)+' +'+xp+' XP').join(' · ')));
+  }else dialog.append(node('p',T('La prueba sigue pendiente en Campaña.','The event is still pending in Campaign.')),
+   button(T('Reintentar guardado','Retry save'),submit));
+  dialog.append(button(T('Volver a Campaña','Back to Campaign'),()=>returnFromRace(scene),'is-primary'));
+ };
  scene.events.once('shutdown',()=>dialog.remove());document.body.append(dialog);dialog.showModal();
+ void submit();
  return true;
 }
