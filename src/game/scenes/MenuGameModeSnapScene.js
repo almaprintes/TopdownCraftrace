@@ -25,7 +25,7 @@ const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 
 export class MenuScene extends CurrentMenuScene {
   create(data){
-    this._entryGameProgram=data?.openStory?'story':data?.openPractice?'practice':data?.openRally?'rally':null;
+    this._entryGameProgram=data?.openWeeklyGp?'weekly-gp':data?.openStory?'story':data?.openPractice?'practice':data?.openRally?'rally':null;
     if(typeof super.create==='function')super.create(data);
     try{
       const started=Number(window.__tdrBootStartedAt)||performance.now();

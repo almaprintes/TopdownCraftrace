@@ -1,3 +1,4 @@
+import {weeklyGpContext} from '../weeklyGp/weeklyGpRuntime.js';
 import {storyRaceContext} from '../story/storyRuntime.js';
 import {showStoryStageFinish} from '../story/storyUi.js';
 import {finishFreePractice} from '../story/practiceFinish.js';
@@ -554,8 +555,11 @@ init(data) {
     this._practiceSession=!IS_PROD_BUILD&&data?.practiceSession===true&&
       data.gameMode==='timeattack'&&!storyToken&&!data?.localDuelTurn&&!data?.rallyCompetitionEntry&&
       !data?.testMode&&!data?.lapChallenge&&!data?.factorySpec;
+    const gpToken=!IS_PROD_BUILD&&typeof data?.weeklyGpToken==='string';
+    this._weeklyGpContext=gpToken?weeklyGpContext(data):null;
+    if(gpToken&&!this._weeklyGpContext)throw Error('La sesión del Gran Premio ya no está disponible.');
     const rallyEntry=data?.rallyCompetitionEntry;
-    this._usesRallyCompetitionSpec=!!this._storyRaceContext||!!this._recalviProcedureSetup||this._localDuelIsolation||!IS_PROD_BUILD&&data?.gameMode==='timeattack'&&!!rallyEntry?.entryId&&
+    this._usesRallyCompetitionSpec=!!this._weeklyGpContext||!!this._storyRaceContext||!!this._recalviProcedureSetup||this._localDuelIsolation||!IS_PROD_BUILD&&data?.gameMode==='timeattack'&&!!rallyEntry?.entryId&&
       rallyEntry.trackId===data.trackKey&&rallyEntry.carId===data.carId&&
       isPhotoRallyStage(data.trackKey)&&!data.testMode&&!data.factorySpec&&!data.isoraStudioTrack&&!data.lapChallenge;
     this._offlineFourRace=!IS_PROD_BUILD&&data?.gameMode==='offline-ai'?
@@ -650,7 +654,7 @@ this._sharedRallyScale=sharedRallyWorldScale(this.trackKey,this._arafoBrakePilot
 
 // Preserve the existing player-facing circuit card after a variant race;
 // the variant's own trackKey still keys all lap, ghost and leaderboard data.
-if(!this._localDuelIsolation&&!this._practiceSession&&!this._storyRaceContext&&!data?.lapChallenge&&data?.directorFromPaddock!==true&&this.trackKey!==JINAMAR_NATIVE_TRACK&&!isPhotoRallyStage(this.trackKey))
+if(!this._localDuelIsolation&&!this._practiceSession&&!this._storyRaceContext&&!this._weeklyGpContext&&!data?.lapChallenge&&data?.directorFromPaddock!==true&&this.trackKey!==JINAMAR_NATIVE_TRACK&&!isPhotoRallyStage(this.trackKey))
   localStorage.setItem('tdr2:trackKey', physicalCircuitId(this.trackKey));
   // ========================================
   // Time Trial: histórico de vueltas (por pista) — máx 500

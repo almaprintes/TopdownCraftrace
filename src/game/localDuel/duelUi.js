@@ -1,3 +1,4 @@
+import {renderWeeklyGp} from '../weeklyGp/weeklyGpUi.js';
 import {renderStoryDashboard} from '../story/storyUi.js';
 import {hasTrack} from '../tracks/trackRegistry.js';
 import {presentJinamarDuelIntro} from '../ui/jinamarDuelIntro.js';
@@ -132,12 +133,18 @@ export function mountRaceProgram(scene,lobby,_openOriginal,play,{initial}={}){
    const isCircuit=id!==JINAMAR_NATIVE_TRACK&&circuits.includes(id);
    return mode==='circuit'?isCircuit:!isCircuit;
   };
+  function weeklyGp(){
+    discipline='circuit';host.replaceChildren();
+    const {card}=sheet(host,msg('Gran Premio semanal','Weekly Grand Prix'),
+      msg('CIRCUITO · CLASIFICACIÓN Y CARRERA','CIRCUIT · QUALIFYING AND RACE'),()=>arena('weekly-gp'));
+    renderWeeklyGp(card,scene);
+  }
   function arena(previous){
     discipline='circuit';host.replaceChildren();
     const {card}=sheet(host,msg('Circuito','Circuit'),msg('CARRERAS POR VUELTAS','LAP RACING'),lobbyModes);
     let pending=null;
     try{pending=readDuels().pending;}catch{}
-    const grid=raceTiles(card);grid.classList.add('tdr-duel-tiles--three');
+    const grid=raceTiles(card);
     const practice=tile(grid,msg('Contrarreloj','Time trial'),msg('01 · EN SOLITARIO','01 · SOLO'),
       msg('Tus marcas y la progresión de siempre','Your times and regular progression'),'practice',()=>practise(false));
     tile(grid,msg('Contra la IA','Against AI'),msg('02 · COMPETICIÓN LOCAL','02 · LOCAL COMPETITION'),
@@ -146,6 +153,8 @@ export function mountRaceProgram(scene,lobby,_openOriginal,play,{initial}={}){
       });
     tile(grid,msg('Amigos por turnos','Pass-and-play'),msg('03 · MISMO DISPOSITIVO','03 · SAME DEVICE'),
       pending?msg('Duelo en curso · Continuar','Duel in progress · Continue'):msg('Dos pilotos, un mismo reto','Two drivers, one challenge'),'duel',setup);
+    tile(grid,msg('Gran Premio semanal','Weekly Grand Prix'),msg('04 · CLASIFICACIÓN Y CARRERA','04 · QUALIFYING AND RACE'),
+      msg('Una pista por semana, 16 rivales IA','One circuit a week, 16 AI rivals'),'weekly-gp',weeklyGp);
     const foot=el('div','','tdr-program-footer');
     const history=button(msg('Palmarés · Duelos por turnos','History · Pass-and-play'),archive);
     const aiHistory=button(msg('Mis carreras IA','My AI races'),()=>aiArchive(()=>arena('ai-history')));
@@ -430,7 +439,7 @@ export function mountRaceProgram(scene,lobby,_openOriginal,play,{initial}={}){
     card.append(roster);
   }
   if(initial==='story')story();else if(initial==='practice')practise(true);
-  else if(initial==='rally')rallyMenu();else lobbyModes();
+  else if(initial==='rally')rallyMenu();else if(initial==='weekly-gp')weeklyGp();else lobbyModes();
 }
 
 function driverOrder(entry,turn,{compact=false}={}){

@@ -32,6 +32,7 @@ const localStorage={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k
 let previewCar;
 const launch=runInNewContext(src+'\nmountRaceProgram;',{
   __tdrWarmRaceScene:async()=>true,hasTrack:()=>true,renderStoryDashboard:card=>card.append(Object.assign(new Node('p'),{textContent:'CAMPAIGN QA'})),
+  renderWeeklyGp:card=>card.append(Object.assign(new Node('p'),{textContent:'WEEKLY GP QA'})),
   env:{},document:{body,createElement:t=>new Node(t)},localStorage,getLanguage:()=>'es',
   getTrackPublicName:id=>id,duelTurn:()=>null,getPilotProfile:()=>({name:'Piloto'}),
   duelTrackGroups:()=>({circuits:['base','back','locked'],rallies:[{name:'Rally',tracks:['stage']},{name:'Jinámar',tracks:['jinamar']}]}),
@@ -75,6 +76,8 @@ assert.deepEqual(action,['race','{"gameMode":"timeattack","trackKey":"jinamar","
 assert.equal(localStorage.getItem('tdr2:trackKey'),null);
 byLabel('Volver').click();kind('circuit').click();
 assert.equal(kind('online'),undefined);
+kind('weekly-gp').click();assert.ok(tree(body).some(n=>n.textContent==='WEEKLY GP QA'));
+byLabel('Volver').click();
 kind('practice').click();
 const [lapSelect,selectedCar]=tree(body).filter(n=>n.tag==='select');
 assert.deepEqual(tree(lapSelect).filter(n=>n.tag==='option').map(n=>n.value),['base','back']);

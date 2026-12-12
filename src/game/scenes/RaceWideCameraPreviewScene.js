@@ -75,7 +75,7 @@ export class RaceScene extends CurrentRaceScene {
     try { requestedTrack = requestedTrack || localStorage.getItem('tdr2:trackKey'); } catch (_) {}
 
     super.init(data);
-    if(this._localDuelIsolation||this._storyRaceContext||this._practiceSession){
+    if(this._localDuelIsolation||this._storyRaceContext||this._practiceSession||this._weeklyGpContext){
       this._recordCarId=this.carId;
       this.ttCarBestKey=this.ttRecordMetaKey=this.ttCarBest=this.ttRecordMeta=null;
       this._garageRewardHistCount=0;

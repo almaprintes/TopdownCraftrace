@@ -1,0 +1,19 @@
+.tdr-gp{display:grid;grid-template-columns:1fr 1.18fr;gap:14px;color:#edfafc}
+.tdr-gp>section{min-width:0;background:#142230;border:1px solid #3b5365;border-radius:12px;padding:13px}
+.tdr-gp-event h2{color:#ffe0a6;font-size:clamp(20px,4vw,36px);line-height:1.04;margin:6px 0}
+.tdr-gp-event>small,.tdr-gp-status{color:#a1e2f6}
+.tdr-gp-event button{min-height:44px;padding:0 12px}
+.tdr-gp-status:empty{display:none}
+.tdr-gp summary{color:#ffdc9c;font-weight:800;min-height:36px;cursor:pointer;padding:7px;box-sizing:border-box}
+.tdr-gp details{background:#0d1822;border:1px solid #314858;border-radius:6px;margin:6px 0}
+.tdr-gp-list{margin:0;padding:4px 7px;list-style:none}
+.tdr-gp-list li{display:grid;grid-template-columns:auto 24px minmax(0,1fr) auto;gap:4px;align-items:center;font-size:11px;min-height:28px;padding:3px 4px;border-bottom:1px solid #273a49}
+.tdr-gp-list li .tdr-result-portrait{width:24px;height:24px}
+.tdr-gp-list li strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tdr-gp-list li time{font-variant-numeric:tabular-nums}
+.tdr-gp-list [data-human="1"]{background:#284d63}
+.tdr-gp-list [data-pole="1"]{border:1px solid #f8c784}
+.tdr-gp-grid{display:grid;grid-template-columns:1fr 1fr;column-gap:5px}
+.tdr-gp-archive{padding:0 6px}
+.tdr-duel-tiles [data-kind='weekly-gp']{border-bottom-color:#ffd180;background-image:linear-gradient(0deg,#0e1320 1%,#0e1320e8 39%,#151c2d35),var(--mode-ai-cover)}
+@media(max-width:620px){.tdr-gp{grid-template-columns:1fr}}
