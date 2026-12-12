@@ -14,7 +14,7 @@ const stable=(values)=>values.length>=MIN_PAIRS&&median(values)<=-20&&
 const bounded=(values,value,limit=5)=>[...values.slice(1-limit),value];
 const indexed=(i,n)=>((i%n)+n)%n;
 
-export function cornerLearningCalibration(meta,samples,centerline,gates,spacing){
+export function cornerLearningCalibration(meta,samples,centerline,gates,spacing,{lap=false}={}){
  if(samples?.length<100||gates?.length!==3)return null;
  const n=samples.length,shape=meta.trackShape;
  const mask=shape?.closed&&shapeIsValid(shape)&&meta.worldW>0&&meta.worldH>0
@@ -35,7 +35,8 @@ export function cornerLearningCalibration(meta,samples,centerline,gates,spacing)
    for(let j=-4;j<=4;j++)a+=Number(samples[indexed(i+j,n)].curvature)||0;
    return a;
  });
- const lead=Math.max(24,Math.round(235/spacing)),tail=Math.max(23,Math.round(230/spacing));
+ const lead=lap?Math.max(14,Math.round(175/spacing)):Math.max(24,Math.round(235/spacing));
+ const tail=lap?Math.max(13,Math.round(165/spacing)):Math.max(23,Math.round(230/spacing));
  const peaks=turns.map((turn,i)=>[i,turn]).filter(([i,turn])=>
    i>lead+5&&i<n-tail-5&&Math.abs(turn)>.14&&
    Math.abs(turn)>=Math.abs(turns[i-1])&&Math.abs(turn)>=Math.abs(turns[i+1]))
@@ -47,9 +48,9 @@ export function cornerLearningCalibration(meta,samples,centerline,gates,spacing)
  const zones=[],indexMap=new Int16Array(n).fill(-1);
  const side=new Float32Array(n*2), cue=new Float32Array(n);
  for(const [apex,turn] of peaks){
-   if(zones.length===MAX_ZONES)break;
+   if(zones.length===(lap?16:MAX_ZONES))break;
    const start=apex-lead,end=apex+tail;
-   if(zones.some(z=>start<z.end+23&&end>z.start-23))continue;
+   if(zones.some(z=>start<z.end+(lap?3:23)&&end>z.start-(lap?3:23)))continue;
    // Validate the nominal trace AND both trial offsets in the road mask.
    // Keep the learning interval away from real timing stripes.
    const candidates=[];
@@ -57,9 +58,9 @@ export function cornerLearningCalibration(meta,samples,centerline,gates,spacing)
      const p=samples[i],a=samples[i-2],b=samples[i+2];
      const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy)||1;
      const w=Math.sin(Math.PI*(i-start)/(end-start))**2;
-     const d=Math.min(11,Math.max(6,radius*.65))*Math.sign(turn)*w;
+     const d=(lap?Math.min(31,Math.max(17,radius*1.50)):Math.min(11,Math.max(6,radius*.65)))*Math.sign(turn)*w;
      const x=-dy/len*d,y=dx/len*d;
-     if(!clear(i,p.x,p.y,5)||!clear(i,p.x+x,p.y+y,5)||!clear(i,p.x-x,p.y-y,5)||
+     if(!clear(i,p.x,p.y,5)||(!lap&&(!clear(i,p.x+x,p.y+y,5)||!clear(i,p.x-x,p.y-y,5)))||
         gates.some(g=>gateDistance(p,g.a,g.b)<radius+17))break;
      candidates.push([i,x,y,w]);
    }
@@ -78,7 +79,7 @@ export function cornerLearningCalibration(meta,samples,centerline,gates,spacing)
  mix(n);
  for(const p of samples){mix(Math.round(p.x*4));mix(Math.round(p.y*4));}
  for(const z of zones){mix(z.start);mix(z.apex);mix(z.end);}
- return {zones,indexMap,side,cue,clear,spacing,fingerprint:hash.toString(36)};
+ return {zones,indexMap,side,cue,clear,spacing,samples,fingerprint:hash.toString(36)};
 }
 
 export function newCornerLearningZone(){
@@ -208,7 +209,7 @@ export function createOfflineCornerLearner({scope,trackKey,carId,vehicle,calibra
  }
  function finishLap(bot){
    const lap=bot._offlineCornerLap,id=bot.aiPilot?.id;
-   if(!lap||!id||lap.lap!==bot.completedLaps-1||lap.dirty)return;
+   if(!lap||!id||lap.lap!==bot.completedLaps-1||lap.dirty||lap.touched)return;
    for(const o of lap.observations){
      if(recordCornerObservation(row(id)[o.zone],o))
        pending.push({id,o});

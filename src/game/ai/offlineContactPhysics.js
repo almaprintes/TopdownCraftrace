@@ -153,8 +153,8 @@ export function createOfflineContactPhysics(scene,director,config){
    const result=resolveContact(a,b,tuning,maxSpeed,dt);if(!result)continue;
    a.yawDelta+=result.yawA;b.yawDelta+=result.yawB;
    // Mark both participants; a contact-assisted time cannot train the model.
-   if(a.bot?._offlineCornerLap)a.bot._offlineCornerLap.dirty=true;
-   if(b.bot?._offlineCornerLap)b.bot._offlineCornerLap.dirty=true;
+   if(a.bot?._offlineCornerLap)a.bot._offlineCornerLap.touched=true;
+   if(b.bot?._offlineCornerLap)b.bot._offlineCornerLap.touched=true;
    const key=Math.min(a.seat,b.seat)+':'+Math.max(a.seat,b.seat);
    seen.add(key);
    if((a.human||b.human)&&!activePairs.has(key))state.playerImpacts++;

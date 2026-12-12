@@ -272,7 +272,9 @@ export function updateSurvivalPhysicalBot(bot,profile,params={}){
 
   const maxFwd=Math.max(40,Number(params.maxFwd||420));
   const profileMax=Math.max(1,Number(profile.parameters?.maxSpeed||520));
-  const baseProfileSpeed=Number(samples[nearest.index].targetSpeed||0);
+  let baseProfileSpeed=Number(samples[nearest.index].targetSpeed||0);
+  if(cornerTrial?.speedBlend)
+    baseProfileSpeed+=((Number(samples[cornerTrial.speedIndex]?.targetSpeed)||baseProfileSpeed)-baseProfileSpeed)*cornerTrial.speedBlend;
   const maneuverProfileSpeed=maneuverActive
     ?Number(plannedSample?.maneuverTargetSpeed||0)
     :0;

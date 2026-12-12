@@ -1,3 +1,4 @@
+import './offline-lap-learning-smoke.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {live4GCornerDecisions,offlineRatedDriverSkill} from '../src/game/ai/craftraceLive4GDriverSkill.js';

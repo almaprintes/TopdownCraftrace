@@ -23,6 +23,7 @@ import {buildOfflineRatedTraceOffsets,offlineRacecraftFitsGates} from '../ai/off
 import {rollEloAiDie} from '../ai/craftraceAiEloLeague.js';
 import {makeAiLabLayout,newAiLabLap,observeAiLabLap,closeAiLabLap} from './craftraceAiLab.js';
 import {cornerLearningCalibration,createOfflineCornerLearner} from '../ai/offlineCornerLearning.js';
+import {createOfflineLapLearner,offlineLapLearningRecipe} from '../ai/offlineLapLearning.js';
 import {live4GDriverSkill,offlineRatedDriverSkill} from '../ai/craftraceLive4GDriverSkill.js';
 
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
@@ -254,11 +255,14 @@ export class CrafRaceLive4BotDirector{
       this.profile.samples,this.lapGates.gates,scene.track.meta?.carScale);
   }
   if(this.offlineRated&&offlineLearningScope&&this.profile.offlineRacecraftSafe){
+    const config=scene._offlineFourRace;
+    const recipe=offlineLapLearningRecipe(scene.trackKey,config);
     const calibration=cornerLearningCalibration(scene.track.meta,this.profile.samples,
-      this.standardExpertLine.centerline,this.lapGates.gates,this.spacing);
-    this.cornerLearner=createOfflineCornerLearner({scope:offlineLearningScope,
-      trackKey:scene.trackKey,carId:scene._offlineFourRace.carId,
-      vehicle:this.offlineVehicle,calibration,storage:offlineLearningStorage});
+      this.standardExpertLine.centerline,this.lapGates.gates,this.spacing,{lap:recipe==='broad'});
+    const options={scope:offlineLearningScope,trackKey:scene.trackKey,carId:config.carId,
+      vehicle:this.offlineVehicle,calibration,trace:this.profile.offlineTraceOffsets,
+      storage:offlineLearningStorage,contact:config.contact,capacity:config.capacity};
+    this.cornerLearner=recipe?createOfflineLapLearner(options):createOfflineCornerLearner(options);
   }
   const sprite=scene.carRig?.list?.find?.(item=>item?.texture?.key);
   if(!sprite)throw Error('Player car visuals unavailable');
