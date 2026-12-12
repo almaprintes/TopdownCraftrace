@@ -97,6 +97,7 @@ await import("./story-campaign-smoke.mjs");
 await import('./story-handling-smoke.mjs');
 await import('./story-result-facts-smoke.mjs');
 await import('./story-rally-procedure-smoke.mjs');
+await import('./rally-road-traffic-smoke.mjs');
 await import('./story-chronicle-smoke.mjs');
 
 await import('./weekly-gp-smoke.mjs');

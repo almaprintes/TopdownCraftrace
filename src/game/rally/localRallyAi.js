@@ -38,7 +38,7 @@ export function timedRallyAiLine(scene){
   return line;
 }
 
-function sampleRoad(points,distanceM,worldUnits=false){
+function sampleRoad(points,distanceM,worldUnits=false,withMotion=false){
   const line=[];
   let s=0;
   for(const p of points??[]){
@@ -69,13 +69,15 @@ function sampleRoad(points,distanceM,worldUnits=false){
     const turn=Math.abs(Math.atan2(ax*by-ay*bx,ax*bx+ay*by));
     return turn/Math.max(1,(Math.hypot(ax,ay)+Math.hypot(bx,by))/2);
   });
-  return {ds,bend,length,width:sampled.map(p=>p.width)};
+  return {ds,bend,length,width:sampled.map(p=>p.width),path:withMotion?
+    {x:Float32Array.from(sampled,p=>p.x/scale),y:Float32Array.from(sampled,p=>p.y/scale),
+      width:Float32Array.from(sampled,p=>p.width/scale)}:null};
 }
 
 // Old saved attempts finish using their original pace model. Their results
 // and Elo are not recalculated or mixed with the new model.
-function legacyGrid({points,distanceM,stockParams,seed,trackId,eloSnapshot={}}){
-  const {ds,bend}=sampleRoad(points,distanceM);
+function legacyGrid({points,distanceM,stockParams,seed,trackId,eloSnapshot={},onPilotMotion}){
+  const {ds,bend,path}=sampleRoad(points,distanceM,false,!!onPilotMotion);
   const ceiling=clamp(attainableTopSpeedPxps(stockParams)*METERS_PER_PX,10,75);
   const accel=clamp(Number(stockParams?.accel)*METERS_PER_PX*.24||3.2,2,6);
   const brake=clamp(Number(stockParams?.brakeForce)*METERS_PER_PX*.32||5.3,3.8,9);
@@ -93,12 +95,16 @@ function legacyGrid({points,distanceM,stockParams,seed,trackId,eloSnapshot={}}){
     for(let i=v.length-2;i>=0;i--)v[i]=Math.min(v[i],Math.sqrt(v[i+1]**2+2*brake*ds));
     v[0]=0;
     let seconds=0;
+    const clock=path?new Float32Array(v.length):null;
     for(let i=1;i<v.length;i++){
       const ease=clamp(1-(v[i-1]/ceiling)**1.8,.12,1);
       v[i]=Math.min(v[i],Math.sqrt(v[i-1]**2+2*accel*ease*ds));
       seconds+=2*ds/Math.max(.55,v[i-1]+v[i]);
+      if(clock)clock[i]=seconds*1000;
     }
-    return [p.id,Math.round(seconds*1000)];
+    const finish=Math.round(seconds*1000);
+    if(clock){clock[clock.length-1]=finish;onPilotMotion(p.id,{path,clock,finish,face});}
+    return [p.id,finish];
   }));
 }
 // Movement up to the timed line is not on the stopwatch. Use the same
@@ -113,10 +119,10 @@ export function timedRallyAiRunIn(scene){
 
 export function simulateLocalRallyGrid(options){
   const {points,distanceM,stockParams,seed,trackId,eloSnapshot={},
-    paceVersion=RALLY_AI_PACE_VERSION,trackMeta,runInM=0,chicane,repetitions={},splitFractions,onPilotSplits,
+    paceVersion=RALLY_AI_PACE_VERSION,trackMeta,runInM=0,chicane,repetitions={},splitFractions,onPilotSplits,onPilotMotion,
     pilots=AI_ELO_PILOTS,storyJudgment}=options;
   if(paceVersion===1)return legacyGrid(options);
-  const {ds,bend,length,width}=sampleRoad(points,distanceM,true);
+  const {ds,bend,length,width,path}=sampleRoad(points,distanceM,true,!!onPilotMotion);
   const profile=getRallyDrivingProfile(trackId,trackMeta,true);
   const params=applyRallyDriveProfile(profile,stockParams,profile?.throttleRampSeconds??0);
   const response=clamp(Number(params.longitudinalResponse??1),.05,1);
@@ -182,7 +188,7 @@ export function simulateLocalRallyGrid(options){
     for(let i=v.length-2;i>=0;i--)v[i]=Math.min(v[i],Math.sqrt(v[i+1]**2+2*brake*ds));
     v[0]=Math.min(v[0],Math.sqrt(2*engine*.80*clamp(runInM,0,45)));
     let seconds=0,splitIndex=0;
-    const splits=[];
+    const splits=[],clock=path?new Float32Array(v.length):null;
     for(let i=1;i<v.length;i++){
       const before=v[i-1];
       const trial=Math.sqrt(before**2+2*accelAt(before)*ds);
@@ -199,9 +205,11 @@ export function simulateLocalRallyGrid(options){
         splitIndex++;
       }
       seconds+=segmentSeconds;
+      if(clock)clock[i]=seconds*1000;
     }
     const finish=Math.round(seconds*1000);
     if(onPilotSplits)onPilotSplits(p.id,[...splits,finish]);
+    if(clock){clock[clock.length-1]=finish;onPilotMotion(p.id,{path,clock,finish,face});}
     return [p.id,finish];
   }));
 }

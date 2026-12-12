@@ -9,6 +9,7 @@ import {prepareOfflineFourLaunch} from '../ai/offlineFourRace.js';
 import {getPilotProfile} from '../social/pilotProfile.js';
 import {getLanguage} from '../i18n/index.js';
 import {getTrackPublicName} from '../tracks/trackPublicNames.js';
+import {selectorPhotoPath} from '../tracks/trackSelectorPhotos.js';
 import {formatRaceResultTime} from '../ui/raceResultTime.js';
 import {storyChronicle,storyChronicleTeaser} from './storyChronicle.js';
 import {raceChronicleArticle} from '../ui/raceChronicleUi.js';
@@ -338,14 +339,16 @@ export function renderStoryDashboard(card,scene){
   links.append(button(T('Noticias','News'),()=>go({kind:'news'})),
     button(T('Temporadas','Seasons'),()=>go({kind:'archive'})),avatar);
   top.append(live,links);container.append(top);
-  const next=node('section','','tdr-story-round');
+  const next=node('section','','tdr-story-round tdr-entry-hero');
+  const cover=selectorPhotoPath(r.key);
+  if(cover)next.style.setProperty('--tdr-entry-art',`url("${(import.meta.env.BASE_URL||'/')+cover}")`);
   const bar=node('progress');bar.max=STORY_SEASON_LENGTH;bar.value=r.slot;
   bar.setAttribute('aria-label',T('Progreso de temporada','Season progress'));
   next.append(node('small',T('PRÓXIMA PRUEBA ','NEXT EVENT ')+(r.slot+1)+'/10 · '+(r.kind==='rally'?'RALLY':T('CIRCUITO','CIRCUIT'))),
-    node('h2',course(r.key)),node('p',(r.rally?r.rally+' · ':r.laps+' '+T('vueltas','laps')+' · ')+T('Hélix Spark de serie','Stock Hélix Spark')),bar);
+    node('h2',course(r.key)),node('p',r.rally||T('Gran Premio','Grand Prix')),bar);
   if(p.careerRaces===0)next.append(node('p',T(
-   'Debutas con menos control en curva y frenada. Completa pruebas para mejorar, aunque no ganes.',
-   'You debut with less control through corners and under braking. Finish events to improve, even without winning.')));
+   'Tu debut. Termina la prueba y gana experiencia.',
+   'Your debut. Finish the event to gain experience.')));
   const target=s.results.filter(x=>x.track===r.key&&x.generation===p.generation).flatMap(x=>x.rows.filter(y=>y.id==='human'));
   const tips=node('div');
   if(storySkillLevel(p.skills.trazada)>=2&&target.length)
@@ -359,12 +362,17 @@ export function renderStoryDashboard(card,scene){
   const qualifying=storyCircuitQualifying(s);
   const phase=r.kind==='circuit'?(qualifying?'race':'qualifying'):null;
   const pendingQualifying=phase==='qualifying'?pendingStoryQualifying(scope,s):null;
-  if(r.kind==='rally')next.append(node('p',T(
+  if(phase==='qualifying')next.append(node('p',T(
+   GP_QUAL_LAPS+' vueltas para ganarte un puesto en la parrilla.',
+   GP_QUAL_LAPS+' laps to set your place on the grid.')));
+  const eventDetails=node('div');
+  eventDetails.append(node('p',T('Coche: Hélix Spark de serie.','Car: Stock Hélix Spark.')));
+  if(r.kind==='rally')eventDetails.append(node('p',T(
    'Control horario → Salida con cuenta de 5 s → Meta → Control STOP. Los enlaces no cuentan en el crono.',
    'Time control → Five-second countdown → Finish → STOP control. Link sections are untimed.')));
-  if(phase==='qualifying')next.append(node('p',T(
-   'Clasificación: '+GP_QUAL_LAPS+' vueltas sin contacto. La primera es de lanzamiento; la mejor de las dos siguientes decide la parrilla.',
-   'Qualifying: '+GP_QUAL_LAPS+' contact-free laps. Your best of the final two sets your grid position.')));
+  if(phase==='qualifying')eventDetails.append(node('p',T(
+   'Sin contacto. La primera vuelta es de lanzamiento; cuenta la mejor de las otras dos.',
+   'No contact. The first lap is a warm-up; the best of the other two counts.')));
   if(qualifying){
     const place=qualifying.findIndex(row=>row.id==='human')+1;
     const names=new Map([s.human,...s.grid].map(driver=>[driver.id,driver.name]));
@@ -405,6 +413,7 @@ export function renderStoryDashboard(card,scene){
   },'is-primary');
   if(r.playable)next.append(start);else next.append(node('p',T('Has llegado a los 40. Nombra un sucesor para continuar.','You reached 40. Name a successor to continue.')),
    button(T('Preparar el relevo','Prepare the handover'),own,'is-primary'));
+  next.append(detail(T('Detalles de la prueba','Event details'),eventDetails));
   if(tips.childElementCount)next.append(detail(T('Consejos del piloto','Driving tips'),tips));
   if(!normalizeStoryIdentity(p.identity).avatar)next.append(button(T('Elegir mi avatar','Choose my avatar'),editOwn));
   const pending=pendingStoryResult(scope);

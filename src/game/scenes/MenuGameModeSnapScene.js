@@ -2,6 +2,7 @@ import {programFromMenuData,normalizedProgramSetup} from '../navigation/gameNavi
 import {mountIncomingLapChallenge} from '../ui/lapChallengeUi.js';
 import { ISORA_RALLY_TRACK_ID, isSoloRallyTrack } from '../tracks/rallyDrivingProfile.js';
 import '../ui/offlineAiSetup.css';
+import '../ui/racingMenu.css';
 import {createTrack,hasTrack} from '../tracks/trackRegistry.js';
 import {PUBLISHED_TRACK_IDS} from '../tracks/trackUnlocks.js';
 import {CAR_SPECS} from '../cars/carSpecs.js';
@@ -171,17 +172,17 @@ export class MenuScene extends CurrentMenuScene {
     const english=getLanguage()==='en';
     const tr=(es,en)=>english?en:es;
     const root=document.createElement('div');root.className='tdr-mode-dom-root';root.dataset.tdrMenuUi='1';
-    root.classList.add('tdr-ai-setup-root');
+    root.classList.add('tdr-ai-setup-root','tdr-racing-menu');
     const panel=document.createElement('section');panel.className='tdr-ai-setup';
     panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-label',tr('Elige tu carrera','Choose your race'));
     panel.style.setProperty('--ai-frame','url("'+BASE+'assets/ui/game-modes/race-ai-frame.webp")');
     const node=(tag,cls,text)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(text!=null)el.textContent=text;return el;};
-    const header=node('header','tdr-ai-header');header.append(node('span','tdr-ai-brand','TOP DOWN RACE'),node('h2','',tr('PREPARAR CARRERA IA','SET UP AI RACE')),node('p','',rated?tr('Competición IA · Puntúa para el Elo local','AI competition · Local Elo rated'):tr('Práctica IA · No cambia el Elo','AI practice · No Elo changes')));panel.append(header);
+    const header=node('header','tdr-ai-header');header.append(node('span','tdr-ai-brand','TOP DOWN RACE'),node('h2','',tr('Contra la IA','Against AI')),node('p','',rated?tr('Elige tu parrilla','Choose your grid'):tr('Entrena con rivales','Practice with rivals')));panel.append(header);
     const modes=node('div','tdr-ai-modes');panel.append(modes);
     const makeSelect=(options)=>{const select=node('select','');for(const [value,text] of options){const option=node('option','',text);option.value=value;select.append(option);}return select;};
     const capacity=makeSelect([[2,'2'],[4,'4'],[17,'17']]);capacity.hidden=true;capacity.value=String(initialCapacity);panel.append(capacity);
     const modeButtons=[];
-    for(const [n,art,title,description] of [[2,'duel',tr('Duelo IA','AI Duel'),tr('Tú contra 1 rival','You against 1 rival')],[4,'race',tr('Carrera IA','AI Race'),tr('4 pilotos · rápido y directo','4 drivers · quick racing')],[17,'full',tr('Parrilla completa','Full Grid'),tr('16 IA + tú · caos controlado','16 AI + you · controlled chaos')]]){
+    for(const [n,art,title,description] of [[2,'duel',tr('Duelo IA','AI Duel'),tr('Tú contra 1 rival','You against 1 rival')],[4,'race',tr('Carrera IA','AI Race'),tr('4 pilotos · rápido y directo','4 drivers · quick racing')],[17,'full',tr('Parrilla completa','Full Grid'),tr('17 pilotos en pista','17 drivers on track')]]){
       const b=node('button','tdr-ai-mode');b.type='button';b.dataset.capacity=String(n);
       const img=node('img','');img.src=BASE+'assets/ui/game-modes/race-ai-'+art+'.webp';img.alt='';img.draggable=false;
       const copy=node('span','tdr-ai-mode-copy');copy.append(node('strong','',title),node('small','',description));
@@ -211,11 +212,17 @@ export class MenuScene extends CurrentMenuScene {
     const diffPills=pills(tr('Dificultad','Difficulty'),[[1,tr('Principiante','Rookie')],[2,tr('Competitivo','Competitive')],[3,tr('Experto','Expert')]],'tdr-ai-difficulty');const difficulty=diffPills.select;difficulty.value=rated?'3':String(restored.difficulty||2);
     if(rated){
       diffPills.wrap.remove();
-      const eloField=field('Elo','tdr-ai-difficulty');
-      eloField.append(node('div','tdr-ai-car',tr('Según cada piloto','By driver')));
     }
     const contactField=field(tr('Contacto','Contact'),'tdr-ai-contact');
-    const contact=makeSelect([['ghost',tr('Fantasma · Sin contacto','Ghost · No contact')],['soft',tr('Contacto suave','Soft contact')],['full',tr('Contacto completo · EXP','Full contact · EXP')]]);contact.setAttribute('aria-label',tr('Contacto','Contact'));contact.value=restored.contact||OFFLINE_DEFAULT_CONTACT;contactField.append(contact);
+    const contact=makeSelect([['ghost',tr('Fantasma · Sin contacto','Ghost · No contact')],['soft',tr('Contacto suave','Soft contact')],['full',tr('Contacto completo','Full contact')]]);contact.setAttribute('aria-label',tr('Contacto','Contact'));contact.value=restored.contact||OFFLINE_DEFAULT_CONTACT;contactField.append(contact);
+    const extra=node('details','tdr-ai-extra');
+    extra.append(node('summary','',tr('Más opciones','More options')));
+    const extraFields=node('div','tdr-ai-extra-fields');
+    if(!rated)extraFields.append(diffPills.wrap);
+    extraFields.append(contactField);
+    extra.append(extraFields,node('p','',rated?tr('Esta carrera cuenta para tu Elo local.','This race counts towards your local Elo.'):
+      tr('Esta sesión no cambia tu Elo.','This session does not affect your Elo.')));
+    panel.append(extra);
     const note=node('small','tdr-ai-note');note.setAttribute('role','status');panel.append(note);
     let previousCapacity=initialCapacity,shortLaps='3';
     const syncCapacity=()=>{
@@ -227,7 +234,7 @@ export class MenuScene extends CurrentMenuScene {
       if(full&&!OFFLINE_FULL_TRACKS.includes(tracks.value))tracks.value='santa-cruz';
       modeButtons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.capacity===capacity.value)));
       lapPills.sync();diffPills.sync();
-      note.textContent=rated?tr('Elo de cada rival + tirada · Clasificación local','Each rival’s Elo + die roll · Local standings'):tr('Sin conexión · Sin Elo · Premios simulados','Offline · No Elo · Simulated prizes');
+
     };
     capacity.onchange=syncCapacity;syncCapacity();
     const actions=node('div','tdr-ai-actions');

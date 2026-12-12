@@ -7,7 +7,8 @@ import {finishFreePractice} from '../story/practiceFinish.js';
 import {isDuelCourse} from '../localDuel/duelCatalog.js';
 import {DUEL_CAR,duelEnabled,matchTurn,duelCrossing} from '../localDuel/duelState.js';
 import {rallyStageBest,saveRallyStageBest,stageResultFromRace} from '../stats/rallyStageRecords.js';
-import {showRallyCompetitionFinish} from '../ui/rallyCompetitionUi.js';
+import {tickRallyRoadTraffic} from '../rally/rallyTrafficVisual.js';
+import {showRallyCompetitionFinish,startRegularRallyRoadTraffic} from '../ui/rallyCompetitionUi.js';
 import {recalviControlTrack,attachRecalviSectorRibbons} from '../rally/recalviControlGeometry.js';
 import {storyRallyControls} from '../rally/storyRallyControls.js';
 import {RECALVI_PROCEDURE_TRACK} from '../rally/recalviProcedure.mjs';
@@ -547,6 +548,7 @@ init(data) {
       !data.localDuelTurn&&!data.lapChallenge&&!data.testMode&&!data.factorySpec&&!data.rallyCompetitionEntry&&
       typeof procedure?.seed==='string'&&Number.isFinite(procedure.humanElo)?procedure:null;
     this._recalviProcedure=null;
+    this._rallyRoadTraffic=null;this._rallyRoadTrafficTried=false;
     this._openStageFinished=false;
     this._rallyStageStartCrossed=false;
     this._completedRallyStageRecord=null;
@@ -4323,6 +4325,8 @@ const _crossGate = (gate) => {
 // El coche aparece antes de esta línea. El semáforo solo lo libera; el crono
 // empieza al cruzar SALIDA en sentido correcto.
 if(this._recalviProcedure)tickRecalviProcedure(this,body);
+if(this._raceStarted&&this._stageWaitingForStart&&!this._recalviProcedureSetup&&!this._rallyRoadTrafficTried)
+  startRegularRallyRoadTraffic(this);
 if (!this._recalviProcedureSetup && this._stageWaitingForStart && this._raceStarted && _crossGate(this.startLine)) {
   this._stageWaitingForStart = false;
   this._rallyStageStartCrossed = true;
@@ -4337,6 +4341,8 @@ if (!this._recalviProcedureSetup && this._stageWaitingForStart && this._raceStar
   this.lapStartTick = this.simTick;
   this._setTTHudColor('#F2F2F2');
 }
+
+if(this._rallyRoadTraffic)tickRallyRoadTraffic(this,performance.now());
 
 // La Cisnera 2026: brake once within the Virtual Chicane, then accelerate.
 if(this._virtualStageChicane&&this.timing?.started&&!this._openStageFinished){
@@ -4446,7 +4452,7 @@ if (this.timing) {
       directedFinish:campaignDirectedFinish
     }):null;
     if(campaign&&!stageRecord)return;
-    if(finishRecalviTimedPortion(this,resultLapTime,stageRecord))return;
+    if(finishRecalviTimedPortion(this,resultLapTime,stageRecord,lapTime))return;
   }
   if(isPhotoRallyStage(this.trackKey)&&!this._completedRallyStageRecord){
     const stageRecord=stageResultFromRace(this,{

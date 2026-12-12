@@ -11,6 +11,7 @@ import {createAppHeader,disposeAppWallets} from '../ui/TdrAppHeader.js';
 import {selectorPhotoUrl,selectorTrackKind} from '../tracks/trackSelectorPhotos.js';
 import selectorPhotoCss from '../ui/trackSelectorPhoto.css?inline';
 import selectorRallyCss from '../ui/trackSelectorRallyGroups.css?inline';
+import '../ui/racingMenu.css';
 import {partitionSelectorTracks,rallySelectorGroupId,selectRallyGroupIndex} from '../tracks/trackSelectorRallyGroups.js';
 
 const FONT='system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif';
@@ -156,6 +157,8 @@ export class TrackGarageScene extends CurrentTrackGarageScene {
     const oldRoot=host.querySelector(`#${ROOT_ID}`);disposeAppWallets(oldRoot);oldRoot?.remove();
     const root=document.createElement('div');root.id=ROOT_ID;host.appendChild(root);this._trackSelectorDom=root;
 
+    const racingMenu=this._rallyCatalogOnly||this._localAiRallyMode;
+    root.classList.toggle('tdr-racing-menu',racingMenu);
     const render=()=>{
       const lang=getLanguage()==='en'?'en':'es',track=this._tracks?.[this._index],locked=this._lockedTrack(track);
       const scrollY=root.querySelector('.tdr-ts-list')?.scrollTop||0;
@@ -175,7 +178,7 @@ export class TrackGarageScene extends CurrentTrackGarageScene {
         return `<button class="tdr-ts-card ${i===this._index?'active':''} ${l?'locked':''} ${kind==='RALLY'?'is-rally':''}" data-index="${i}" type="button" aria-pressed="${i===this._index}">
           <div class="tdr-ts-thumb">${trackSvg(t,l)}${selectorPhoto(t,l)}<span class="tdr-ts-thumb-tag">${kind==='RALLY'?'⛰ ':'🏁 '}${tag}</span></div>
           <div class="tdr-ts-card-copy"><div class="tdr-ts-card-title">${name}</div>
-          <div class="tdr-ts-card-meta">${badge} · ${l?(lang==='en'?'LOCKED':'BLOQUEADO'):surface(t)}<br>${l?'—':`${lengthM(t)} m · ${sectors(t)} ${lang==='en'?'sectors':'sectores'}`}</div></div></button>`;
+          <div class="tdr-ts-card-meta">${racingMenu?(l?(lang==='en'?'LOCKED':'BLOQUEADO'):`${(lengthM(t)/1000).toLocaleString(lang,{maximumFractionDigits:2})} km`):`${badge} · ${l?(lang==='en'?'LOCKED':'BLOQUEADO'):surface(t)}<br>${l?'—':`${lengthM(t)} m · ${sectors(t)} ${lang==='en'?'sectors':'sectores'}`}`}</div></div></button>`;
       }).join('');
       let saved='';
       try{saved=localStorage.getItem('tdr2:trackKey');}catch{}
@@ -220,13 +223,13 @@ export class TrackGarageScene extends CurrentTrackGarageScene {
           ?`<div class="tdr-ts-locked-hero">🔒<strong>???</strong><span>${lang==='en'?'TRACK LOCKED · DISCOVER IT BY PLAYING':'CIRCUITO BLOQUEADO · DESCÚBRELO JUGANDO'}</span></div>`
           :`${trackSvg(track,false)}${heroPhoto}<span class="tdr-ts-hero-badge">${selectorTrackKind(track)==='RALLY'?'⛰ ':'🏁 '}${selectorKindLabel(track,false,lang)}</span>
             <span class="tdr-ts-hero-caption">${publicName(track)}</span><span class="tdr-ts-route-mark">${trackSvg(track,false)}</span>`;
-        return `<div class="tdr-ts-body">${!IS_PROD_BUILD&&category==='circuits'?'<div class="tdr-ts-circuit-rail">':''}<div class="tdr-ts-list">${list}</div>${!IS_PROD_BUILD&&category==='circuits'?'</div>':''}<section class="tdr-ts-hero ${selectorTrackKind(track,locked)==='RALLY'?'is-rally':''}"><div class="tdr-ts-hero-head"><div class="tdr-ts-hero-kicker">${lang==='en'?'SELECTED TRACK':'CIRCUITO SELECCIONADO'}</div><div class="tdr-ts-hero-name">${locked?'???':publicName(track)}</div></div><div class="tdr-ts-preview ${heroPhoto?'has-photo':''}">${hero}</div><div class="tdr-ts-footer"><div class="tdr-ts-stats"><div class="tdr-ts-stat"><small>${lang==='en'?'LENGTH':'LONGITUD'}</small><strong>${locked?'—':`${lengthM(track)} m`}</strong></div><div class="tdr-ts-stat"><small>${lang==='en'?'SECTORS':'SECTORES'}</small><strong>${locked?'—':sectors(track)}</strong></div><div class="tdr-ts-stat"><small>${lang==='en'?'SURFACE':'SUPERFICIE'}</small><strong>${locked?'—':surface(track)}</strong></div></div><button class="tdr-ts-select" type="button" ${locked?'disabled':''}>${locked?(lang==='en'?'LOCKED':'BLOQUEADO'):(this._localAiRallyMode?(lang==='en'?'RATED STAGE':'TRAMO PUNTUABLE'):(lang==='en'?'SELECT TRACK':'SELECCIONAR'))}</button></div></section></div>`;
+        const stageStats=`<div class="tdr-ts-stats"><div class="tdr-ts-stat"><small>${lang==='en'?'LENGTH':'LONGITUD'}</small><strong>${locked?'—':`${lengthM(track)} m`}</strong></div><div class="tdr-ts-stat"><small>${lang==='en'?'SECTORS':'SECTORES'}</small><strong>${locked?'—':sectors(track)}</strong></div><div class="tdr-ts-stat"><small>${lang==='en'?'SURFACE':'SUPERFICIE'}</small><strong>${locked?'—':surface(track)}</strong></div></div>`;
+        return `<div class="tdr-ts-body">${!IS_PROD_BUILD&&category==='circuits'?'<div class="tdr-ts-circuit-rail">':''}<div class="tdr-ts-list">${list}</div>${!IS_PROD_BUILD&&category==='circuits'?'</div>':''}<section class="tdr-ts-hero ${selectorTrackKind(track,locked)==='RALLY'?'is-rally':''}"><div class="tdr-ts-hero-head"><div class="tdr-ts-hero-kicker">${lang==='en'?'SELECTED TRACK':'CIRCUITO SELECCIONADO'}</div><div class="tdr-ts-hero-name">${locked?'???':publicName(track)}</div></div><div class="tdr-ts-preview ${heroPhoto?'has-photo':''}">${hero}</div><div class="tdr-ts-footer">${racingMenu?`<details class="tdr-ts-stage-details"><summary>${lang==='en'?'Track details':'Datos del tramo'}</summary>${stageStats}</details>`:stageStats}<button class="tdr-ts-select" type="button" ${locked?'disabled':''}>${locked?(lang==='en'?'LOCKED':'BLOQUEADO'):(racingMenu?(lang==='en'?'RACE THIS STAGE':'CORRER TRAMO'):(lang==='en'?'SELECT TRACK':'SELECCIONAR'))}</button></div></section></div>`;
       })();
       // Jinámar belongs exclusively to Rally, including the shared catalogue.
       if(this._rallyCatalogOnly&&category==='rallies'&&!group){
         const shortcuts=document.createElement('nav');shortcuts.className='tdr-rally-catalog-shortcuts';
         shortcuts.setAttribute('aria-label',lang==='en'?'Rally tools':'Opciones de Rally');
-        shortcuts.style.cssText='display:flex;gap:8px;flex-wrap:wrap;padding:6px 3px 4px';
         for(const [view,es,en] of [['rally-duel','Amigos por turnos','Pass-and-play'],
           ['rally-ai-history','Mis carreras IA','My AI races'],['rally-history','Palmarés de duelos','Duel history']]){
           const button=document.createElement('button');button.type='button';button.className='tdr-ts-back';
@@ -239,7 +242,8 @@ export class TrackGarageScene extends CurrentTrackGarageScene {
       if(!IS_PROD_BUILD&&category==='rallies'&&!group){
         const card=document.createElement('button');
         card.type='button';card.className='tdr-ts-rally-group tdr-ts-circuit-special';card.dataset.jinamarDuel='1';
-        card.innerHTML='<span class="tdr-ts-rally-icon" aria-hidden="true">›</span><span class="tdr-ts-rally-name">Circuito Islas Canarias · Jinámar</span><span class="tdr-ts-rally-count">'+(lang==='en'?'DUEL VS AI · TWO LANES':'DUELO CONTRA LA IA · DOS CARRILES')+'</span>';
+        const specialPhoto=import.meta.env.BASE_URL+'assets/tracks/jinamar-historico-v1/painted-v1/overview.webp';
+        card.innerHTML=(racingMenu?`<img class="tdr-ts-photo" src="${specialPhoto}" alt="" loading="lazy" decoding="async" draggable="false">`:'')+'<span class="tdr-ts-rally-icon" aria-hidden="true">›</span><span class="tdr-ts-rally-name">Circuito Islas Canarias · Jinámar</span><span class="tdr-ts-rally-count">'+(lang==='en'?'HEAD TO HEAD':'DUELO CARA A CARA')+'</span>';
         root.querySelector('[data-rally-group]')?.parentElement.prepend(card);
         card.addEventListener('click',()=>{
           if(card.disabled||document.querySelector('.tdr-jinamar-intro'))return;

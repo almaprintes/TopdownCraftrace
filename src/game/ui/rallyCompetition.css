@@ -37,3 +37,18 @@
 .tdr-rally-scoreboard-filters select option{background:#142839;color:#e5f1fb}
 .tdr-rally-scoreboard-filters button{flex:0 0 auto;padding-inline:12px}
 .tdr-rally-competition .tdr-rally-scoreboard .tdr-rally-rival-board li{box-sizing:border-box;min-height:34px;padding-block:4px}
+/* Same graphite and warm emphasis as the Jugar paddock. */
+.tdr-rally-competition{--rally-ink:#f5f7fa;--rally-accent:var(--tdr-race-accent,#f5be79);color:var(--rally-ink);background:linear-gradient(155deg,var(--tdr-race-panel,#171e27),var(--tdr-race-bg,#0d1218) 60%);border-color:var(--tdr-race-line,#4b5460);border-radius:12px;box-shadow:0 24px 70px #000b}
+.tdr-rally-competition .tdr-rally-competition-kicker,
+.tdr-rally-competition .tdr-rally-scoreboard-stage,
+.tdr-rally-competition .tdr-rally-scoreboard-status,
+.tdr-rally-competition .tdr-rally-competition-total{color:var(--rally-accent)}
+.tdr-rally-competition .tdr-rally-competition-body p,.tdr-rally-competition-list small{color:#c6cdd5}
+.tdr-rally-competition .tdr-rally-competition-body :is(.tdr-rally-scoreboard-stage,.tdr-rally-scoreboard-status,.tdr-rally-competition-total){color:var(--rally-accent)}
+.tdr-rally-competition .tdr-rally-scoreboard{background:#121820;border-color:#323b46}
+.tdr-rally-competition .tdr-rally-competition-list [data-next]{background:#30271e}
+.tdr-rally-competition .tdr-rally-competition-actions button{background:var(--tdr-race-button);border-color:var(--tdr-race-line);border-radius:var(--tdr-race-round)}
+.tdr-rally-competition .tdr-rally-competition-actions .primary,
+.tdr-rally-competition .tdr-rally-scoreboard-filters :is(button[aria-pressed=true],select.is-current){background:var(--tdr-race-primary);border-color:var(--rally-accent);color:#24160c}
+.tdr-rally-competition .tdr-rally-scoreboard-all summary:focus-visible,
+.tdr-rally-competition :is(button,select):focus-visible{outline:2px solid #fff;outline-offset:2px}

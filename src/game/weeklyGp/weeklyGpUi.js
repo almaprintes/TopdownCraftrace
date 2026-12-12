@@ -4,11 +4,12 @@ import {prepareOfflineFourLaunch} from '../ai/offlineFourRace.js';
 import {getPilotProfile} from '../social/pilotProfile.js';
 import {getLanguage} from '../i18n/index.js';
 import {getTrackPublicName} from '../tracks/trackPublicNames.js';
+import {selectorPhotoPath} from '../tracks/trackSelectorPhotos.js';
 import {formatRaceResultTime} from '../ui/raceResultTime.js';
 import {resultPortrait} from '../ui/raceResultsPresentation.js';
 import {raceChronicle} from '../ui/raceChronicle.js';
 import {raceChronicleArticle} from '../ui/raceChronicleUi.js';
-import {gpIdentity,gpRoundConfig,weeklyGpWeek} from './weeklyGpState.js';
+import {GP_QUAL_LAPS,GP_RACE_LAPS,gpIdentity,gpRoundConfig,weeklyGpWeek} from './weeklyGpState.js';
 import {hydrateWeeklyGp,pendingWeeklyGp,persistWeeklyGp} from './weeklyGpPersistence.js';
 import './weeklyGpUi.css';
 
@@ -61,11 +62,19 @@ export async function renderWeeklyGp(card,scene){
  loading.remove();
  const entry=ledger[week.id],pending=pendingWeeklyGp(scope);
  const lang=getLanguage(),dates=new Intl.DateTimeFormat(lang,{timeZone:'Atlantic/Canary',day:'numeric',month:'short',year:'numeric'});
- const humanName=getPilotProfile().name||T('Tú','You'),host=el('section','','tdr-gp-event');
- host.append(el('small',T('SEMANA DE COMPETICIÓN · HORA CANARIA','RACE WEEK · CANARY ISLANDS TIME')),
-  el('h2',course(week.trackKey)),el('p',labelFor(dates,week.id)+' → '+labelFor(dates,week.until)),
-  el('p',T('Hélix Spark de serie · 16 rivales IA · Resultados en este dispositivo',
-   'Stock Hélix Spark · 16 AI rivals · Results on this device')));
+ const humanName=getPilotProfile().name||T('Tú','You'),host=el('section','','tdr-gp-event tdr-entry-hero');
+ const cover=selectorPhotoPath(week.trackKey);
+ if(cover)host.style.setProperty('--tdr-entry-art',`url("${(import.meta.env.BASE_URL||'/')+cover}")`);
+ host.append(el('small',T('EN CARTEL ESTA SEMANA','THIS WEEK')),
+  el('h2',course(week.trackKey)),el('p',labelFor(dates,week.id)+' → '+labelFor(dates,week.until)));
+ const rules=el('div');
+ rules.append(el('p',T('Coche: Hélix Spark de serie. 16 rivales. Los resultados se guardan en este dispositivo.',
+   'Stock Hélix Spark. 16 rivals. Results are saved on this device.')),
+  el('p',T('Hasta el lunes a las 00:00 (hora canaria). Sin cambios en el Elo, la Campaña ni el garaje.',
+   'Until 00:00 on Monday (Canary Islands time). No changes to Elo, Campaign or the garage.')),
+  el('p',T('Sin contacto en clasificación. La primera vuelta es de lanzamiento; cuenta la mejor de las otras dos.',
+   'No contact in qualifying. The first lap is a warm-up; the best of the other two counts.')));
+
  const launch=async(phase,button)=>{
   button.disabled=true;status.textContent=T('Preparando la pista…','Loading the track…');
   try{
@@ -81,8 +90,7 @@ export async function renderWeeklyGp(card,scene){
   }catch(e){status.textContent=e.message;}finally{button.disabled=false;}
  };
  if(entry?.race)host.append(el('p',T('Gran Premio completado. La próxima cita se abre el lunes.','Grand Prix complete. Next event opens Monday.')));
- else host.append(el('p',T('Puedes iniciar la clasificación y la carrera hasta el cambio al lunes a las 00:00 (hora canaria).',
-  'Qualifying and race starts close at 00:00 on Monday (Canary Islands time).')));
+
  if(pending?.week?.trackKey&&(pending.phase==='qualifying'||pending.phase==='race')){
   const retry=el('button',T('Guardar resultado pendiente','Save pending result'),'is-primary');
   retry.type='button';
@@ -101,12 +109,12 @@ export async function renderWeeklyGp(card,scene){
  }else if(!entry?.race){
   const phase=entry?'race':'qualifying',b=el('button',entry?T('Correr el Gran Premio','Race the Grand Prix'):T('Empezar clasificación','Start qualifying'),'is-primary');
   b.type='button';b.onclick=()=>launch(phase,b);
-  host.append(el('p',entry?T('5 vueltas · Sales desde tu puesto en clasificación.',
-    '5 laps · Start from your qualifying position.'):
-    T('3 vueltas sin contacto. La primera es de lanzamiento; cuenta la mejor de las dos siguientes.',
-    '3 laps with no contact. Best of the last two laps sets your grid position.')),b);
+  host.append(el('p',entry?T(GP_RACE_LAPS+' vueltas desde tu puesto en parrilla.',
+    GP_RACE_LAPS+' laps from your starting position.'):
+    T(GP_QUAL_LAPS+' vueltas para ganarte un puesto en la parrilla.',
+    GP_QUAL_LAPS+' laps to set your place on the grid.')),b);
  }
- host.append(status);
+ host.append(details(T('Detalles del Gran Premio','Grand Prix details'),rules),status);
  const side=el('section','','tdr-gp-standings');
  if(entry){
   const gridPlace=entry.qualifying.findIndex(r=>r.id==='human')+1;
@@ -114,8 +122,8 @@ export async function renderWeeklyGp(card,scene){
   if(entry.race){
    side.prepend(raceArticle(entry,humanName,dates));
   }
- }else side.append(el('p',T('La clasificación ordena la parrilla por la mejor vuelta lanzada. No modifica el Elo, la Campaña ni el garaje.',
-  'Qualifying orders the grid by best flying lap. It does not change Elo, Campaign or the garage.')));
+ }else side.append(el('p',T('La parrilla se publicará al terminar la clasificación.',
+  'The starting grid will be published after qualifying.')));
  const old=Object.values(ledger).filter(x=>x.week.id!==week.id).sort((a,b)=>b.week.id.localeCompare(a.week.id));
  if(old.length){
   const history=el('div','','tdr-gp-archive');

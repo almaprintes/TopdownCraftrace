@@ -8,6 +8,7 @@ import {isoraGateDistance} from '../tracks/rallyDrivingProfile.js';
 import {kmhToPxps} from '../cars/speedUnits.js';
 import {getLanguage} from '../i18n/index.js';
 import {getPilotProfile} from '../social/pilotProfile.js';
+import {mountRallyRoadTraffic} from '../rally/rallyTrafficVisual.js';
 import {storyRallyRemaining} from '../rally/storyRallyControls.js';
 import {simulateStoryRallyProcedure} from '../rally/storyRallyProcedure.js';
 import {returnFromRace} from '../navigation/gameNavigation.js';
@@ -139,14 +140,15 @@ export function startRecalviProcedure(scene){
   };
   if(!start||!finish||!control||!stop||!(0<fractions[0]&&fractions[0]<fractions[1]&&fractions[1]<1))return mountFailure();
   const times={},onPilotSplits=(id,splits)=>{times[id]=splits;};
+  const motions=new Map(),onPilotMotion=(id,motion)=>motions.set(id,motion);
   let rivals;
   try{
-    rivals=campaign?simulateStoryRallyProcedure(scene,{splitFractions:fractions,onPilotSplits}):
+    rivals=campaign?simulateStoryRallyProcedure(scene,{splitFractions:fractions,onPilotSplits,onPilotMotion}):
       simulateLocalRallyGrid({points:timedRallyAiLine(scene),distanceM:1790,stockParams:scene.carParams,
         seed:setup.seed,trackId:RECALVI_PROCEDURE_TRACK,trackMeta:scene.track?.meta,
         eloSnapshot:Object.fromEntries(racers.map(p=>[p.id,p.elo])),
         repetitions:readAiRouteRepetitions(scope,[RECALVI_PROCEDURE_TRACK])[RECALVI_PROCEDURE_TRACK],
-        runInM:0,splitFractions:fractions,onPilotSplits});
+        runInM:0,splitFractions:fractions,onPilotSplits,onPilotMotion});
   }catch(error){console.warn('[Rally procedure]',error);return mountFailure();}
   const humanElo=campaign?ctx.state.human.elo:setup.humanElo;
   const rows=procedureOrder(racers,humanElo,setup.reverse).map(r=>({...r,times:times[r.id]}));
@@ -164,6 +166,7 @@ export function startRecalviProcedure(scene){
   const stopGap=Math.hypot(finish.x-stop.x,finish.y-stop.y);
   const state={rows,rivals,human,names,start,stop,controls,approachGap,stopGap,hud,head,detail,startLabel,campaign,phase:'control',lastSplit:-1,elapsed:0};
   scene._recalviProcedure=state;
+  mountRallyRoadTraffic(scene,rows.map(row=>({...row,name:names.get(row.id)})),motions);
   scene.events.once('shutdown',()=>{hud.remove();state.dialog?.remove();});
   scene._startModal?.setVisible(false);
   const lead=postedAt(rows,2,human.startsAt)[0];
@@ -245,10 +248,10 @@ export function tickRecalviProcedure(scene,body){
   }
 }
 
-export function finishRecalviTimedPortion(scene,lapMs,stageRecord=null){
+export function finishRecalviTimedPortion(scene,lapMs,stageRecord=null,rawMs=lapMs){
   const p=scene._recalviProcedure;
   if(!p||p.phase!=='run')return false;
-  p.elapsed=Math.round(lapMs);p.phase='stop';p.stageRecord=stageRecord;
+  p.elapsed=Math.round(lapMs);p.rawMs=Math.round(rawMs);p.phase='stop';p.stageRecord=stageRecord;
   scene.timing.started=false;scene.timing.lapStart=null;
   scene._openStageFinished=true;
   // The stopwatch stays frozen but the rally timeline keeps running to STOP.
