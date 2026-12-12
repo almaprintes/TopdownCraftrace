@@ -1,3 +1,4 @@
+import {storyJinamarRaceContext,showStoryJinamarOutcome,returnToStoryJinamar} from '../story/storyJinamarRuntime.js';
 import {returnFromRace} from '../navigation/gameNavigation.js';
 import {finishFreePractice} from '../story/practiceFinish.js';
 import {newAiRaceId,saveRatedAiCareerRace,readAiRaceElo,currentAiPilotRatings,readAiRouteRepetitions,aiRouteFamiliarity} from '../ai/aiPilotCareer.js';
@@ -94,6 +95,12 @@ function fmtLap(ms){
 }
 
 export class RaceScene extends CurrentRaceScene {
+  init(data){
+    this._storyJinamarContext=IS_PROD_BUILD?null:storyJinamarRaceContext(data);
+    this._returnToStoryJinamar=this._storyJinamarContext?()=>returnToStoryJinamar(this):null;
+    if(data?.storyJinamarToken&&!this._storyJinamarContext)throw Error('Esta eliminatoria de Jinámar ya no está disponible.');
+    return super.init?.(data);
+  }
   create(data={}){
     const entry=this._raceEntryData||{};
     const requested=String(data?.gameMode||entry.gameMode||(()=>{try{return localStorage.getItem('tdr2:gameMode')||'timeattack';}catch{return'timeattack';}})());
@@ -105,7 +112,7 @@ export class RaceScene extends CurrentRaceScene {
     this._jinamarPractice=this._practiceSession&&this.trackKey===JINAMAR_NATIVE_TRACK;
     if(this._jinamarLocal||this._jinamarPractice)this._jinamarDuel=getJinamarVenue();
     this._jinamarPilot=this._jinamarDuel&&!this._jinamarLocal&&!this._jinamarPractice
-      ?AI_ELO_PILOTS.find(p=>p.id===introPilotId)||
+      ?this._storyJinamarContext?.heat.rival||AI_ELO_PILOTS.find(p=>p.id===introPilotId)||
         selectJinamarPilot({previousId:data?.jinamarPreviousPilotId||entry.jinamarPreviousPilotId})
       :null;
 
@@ -117,7 +124,7 @@ export class RaceScene extends CurrentRaceScene {
     this._duelTrackModel=null;
     this._duelFinished=false;this._jinamarOutcome=null;this._jinamarHudError=null;
     this._jinamarCareerElo=null;
-    this._jinamarCareerScope=this._jinamarPilot?currentAiCareerScope():null;
+    this._jinamarCareerScope=this._jinamarPilot&&!this._storyJinamarContext?currentAiCareerScope():null;
     if(this._jinamarCareerScope){
       const elo=currentAiPilotRatings(this._jinamarCareerScope)[this._jinamarPilot.id];
       if(Number.isFinite(elo))this._jinamarPilot={...this._jinamarPilot,elo};
@@ -264,6 +271,7 @@ export class RaceScene extends CurrentRaceScene {
       hideRaceUi(this);
       this._setSharedRaceControlsVisible?.(false);
     }
+    if(this._storyJinamarContext&&showStoryJinamarOutcome(this))return;
     const rivalName=this._duelRivalName();
     const p=this._duelPlayer.lapTimes,c=this._duelCpu.lapTimes,pb=p.length?Math.min(...p):null,cb=c.length?Math.min(...c):null;
     const root=document.createElement('div');root.dataset.tdrRaceUi='1';

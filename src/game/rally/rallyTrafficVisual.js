@@ -22,14 +22,19 @@ export function tickRallyRoadTraffic(scene,now){
  const traffic=scene._rallyRoadTraffic;
  if(!traffic||!scene.car)return;
  const phase=rallyTrafficPhase(scene._recalviProcedure,scene.timing,now);
- const timeline=phase==null?null:traffic.human.startsAt+phase;
- const camera=scene.cameras.main,view=camera.worldView;
+ const timeline=scene._rallyBroadcast?.clock.ms??(phase==null?null:traffic.human.startsAt+phase);
+ const camera=scene.cameras.main,focus=scene._rallyBroadcastFocus;
+ const view=focus?{left:focus.x-camera.width/camera.zoom/2,right:focus.x+camera.width/camera.zoom/2,
+   top:focus.y-camera.height/camera.zoom/2,bottom:focus.y+camera.height/camera.zoom/2}:camera.worldView;
+ const labelFocus=focus||scene.car;
  const source=scene.carRig?.list?.find(item=>item?.texture?.key);
  const carWidth=Math.min(Number(source?.displayWidth)||40,Number(source?.displayHeight)||40);
  const fallbackWidth=scene.track?.meta?.trackWidth||120;
  for(const d of traffic.drivers){
   const pos=d.pose;
-  const moving=timeline!==null&&rallyTrafficPose(d.motion,timeline-d.startsAt,d.i,carWidth,fallbackWidth,pos);
+  const followed=!!focus&&scene._rallyBroadcast?.selected===d.id;
+  const dt=followed?Math.max(0,Math.min(d.motion.finish-.04,timeline-d.startsAt)):timeline-d.startsAt;
+  const moving=timeline!==null&&rallyTrafficPose(d.motion,dt,d.i,carWidth,fallbackWidth,pos);
   // Camera margins avoid a pop as the chase camera scrolls. Culling and
   // creating sprites on demand keep GPU work proportional to visible cars.
   const inside=moving&&pos.x>=view.left-120&&pos.x<=view.right+120&&pos.y>=view.top-120&&pos.y<=view.bottom+120;
@@ -54,7 +59,7 @@ export function tickRallyRoadTraffic(scene,now){
   }
   d.shown=true;
   rig.setVisible(true);rig.setPosition(pos.x,pos.y);rig.setRotation(pos.angle+(scene._carVisualRotOffset||0));
-  const close=(pos.x-scene.car.x)**2+(pos.y-scene.car.y)**2<420**2;
+  const close=(pos.x-labelFocus.x)**2+(pos.y-labelFocus.y)**2<420**2;
   label.setVisible(close&&sprite.visible);
   if(close)label.setPosition(pos.x,pos.y-Math.max(24,carWidth*.7));
  }

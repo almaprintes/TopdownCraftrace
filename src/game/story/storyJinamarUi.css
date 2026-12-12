@@ -1,0 +1,18 @@
+.tdr-story-jinamar-tile{background:linear-gradient(115deg,#110d19 12%,#3e2525);border:1px solid #86583f}
+.tdr-story-jinamar-tile h2{margin-block:4px}
+.tdr-story-jinamar-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.tdr-story-jinamar-grid ul{list-style:none;padding:0;display:grid;gap:6px;margin-block:0 12px}
+.tdr-story-jinamar-grid h4{margin:8px 0 4px;color:#edc4a4}
+.tdr-story-jinamar-match{background:#121c29;border:1px solid #53697c;border-radius:6px;padding:8px 6px}
+.tdr-story-jinamar-match[data-human=true]{border-color:#f6b575}
+.tdr-story-jinamar-match span{display:grid;align-items:center;grid-template-columns:auto minmax(0,1fr) auto;gap:6px;min-height:21px}
+.tdr-story-jinamar-match b{font-size:.85em;color:#aac0d7}
+.tdr-story-jinamar-match strong{overflow-wrap:anywhere}
+.tdr-story-jinamar-match small{color:#a7bacd}
+.tdr-story-jinamar-match span[data-winner=true] strong,.tdr-story-jinamar-champion{color:#ffd29a}
+.tdr-story-jinamar-match time{font-variant-numeric:tabular-nums}
+.tdr-story-jinamar-final{grid-column:1/-1}
+.tdr-story-jinamar-actions{display:flex;flex-wrap:wrap;gap:8px}
+@media(max-width:540px){
+ .tdr-story-jinamar-grid{grid-template-columns:minmax(0,1fr)}
+}

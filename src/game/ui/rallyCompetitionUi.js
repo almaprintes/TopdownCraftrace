@@ -10,6 +10,7 @@ import {AI_ELO_PILOTS} from '../ai/craftraceAiEloLeague.js';
 import {currentAiCareerScope} from '../ai/aiPilotCareerScope.js';
 import {buildAiPilotCareers,readAiCareer,saveAiCareerRace,saveRatedAiCareerRace,readAiRaceElo,readAiRouteRepetitions,readCurrentPlayerAiElo,newAiRaceId} from '../ai/aiPilotCareer.js';
 import {timedRallyAiLine,timedRallyAiRunIn,simulateLocalRallyGrid,localRallyFinishers} from '../rally/localRallyAi.js';
+import {showRallyBroadcastAfter} from '../rally/rallyBroadcast.js';
 import {mountRallyRoadTraffic} from '../rally/rallyTrafficVisual.js';
 import {METERS_PER_PX} from '../cars/speedUnits.js';
 import {isSoloRallyTrack} from '../tracks/rallyDrivingProfile.js';
@@ -41,7 +42,7 @@ const route=(scene,context)=>scene.scene.start('race',{gameMode:'timeattack',
 const restart=(scene,context)=>scene.scene.restart({gameMode:'timeattack',trackKey:context.trackId,
   carId:context.carId,rallyCompetitionEntry:context,rallyFromCatalog:scene._raceEntryData?.rallyFromCatalog===true});
 const stateKey='data-tdr-rally-competition';
-function frame(scene,edition,{dismissible=true}={}){
+function frame(scene,edition,{dismissible=true,defer=false}={}){
   if(document.querySelector('['+stateKey+']'))return null;
   const dialog=node('dialog','','tdr-rally-competition tdr-racing-menu');
   dialog.setAttribute(stateKey,edition.id);
@@ -65,7 +66,7 @@ function frame(scene,edition,{dismissible=true}={}){
     actions.append(el);return el;
   };
   document.body.append(dialog);
-  dialog.showModal();
+  if(!defer)dialog.showModal();
   return {dialog,body,kicker,status,actions,button,close};
 }
 function stageList(edition,attempt){
@@ -289,6 +290,18 @@ const ratedPaceOptions=(scene,entry,stage,attempt)=>({
  runInM:timedRallyAiRunIn(scene),chicane:scene._virtualStageChicane,
  stockParams:scene.carParams,seed:entry.attemptId,trackId:entry.trackId,eloSnapshot:attempt.eloSnapshot
 });
+export function ratedRallyRoadSpec(scene){
+ const entry=scene._raceEntryData?.rallyCompetitionEntry;
+ if(!entry?.rated)return null;
+ try{
+  const opts=ratedOptions(entry),edition=getRallyCompetitionEdition(entry.rallyId,opts.soloTrackId);
+  const current=localCompetition(opts).getActive(entry.rallyId);
+  const stage=edition?.stages?.[entry.stageIndex];
+  if(!stage||stage.trackId!==scene.trackKey||current?.id!==entry.attemptId||current.stageIndex!==entry.stageIndex)return null;
+  const roster=careers().map(p=>({...p,elo:current.eloSnapshot[p.id]??p.elo}));
+  return {entry,roster,options:ratedPaceOptions(scene,entry,stage,current)};
+ }catch{return null;}
+}
 export function startRegularRallyRoadTraffic(scene){
  if(scene._rallyRoadTrafficTried||scene._recalviProcedureSetup)return;
  scene._rallyRoadTrafficTried=true;
@@ -330,7 +343,7 @@ export function showRallyCompetitionFinish(scene,finish){
   if(!edition||!scene._usesRallyCompetitionSpec||scene._testMode||scene._useFactorySpec||scene._isoraStudioTrack||scene._physicsABPractice||
       scene._raceEntryData?.lapChallenge||scene._crafRaceLiveOnlineIntent||scene._raceEntryData?.gameMode!=='timeattack'||
       scene.track?.closed!==false||!scene._openStageFinished)return false;
-  const ui=frame(scene,edition,{dismissible:false});if(!ui)return false;
+  const ui=frame(scene,edition,{dismissible:false,defer:true});if(!ui)return false;
   const goBack=()=>{ui.close();returnFromRace(scene);};
   let attempt;
   try{
@@ -377,5 +390,6 @@ export function showRallyCompetitionFinish(scene,finish){
     }
   }catch(e){ui.status.textContent=e.message;}
   ui.button(attempt?.completed?T('Volver al rally','Back to rally'):attempt?T('Volver a los tramos','Back to stages'):T('Salir sin registrar','Exit without saving'),goBack,!attempt||attempt.completed);
+  showRallyBroadcastAfter(scene,()=>{if(ui.dialog.isConnected&&!ui.dialog.open)ui.dialog.showModal();});
   return true;
 }

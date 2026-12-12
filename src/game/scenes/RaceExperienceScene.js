@@ -264,9 +264,9 @@ export class RaceScene extends CurrentRaceScene {
     });
   }
 
-  _completeLocalDuelLap(ms){
+  _completeLocalDuelLap(ms,defer){
     this._experienceHiddenUi=hideRaceUi(this);
-    presentDuelFinish(this,ms);
+    presentDuelFinish(this,ms,defer);
   }
 
   _finishSessionFromPause(){

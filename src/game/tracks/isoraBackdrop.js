@@ -9,7 +9,7 @@ export function mountIsoraBackdrop(scene,track){
   const offset=Number(track?.meta?.photoWorldOffset)||0;
   const chunks=paintIsoraAsphaltChunks(scene,scene.track.geom,track);
 
-  const position=()=>scene.car||track.start;
+  const position=()=>scene._rallyBroadcastFocus||scene.car||track.start;
   const frame=()=>{
     const p=position(),zoom=Math.max(.56,cam.zoom||1);
     return {x:p.x,y:p.y,halfW:(cam.width||932)/zoom/2,halfH:(cam.height||430)/zoom/2};

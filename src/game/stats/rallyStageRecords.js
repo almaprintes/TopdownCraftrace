@@ -5,7 +5,7 @@ import {RALLY_STAGE_REVISIONS} from './rallyStageEditions.js';
 export const RALLY_STAGE_BEST_PREFIX='tdr2:rallyStageBest:v1:';
 // Bump when common driving, ordered timing or arcade road rules cease to
 // be comparable, even if an individual stage's authored track is unchanged.
-export const RALLY_STAGE_RULES_REVISION='stage-arcade-1';
+export const RALLY_STAGE_RULES_REVISION='stage-arcade-2';
 const MAX_OLD_REVISIONS=3,MAX_ELAPSED_MS=7200000;
 const rulesPattern=/^stage-arcade-[1-9][0-9]{0,5}$/;
 const shaPattern=/^[0-9a-f]{64}$/;

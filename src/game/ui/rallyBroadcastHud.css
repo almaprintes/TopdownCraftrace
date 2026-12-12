@@ -1,0 +1,82 @@
+.tdr-rally-tv{
+ --rally-tv-gold:#f5be79;
+ --rally-tv-line:#4b5460;
+ --rally-tv-muted:#d1d9e1;
+ --rally-tv-panel:#121820f2;
+ position:fixed;inset:0;pointer-events:none;z-index:21030;box-sizing:border-box;
+ color:#f8fbff;font:700 13px/1.1 system-ui,-apple-system,sans-serif;
+ font-variant-numeric:tabular-nums;letter-spacing:normal;
+}
+.tdr-rally-tv[hidden],.tdr-rally-tv [hidden]{display:none!important}
+.tdr-rally-tv :is(.tdr-rally-tv-ticker,.tdr-rally-tv-dock){
+ border:1px solid var(--rally-tv-line);border-radius:8px;
+ background:linear-gradient(115deg,#28333ded,var(--rally-tv-panel) 45%);
+ box-shadow:0 6px 21px #0005;
+}
+.tdr-rally-tv .tdr-rally-tv-ticker{
+ position:absolute;top:max(8px,env(safe-area-inset-top));left:max(9px,env(safe-area-inset-left));
+ display:flex;align-items:center;gap:8px;padding:5px 9px;min-height:44px;
+ max-width:calc(100% - max(9px,env(safe-area-inset-left)) - max(9px,env(safe-area-inset-right)));
+ border-left:3px solid var(--rally-tv-gold);box-sizing:border-box;
+}
+.tdr-rally-tv-ticker strong{font:italic 950 13px/1.1 system-ui;letter-spacing:.015em}
+.tdr-rally-tv-flag{
+ width:6px;height:6px;flex:none;border-radius:50%;background:#ff926e;box-shadow:0 0 0 2px #ff926e25;
+}
+.tdr-rally-tv[data-ended="true"] .tdr-rally-tv-flag{background:#a6e2cb;box-shadow:0 0 0 2px #a6e2cb25}
+.tdr-rally-tv :is(.tdr-rally-tv-timer-wrap,.tdr-rally-tv-next){
+ display:grid;gap:2px;white-space:nowrap;min-width:0;padding-left:9px;border-left:1px solid var(--rally-tv-line);
+}
+.tdr-rally-tv :is(.tdr-rally-tv-timer-wrap,.tdr-rally-tv-next) small{
+ font-size:8px;letter-spacing:.075em;font-weight:850;color:var(--rally-tv-muted);
+}
+.tdr-rally-tv-time,.tdr-rally-tv-next b{font-size:15px;line-height:1;font-weight:900}
+.tdr-rally-tv-next b{color:#ffdcab}
+.tdr-rally-tv .tdr-rally-tv-dock{
+ position:absolute;bottom:max(7px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
+ width:max-content;max-width:calc(100% - max(9px,env(safe-area-inset-left)) - max(9px,env(safe-area-inset-right)));
+ box-sizing:border-box;pointer-events:auto;
+ display:flex;align-items:center;gap:7px;padding:4px;
+}
+.tdr-rally-tv :is(.tdr-rally-tv-pick,.tdr-rally-tv-actions,.tdr-rally-tv-speeds){
+ display:flex;align-items:center;gap:3px;min-width:0;
+}
+.tdr-rally-tv-pick{padding-inline:3px;position:relative}
+.tdr-rally-tv-camera{
+ padding:4px;font-size:8px;letter-spacing:.08em;background:#342b25;color:#ffe9c9;
+ border:1px solid #6c5541;border-radius:3px;
+}
+.tdr-rally-tv button,.tdr-rally-tv select{
+ font:800 12px/1.1 system-ui,-apple-system,sans-serif;color:#f8fbff;white-space:nowrap;
+ height:44px;min-width:44px;box-sizing:border-box;touch-action:manipulation;cursor:pointer;
+ border:1px solid var(--rally-tv-line);border-radius:6px;
+ background:linear-gradient(#303842,#1a222b);padding:0 9px;
+}
+.tdr-rally-tv select{
+ width:clamp(115px,20vw,235px);font-size:13px;text-overflow:ellipsis;padding-inline:5px 8px;
+}
+.tdr-rally-tv-status{min-width:7ch;text-align:center;color:#e4e9ef;font-size:10px;white-space:nowrap}
+.tdr-rally-tv-status[data-status="running"]{color:#b9f4d8}
+.tdr-rally-tv-status[data-status="finished"]{color:#ffe0a6}
+.tdr-rally-tv button:disabled{opacity:.55;cursor:default}
+.tdr-rally-tv :is(button,select):focus-visible{outline:2px solid #fff1d2;outline-offset:1px}
+.tdr-rally-tv button[aria-pressed="true"]{color:#ffe9c5;border-color:#f5be79;background:#483525}
+.tdr-rally-tv[data-phase="pre"] .tdr-rally-tv-jump,
+.tdr-rally-tv[data-phase="post"] .tdr-rally-tv-exit{
+ background:linear-gradient(165deg,#ffdfa5,#f3b56c);color:#24160c;border-color:#ffdfaa;
+}
+@media(max-width:720px){
+ .tdr-rally-tv-status,.tdr-rally-tv-camera{display:none}
+}
+@media(max-width:535px){
+ .tdr-rally-tv .tdr-rally-tv-dock{width:calc(100% - 18px);max-width:calc(100% - 18px);gap:4px;justify-content:space-between}
+ .tdr-rally-tv select{max-width:100%;font-size:12px}
+ .tdr-rally-tv-speeds button{padding-inline:3px}
+ .tdr-rally-tv-actions button{padding-inline:6px;font-size:11px}
+}
+@media(max-width:470px) and (orientation:portrait){
+ .tdr-rally-tv .tdr-rally-tv-dock{flex-wrap:wrap}
+ .tdr-rally-tv .tdr-rally-tv-pick{flex:1 0 100%;padding-inline:0}
+ .tdr-rally-tv-status{display:inline}
+ .tdr-rally-tv select{width:auto;flex:1}
+}

@@ -165,7 +165,7 @@ export class RaceScene extends EmbeddedReplayRaceScene{
   _tdrRemoveIgnitionButton(){try{this._tdrIgnitionButton?.remove?.();}catch{}this._tdrIgnitionButton=null;}
   _tdrCleanupIgnitionStart(){try{this._tdrIgnitionLightsCall?.remove?.();}catch{}this._tdrIgnitionLightsCall=null;this._tdrRemoveIgnitionButton();}
   _finishSessionWithRewards(){
-    if(this._recalviProcedureSetup)return leaveRecalviProcedure(this);
+    if(this._recalviProcedureSetup&&(!this._recalviProcedureSetup.generic||this._recalviProcedure?.phase!=='done'))return leaveRecalviProcedure(this);
     return super._finishSessionWithRewards();
   }
   _tdrBeginLights(){

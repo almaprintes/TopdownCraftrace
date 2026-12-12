@@ -14,8 +14,8 @@ export function storyRallyControls(track,distanceM) {
   if(!Number.isFinite(from)||!Number.isFinite(to)||!(to>from))return null;
   const metresPerPx=distanceM/(to-from),total=cum.at(-1);
   const controlAt=Math.max(60,from-70/metresPerPx);
-  const stopAt=Math.min(total-95,to+90/metresPerPx);
-  if(!(from-controlAt>75&&stopAt-to>100))return null;
+  const stopAt=Math.min(total-48,to+90/metresPerPx);
+  if(!(from-controlAt>42&&stopAt-to>45))return null;
   const sample=d=>{
     let i=1;
     while(i+1<cum.length&&cum[i]<d)i++;

@@ -132,7 +132,7 @@ export class RaceScene extends CurrentRaceScene {
 
     this._updateStaticDomMinimap = () => {
       const ui = this._tdrStaticMinimap;
-      const body = this.carBody || this.car;
+      const body = this._rallyBroadcastFocus || this.carBody || this.car;
       if (!ui?.marker || !body) return;
       const px = Number(body.x), py = Number(body.y);
       if (!Number.isFinite(px) || !Number.isFinite(py)) return;

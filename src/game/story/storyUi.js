@@ -1,3 +1,5 @@
+import {storyJinamarTile,storyJinamarPanel} from './storyJinamarUi.js';
+import {consumeStoryJinamarReturn} from './storyJinamarRuntime.js';
 import {pendingStoryQualifying,persistStoryQualifying,storyCircuitConfig,storyCircuitQualifying} from './storyCircuitWeekend.js';
 import {GP_QUAL_LAPS} from '../weeklyGp/weeklyGpState.js';
 import {storyHandling} from './storyHandling.js';
@@ -17,6 +19,7 @@ import {normalizeStoryIdentity} from './storyIdentity.js';
 import {commitDurableStoryReceipt,pendingStoryResult,prepareStoryRecovery} from './storyResultRecovery.js';
 import {storyDriver,storyDriverKey,storyStandings,storyJournal,storyPoints} from './storyLeague.js';
 import {storyPortrait,storyIdentityFields,styleName,standingsUi,journalUi} from './storyLeagueUi.js';
+import {showRallyBroadcastAfter} from '../rally/rallyBroadcast.js';
 import {finishStoryStage} from './storyRuntime.js';
 import {createStory,storyRound,storyAge,storySkillLevel,
  nominateStorySuccessor,retireStoryHuman,pickStoryObjective,storyObjective,STORY_GOALS,STORY_CAR,STORY_EVENTS,STORY_SKILLS,STORY_SEASON_LENGTH} from './storyState.js';
@@ -93,6 +96,7 @@ export function renderStoryDashboard(card,scene){
  const heading=card.querySelector('h1'),stack=[];
  const focusName=b=>b?.getAttribute('aria-label')||b?.textContent?.trim();
  let view={kind:'league'},writing=false,notice='';
+ if(consumeStoryJinamarReturn(scope)){stack.push({view,scroll:0});view={kind:'jinamar'};}
  card.append(container);
  const go=(next)=>{
   stack.push({view,scroll:scroller.scrollTop,focus:focusName(document.activeElement)});
@@ -138,6 +142,11 @@ export function renderStoryDashboard(card,scene){
     save(fresh);heading?.focus({preventScroll:true});
    }catch(err){status.textContent=err.message;}};
    container.append(form);return;
+  }
+  if(view.kind==='jinamar'){
+   heading.textContent=T('Jinámar · Carrera de Campeones','Jinámar · Race of Champions');
+   container.append(storyJinamarPanel(s,scene,scope,()=>{if(card.isConnected)render();}));
+   return;
   }
   const p=s.human,r=storyRound(s),playerId=storyDriverKey(p);
   const own=()=>openDriver(playerId);
@@ -421,7 +430,7 @@ export function renderStoryDashboard(card,scene){
   const pending=pendingStoryResult(scope);
   if(pending&&prepareStoryRecovery(s,pending))
    next.prepend(button(T('Recuperar resultado pendiente','Recover unsaved result'),()=>go({kind:'recovery'})));
-  side.append(next,status);
+  side.append(next,storyJinamarTile(s,()=>go({kind:'jinamar'})),status);
   const news=node('aside','','tdr-story-news');
   news.append(node('h2',T('Desde el paddock','From the paddock')),journalUi(storyJournal(s,2),course,openDriver,{compact:true,teaser}));
   side.append(news);
@@ -452,7 +461,8 @@ export function showStoryStageFinish(scene,finish){
    button(T('Reintentar guardado','Retry save'),submit));
   dialog.append(button(T('Volver a Campaña','Back to Campaign'),()=>returnFromRace(scene),'is-primary'));
  };
- scene.events.once('shutdown',()=>dialog.remove());document.body.append(dialog);dialog.showModal();
+ scene.events.once('shutdown',()=>dialog.remove());document.body.append(dialog);
+ showRallyBroadcastAfter(scene,()=>{if(dialog.isConnected&&!dialog.open)dialog.showModal();});
  void submit();
  return true;
 }

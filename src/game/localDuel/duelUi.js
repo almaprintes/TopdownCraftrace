@@ -474,15 +474,16 @@ function driverOrder(entry,turn,{compact=false}={}){
   return box;
 }
 
-export function presentDuelFinish(scene,ms){
+export function presentDuelFinish(scene,ms,defer){
   if(!scene._localDuelIsolation||scene._localDuelOverlay?.isConnected)return;
+  let result=null;
+  try{result=saveDuelFinish(scene._localDuelTurn,{track:scene.trackKey,car:scene.carId,ms});}catch{}
+  const show=()=>{
   scene._sessionFinalizing=true;
   scene._tdrPauseMenuOpen=true;
   scene._stopRaceAudioNow?.();
   scene.physics?.world?.pause?.();
   scene._setSharedRaceControlsVisible?.(false);
-  let result=null;
-  try{result=saveDuelFinish(scene._localDuelTurn,{track:scene.trackKey,car:scene.carId,ms});}catch{}
   const home=()=>returnFromRace(scene,{afterDuel:!!result&&!result.next});
   if(result&&!result.next){
     scene._localDuelOverlay=mountPhotoFinish(document.body,result.entry,{
@@ -508,4 +509,6 @@ export function presentDuelFinish(scene,ms){
     card.append(el('p',msg('Puedes volver al garaje y retomar el turno desde Jugar.','You can return to the garage and resume the turn from Play.')));
   }
   card.append(button(msg('Volver a duelos','Back to duels'),()=>{root.remove();home();}));
+  };
+  if(defer)defer(show);else show();
 }
