@@ -256,7 +256,7 @@ export class CrafRaceLive4BotDirector{
   }
   if(this.offlineRated&&offlineLearningScope&&this.profile.offlineRacecraftSafe){
     const config=scene._offlineFourRace;
-    const recipe=offlineLapLearningRecipe(scene.trackKey,config);
+    const recipe=offlineLapLearningRecipe(scene.trackKey,config,this.offlineVehicle);
     const calibration=cornerLearningCalibration(scene.track.meta,this.profile.samples,
       this.standardExpertLine.centerline,this.lapGates.gates,this.spacing,{lap:recipe==='broad'});
     const options={scope:offlineLearningScope,trackKey:scene.trackKey,carId:config.carId,

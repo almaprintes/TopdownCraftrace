@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
 import {createOfflineLapLearner,offlineLapLearningRecipe} from '../src/game/ai/offlineLapLearning.js';
 const race={carId:'avenir_gripline',capacity:17,contact:'soft'};
-assert.equal(offlineLapLearningRecipe('karting-americas',race),'compact');
-assert.equal(offlineLapLearningRecipe('circuito-atlantico',race),'broad');
-assert.equal(offlineLapLearningRecipe('karting-americas',{...race,contact:'ghost'}),null);
-assert.equal(offlineLapLearningRecipe('karting-americas-inverso',race),null);
-assert.equal(offlineLapLearningRecipe('karting-americas',{...race,capacity:4}),null);
-assert.equal(offlineLapLearningRecipe('karting-americas',{...race,carId:'helix_spark'}),null);
+const gripline={steering:{profile:'AVENIR_GRIPLINE'}};
+assert.equal(offlineLapLearningRecipe('karting-americas',race,{steering:{profile:'ARCADE'}}),null);
+assert.equal(offlineLapLearningRecipe('karting-americas',race,gripline),'compact');
+assert.equal(offlineLapLearningRecipe('circuito-atlantico',race,gripline),'broad');
+assert.equal(offlineLapLearningRecipe('karting-americas',{...race,contact:'ghost'},gripline),null);
+assert.equal(offlineLapLearningRecipe('karting-americas-inverso',race,gripline),null);
+assert.equal(offlineLapLearningRecipe('karting-americas',{...race,capacity:4},gripline),null);
+assert.equal(offlineLapLearningRecipe('karting-americas',{...race,carId:'helix_spark'},gripline),null);
 const samples=Array.from({length:50},(_,i)=>({x:i*10,y:0}));
 const indexMap=Int16Array.from(samples,(_,i)=>i>=10&&i<=30?0:-1);
 const calibration={fingerprint:'fixture',samples,indexMap,zones:[{start:10,end:30,apex:20}],

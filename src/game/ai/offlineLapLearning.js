@@ -9,8 +9,10 @@ const PLANS=[
 ];
 // Start with match-ups verified against the previous released learner on
 // unseen starting grids. Unknown cars, layouts and traffic stay on v1.
-export function offlineLapLearningRecipe(trackKey,{carId,contact,capacity}={}){
- if(carId!=='avenir_gripline'||capacity!==17)return null;
+export function offlineLapLearningRecipe(trackKey,{carId,contact,capacity}={},vehicle){
+ // Some loading paths can use a fallback spec even though the lobby card
+ // still identifies the requested car. Gate both the request and real car.
+ if(carId!=='avenir_gripline'||capacity!==17||vehicle?.steering?.profile!=='AVENIR_GRIPLINE')return null;
  if(trackKey==='circuito-atlantico'&&(contact==='ghost'||contact==='soft'))return 'broad';
  if(trackKey==='karting-tenerife-horario'&&contact==='ghost')return 'broad';
  if(contact==='soft'&&['karting-canarias-4096','karting-americas','karting-tenerife-horario'].includes(trackKey))return 'compact';
