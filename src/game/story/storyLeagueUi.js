@@ -110,7 +110,7 @@ export function standingsUi(s,rows,openDriver,{activeCount=null}={}){
    'Best finishes break points ties. Points reset each season; Elo does not.')));
  table.append(rules);return table;
 }
-export function journalUi(feed,course,openDriver,{compact=false}={}){
+export function journalUi(feed,course,openDriver,{compact=false,openReport=null}={}){
  const has=(id,name)=>id?control(name,()=>openDriver(id),'tdr-story-link'):node('b',name);
  const list=node('ol','','tdr-story-journal');
  if(!feed.length){
@@ -131,7 +131,13 @@ export function journalUi(feed,course,openDriver,{compact=false}={}){
    else line.append(e.names.length>1?T(' ganan la temporada',' win the season'):T(' gana la temporada',' wins the season'),' · '+e.points+' pts.');
   }else if(e.kind==='leader')line.append(has(e.id,e.name),T(' lidera con ',' leads on ')+e.points+' pts.');
   else line.append(has(e.id,e.name),T(' se retira a los ',' retires at ')+e.age+'. ',has(e.nextId,e.nextName),T(' toma su plaza.',' takes their seat.'));
-  item.append(line);list.append(item);
+  item.append(line);
+  if(e.kind==='result'&&openReport){
+   const read=control(T('Leer crónica','Read report'),()=>openReport(e.event),'tdr-story-article-link');
+   read.setAttribute('aria-label',T('Leer crónica de ','Read report for ')+course(e.track)+' · T'+e.season+'/'+e.slot);
+   item.append(read);
+  }
+  list.append(item);
  }
  return list;
 }

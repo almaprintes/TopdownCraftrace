@@ -6,6 +6,8 @@ import {getPilotProfile} from '../social/pilotProfile.js';
 import {getLanguage} from '../i18n/index.js';
 import {getTrackPublicName} from '../tracks/trackPublicNames.js';
 import {formatRaceResultTime} from '../ui/raceResultTime.js';
+import {raceChronicle} from '../ui/raceChronicle.js';
+import {raceChronicleArticle} from '../ui/raceChronicleUi.js';
 import {normalizeStoryIdentity} from './storyIdentity.js';
 import {storyDriver,storyDriverKey,storyStandings,storyJournal,storyPoints} from './storyLeague.js';
 import {storyPortrait,storyIdentityFields,styleName,standingsUi,journalUi} from './storyLeagueUi.js';
@@ -97,6 +99,7 @@ export function renderStoryDashboard(card,scene){
   [...container.querySelectorAll('button')].find(x=>past.focus&&focusName(x)===past.focus)?.focus({preventScroll:true});return true;
  };
  const openDriver=id=>go({kind:'driver',id});
+ const openReport=event=>go({kind:'report',event});
  const render=()=>{
   container.replaceChildren();
   const status=node('p','','tdr-story-status');status.setAttribute('role','status');
@@ -128,11 +131,23 @@ export function renderStoryDashboard(card,scene){
   const own=()=>openDriver(playerId);
   const editOwn=()=>go({kind:'driver',id:playerId,edit:true});
   heading.textContent=({league:T('Campaña','Campaign'),driver:T('Ficha de piloto','Driver profile'),
-    news:T('Noticias de la parrilla','Grid news'),archive:T('Archivo deportivo','Race archives'),
+    news:T('Noticias de la parrilla','Grid news'),report:T('Crónica de la prueba','Race report'),archive:T('Archivo deportivo','Race archives'),
     season:T('Temporada ','Season ')+view.season})[view.kind]||T('Campaña','Campaign');
   if(view.kind==='news'){
    const panel=node('section','','tdr-story-sidebar');
-   panel.append(journalUi(storyJournal(s,36),course,openDriver));container.append(panel);return;
+   panel.append(journalUi(storyJournal(s,36),course,openDriver,{openReport}));container.append(panel);return;
+  }
+  if(view.kind==='report'){
+   const event=s.results.find(x=>x.event+1===view.event);
+   const report=event&&raceChronicle(event.rows,{timeKey:'ms',honorRanks:true});
+   if(!report){container.append(node('p',T('No hay resultado oficial.','No official result.')));return;}
+   const name=id=>event.rows.find(row=>row.id===id)?.name||id;
+   const portrait=id=>storyPortrait(storyDriver(s,storyDriverKey({id,generation:event.generation}))??{id,name:name(id)});
+   container.append(raceChronicleArticle(report,{
+    venue:course(event.track),label:T('CAMPAÑA · TEMPORADA ','CAMPAIGN · SEASON ')+event.season+' · '+T('PRUEBA ','EVENT ')+(event.slot+1),
+    name,portrait,points:report.player?storyPoints(report.player.rank):null,
+    results:()=>resultsTable(event,{full:true,state:s})
+   }));return;
   }
   if(view.kind==='archive'){
    const panel=node('section','','tdr-story-sidebar');
@@ -157,7 +172,14 @@ export function renderStoryDashboard(card,scene){
    const events=s.results.filter(x=>x.season===view.season);
    for(let slot=0;slot<STORY_SEASON_LENGTH;slot++){
     const event=events.find(e=>e.slot===slot);
-    if(event)result.append(lazyDetail((slot+1)+'. '+course(event.track),()=>resultsTable(event,{full:true,state:s})));
+    if(event){
+     const resultBox=lazyDetail((slot+1)+'. '+course(event.track),()=>{
+      const content=node('div');
+      content.append(button(T('Leer crónica','Read report'),()=>openReport(event.event+1)),resultsTable(event,{full:true,state:s}));
+      return content;
+     });
+     result.append(resultBox);
+    }
     else{
      const planned=storyRound({...s,eventNumber:(view.season-1)*STORY_SEASON_LENGTH+slot});
      const row=node('div','','tdr-story-scheduled');

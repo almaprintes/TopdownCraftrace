@@ -118,3 +118,4 @@
 }
 .tdr-story-scheduled{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:33px;padding:4px 8px;border-bottom:1px solid var(--story-line);font-size:.77rem}
 .tdr-story-scheduled small{font-size:.58rem;letter-spacing:.07em;color:#aac0cf}
+.tdr-story-content .tdr-story-article-link{min-height:44px;background:#253643;border-color:#587181;font-size:.73rem;margin:5px 0 0}

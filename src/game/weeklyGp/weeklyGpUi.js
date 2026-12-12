@@ -6,6 +6,8 @@ import {getLanguage} from '../i18n/index.js';
 import {getTrackPublicName} from '../tracks/trackPublicNames.js';
 import {formatRaceResultTime} from '../ui/raceResultTime.js';
 import {resultPortrait} from '../ui/raceResultsPresentation.js';
+import {raceChronicle} from '../ui/raceChronicle.js';
+import {raceChronicleArticle} from '../ui/raceChronicleUi.js';
 import {gpIdentity,gpRoundConfig,readWeeklyGp,weeklyGpWeek} from './weeklyGpState.js';
 import './weeklyGpUi.css';
 
@@ -16,10 +18,11 @@ const el=(tag,text='',cls='')=>{
 };
 const racer=new Map(AI_ELO_PILOTS.map(p=>[p.id,p]));
 const labelFor=(fmt,date)=>fmt.format(new Date(date+'T12:00:00Z'));
+const driverName=(id,humanName)=>id==='human'?humanName:racer.get(id)?.name||id;
 function makeList(rows,time,humanName,grid=false){
  const list=el('ol','','tdr-gp-list'+(grid?' tdr-gp-grid':''));
  rows.forEach((row,i)=>{
-  const human=row.id==='human',name=human?humanName:racer.get(row.id).name;
+  const human=row.id==='human',name=human?humanName:driverName(row.id,humanName);
   const li=el('li');li.dataset.human=human?'1':'0';
   li.append(el('b','P'+(i+1)),resultPortrait({human,name,aiId:human?null:row.id}),
    el('strong',name),el('time',formatRaceResultTime(row[time])));
@@ -30,6 +33,20 @@ function makeList(rows,time,humanName,grid=false){
 }
 function details(label,node,{open=false}={}){
  const x=el('details');x.open=open;x.append(el('summary',label),node);return x;
+}
+function raceArticle(item,humanName,dates){
+ const report=raceChronicle(item.race,{grid:item.qualifying});
+ if(!report)return el('p',T('Aún no hay resultado oficial.','No official result yet.'));
+ const name=id=>driverName(id,humanName);
+ return raceChronicleArticle(report,{venue:course(item.week.trackKey),
+  label:T('CRÓNICA DEL GRAN PREMIO · ','GRAND PRIX REPORT · ')+labelFor(dates,item.week.id),name,
+  portrait:id=>resultPortrait({human:id==='human',name:name(id),aiId:id}),
+  results:()=>makeList(item.race,'elapsedMs',humanName)});
+}
+function lazyReport(label,build){
+ const x=el('details');x.append(el('summary',label));
+ x.addEventListener('toggle',()=>{if(x.open&&x.childElementCount===1)x.append(build());});
+ return x;
 }
 export function renderWeeklyGp(card,scene){
  const root=el('div','','tdr-gp'),status=el('p','','tdr-gp-status');status.setAttribute('role','status');
@@ -58,7 +75,9 @@ export function renderWeeklyGp(card,scene){
   }catch(e){status.textContent=e.message;}finally{button.disabled=false;}
  };
  if(entry?.race)host.append(el('p',T('Gran Premio completado. La próxima cita se abre el lunes.','Grand Prix complete. Next event opens Monday.')));
- else{
+ else host.append(el('p',T('Puedes iniciar la clasificación y la carrera hasta el cambio al lunes a las 00:00 (hora canaria).',
+  'Qualifying and race starts close at 00:00 on Monday (Canary Islands time).')));
+ if(!entry?.race){
   const phase=entry?'race':'qualifying',b=el('button',entry?T('Correr el Gran Premio','Race the Grand Prix'):T('Empezar clasificación','Start qualifying'),'is-primary');
   b.type='button';b.onclick=()=>launch(phase,b);
   host.append(el('p',entry?T('5 vueltas · Sales desde tu puesto en clasificación.',
@@ -72,8 +91,7 @@ export function renderWeeklyGp(card,scene){
   const gridPlace=entry.qualifying.findIndex(r=>r.id==='human')+1;
   side.append(details(T('Parrilla de salida','Starting grid')+' · P'+gridPlace,makeList(entry.qualifying,'lapMs',humanName,true),{open:!entry.race}));
   if(entry.race){
-   const finish=entry.race.findIndex(r=>r.id==='human')+1;
-   side.append(details(T('Resultado oficial de la semana','Official weekly result')+' · P'+finish,makeList(entry.race,'elapsedMs',humanName),{open:true}));
+   side.prepend(raceArticle(entry,humanName,dates));
   }
  }else side.append(el('p',T('La clasificación ordena la parrilla por la mejor vuelta lanzada. No modifica el Elo, la Campaña ni el garaje.',
   'Qualifying orders the grid by best flying lap. It does not change Elo, Campaign or the garage.')));
@@ -83,7 +101,8 @@ export function renderWeeklyGp(card,scene){
   for(const item of old){
    const wrapper=el('div');
    wrapper.append(details(T('Parrilla','Starting grid'),makeList(item.qualifying,'lapMs',humanName,true)));
-   if(item.race)wrapper.append(details(T('Resultado','Result'),makeList(item.race,'elapsedMs',humanName)));
+   if(item.race)wrapper.prepend(lazyReport(T('Leer crónica y resultados','Read report and results'),()=>raceArticle(item,humanName,dates)));
+   else wrapper.append(el('p',T('Edición cerrada · Solo clasificación','Event closed · Qualifying only')));
    history.append(details(labelFor(dates,item.week.id)+' · '+course(item.week.trackKey),wrapper));
   }
   side.append(details(T('Historial de Grandes Premios','Grand Prix history'),history));
