@@ -1,3 +1,4 @@
+import {followStoryCircuitCar} from '../src/game/story/storyCircuitCamera.js';
 import assert from 'node:assert/strict';
 import {STORY_EVENTS,STORY_CAR,createStory,readStory,writeStory,storyAge,storyRound,storyEntry,
  finishStoryRound,nominateStorySuccessor,retireStoryHuman,storyRivalJudgment,pickStoryObjective} from '../src/game/story/storyState.js';
@@ -67,3 +68,17 @@ const simulated=simulateLocalRallyGrid({points:timedRallyAiLine(scene),distanceM
 assert.deepEqual(Object.keys(simulated),successor.grid.map(p=>p.id));
 assert.ok(Object.values(simulated).every(v=>Number.isSafeInteger(v)&&v>1000&&v<7200000));
 console.log('PASS 220 career events, age, succession, isolated saves, real stage gating and new-generation AI grid.');
+
+const cameraOps=[];
+const camera=new Proxy({}, {get:(_,key)=>(...args)=>cameraOps.push([key,...args])});
+const carRig={scene:true,x:18,y:23},carBody={scene:true,x:25,y:23};
+const camScene={cameras:{main:camera},carRig,carBody,_offlineFourRace:{},
+ _storyRaceContext:{round:{kind:'circuit'}}};
+assert.equal(followStoryCircuitCar(camScene),true);
+assert.deepEqual(cameraOps,[
+ ['removeBounds'],['setDeadzone'],['startFollow',carRig,false,1,1,0,0],['centerOn',18,23]
+]);
+assert.equal(followStoryCircuitCar({...camScene,_storyRaceContext:null}),false);
+assert.equal(followStoryCircuitCar({...camScene,_storyRaceContext:{round:{kind:'rally'}}}),false);
+assert.equal(cameraOps.length,4);
+console.log('PASS Campaign camera follows the rendered player, with no view clamp or change to other modes.');

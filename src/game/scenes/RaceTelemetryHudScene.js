@@ -1,3 +1,4 @@
+import {isStoryCircuitCamera} from '../story/storyCircuitCamera.js';
 import { RaceScene as CurrentRaceScene } from './RaceMobilePerformanceScene.js';
 import { mountRaceInstrumentHud, updateRaceInstrumentHud, destroyRaceInstrumentHud } from '../ui/raceInstrumentHud.js';
 import { mountRallyPacenoteGuide, updateRallyPacenoteGuide } from '../ui/rallyPacenoteGuide.js';
@@ -35,7 +36,7 @@ function retireLegacyRaceUi(scene){
 export class RaceScene extends CurrentRaceScene {
   create(data){
     const result=super.create(data);
-    if(isIOSDevice()&&this.carBody){
+    if(isIOSDevice()&&this.carBody&&!isStoryCircuitCamera(this)){
       try{
         const cam=this.cameras?.main;
         cam?.stopFollow?.();

@@ -1,5 +1,6 @@
 import { rallyReferenceSpeedPxps } from '../tracks/rallyDrivingProfile.js';
 import { RaceScene as OriginalRaceScene } from './RaceScene.js';
+import {isStoryCircuitCamera} from '../story/storyCircuitCamera.js';
 
 // Corrección iOS/Safari:
 // - una sola cámara visible evita el framebuffer negro de uiCam
@@ -393,7 +394,8 @@ export class RaceScene extends OriginalRaceScene {
       if (!body?.scene || !main) return;
 
       if (!this._mapZoomOn) {
-        main.centerOn(body.x, body.y);
+        const focus=isStoryCircuitCamera(this)&&this.carRig?.scene?this.carRig:body;
+        main.centerOn(focus.x, focus.y);
       }
 
       // Scanning the entire display list on every rendered frame costs CPU

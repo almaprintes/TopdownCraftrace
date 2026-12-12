@@ -1,6 +1,7 @@
 import {returnFromRace} from '../navigation/gameNavigation.js';
 import {weeklyGpContext} from '../weeklyGp/weeklyGpRuntime.js';
 import {storyRaceContext} from '../story/storyRuntime.js';
+import {followStoryCircuitCar} from '../story/storyCircuitCamera.js';
 import {showStoryStageFinish} from '../story/storyUi.js';
 import {finishFreePractice} from '../story/practiceFinish.js';
 import {isDuelCourse} from '../localDuel/duelCatalog.js';
@@ -2299,12 +2300,13 @@ this.cameras.main.stopFollow();
 if(this._sharedRallyScale)this.cameras.main.centerOn(this.carBody.x,this.carBody.y);
 else this.cameras.main.setScroll(0, 0);
 
-this.cameras.main.startFollow(this.carBody, !isIOSRaceDevice(), 0.12, 0.12);
 this.cameras.main.setZoom(this.zoom);
+const storyCameraLocked=followStoryCircuitCar(this);
+if (!storyCameraLocked) this.cameras.main.startFollow(this.carBody, !isIOSRaceDevice(), 0.12, 0.12);
 // Subpixel world-camera motion on iOS: avoid quantizing the moving track
 // into whole-pixel steps while the followed car remains screen-centered.
 // UI camera retains pixel rounding for sharp, stationary HUD text.
-this.cameras.main.roundPixels = !isIOSRaceDevice();
+this.cameras.main.roundPixels = !storyCameraLocked && !isIOSRaceDevice();
 // DEV-only checkpoint: record the value immediately after assignment.
 if (!IS_PROD_BUILD && isIOSRaceDevice()) {
   this._iosCameraRoundTrace = {afterFollow: this.cameras.main.roundPixels === true};
@@ -2350,11 +2352,12 @@ if (!IS_PROD_BUILD && isIOSRaceDevice()) {
 }
 
 // Snap inmediato al coche (si no, puedes quedarte viendo el off en (0,0))
-this.cameras.main.centerOn(this.carBody.x, this.carBody.y);
+const raceFocus=storyCameraLocked?this.carRig:this.carBody;
+this.cameras.main.centerOn(raceFocus.x,raceFocus.y);
 
 // iOS: a veces el follow no “engancha” hasta el siguiente tick al reentrar
 this.time.delayedCall(0, () => {
-  if (!this.carRig || !this.carBody) return;
+  if (!this.carRig || !this.carBody || this._mapZoomOn || followStoryCircuitCar(this)) return;
   this.cameras.main.startFollow(this.carBody, !isIOSRaceDevice(), 0.12, 0.12);
   this.cameras.main.centerOn(this.carBody.x, this.carBody.y);
 });

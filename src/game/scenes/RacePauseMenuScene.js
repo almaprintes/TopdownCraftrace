@@ -1,3 +1,4 @@
+import {followStoryCircuitCar} from '../story/storyCircuitCamera.js';
 import {returnFromRace} from '../navigation/gameNavigation.js';
 import { RaceScene as CurrentRaceScene } from './RaceWeightTransferScene.js';
 
@@ -363,7 +364,7 @@ export class RaceScene extends CurrentRaceScene {
       cam.setZoom(saved.zoom);
       cam.setScroll(saved.scrollX, saved.scrollY);
       if (body?.scene) {
-        try { cam.startFollow(body, true, 0.12, 0.12); } catch (_) {}
+        try { if (!followStoryCircuitCar(this)) cam.startFollow(body, true, 0.12, 0.12); } catch (_) {}
       }
 
       const excludedMs = Math.max(0, performance.now() - capturePauseStartedAt);
