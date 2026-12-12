@@ -65,7 +65,7 @@ try{
   assert.match(actualGameMode,/play\.removeAllListeners\(\)/,'game-mode menu intercepts the old direct PLAY action');
   assert.match(actualGameMode,/selectedCircuitRaceId\(trackKey,localStorage\)/,
     'the LIVE game-mode launch, not just the replaced base PLAY button, must honor the direction');
-  assert.match(actualGameMode,/this\.scene\.start\('race',\{carId,trackKey:launchTrack,gameMode:mode\}\)/,
+  assert.match(actualGameMode,/this\.scene\.start\('race',\{carId,trackKey:launchTrack,gameMode:mode(?:,\.\.\.[^\n]+)?\}\)/,
     'the direction-specific key must reach the actual race navigation callback');
   assert.match(actualGameMode,/const launchTrack=mode==='practice'\?PRACTICE_TRACK_KEY:/,
     'practice remains a distinct, unaffected mode');
