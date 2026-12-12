@@ -204,3 +204,33 @@
   display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:center;gap:8px;margin:1px 0 5px;
  }
 }
+
+/* The first screen is five modes: a full-height classic garage hero plus a 2×2. */
+.tdr-racing-menu .tdr-duel-tiles--modes[data-program="main"]{
+ grid-template-columns:minmax(0,1.35fr) repeat(2,minmax(0,1fr));
+ grid-auto-rows:minmax(clamp(105px,29vh,180px),auto);
+}
+.tdr-racing-menu .tdr-duel-tiles--modes[data-program="main"] .tdr-duel-tile{
+ min-height:0;padding:10px clamp(8px,1.5vw,17px);
+}
+.tdr-racing-menu .tdr-duel-tiles--modes[data-program="main"] .tdr-duel-tile[data-kind="progression"]{
+ grid-row:span 2;
+ background:linear-gradient(180deg,#13192359,transparent 30%,#0d131bcd 69%,#0d131b 90%),
+   var(--tdr-entry-art) center / cover no-repeat,var(--tdr-race-panel);
+}
+.tdr-entry-classic-car{
+ position:absolute;z-index:-1;top:15%;left:50%;height:53%;width:75%;
+ object-fit:contain;transform:translateX(-50%) rotate(31deg);
+ filter:drop-shadow(4px 11px 8px #000b);pointer-events:none;
+}
+.tdr-racing-menu .tdr-duel-tile[data-kind="progression"] .tdr-entry-index{
+ color:#ffe2b4;padding:0 7px;font-size:clamp(8px,1.1vw,11px);
+}
+.tdr-racing-menu .tdr-duel-tiles--modes[data-program="main"] .tdr-duel-tile[data-kind="progression"] strong{
+ font-size:clamp(19px,3.8vw,46px);
+}
+@media (max-width:620px) and (orientation:portrait){
+ .tdr-racing-menu .tdr-duel-tiles--modes[data-program="main"]{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:auto}
+ .tdr-racing-menu .tdr-duel-tiles--modes[data-program="main"] .tdr-duel-tile{min-height:120px}
+ .tdr-racing-menu .tdr-duel-tiles--modes[data-program="main"] .tdr-duel-tile[data-kind="progression"]{grid-column:1/-1;grid-row:auto;min-height:155px}
+}

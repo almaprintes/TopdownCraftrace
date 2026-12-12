@@ -570,6 +570,7 @@ init(data) {
     this._usesRallyCompetitionSpec=!!this._storyJinamarContext||!!this._weeklyGpContext||!!this._storyRaceContext||!!this._recalviProcedureSetup||this._localDuelIsolation||!IS_PROD_BUILD&&data?.gameMode==='timeattack'&&!!rallyEntry?.entryId&&
       rallyEntry.trackId===data.trackKey&&rallyEntry.carId===data.carId&&
       isPhotoRallyStage(data.trackKey)&&!data.testMode&&!data.factorySpec&&!data.isoraStudioTrack&&!data.lapChallenge;
+    const stockCarSetup=this._practiceSession||this._usesRallyCompetitionSpec;
     this._offlineFourRace=!IS_PROD_BUILD&&data?.gameMode==='offline-ai'?
       makeOfflineFourRace(data.offlineFourRace):null;
     this._offlineFourBridge=null;this._offlineFourError=null;
@@ -594,7 +595,7 @@ init(data) {
     try{
       const selected=JSON.parse(localStorage.getItem('tdr2:settings')||'{}')?.controls?.physicsAB;
       const gameMode=data?.gameMode||localStorage.getItem('tdr2:gameMode')||'timeattack';
-      if(selected==='B'&&!this._usesRallyCompetitionSpec&&!data?.lapChallenge&& !['ghost','survival','duel','online','director','offline-ai'].includes(gameMode))
+      if(selected==='B'&&!stockCarSetup&&!data?.lapChallenge&& !['ghost','survival','duel','online','director','offline-ai'].includes(gameMode))
         this._physicsABMode='B';
     }catch{}
     this._physicsABPractice=this._physicsABMode==='B';
@@ -738,7 +739,7 @@ if(!this._localDuelIsolation&&!this._practiceSession&&!this._storyRaceContext&&!
     : (CAR_SPECS[this.carId] || CAR_SPECS.stock);
 // === CAR EDITOR OVERRIDES (localStorage) ===
 // Nota: solo si NO es factorySpec (factory manda)
-if (!this._useFactorySpec && !this._usesRallyCompetitionSpec) {
+if (!this._useFactorySpec && !stockCarSetup) {
   try {
     const raw = localStorage.getItem(`tdr2:carSpecs:${this.carId}`);
     const ov = raw ? JSON.parse(raw) : null;
@@ -753,7 +754,7 @@ if (!this._useFactorySpec && !this._usesRallyCompetitionSpec) {
   const defaultUpgrades = { engine: 0, brakes: 0, tires: 0 };
   const upgradesKey = `tdr2:upgrades:${this.carId}`;
 
-  if (!this._useFactorySpec && !this._usesRallyCompetitionSpec) {
+  if (!this._useFactorySpec && !stockCarSetup) {
     try {
       this.upgrades = JSON.parse(localStorage.getItem(upgradesKey) || 'null') || defaultUpgrades;
     } catch {
@@ -824,7 +825,7 @@ if (!this._useFactorySpec && !this._usesRallyCompetitionSpec) {
 
   // Helpers
   this._saveDevTuning = () => {
-    if(this._usesRallyCompetitionSpec)return;
+    if(stockCarSetup)return;
     try { localStorage.setItem(this._devTuneKey, JSON.stringify(this._devTuning)); } catch {}
   };
 
@@ -845,7 +846,7 @@ if (!this._useFactorySpec && !this._usesRallyCompetitionSpec) {
   // Tuning derivado desde upgrades legacy + Garage Fusion.
   // Garage Fusion es acumulativo y no destruye las mejoras antiguas ya guardadas.
   this.tuningBase = tuningFromUpgrades(this.upgrades);
-  if (!this._useFactorySpec && !this._usesRallyCompetitionSpec) {
+  if (!this._useFactorySpec && !stockCarSetup) {
     const gf = garageTuning(loadGarage());
     this.tuningBase = {
       ...this.tuningBase,
@@ -862,12 +863,12 @@ if (!this._useFactorySpec && !this._usesRallyCompetitionSpec) {
     };
   }
   // tuning final = progresión + devTuning (dev manda por encima)
-  this.tuning = this._usesRallyCompetitionSpec ? this.tuningBase : { ...this.tuningBase, ...this._devTuning };
+  this.tuning = stockCarSetup ? this.tuningBase : { ...this.tuningBase, ...this._devTuning };
 
   // Helper para aplicar params al “motor”
   this.applyCarParams = () => {
     // Recalcular tuning final en cada apply (por si cambió devTuning)
-    this.tuning = this._usesRallyCompetitionSpec ? this.tuningBase : { ...this.tuningBase, ...this._devTuning };
+    this.tuning = stockCarSetup ? this.tuningBase : { ...this.tuningBase, ...this._devTuning };
     // Original physics and tuning for EVERY circuit, including TrackStudio:
     // never adjust car acceleration, yaw, steering, grip or max speed by track.
     if(this._localDuelIsolation) this.carParams = resolveCarParamsWithTuning(this.baseSpec, this.tuning);
@@ -893,13 +894,13 @@ if (!this._useFactorySpec && !this._usesRallyCompetitionSpec) {
 
   // Guardar upgrades (en factorySpec: no persistimos)
   this._saveUpgrades = () => {
-    if (this._useFactorySpec || this._usesRallyCompetitionSpec) return;
+    if (this._useFactorySpec || stockCarSetup) return;
     try { localStorage.setItem(upgradesKey, JSON.stringify(this.upgrades)); } catch {}
   };
 
   // Comprar upgrades
   this.buyUpgrade = (kind) => {
-    if(this._usesRallyCompetitionSpec)return false;
+    if(stockCarSetup)return false;
     const cap = this.UPGRADE_CAPS[kind] ?? 0;
     const cur = this.upgrades[kind] ?? 0;
     if (cur >= cap) return false;
@@ -3979,7 +3980,7 @@ this._topSpeedPxps = Math.max(this._topSpeedPxps || 0, speed);
 
 // guarda cada ~0.5s para no spamear localStorage
 this._topSpeedSaveT = (this._topSpeedSaveT || 0) + (this.game.loop.delta || 0);
-if (!this._localDuelIsolation && this._topSpeedSaveT >= 500 && !this._crafRaceDirectorPreview && !this._sharedRallyScale&&!isPhotoRallyStage(this.trackKey)) {
+if (!this._practiceSession && !this._localDuelIsolation && this._topSpeedSaveT >= 500 && !this._crafRaceDirectorPreview && !this._sharedRallyScale&&!isPhotoRallyStage(this.trackKey)) {
   this._topSpeedSaveT = 0;
   try {
     localStorage.setItem(`tdr2:telemetry:topSpeedPxps:${carId}`, String(this._topSpeedPxps));

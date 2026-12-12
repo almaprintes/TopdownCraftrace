@@ -4,11 +4,11 @@ import {hasPublishedCarArt} from '../skins/carSkins.js';
 
 const LEGACY_IDS=new Set(['stock','touring','power']);
 
-// Match the player garage: a published model must be unlocked unless the
-// existing DEV full-access option is enabled. Never grant a new unlock here.
-export function practiceGarageCars(){
-  const full=devFullCarAccessEnabled();
-  const owned=new Set(loadCarUnlocks().unlocked);
+// Free practice can borrow the published line-up without touching unlocks.
+// Ordinary time trials still use the player garage and existing DEV option.
+export function practiceGarageCars({allPublished=false}={}){
+  const full=allPublished||devFullCarAccessEnabled();
+  const owned=full?null:new Set(loadCarUnlocks().unlocked);
   return Object.values(CAR_SPECS).filter(({id})=>
     !LEGACY_IDS.has(id)&&hasPublishedCarArt(id)&&(full||owned.has(id)));
 }

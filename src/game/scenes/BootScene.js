@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { applyCarOverrides } from '../cars/carSpecs.js';
 import { IS_PROD_BUILD } from '../buildTarget.js';
+import { duelEnabled } from '../localDuel/duelState.js';
 
 function bootMark(phase, extra={}) {
   try {
@@ -58,10 +59,10 @@ export class BootScene extends Phaser.Scene {
 
     // Startup rule: optional media never sits on the critical path.
     // The intro asset remains in the project for a future one-time/on-demand use,
-    // but every normal launch goes directly from Boot to the lobby.
+    // but DEV web opens directly on the mode chooser after account setup.
     const launchMenu=()=>{
       bootMark('menu-start');
-      this.scene.start('menu');
+      this.scene.start('menu',duelEnabled(IS_PROD_BUILD)?{openProgram:'modes'}:undefined);
     };
 
     // Public builds must enter the lobby immediately: no DEV-only modal or click gate.
@@ -83,6 +84,6 @@ export class BootScene extends Phaser.Scene {
       root.remove();style.remove();launchMenu();
     },{once:true});
 
-    // The HTML watchdog reports failures; only the painted lobby signals readiness.
+    // The HTML watchdog reports failures; only the painted menu signals readiness.
   }
 }

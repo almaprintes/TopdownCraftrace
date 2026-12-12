@@ -1,3 +1,4 @@
+import {finishFreePractice} from '../story/practiceFinish.js';
 import {returnFromRace} from '../navigation/gameNavigation.js';
 import {presentDuelFinish} from '../localDuel/duelUi.js';
 import { isPhotoRallyStage } from '../tracks/rallyDrivingProfile.js';
@@ -271,6 +272,9 @@ export class RaceScene extends CurrentRaceScene {
 
   _finishSessionFromPause(){
     if(this._localDuelIsolation){this._abandonSessionFromPause();return;}
+    if(this._practiceSession){
+      this._closePauseMenu(false);finishFreePractice(this,this._freePracticeBest??NaN);return;
+    }
     if(this._sessionFinalizing)return;
     this._sessionFinalizing=true;
     try{this._experiencePauseUi?.destroy?.();}catch{}
@@ -406,7 +410,7 @@ export class RaceScene extends CurrentRaceScene {
   }
 
   _guardCompletedLapRewards(){
-    if(isPhotoRallyStage(this.trackKey))return; // This rehearsal never awards parts.
+    if(this._practiceSession||isPhotoRallyStage(this.trackKey))return; // Rehearsals never award parts.
     const hist=Array.isArray(this.ttHistory)?this.ttHistory:[];
     const seen=Math.max(0,Number(this._tdrRewardHistorySeen)||0);
     if(hist.length<=seen)return;

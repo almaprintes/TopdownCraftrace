@@ -226,16 +226,26 @@ export function installLobbyDom(scene) {
       }catch(error){console.warn('[tdr-help] unavailable',error);}
     });
     root.querySelector('.tdr-lobby-right')?.prepend(helpButton);
-    const play = document.createElement('button'); play.type='button'; play.className='tdr-lobby-play'; play.innerHTML=`<span class="tdr-lobby-play-triangle">▶</span><span>${getLanguage()==='en'?'PLAY':'JUGAR'}</span>`; play.addEventListener('click',()=>{
-      if(duelEnabled(IS_PROD_BUILD))mountRaceProgram(scene,root,()=>startRaceFlow(scene),play);
-      else startRaceFlow(scene);
-    });
+    const play = document.createElement('button'); play.type='button'; play.className='tdr-lobby-play'; play.innerHTML=`<span class="tdr-lobby-play-triangle">▶</span><span>${getLanguage()==='en'?'PLAY':'JUGAR'}</span>`; play.addEventListener('click',()=>startRaceFlow(scene));
     const lane=root.querySelector('.tdr-lobby-play-slot');
     lane?.classList.add('tdr-lobby-action-capsule');
     lane?.append(makeRewardShortcut('daily',scene),play,makeRewardShortcut('video',scene));
-    if(scene._entryGameProgram&&duelEnabled(IS_PROD_BUILD)){
-      const initial=scene._entryGameProgram,setup=scene._entryGameProgramSetup;scene._entryGameProgram=null;
-      requestAnimationFrame(()=>{if(root.isConnected)mountRaceProgram(scene,root,()=>startRaceFlow(scene),play,{initial,setup});});
+    if(duelEnabled(IS_PROD_BUILD)){
+      const modeButton=document.createElement('button');
+      modeButton.type='button';modeButton.className='tdr-lobby-mode-switch';modeButton.dataset.lobbyModeSwitch='1';
+      const label=getLanguage()==='en'?'Change mode':'Cambiar modo';
+      modeButton.setAttribute('aria-label',label);modeButton.title=label;
+      const icon=document.createElement('span');icon.textContent='▦';icon.setAttribute('aria-hidden','true');
+      const caption=document.createElement('span');caption.textContent=label;
+      modeButton.append(icon,caption);
+      modeButton.addEventListener('click',()=>{
+        if(!scene._raceDeparturePending)mountRaceProgram(scene,root,modeButton);
+      });
+      root.querySelector('.tdr-lobby-right')?.prepend(modeButton);
+      if(scene._entryGameProgram){
+        const initial=scene._entryGameProgram,setup=scene._entryGameProgramSetup;scene._entryGameProgram=null;
+        mountRaceProgram(scene,root,modeButton,{initial,setup});
+      }
     }
     // Only LobbyDomUi owns the bottom navigation; polish must not replace it.
     const bottom=root.querySelector('.tdr-lobby-bottom-actions');

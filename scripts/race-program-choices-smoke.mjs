@@ -43,7 +43,8 @@ const launch=runInNewContext(src+'\nmountRaceProgram;',{
   saveCircuitDirection:(store,id,direction)=>store.setItem('direction:'+id,direction),
   selectedCircuitRaceId:(id,store)=>id==='base'&&store.getItem('direction:base')==='inverse'?'back':id,
   readDuels:()=>({pending:null,history:[]}),mountDuelVenueCard:()=>({root:new Node(),update(){},setPracticeCar:car=>{previewCar=car?.id;}}),
-  practiceGarageCars:()=>[{id:'helix_spark',name:'HÉLIX SPARK'},{id:'avenir_gripline',name:'AVENIR Gripline'}],
+  practiceGarageCars:({allPublished})=>[{id:'helix_spark',name:'HÉLIX SPARK'},{id:'avenir_gripline',name:'AVENIR Gripline'},
+    ...(allPublished?[{id:'locked_car',name:'Locked car'}]:[])],
   AI_ELO_PILOTS:[{id:'comet',name:'Vera Cometa'}],RALLY_EDITIONS:[{name:'Rally Guía de Isora'}],
   LOCAL_AI_PLAYER_START_ELO:1350,
   aiRaceEloBadge:change=>change?Object.assign(new Node('span'),{textContent:'Elo '+change.before+' → '+change.after+' (+'+change.delta+')'}):null,
@@ -56,24 +57,27 @@ const launch=runInNewContext(src+'\nmountRaceProgram;',{
   },
   resultPortrait:()=>new Node(),formatRaceResultTime:ms=>ms/1000+'s',formatRaceResultGap:ms=>'+'+ms/1000+'s'
 });
-let action,aiOptions;
-const lobby=new Node(),play=new Node(),scene={selectedCarId:'avenir_gripline',selectedTrackKey:'base',events:{once(){},off(){}},
+let action,aiOptions,shutdown;
+const lobby=new Node(),play=new Node(),scene={selectedCarId:'avenir_gripline',selectedTrackKey:'base',events:{once(name,fn){if(name==='shutdown')shutdown=fn;},off(name,fn){if(name==='shutdown'&&shutdown===fn)shutdown=null;}},
   _startSelectedMode:(mode,opts)=>{action=[mode,localStorage.getItem('tdr2:trackKey'),localStorage.getItem('direction:base'),opts.practiceCarId];},
-  _openOfflineFourSetup:(n,opts)=>{aiOptions=opts;action=['circuits',n,opts.rated,opts.practiceCarId,opts.practiceTrackKey];},scene:{start:(key,data)=>{action=[key,JSON.stringify(data)];}}};
-const open=(initial)=>launch(scene,lobby,()=>{action=['legacy'];},play,{initial});
+  _openOfflineFourSetup:(n,opts)=>{aiOptions=opts;action=['circuits',n,opts.rated,opts.practiceCarId,opts.practiceTrackKey];},scene:{start:(key,data)=>{action=[key,JSON.stringify(data)];if(key==='TrackGarageScene'){const close=shutdown;shutdown=null;close?.();}}}};
+const open=(initial)=>launch(scene,lobby,play,{initial});
 const kind=id=>tree(body).find(n=>n.dataset.kind===id);
 const byLabel=s=>tree(body).find(n=>n.tag==='button'&&n.textContent===s);
 open();
-assert.deepEqual(tree(body).filter(n=>n.dataset.kind).map(n=>n.dataset.kind),['story','circuit','rally','practice']);
+assert.deepEqual(tree(body).filter(n=>n.dataset.kind).map(n=>n.dataset.kind),['progression','story','circuit','rally','practice']);
+assert.equal(lobby.dataset.modeChooserOpen,'true');assert.equal(byLabel('Volver'),undefined);
+kind('progression').click();assert.equal(lobby.inert,false);assert.equal(lobby.dataset.modeChooserOpen,undefined);
+open('modes');
 kind('story').click();assert.ok(tree(body).some(n=>n.textContent==='CAMPAIGN QA'));
 byLabel('Volver').click();kind('practice').click();
 const [select,carSelect]=tree(body).filter(n=>n.tag==='select');
 assert.deepEqual(tree(select).filter(n=>n.tag==='option').map(n=>n.value),['base','back','locked','stage','jinamar']);
-assert.deepEqual(tree(carSelect).filter(n=>n.tag==='option').map(n=>n.value),['helix_spark','avenir_gripline']);
+assert.deepEqual(tree(carSelect).filter(n=>n.tag==='option').map(n=>n.value),['helix_spark','avenir_gripline','locked_car']);
 assert.equal(carSelect.value,'avenir_gripline');assert.equal(previewCar,'avenir_gripline');
-carSelect.value='helix_spark';carSelect.handlers.change();
+carSelect.value='locked_car';carSelect.handlers.change();
 select.value='jinamar';await byLabel('Entrar en pista').click();
-assert.deepEqual(action,['race','{"gameMode":"timeattack","trackKey":"jinamar","carId":"helix_spark","practiceSession":true}']);
+assert.deepEqual(action,['race','{"gameMode":"timeattack","trackKey":"jinamar","carId":"locked_car","practiceSession":true}']);
 assert.equal(localStorage.getItem('tdr2:trackKey'),null);
 byLabel('Volver').click();kind('circuit').click();
 assert.equal(kind('online'),undefined);
@@ -93,7 +97,7 @@ assert.ok(tree(body).some(n=>n.tag==='h1'&&n.textContent==='Duelo por turnos'));
 assert.deepEqual(tree(body).filter(n=>n.tag==='option').map(n=>n.value),['base','back','locked']);
 byLabel('Volver').click();byLabel('Palmarés · Duelos por turnos').click();
 assert.ok(tree(body).some(n=>n.tag==='h1'&&n.textContent==='Palmarés'));
-byLabel('Volver').click();byLabel('Volver').click();byLabel('Volver').click();
+byLabel('Volver').click();byLabel('Volver').click();kind('progression').click();
 open('rally-duel');assert.deepEqual(tree(body).filter(n=>n.tag==='option').map(n=>n.value),['stage','jinamar']);
 byLabel('Volver').click();
 assert.deepEqual(action,['TrackGarageScene','{"mode":"player","rallyCatalogOnly":true}']);
@@ -132,4 +136,4 @@ const Wide=runInNewContext(wideSource+'\nRaceScene;',{
 const practiceRace=Object.create(Wide.prototype);
 practiceRace.init({carId:'helix_spark',trackKey:'back'});
 assert.equal(practiceRace.ttCarBestKey,'tdr2:ttBestCar:back:helix_spark');
-console.log('PASS four-mode programme: independent career, lap racing, rallies incl. Jinámar, isolated free practice and duel filters.');
+console.log('PASS five-mode programme: independent career, lap racing, rallies incl. Jinámar, isolated free practice and duel filters.');

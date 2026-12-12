@@ -1138,3 +1138,14 @@
   .tdr-lobby-dom .tdr-lobby-right .tdr-app-wallet{min-width:56px;gap:2px}
   .tdr-lobby-dom .tdr-lobby-right .tdr-app-wallet-icon{width:20px;height:20px}
 }
+
+.tdr-lobby-dom[data-mode-chooser-open]{visibility:hidden}
+.tdr-lobby-dom .tdr-lobby-mode-switch{
+ display:flex;align-items:center;justify-content:center;gap:6px;min-width:44px;min-height:44px;
+ padding:3px 8px;border:1px solid #6c6256;border-radius:8px;
+ background:linear-gradient(#303842,#1a222b);color:#fff3dc;
+ font:800 11px/1 system-ui;cursor:pointer;touch-action:manipulation;white-space:nowrap;
+}
+.tdr-lobby-mode-switch span:first-child{font-size:20px}
+.tdr-lobby-mode-switch:focus-visible{outline:2px solid #fff3da;outline-offset:2px}
+@media (max-width:760px){.tdr-lobby-mode-switch span+span{display:none}}

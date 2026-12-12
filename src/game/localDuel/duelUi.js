@@ -61,22 +61,26 @@ function tile(parent,title,kicker,description,kind,action){
   const b=button('',action||(()=>{}),'tdr-duel-tile');b.dataset.kind=kind;
   b.disabled=!action;
   const cover={
-    story:'race-control/seasons.webp',circuit:'race-control/live-grid.webp',rally:'race-control/circuits.webp',
+    progression:'lobby/lobby_background_topdown_garage.webp',story:'race-control/seasons.webp',circuit:'race-control/live-grid.webp',rally:'race-control/circuits.webp',
     practice:parent.dataset.program==='main'?'race-control/on-track.webp':'race-control/rankings.webp',
     ai:'game-modes/race-ai-race.webp',duel:'game-modes/race-ai-duel.webp','weekly-gp':'game-modes/race-ai-full.webp',
   }[kind];
   if(cover)b.style.setProperty('--tdr-entry-art',`url("${BASE}assets/ui/${cover}")`);
+  if(kind==='progression'){
+    const car=el('img','','tdr-entry-classic-car');car.src=BASE+'assets/cars/lobby/helix_spark.webp';
+    car.alt='';car.draggable=false;b.append(car);
+  }
   b.append(el('span',kicker,'tdr-entry-index'),el('strong',title),el('small',description));
   const arrow=el('i','›','tdr-entry-arrow');arrow.setAttribute('aria-hidden','true');b.append(arrow);
   parent.append(b);
   return b;
 }
 
-export function mountRaceProgram(scene,lobby,_openOriginal,play,{initial,setup:rawSetup}={}){
+export function mountRaceProgram(scene,lobby,returnFocus,{initial,setup:rawSetup}={}){
   if(!lobby?.isConnected||lobby.inert)return;
-  lobby.inert=true;
+  lobby.inert=true;lobby.dataset.modeChooserOpen='true';
   const host=el('div');document.body.append(host);
-  const dispose=()=>{host.remove();lobby.inert=false;};
+  const dispose=()=>{host.remove();lobby.inert=false;delete lobby.dataset.modeChooserOpen;};
   scene.events.once('shutdown',dispose);
   function close(){
     dispose();scene.events.off('shutdown',dispose);
@@ -91,10 +95,12 @@ export function mountRaceProgram(scene,lobby,_openOriginal,play,{initial,setup:r
   let discipline='circuit',viewSetup=normalizedProgramSetup(rawSetup),cachedAiSetup={};
   function lobbyModes(){
     host.replaceChildren();
-    const {card}=sheet(host,msg('Elige tu carrera','Choose your race'),msg('JUGAR','PLAY'),()=>{
-      close();play?.focus({preventScroll:true});
-    });
+    const {card}=sheet(host,msg('Elige cómo jugar','Choose how to play'),msg('TOP DOWN RACE','TOP DOWN RACE'));
     const grid=raceTiles(card);grid.dataset.program='main';
+    tile(grid,msg('Progresión','Progression'),msg('CRAFTRACE CLÁSICO','CLASSIC CRAFTRACE'),
+      msg('Gana materiales, fabrica piezas y desbloquea coches','Earn materials, craft parts and unlock cars'),'progression',()=>{
+        close();returnFocus?.focus({preventScroll:true});
+      });
     tile(grid,msg('Campaña','Campaign'),'01',
       msg('Debuta y hazte un nombre','Make your debut and build a legacy'),'story',story);
     tile(grid,msg('Circuito','Circuit'),'02',
@@ -102,7 +108,7 @@ export function mountRaceProgram(scene,lobby,_openOriginal,play,{initial,setup:r
     tile(grid,msg('Rally','Rally'),'03',
       msg('Tramos, rallies completos y Jinámar','Stages, full rallies and Jinámar'),'rally',rallyCatalogue);
     tile(grid,msg('Práctica','Practice'),'04',
-      msg('Cualquier pista, sin presión','Any track, no pressure'),'practice',()=>practise(true));
+      msg('Todas las pistas y coches, sin progreso','All tracks and cars, no progression'),'practice',()=>practise(true));
   }
   function story(){
     host.replaceChildren();
@@ -111,7 +117,7 @@ export function mountRaceProgram(scene,lobby,_openOriginal,play,{initial,setup:r
     returnToStory=renderStoryDashboard(card,scene);
   }
   function rallyCatalogue(){
-    discipline='rally';close();openRallyCatalogue(scene);
+    discipline='rally';openRallyCatalogue(scene);
   }
   const goDiscipline=()=>discipline==='rally'?rallyCatalogue():arena('duel');
   function configureAi(settings={}){
@@ -194,7 +200,7 @@ export function mountRaceProgram(scene,lobby,_openOriginal,play,{initial,setup:r
     if(viewSetup.trackKey&&available(viewSetup.trackKey))select.value=viewSetup.trackKey;
     const carLabel=el('label',msg('Coche','Car'));
     const carSelect=el('select');carSelect.setAttribute('aria-label',msg('Coche','Car'));
-    const cars=new Map(practiceGarageCars().map(spec=>[spec.id,spec]));
+    const cars=new Map(practiceGarageCars({allPublished:isolated}).map(spec=>[spec.id,spec]));
     for(const spec of cars.values()){
       const opt=el('option',spec.name);opt.value=spec.id;carSelect.append(opt);
     }
@@ -237,7 +243,7 @@ export function mountRaceProgram(scene,lobby,_openOriginal,play,{initial,setup:r
     label.append(select);carLabel.append(carSelect);
     const picks=el('div','','tdr-program-practice-picks');picks.append(label,carLabel);
     options.append(picks,el('p',isolated?
-      msg('Entrena sin afectar a tu progreso.','Practice without affecting your progress.'):
+      msg('Coches de serie. Sin premios, Elo ni récords.','Stock cars. No rewards, Elo or records.'):
       msg('Corre contra tu mejor tiempo.','Race against your best time.')),go);
     if(!isolated&&typeof scene._openOfflineFourSetup==='function'){
       const ai=button(msg('Practicar contra la IA','Practice against AI'),()=>{
