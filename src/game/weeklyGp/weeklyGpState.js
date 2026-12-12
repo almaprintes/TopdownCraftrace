@@ -24,14 +24,18 @@ function rowsAreValid(rows,field){
  return Array.isArray(rows)&&rows.length===17&&new Set(rows.map(r=>r?.id)).size===17&&
   rows.every(r=>ids.has(r.id)&&isMs(r[field]));
 }
-export function readWeeklyGp(scope,storage=globalThis.localStorage){
- try{
-   const ledger=JSON.parse(storage?.getItem(key(scope))||'{}');
-   if(!ledger||Array.isArray(ledger)||typeof ledger!=='object')return {};
-   return Object.fromEntries(Object.entries(ledger).filter(([id,e])=>
-    /^\d{4}-\d{2}-\d{2}$/.test(id)&&e?.week?.id===id&&GP_TRACKS.includes(e.week.trackKey)&&
-    rowsAreValid(e.qualifying,'lapMs')&&(!e.race||rowsAreValid(e.race,'elapsedMs'))));
- }catch{return {};}
+export function validWeeklyGpLedger(ledger){
+ if(!ledger||Array.isArray(ledger)||typeof ledger!=='object')return {};
+ return Object.fromEntries(Object.entries(ledger).filter(([id,e])=>
+  /^\d{4}-\d{2}-\d{2}$/.test(id)&&e?.week?.id===id&&GP_TRACKS.includes(e.week.trackKey)&&
+  rowsAreValid(e.qualifying,'lapMs')&&(!e.race||rowsAreValid(e.race,'elapsedMs'))));
+}
+export function readWeeklyGp(scope,storage){
+ try{return validWeeklyGpLedger(JSON.parse((storage??globalThis.localStorage)?.getItem(key(scope))||'{}'));}
+ catch{return {};}
+}
+export function writeWeeklyGp(scope,ledger,storage=globalThis.localStorage){
+ storage.setItem(key(scope),JSON.stringify(ledger));
 }
 export function gpGridFromQualifying(entry){
  if(!rowsAreValid(entry?.qualifying,'lapMs'))return null;
@@ -52,12 +56,16 @@ export function gpRoundConfig(week,phase,entry){
   humanSeat:phase==='qualifying'?0:gpGridFromQualifying(entry).humanSeat,
   laps:phase==='qualifying'?GP_QUAL_LAPS:GP_RACE_LAPS};
 }
-export function acceptWeeklyGp({scope,week,phase,rows,storage=globalThis.localStorage}){
- if(!key(scope)||!storage)return null;
- const ledger=readWeeklyGp(scope,storage),prior=ledger[week.id];
+export function buildWeeklyGpEntry({week,phase,rows},ledger){
+ if(!week||typeof week.id!=='string')return null;
+ const noon=Date.parse(week.id+'T12:00:00Z');
+ if(!Number.isFinite(noon))return null;
+ const expected=weeklyGpWeek(noon);
+ if(week.id!==expected.id||week.until!==expected.until||week.trackKey!==expected.trackKey)return null;
+ const prior=ledger[week.id];
  const config=gpRoundConfig(week,phase,prior);
  if(!config||(prior&&prior.week.trackKey!==week.trackKey)||!Array.isArray(rows)||
-   rows.some(row=>row.lapTimes?.length!==config.laps||!row.lapTimes.every(isMs)))return null;
+   rows.some(row=>!Array.isArray(row?.lapTimes)||row.lapTimes.length!==config.laps||!row.lapTimes.every(isMs)))return null;
  const time=phase==='qualifying'?'lapMs':'elapsedMs';
  const standings=rows.map(({id,lapTimes,seat})=>({id,[time]:phase==='qualifying'?
    gpBestLap(lapTimes):lapTimes.reduce((a,b)=>a+b,0),seat}));
@@ -66,6 +74,12 @@ export function acceptWeeklyGp({scope,week,phase,rows,storage=globalThis.localSt
    (phase==='race'&&standings.some(r=>prior.qualifying[r.seat]?.id!==r.id)))return null;
  standings.sort((a,b)=>a[time]-b[time]||a.seat-b.seat);
  const next=phase==='qualifying'?{week,qualifying:standings}:{...prior,race:standings};
- storage.setItem(key(scope),JSON.stringify({...ledger,[week.id]:next}));
+ return next;
+}
+export function acceptWeeklyGp({scope,week,phase,rows,storage=globalThis.localStorage}){
+ if(!scope||!storage)return null;
+ const ledger=readWeeklyGp(scope,storage),next=buildWeeklyGpEntry({week,phase,rows},ledger);
+ if(!next)return null;
+ writeWeeklyGp(scope,{...ledger,[week.id]:next},storage);
  return next;
 }

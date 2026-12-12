@@ -61,3 +61,35 @@ assert.equal(tie.podium[2].gap,1100);
 assert.equal(tie.playerChange,null);
 assert.equal(tie.pole,null);
 console.log('PASS race chronicle: recorded grid and pole, gaps, signed position change, shared win and no fabricated result.');
+
+const {currentWeeklyGp,hydrateWeeklyGp,pendingWeeklyGp,persistWeeklyGp,stageWeeklyGp}=
+ await import('../src/game/weeklyGp/weeklyGpPersistence.js');
+const sessionDisk=new Map(),session={getItem:k=>sessionDisk.get(k),setItem:(k,v)=>sessionDisk.set(k,v),removeItem:k=>sessionDisk.delete(k)};
+const descs=Object.fromEntries(['indexedDB','localStorage','sessionStorage'].map(k=>[k,Object.getOwnPropertyDescriptor(globalThis,k)]));
+const temp=(k,value)=>Object.defineProperty(globalThis,k,{configurable:true,value});
+try{
+ temp('indexedDB',undefined);
+ temp('sessionStorage',session);
+ const receipt={week:weeks[1],scope,phase:'qualifying',rows:qualifying};
+ temp('localStorage',{...storage,setItem(){throw Error('quota');}});
+ stageWeeklyGp({...receipt,rows:[null]});
+ assert.equal(pendingWeeklyGp(scope),null);
+ stageWeeklyGp(receipt);
+ assert.deepEqual(pendingWeeklyGp(scope),receipt);
+ assert.equal(pendingWeeklyGp('guest:other'),null);
+ assert.equal(await persistWeeklyGp(scope,receipt,()=>false),null);
+ await assert.rejects(persistWeeklyGp(scope,receipt),/quota/);
+ assert.equal(currentWeeklyGp(scope)[weeks[1].id],undefined);
+ assert.ok(pendingWeeklyGp(scope));
+ temp('localStorage',storage);
+ const recovered=await persistWeeklyGp(scope,receipt);
+ assert.deepEqual((await hydrateWeeklyGp(scope))[weeks[1].id],recovered);
+ assert.deepEqual(currentWeeklyGp(scope)[week.id],done);
+ assert.equal(pendingWeeklyGp(scope),null);
+ assert.equal(sessionDisk.size,0);
+ assert.deepEqual(await persistWeeklyGp(scope,receipt),recovered);
+ assert.equal(await persistWeeklyGp(scope,{...receipt,rows:receipt.rows.map(r=>({...r,lapTimes:[1200,33000,44000]}))}),null);
+}finally{
+ for(const [k,d] of Object.entries(descs)){if(d)Object.defineProperty(globalThis,k,d);else delete globalThis[k];}
+}
+console.log('PASS weekly GP durable retry: pending receipt, quota failure, fallback, old archive, duplicate and owner guards.');

@@ -8,7 +8,8 @@ import {formatRaceResultTime} from '../ui/raceResultTime.js';
 import {resultPortrait} from '../ui/raceResultsPresentation.js';
 import {raceChronicle} from '../ui/raceChronicle.js';
 import {raceChronicleArticle} from '../ui/raceChronicleUi.js';
-import {gpIdentity,gpRoundConfig,readWeeklyGp,weeklyGpWeek} from './weeklyGpState.js';
+import {gpIdentity,gpRoundConfig,weeklyGpWeek} from './weeklyGpState.js';
+import {hydrateWeeklyGp,pendingWeeklyGp,persistWeeklyGp} from './weeklyGpPersistence.js';
 import './weeklyGpUi.css';
 
 const T=(es,en)=>getLanguage()==='en'?en:es;
@@ -48,12 +49,17 @@ function lazyReport(label,build){
  x.addEventListener('toggle',()=>{if(x.open&&x.childElementCount===1)x.append(build());});
  return x;
 }
-export function renderWeeklyGp(card,scene){
+export async function renderWeeklyGp(card,scene){
  const root=el('div','','tdr-gp'),status=el('p','','tdr-gp-status');status.setAttribute('role','status');
  card.append(root);
  const scope=currentAiCareerScope(),week=weeklyGpWeek();
  if(!scope){root.append(el('p',T('No se pudo identificar la partida local.','Could not identify your local save.')));return;}
- const ledger=readWeeklyGp(scope),entry=ledger[week.id];
+ const loading=el('p',T('Cargando Gran Premio…','Loading Grand Prix…'));
+ root.append(loading);
+ const ledger=await hydrateWeeklyGp(scope);
+ if(!root.isConnected)return;
+ loading.remove();
+ const entry=ledger[week.id],pending=pendingWeeklyGp(scope);
  const lang=getLanguage(),dates=new Intl.DateTimeFormat(lang,{timeZone:'Atlantic/Canary',day:'numeric',month:'short',year:'numeric'});
  const humanName=getPilotProfile().name||T('Tú','You'),host=el('section','','tdr-gp-event');
  host.append(el('small',T('SEMANA DE COMPETICIÓN · HORA CANARIA','RACE WEEK · CANARY ISLANDS TIME')),
@@ -65,7 +71,7 @@ export function renderWeeklyGp(card,scene){
   try{
    if(currentAiCareerScope()!==scope||weeklyGpWeek().id!==week.id)
     throw Error(T('La semana ha cambiado. Vuelve a abrir Gran Premio.','The week changed. Reopen Grand Prix.'));
-   const cfg=gpRoundConfig(week,phase,readWeeklyGp(scope)[week.id]);
+   const cfg=gpRoundConfig(week,phase,(await hydrateWeeklyGp(scope))[week.id]);
    if(!cfg)throw Error(T('Esta sesión ya no está disponible.','This session is no longer available.'));
    const data=await prepareOfflineFourLaunch(cfg,async()=>await globalThis.__tdrWarmRaceScene?.()===true&&
      typeof (await import('../ai/offlineFourRaceBridge.js')).attachOfflineFourRace==='function');
@@ -77,7 +83,22 @@ export function renderWeeklyGp(card,scene){
  if(entry?.race)host.append(el('p',T('Gran Premio completado. La próxima cita se abre el lunes.','Grand Prix complete. Next event opens Monday.')));
  else host.append(el('p',T('Puedes iniciar la clasificación y la carrera hasta el cambio al lunes a las 00:00 (hora canaria).',
   'Qualifying and race starts close at 00:00 on Monday (Canary Islands time).')));
- if(!entry?.race){
+ if(pending?.week?.trackKey&&(pending.phase==='qualifying'||pending.phase==='race')){
+  const retry=el('button',T('Guardar resultado pendiente','Save pending result'),'is-primary');
+  retry.type='button';
+  retry.onclick=async()=>{
+   retry.disabled=true;status.textContent=T('Guardando resultado…','Saving result…');
+   try{
+    if(!await persistWeeklyGp(scope,pending,()=>currentAiCareerScope()===scope))throw Error();
+    if(root.isConnected){root.remove();void renderWeeklyGp(card,scene);}
+   }catch{
+    status.textContent=T('No se pudo guardar el resultado pendiente. Puedes volver a intentarlo.',
+     'The pending result could not be saved. You can try again.');
+    retry.disabled=false;
+   }
+  };
+  host.append(retry);
+ }else if(!entry?.race){
   const phase=entry?'race':'qualifying',b=el('button',entry?T('Correr el Gran Premio','Race the Grand Prix'):T('Empezar clasificación','Start qualifying'),'is-primary');
   b.type='button';b.onclick=()=>launch(phase,b);
   host.append(el('p',entry?T('5 vueltas · Sales desde tu puesto en clasificación.',
