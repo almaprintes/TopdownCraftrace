@@ -15,6 +15,8 @@ function wrapPi(a) {
  * Do not change or recompute engine inputs before/after this call in RaceScene.
  */
 export function stepPlayerDrivetrain(body, dt, up, down, left, right, t, dirX, dirY, speed) {
+// Derived from the saved driver when this Campaign race was entered.
+const pilot=this._storyRaceContext?.handling;
 let accel = this.accel ?? 0;
 let brakeForce = this.brakeForce ?? 0;
 const longitudinalResponse = clamp(Number(this.carParams?.longitudinalResponse ?? 1), 0.05, 1);
@@ -106,16 +108,18 @@ const engineBrakeCoef = 0.04; // ajustable
   const arafoForwardBrake=down&&this._arafoBrakePilot&&this.track?.closed===false&&
     (fwdSpeedNow>0.5*worldScale||this._brakeCycleForwardLock);
   if (down) {
+    // Scale positive braking only, never the reverse pedal or engine.
+    const serviceBrake=pilot&&(fwdSpeedNow>0||arafoForwardBrake)?brakeForce*pilot.frenada:brakeForce;
     if(arafoForwardBrake){
       const fwd=Math.max(0,fwdSpeedNow);
-      const next=brakeArafoForwardSpeed(fwd,brakeForce,this._brakeHoldSec,dt,this._massBrakeFactor?.()||1,worldScale);
+      const next=brakeArafoForwardSpeed(fwd,serviceBrake,this._brakeHoldSec,dt,this._massBrakeFactor?.()||1,worldScale);
       const change=next-fwdSpeedNow;
       body.velocity.x+=dirX*change;
       body.velocity.y+=dirY*change;
       this._arafoForwardBrakeThisFrame=true;
     }else{
-      body.velocity.x -= dirX * brakeForce * dt;
-      body.velocity.y -= dirY * brakeForce * dt;
+      body.velocity.x -= dirX * serviceBrake * dt;
+      body.velocity.y -= dirY * serviceBrake * dt;
     }
     // RALLY rotates through existing chassis and tyres, not a fake brake yaw.
     // Preserve the old behaviour in unrelated non-rally open stages.
@@ -212,7 +216,7 @@ if (absFwdSpeed < yawSpeedMin) {
 
 if (rallyProfile) turnFactor *= rallyProfile.steering;
 else if (this.track?.meta?.closed === false || this.track?.meta?.raceType === 'stage') turnFactor *= 1.55;
-const maxTurn = turnRate * turnFactor; // rad/s
+const maxTurn = turnRate * turnFactor * (pilot?.trazada ?? 1); // rad/s
 
 // --------------------------------
 // 1) Teclado: volante clásico
@@ -267,7 +271,7 @@ if (steeringInput) {
   const vF = vx0 * fx + vy0 * fy;
   const vL = vx0 * rx + vy0 * ry;
 
-  const k = clamp((S.lateralGrip || 0) * dt, 0, 1);
+  const k = clamp((S.lateralGrip || 0) * (pilot?.regularidad ?? 1) * dt, 0, 1);
   const vL2 = vL * (1 - k);
 
   body.velocity.x = fx * vF + rx * vL2;

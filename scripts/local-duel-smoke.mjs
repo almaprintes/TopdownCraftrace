@@ -94,6 +94,7 @@ await import('./local-duel-driver-label-smoke.mjs');
 await import('./ai-pilot-career-smoke.mjs');
 
 await import("./story-campaign-smoke.mjs");
+await import('./story-handling-smoke.mjs');
 
 await import('./weekly-gp-smoke.mjs');
 

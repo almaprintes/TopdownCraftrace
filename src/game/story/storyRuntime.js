@@ -1,3 +1,4 @@
+import {storyHandling} from './storyHandling.js';
 import {currentStory} from './storyPersistence.js';
 import {currentAiCareerScope} from '../ai/aiPilotCareerScope.js';
 import {storyEntry,storyRivalJudgment} from './storyState.js';
@@ -9,7 +10,7 @@ export function storyRaceContext(data){
  const scope=currentAiCareerScope(),state=currentStory(scope);
  const kind=data.gameMode==='offline-ai'?'circuit':data.gameMode==='timeattack'?'rally':null;
  const round=storyEntry(state,data.storyRoundToken,data.trackKey,kind,data.carId);
- return round?{scope,state,round}:null;
+ return round?{scope,state,round,handling:storyHandling(state.human.skills)}:null;
 }
 export function completeStoryRace(ctx,finishers,quality){
  if(!ctx)return null;

@@ -1,3 +1,4 @@
+import {storyHandling} from './storyHandling.js';
 import {currentStory,hydrateStory,mutateStory,sameStoryVersion} from './storyPersistence.js';
 import {returnFromRace} from '../navigation/gameNavigation.js';
 import {currentAiCareerScope} from '../ai/aiPilotCareerScope.js';
@@ -247,10 +248,19 @@ export function renderStoryDashboard(card,scene){
     return history;
    }));
    if(mine){
-    const skills=node('div','','tdr-story-skills');
+    const skills=node('div','','tdr-story-skills'),handling=storyHandling(pilot.skills);
+    const effects={
+     trazada:T('Respuesta al girar','Turn-in response'),
+     frenada:T('Eficacia al frenar hacia delante','Forward braking effectiveness'),
+     regularidad:T('Control del deslizamiento al girar','Slip control while turning')
+    };
+    skills.append(node('p',T('La experiencia cambia cómo conduces en Campaña. 100 % es la referencia de serie; el motor no cambia.',
+     'Experience changes how you drive in Campaign. 100% is the stock reference; engine power does not change.')));
     for(const k of STORY_SKILLS){
-     const xp=pilot.skills[k],level=storySkillLevel(xp),next=4*(level+1)**2;
+     const xp=pilot.skills?.[k]??0,level=storySkillLevel(xp),next=4*(level+1)**2;
+     const percent=new Intl.NumberFormat(getLanguage(),{style:'percent',maximumFractionDigits:1}).format(handling[k]);
      skills.append(metric(skillName(k),T('Nivel ','Level ')+level+' · '+xp+' XP'),
+      node('small',effects[k]+' · '+percent),
       node('small',Math.max(0,next-xp)+' XP '+T('hasta el siguiente nivel','to next level')));
     }
     const sk=detail(T('Habilidades del piloto','Driver skills'),skills);sk.open=true;extra.prepend(sk);
@@ -324,6 +334,9 @@ export function renderStoryDashboard(card,scene){
   bar.setAttribute('aria-label',T('Progreso de temporada','Season progress'));
   next.append(node('small',T('PRÓXIMA PRUEBA ','NEXT EVENT ')+(r.slot+1)+'/10 · '+(r.kind==='rally'?'RALLY':T('CIRCUITO','CIRCUIT'))),
     node('h2',course(r.key)),node('p',(r.rally?r.rally+' · ':r.laps+' '+T('vueltas','laps')+' · ')+T('Hélix Spark de serie','Stock Hélix Spark')),bar);
+  if(p.careerRaces===0)next.append(node('p',T(
+   'Debutas con menos control en curva y frenada. Completa pruebas para mejorar, aunque no ganes.',
+   'You debut with less control through corners and under braking. Finish events to improve, even without winning.')));
   const target=s.results.filter(x=>x.track===r.key&&x.generation===p.generation).flatMap(x=>x.rows.filter(y=>y.id==='human'));
   const tips=node('div');
   if(storySkillLevel(p.skills.trazada)>=2&&target.length)
