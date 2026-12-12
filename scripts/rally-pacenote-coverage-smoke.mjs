@@ -125,3 +125,40 @@ for(const key of ['_testMode','_tdrEmbeddedReplay','statsEmbeddedReplay','_repla
 assert.equal(pacenoteGuideKind(mock('track01',read('track01')),true),null);
 assert.equal(pacenoteGuideKind(mock('jinamar-historico-v1',read('track01'))),null);
 console.log(stages.length+' rally tracks and '+circuits.length+' authored/reversed circuit pairs covered. No text, no timer or control effects.');
+
+// Render the same cue with no world Graphics object, as on installed PWAs.
+const mobile=mock('rally-adeje-karting-club-tenerife-recalvi-short',
+  prepareRallyCurveTrack(read('rally-adeje-karting-club-tenerife-recalvi-short')));
+const element=()=>({attributes:{},children:[],style:{display:'none'},setAttribute(k,v){this.attributes[k]=v;},
+  append(...nodes){this.children.push(...nodes);},remove(){this.removed=true;}});
+mobile._raceHudDom={ownerDocument:{createElementNS:element},prepend(node){this.arrow=node;}};
+mobile.add.graphics=()=>assert.fail('The mobile guide must not need Phaser Graphics');
+mobile.scale={gameSize:{width:932,height:430}};
+const cam=mobile.cameras.main;
+Object.assign(cam,{width:932,scrollX:0,scrollY:0,matrix:{transformPoint(x,y,out){out.x=x*cam.zoom;out.y=y*cam.zoom;}}});
+const htmlGuide=mobile._rallyPacenoteGuide=mountRallyPacenoteGuide(mobile);
+const cue=htmlGuide.notes.find((n,i)=>n.enter>16&&n.end+10<htmlGuide.route.length&&(i===0||n.enter-htmlGuide.notes[i-1].enter>=21));
+at(mobile,cue.enter-15);
+cam.scrollX=mobile.car.x-466/cam.zoom;
+cam.scrollY=mobile.car.y-215/cam.zoom;
+updateRallyPacenoteGuide(mobile);
+const svg=mobile._raceHudDom.arrow;
+assert.equal(svg.style.display,'block');
+assert.equal(svg.attributes['aria-hidden'],'true');
+assert.match(svg.children[1].attributes.d,/^M.*L.* M.*L/);
+const anchor=htmlGuide.route.at(htmlGuide.ahead);
+assert.ok(Math.abs(parseFloat(svg.style.left)*9.32-(anchor.x-cam.scrollX)*cam.zoom)<.01);
+assert.ok(Math.abs(parseFloat(svg.style.top)*4.3-(anchor.y-cam.scrollY)*cam.zoom)<.01);
+const width=svg.style.width;
+mobile.scale.gameSize.width=844;
+updateRallyPacenoteGuide(mobile);
+assert.notEqual(svg.style.width,width,'viewport resize reprojects the SVG');
+mobile._pauseMenuOpen=true;updateRallyPacenoteGuide(mobile);
+assert.equal(svg.style.display,'none');
+mobile._pauseMenuOpen=false;updateRallyPacenoteGuide(mobile);
+assert.equal(svg.style.display,'block');
+mobile._openStageFinished=true;updateRallyPacenoteGuide(mobile);
+assert.equal(svg.style.display,'none');
+mobile.shutdown();
+assert.equal(svg.removed,true);
+console.log('PASS CSS/SVG pace cue: timed Recalvi anchor and shape, viewport resize, pause, finish and cleanup with no world graphics.');
