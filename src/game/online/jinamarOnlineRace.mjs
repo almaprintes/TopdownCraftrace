@@ -1,3 +1,4 @@
+import {androidQaPlayerBuild} from '../androidQaPlayerBuild.mjs';
 import {JINAMAR_NATIVE_TRACK,makeJinamarClock,stepJinamarClock,routeGrade} from '../jinamar/nativeVenue.mjs';
 import {liveV2Grid} from './craftraceLiveV2Roster.js';
 
@@ -7,7 +8,7 @@ export const JINAMAR_ONLINE_FORMAT=Object.freeze({
   capacity:2,fillWithAi:false,
 });
 export const canOpenJinamarOnline=(prod=false,location=globalThis.location,native=globalThis.Capacitor)=>
-  !prod&&!native?.isNativePlatform?.()&&location?.pathname?.includes('/dev/')===true;
+  !prod&&(androidQaPlayerBuild(native)||(!native?.isNativePlatform?.()&&location?.pathname?.includes('/dev/')===true));
 export const isJinamarOnlineRoom=room=>!!room&&UUID.test(room.id||'')&&
   room.track_id===JINAMAR_ONLINE_FORMAT.trackId&&room.car_id===JINAMAR_ONLINE_FORMAT.carId&&room.laps===1&&room.physics_version===1&&
   room.direction==='forward'&&room.capacity===2&&room.fill_ai===false;

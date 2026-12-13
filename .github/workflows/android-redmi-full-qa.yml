@@ -1,0 +1,85 @@
+name: CraftRace full player APK for Redmi (Google demo only)
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/android-redmi-full-qa.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: craft-race-full-redmi-qa
+  cancel-in-progress: true
+jobs:
+  redmi:
+    name: Full player APK · isolated package and no paid ads
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      BASE: ./
+      TDR_CI_BRIDGE_TEST: '1'
+      TDR_ANDROID_TEST_BUILD_TYPE: release
+      VITE_TDR_ONLINE_URL: ${{ vars.VITE_TDR_ONLINE_URL }}
+      VITE_TDR_ONLINE_PUBLIC: ${{ vars.VITE_TDR_ONLINE_PUBLIC }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - name: Install Android SDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;36.0.0' 'platform-tools'
+      - name: Build full menu, Campaign, Circuit, Rally and Practice player payload
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          npm ci --no-audit --no-fund
+          node scripts/generate-android-launcher-icons.mjs
+          npm run prebuild
+          node scripts/jinamar-online-race-smoke.mjs
+          node scripts/android-redmi-full-player-smoke.mjs
+          export VITE_TDR_RALLY_SOURCE_PIN="$GITHUB_SHA"
+          export VITE_TDR_RALLY_SOURCE_ATLASES
+          VITE_TDR_RALLY_SOURCE_ATLASES="$(node scripts/pages-rally-originals.mjs prepare /tmp/tdr-redmi-rally.json)"
+          npx vite build --mode tdr-android-qa --base=./
+          node scripts/pages-rally-originals.mjs prune /tmp/tdr-redmi-rally.json dist
+          rm -rf dist/tool
+          node scripts/android-assets-smoke.mjs dist
+          node scripts/android-redmi-full-player-smoke.mjs dist
+          printf 'SOURCE_SHA=%s\nFLAVOR=bridgetest\n' "$GITHUB_SHA" > dist/redmi-build.txt
+          npx cap sync android
+          node scripts/android-assets-smoke.mjs android/app/src/main/assets/public
+      - name: Build and verify signed APK without Play credentials
+        shell: bash
+        working-directory: android
+        run: |
+          set -euo pipefail
+          test ! -f keystore.properties
+          ./gradlew :app:testBridgeTestReleaseUnitTest :app:assembleBridgeTestRelease --stacktrace
+          src=app/build/outputs/apk/bridgeTest/release/app-bridgeTest-release.apk
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          "$tools/apksigner" verify --print-certs "$src"
+          "$tools/aapt" dump badging "$src" > /tmp/tdr-redmi-badging.txt
+          grep -Fq "package: name='com.craftracestudio.topdownrace.bridgetest'" /tmp/tdr-redmi-badging.txt
+          unzip -p "$src" assets/public/redmi-build.txt | grep -Fx "SOURCE_SHA=$GITHUB_SHA"
+          mkdir -p ../redmi-apk
+          cp "$src" ../redmi-apk/TDR-CraftRace-Redmi-Completo-QA.apk
+          cd ../redmi-apk
+          sha256sum *.apk > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CraftRace-Redmi-Completo-QA
+          path: redmi-apk/
+          compression-level: 0
+          retention-days: 30
+          if-no-files-found: error

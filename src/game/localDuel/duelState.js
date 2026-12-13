@@ -1,3 +1,4 @@
+import {androidQaPlayerBuild} from '../androidQaPlayerBuild.mjs';
 import {competitionWorkshopReceipt} from '../garage/competitionWorkshopReceipts.js';
 
 export const DUEL_CAR='helix_spark';
@@ -12,7 +13,7 @@ const validEntry=e=>!!e&&e.mode==='duel'&&typeof e.id==='string'&&
   Array.isArray(e.drivers)&&e.drivers.length===2&&e.drivers.every(n=>typeof n==='string'&&cleanName(n)===n&&n.length>=3)&&
   e.drivers[0].toLowerCase()!==e.drivers[1].toLowerCase()&&Array.isArray(e.times)&&e.times.length<=2&&e.times.every(validTime);
 export const duelEnabled=(prod=false,location=globalThis.location,native=globalThis.Capacitor)=>
-  !prod&&!native?.isNativePlatform?.()&&location?.pathname?.includes('/dev/')===true;
+  !prod&&(androidQaPlayerBuild(native)||(!native?.isNativePlatform?.()&&location?.pathname?.includes('/dev/')===true));
 
 export function readDuels(storage=globalThis.localStorage){
   const raw=storage.getItem(DUEL_STORAGE);

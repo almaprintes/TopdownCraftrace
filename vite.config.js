@@ -14,8 +14,10 @@ export default defineConfig(async ({ command, mode }) => {
   // Canonical .tdrtrack -> precise runtime JSON + original WebP + four GPU-safe tiles.
   await installKartingTenerife({withAssets:true});
   const isTdrProd = mode === 'tdr-prod';
+  const androidDevQa = mode === 'tdr-android-qa';
   const define = {
-    __TDR_PROD_BUILD__: JSON.stringify(isTdrProd)
+    __TDR_PROD_BUILD__: JSON.stringify(isTdrProd),
+    __TDR_ANDROID_DEV_QA__: JSON.stringify(androidDevQa)
   };
 
   // Local dev always serves from root.
