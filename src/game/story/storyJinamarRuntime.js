@@ -5,6 +5,8 @@ import {JINAMAR_NATIVE_TRACK} from '../jinamar/nativeVenue.mjs';
 import {STORY_CAR} from './storyState.js';
 import {getLanguage} from '../i18n/index.js';
 import {formatRaceResultTime} from '../ui/raceResultTime.js';
+import {storyPortrait} from './storyLeagueUi.js';
+import './storyJinamarUi.css';
 
 const T=(es,en)=>getLanguage()==='en'?en:es;
 const el=(tag,copy,cls)=>{const a=document.createElement(tag);if(copy)a.textContent=copy;if(cls)a.className=cls;return a;};
@@ -23,23 +25,61 @@ export function consumeStoryJinamarReturn(scope){
  const matches=returnScope===scope;
  returnScope=null;return matches;
 }
+const raceTime=ms=>Number.isFinite(ms)?formatRaceResultTime(Math.round(ms)):'—';
+function resultLane(pilot,clock,lane,won,dnf){
+ const card=el('section','','tdr-jin-result-lane');card.dataset.lane=lane;
+ if(won)card.dataset.winner='true';
+ const info=el('div','','tdr-jin-result-name');
+ info.append(el('small',T('CARRIL ','LANE ')+lane),el('strong',pilot.name));
+ const head=el('div','','tdr-jin-result-driver');head.append(storyPortrait(pilot),info);
+ card.append(head,el('time',dnf?'DNF':raceTime(clock.elapsedMs)),el('small',won?T('GANADOR','WINNER'):
+  dnf?T('NO FINALIZÓ','DID NOT FINISH'):T('TOTAL · 2 PASADAS','TOTAL · 2 PASSES')));
+ return card;
+}
 export function showStoryJinamarOutcome(scene){
  const ctx=scene._storyJinamarContext;
  if(!ctx)return false;
  const a=scene._jinamarClocks.player,b=scene._jinamarClocks.cpu,outcome=scene._jinamarOutcome;
- const dialog=el('dialog','','tdr-story-stage-end');
+ const dialog=el('dialog','','tdr-jin-result');
+ dialog.setAttribute('aria-labelledby','tdr-jin-result-title');
  dialog.addEventListener('cancel',e=>e.preventDefault());
- const title=el('h2','Jinámar · '+T('Resultado de la eliminatoria','Knockout result'));
- const status=el('p');status.setAttribute('role','status');
- const button=(copy,action)=>{const n=el('button',copy,'is-primary');n.type='button';n.onclick=action;return n;};
+ const phase=[T('OCTAVOS','ROUND OF 16'),T('CUARTOS','QUARTER-FINAL'),T('SEMIFINALES','SEMI-FINAL'),T('FINAL','FINAL')][ctx.heat.h.round];
+ const mast=el('header','','tdr-jin-result-mast');
+ mast.append(el('strong','JINÁMAR'),el('span',T('CARRERA DE CAMPEONES','RACE OF CHAMPIONS')),el('b',phase));
+ const title=el('h2');title.id='tdr-jin-result-title';
+ const status=el('p','','tdr-jin-result-status');status.setAttribute('role','status');
+ const actions=el('div','','tdr-jin-result-actions');
+ const button=(copy,action)=>{const n=el('button',copy);n.type='button';n.onclick=action;return n;};
  scene.events.once('shutdown',()=>dialog.remove());
  scene._duelResultDom=dialog;
  const exit=button(T('Ver cuadro de Jinámar','View Jinámar bracket'),()=>returnToStoryJinamar(scene));
+ exit.className='is-primary';
+ dialog.append(mast,title);
  if(outcome?.status!=='finished'){
-  dialog.append(title,el('p',T('No se validaron las dos pasadas. Tu eliminatoria sigue pendiente.','Both passes must be validated. Your heat is still pending.')),
-   button(T('Reintentar eliminatoria','Retry heat'),()=>scene.scene.restart({...scene._raceEntryData})),exit);
+  title.textContent=T('Eliminatoria pendiente','Heat pending');
+  dialog.append(el('p',T('No se validaron las dos pasadas. Tu eliminatoria sigue pendiente.','Both passes must be validated. Your heat is still pending.')));
+  actions.append(button(T('Reintentar eliminatoria','Retry heat'),()=>scene.scene.restart({...scene._raceEntryData})),exit);
  }else{
-  const time=ms=>Number.isFinite(ms)?formatRaceResultTime(Math.round(ms)):'—';
+  const humanWon=outcome.winner==='player',last=ctx.heat.h.round===3;
+  const winner=humanWon?ctx.state.human.name:ctx.heat.rival.name;
+  title.textContent=winner+(last?T(' gana en Jinámar',' wins at Jinámar'):T(' pasa de ronda',' advances'));
+  const compare=el('div','','tdr-jin-result-comparison');
+  const dnf=outcome.rivalDnf===true;
+  const diff=dnf?null:Math.abs(Math.round(a.elapsedMs)-Math.round(b.elapsedMs));
+  const margin=el('div','','tdr-jin-result-margin');
+  margin.append(el('small',T('DIFERENCIA','GAP')),
+   el('strong',diff===null?'DNF':diff===0?'0.000 s':'+'+(diff/1000).toFixed(3)+' s'));
+  compare.append(resultLane(ctx.state.human,a,'A',humanWon,false),margin,resultLane(ctx.heat.rival,b,'B',!humanWon,dnf));
+  dialog.append(compare);
+  if(Number.isFinite(a.splitMs)||Number.isFinite(b.splitMs)){
+   const details=el('details','','tdr-jin-result-splits'),table=el('div','','tdr-jin-result-split-grid');
+   details.append(el('summary',T('Ver tiempos por pasada','View split times')));
+   for(const [pilot,clock] of [[ctx.state.human,a],[ctx.heat.rival,b]]){
+    const row=el('div');row.append(el('strong',pilot.name),el('span','1 · '+raceTime(clock.splitMs)),
+     el('span','2 · '+raceTime(Number.isFinite(clock.splitMs)?clock.elapsedMs===null?null:clock.elapsedMs-clock.splitMs:null)));table.append(row);
+   }
+   details.append(table);dialog.append(details);
+  }
   const saveButton=button(T('Reintentar guardado','Retry save'),()=>void submit());
   async function submit(){
    saveButton.hidden=true;exit.disabled=true;
@@ -48,17 +88,16 @@ export function showStoryJinamarOutcome(scene){
    try{
     if(currentAiCareerScope()!==ctx.scope)throw Error('campaign-owner-changed');
     saved=await mutateStory(ctx.scope,s=>s&&recordStoryJinamarHeat(s,ctx.heat.token,{
-      humanMs:Math.round(a.elapsedMs),rivalMs:b.elapsedMs==null?null:Math.round(b.elapsedMs),rivalDnf:outcome.rivalDnf===true,playerWon:outcome.winner==='player'}));
+      humanMs:Math.round(a.elapsedMs),rivalMs:b.elapsedMs==null?null:Math.round(b.elapsedMs),rivalDnf:outcome.rivalDnf===true,playerWon:humanWon}));
    }catch{}
    if(!dialog.isConnected)return;
    status.textContent=saved?T('Cuadro actualizado.','Bracket updated.'):T('No se pudo guardar la eliminatoria.','Could not save this heat.');
    saveButton.hidden=!!saved;exit.disabled=false;
   }
-  dialog.append(title,el('p',(outcome.winner==='player'?ctx.state.human.name:ctx.heat.rival.name)+T(' gana la eliminatoria.',' wins the heat.')),
-    el('p',ctx.state.human.name+' · '+time(a.elapsedMs)+'   /   '+ctx.heat.rival.name+' · '+(outcome.rivalDnf?T('No finalizó','Did not finish'):time(b.elapsedMs))),
-    status,saveButton,exit);
+  actions.append(saveButton,exit);
   queueMicrotask(()=>void submit());
  }
+ dialog.append(status,actions);
  document.body.append(dialog);dialog.showModal();
  return true;
 }

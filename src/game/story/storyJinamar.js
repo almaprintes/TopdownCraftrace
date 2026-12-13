@@ -1,3 +1,5 @@
+import {getJinamarVenue} from '../jinamar/nativeVenueData.js';
+import {simulateJinamarAiHeat} from '../jinamar/storyAiHeat.js';
 import {storyDriver,storyDriverKey,storyStandings} from './storyLeague.js';
 import {STORY_SEASON_LENGTH} from './storyState.js';
 
@@ -6,11 +8,6 @@ export const STORY_JINAMAR_AFTER=5;
 export const STORY_JINAMAR_SEEDS=Object.freeze([[1,16],[8,9],[4,13],[5,12],[2,15],[7,10],[3,14],[6,11]].map(Object.freeze));
 export const STORY_JINAMAR_ROUND_NAMES=['Octavos','Cuartos','Semifinales','Final'];
 export const storyJinamarSeason=s=>Math.floor(s.eventNumber/STORY_SEASON_LENGTH)+1;
-const hash=value=>{
- let h=2166136261;
- for(const c of value)h=Math.imul(h^c.charCodeAt(0),16777619);
- return h>>>0;
-};
 export function buildStoryJinamar(s,season=storyJinamarSeason(s)){
  const cutoff=(season-1)*STORY_SEASON_LENGTH+STORY_JINAMAR_AFTER;
  const midpoint=s.results.find(r=>r.season===season&&r.event===cutoff-1);
@@ -22,11 +19,22 @@ export function buildStoryJinamar(s,season=storyJinamarSeason(s)){
     return {seed:i+1,id:row.id,name:row.name,elo:ratings.get(row.id)??p?.elo??1350,style:p?.style??''};
    });
  if(seeds.length!==16)return null;
- return {season,seeds,heats:{},champion:null};
+ return {season,seeds,heats:{},champion:null,format:2};
 }
 const saved=s=>s.jinamarSpecials??{};
 export function currentStoryJinamar(s,season=storyJinamarSeason(s)){
- return saved(s)[season]??buildStoryJinamar(s,season);
+ const legacy=saved(s)[season];
+ if(!legacy)return buildStoryJinamar(s,season);
+ if(legacy.format===2)return legacy;
+ // Old non-played estimates used one-pass totals and skipped ahead. Keep all
+ // driven heats and their dependencies; clear only unplayed future rounds in
+ // a running bracket, plus estimates in the last played round so they can be
+ // resimulated correctly. Completed championships keep their winners.
+ const played=Object.entries(legacy.heats).filter(([,h])=>!h.simulated);
+ const cap=legacy.champion?3:Math.max(0,...played.map(([key])=>Number(key.split(':')[0])))-1;
+ const heats=Object.fromEntries(Object.entries(legacy.heats).filter(([key,h])=>!h.simulated||Number(key.split(':')[0])<=cap)
+  .map(([key,h])=>[key,h.simulated?{...h,times:h.times.map(ms=>ms==null?null:ms*2),timing:'legacy-two-pass'}:h]));
+ return {...legacy,heats,format:2};
 }
 export function jinamarBracket(t){
  if(!t)return [];
@@ -40,34 +48,37 @@ export function jinamarBracket(t){
   return heats;
  });
 }
-function simTime(s,t,p,heat){
- const form=(hash(s.id+':'+t.season+':'+heat+':'+p.id)%4001)-2000;
- return Math.round(61_000+(1450-p.elo)*11+form);
+export function jinamarAiHeatInput(s,t,h){
+ return {venue:getJinamarVenue(),pilots:h.ids.map(id=>t.seeds.find(r=>r.id===id)),seed:s.id+':'+t.season+':'+h.key};
 }
 const currentPlayer=s=>storyDriverKey(s.human);
 const dueHuman=(s,h)=>h.ids.includes(currentPlayer(s));
 const ready=h=>!h.result&&h.ids.every(Boolean);
 const token=(s,t,h)=>s.id+':jinamar:'+t.season+':'+s.human.generation+':'+h.key;
+export const jinamarActiveRound=t=>jinamarBracket(t).findIndex(round=>round.some(h=>!h.result));
 export function nextStoryJinamarHumanHeat(s,t=currentStoryJinamar(s)){
- const h=jinamarBracket(t).flat().find(h=>ready(h)&&dueHuman(s,h));
+ const round=jinamarActiveRound(t);
+ const h=jinamarBracket(t)[round]?.find(h=>ready(h)&&dueHuman(s,h));
  const rival=h&&t.seeds.find(r=>r.id===h.ids.find(id=>id!==currentPlayer(s)));
  return rival?{h,rival,token:token(s,t,h)}:null;
 }
-export function simulateStoryJinamar(s,season=storyJinamarSeason(s)){
- const t=currentStoryJinamar(s,season);
- if(!t||t.champion||season!==storyJinamarSeason(s))return null;
+export function pendingStoryJinamarAiHeats(s,t=currentStoryJinamar(s)){
+ const round=jinamarActiveRound(t);
+ return (jinamarBracket(t)[round]??[]).filter(h=>ready(h)&&!dueHuman(s,h));
+}
+export function simulateStoryJinamar(s,season=storyJinamarSeason(s),expectedRound=null){
+ const t=currentStoryJinamar(s,season),round=jinamarActiveRound(t);
+ if(!t||t.champion||season!==storyJinamarSeason(s)||round<0||(expectedRound!==null&&round!==expectedRound)||nextStoryJinamarHumanHeat(s,t))return null;
+ const pending=pendingStoryJinamarAiHeats(s,t);
+ if(!pending.length)return null;
  const next={...t,heats:{...t.heats}};
- let changed=!Object.hasOwn(saved(s),season);
- for(let round=0;round<4;round++){
-  for(const h of jinamarBracket(next)[round]){
-   if(!ready(h)||dueHuman(s,h))continue;
-   const times=h.ids.map(id=>simTime(s,next,next.seeds.find(r=>r.id===id),h.key));
-   next.heats[h.key]={winner:h.ids[times[0]<=times[1]?0:1],times,simulated:true};
-   if(round===3)next.champion=next.heats[h.key].winner;
-   changed=true;
-  }
+ for(const h of pending){
+  const result=simulateJinamarAiHeat(jinamarAiHeatInput(s,next,h));
+  if(!result)return null; // No fabricated time or partially saved round.
+  next.heats[h.key]=result;
+  if(round===3)next.champion=next.heats[h.key].winner;
  }
- return changed?{...s,jinamarSpecials:{...saved(s),[season]:next}}:null;
+ return {...s,jinamarSpecials:{...saved(s),[season]:next}};
 }
 export function recordStoryJinamarHeat(s,expected,{humanMs,rivalMs,rivalDnf=false,playerWon}={}){
  const t=currentStoryJinamar(s),next=nextStoryJinamarHumanHeat(s,t);

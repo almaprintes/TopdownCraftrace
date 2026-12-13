@@ -1,10 +1,12 @@
 import {getLanguage} from '../i18n/index.js';
 import {currentAiCareerScope} from '../ai/aiPilotCareerScope.js';
 import {hydrateStory,mutateStory} from './storyPersistence.js';
-import {currentStoryJinamar,jinamarBracket,nextStoryJinamarHumanHeat,simulateStoryJinamar,STORY_JINAMAR_AFTER,storyJinamarSeason} from './storyJinamar.js';
+import {currentStoryJinamar,jinamarBracket,jinamarAiHeatInput,jinamarActiveRound,pendingStoryJinamarAiHeats,nextStoryJinamarHumanHeat,simulateStoryJinamar,STORY_JINAMAR_AFTER,storyJinamarSeason} from './storyJinamar.js';
 import {STORY_CAR} from './storyState.js';
 import {JINAMAR_NATIVE_TRACK} from '../jinamar/nativeVenue.mjs';
 import {formatRaceResultTime} from '../ui/raceResultTime.js';
+import {JINAMAR_AI_SIM_VERSION,replayJinamarAiHeat} from '../jinamar/storyAiHeat.js';
+import {openJinamarAiReplay} from '../jinamar/storyAiReplay.js';
 import './storyJinamarUi.css';
 
 const T=(es,en)=>getLanguage()==='en'?en:es;
@@ -32,7 +34,7 @@ export function storyJinamarPanel(s,scene,scope,refresh){
  const names=roundNames(),seedById=new Map(t.seeds.map(row=>[row.id,row]));
  const human=seedById.get('human:'+s.human.generation);
  const live=nextStoryJinamarHumanHeat(s,t);
- const pending=simulateStoryJinamar(s);
+ const activeRound=jinamarActiveRound(t),pending=pendingStoryJinamarAiHeats(s,t);
  const champion=seedById.get(t.champion);
  panel.append(el('p',T('Los cruces se fijan con la clasificación tras cinco pruebas. No reparten puntos ni Elo.','Seeded from the standings after five rounds. No championship points or Elo.')));
  if(!human)panel.append(el('p',T('Tu piloto no entró en los 16 clasificados. Puedes consultar el cuadro completo.','Your driver did not make the top 16. You can still view the full bracket.')));
@@ -40,11 +42,12 @@ export function storyJinamarPanel(s,scene,scope,refresh){
  if(champion)panel.append(el('h3',T('Campeón: ','Champion: ')+champion.name,'tdr-story-jinamar-champion'));
  const status=el('p','','tdr-story-status');status.setAttribute('role','status');
  const actions=el('div','','tdr-story-jinamar-actions');
- if(pending&&!champion){
-  const sim=makeButton(T('Resolver cruces de la IA','Resolve AI heats'),async()=>{
+ if(activeRound>=0)panel.append(el('p',(T('RONDA ACTUAL · ','CURRENT ROUND · ')+names[activeRound]),'tdr-story-jinamar-round'));
+ if(pending.length&&!live&&!champion){
+  const sim=makeButton(T('Simular IA · ','Simulate AI · ')+names[activeRound],async()=>{
    sim.disabled=true;status.textContent=T('Guardando cuadro…','Saving bracket…');
    try{
-    if(currentAiCareerScope()!==scope||!await mutateStory(scope,before=>before?.id===s.id&&before.human.generation===s.human.generation?simulateStoryJinamar(before,season):null))throw Error();
+    if(currentAiCareerScope()!==scope||!await mutateStory(scope,before=>before?.id===s.id&&before.human.generation===s.human.generation?simulateStoryJinamar(before,season,activeRound):null))throw Error();
     refresh();
    }catch{status.textContent=T('No se pudo actualizar el cuadro.','Could not update the bracket.');sim.disabled=false;}
   });
@@ -75,7 +78,21 @@ export function storyJinamarPanel(s,scene,scope,refresh){
    if(match.result){const time=match.result.times[lane];row.append(el('time',time==null?'DNF':formatRaceResultTime(time)));}
    box.append(row);
   });
-  if(match.result?.simulated)box.append(el('small',T('Duelo simulado','Simulated heat')));
+  if(match.result?.simulated)box.append(el('small',match.result.timing==='legacy-two-pass'?
+   T('Estimación anterior · dos pasadas','Earlier estimate · two passes'):T('Simulación · total de dos pasadas','Simulation · two-pass total')));
+  if(match.result?.simulationVersion===JINAMAR_AI_SIM_VERSION){
+   const watch=makeButton(T('Ver manga','Watch heat'),()=>{
+    const input=jinamarAiHeatInput(s,t,match),replay=replayJinamarAiHeat(input,match.result);
+    if(!replay){watch.textContent=T('Repetición no disponible','Replay unavailable');watch.disabled=true;return;}
+    let close=null;
+    close=openJinamarAiReplay({pilotA:input.pilots[0],pilotB:input.pilots[1],trace:replay,lang:getLanguage(),
+     onClose:()=>{if(close)scene.events.off('shutdown',close);watch.focus({preventScroll:true});}});
+    if(close)scene.events.once('shutdown',close);
+   });
+   watch.className='tdr-jin-watch';
+   watch.setAttribute('aria-label',T('Ver manga: ','Watch heat: ')+match.ids.map(id=>seedById.get(id).name).join(' / '));
+   box.append(watch);
+  }
   return box;
  };
  for(const half of ['A','B']){
