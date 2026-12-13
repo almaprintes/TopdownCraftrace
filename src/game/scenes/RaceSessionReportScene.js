@@ -342,14 +342,15 @@ export class RaceScene extends CurrentRaceScene {
     if(diagnosticPage&&!isPhotoRallyStage(this.trackKey)){diagnosticPage.appendChild(testButton);diagnosticPage.appendChild(testResult);}
 
     if(arcade){
-      const onRetry=this._raceEntryData?.raceProgramOrigin==='clock'?()=>{
+      const clockRace=this._raceEntryData?.gameMode==='timeattack'&&this.track?.closed!==false&&!this._practiceSession;
+      const onRetry=clockRace?()=>{
         if(this._sessionReportLeaving)return;
         this._sessionReportLeaving=true;
         const entry={...this._raceEntryData};
         this._destroySessionReportUi();
         this.scene.restart(entry);
       }:null;
-      mountArcadeFinish(root,r,!!this._sharedRallyScale,{onRetry});
+      mountArcadeFinish(root,r,!!this._sharedRallyScale,{onRetry,backToGarage:true});
     }
 
     root.querySelector('[data-a="continue"]')?.addEventListener('click',()=>this._closeSessionReport(true));

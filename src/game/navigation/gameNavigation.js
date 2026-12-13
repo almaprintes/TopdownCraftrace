@@ -70,6 +70,5 @@ export function returnFromRace(scene,{afterDuel=false}={}){
  if(data.rallyFromCatalog)return openRallyCatalogue(scene);
  if(cfg&&data.raceProgramOrigin==='circuit-ai')
   return menu('circuit-ai',{...cfg,fromClock:data.offlineFromClock===true});
- if(data.raceProgramOrigin==='clock')return menu('clock',{trackKey:scene.trackKey,carId:scene.carId});
  return scene.scene.start('menu');
 }

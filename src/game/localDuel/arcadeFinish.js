@@ -2,7 +2,7 @@ import {getLanguage} from '../i18n/index.js';
 import {clock} from './duelState.js';
 import './arcadeFinish.css';
 
-export function mountArcadeFinish(root,report,stage,{onRetry}={}){
+export function mountArcadeFinish(root,report,stage,{onRetry,backToGarage=false}={}){
   const modal=root?.querySelector('.modal'),details=modal?.querySelector('.scroll'),actions=modal?.querySelector('.actions');
   if(!details||!actions)return;
   const en=getLanguage()==='en';
@@ -41,7 +41,7 @@ export function mountArcadeFinish(root,report,stage,{onRetry}={}){
   const heading=document.createElement('h2');heading.textContent=en?'Time trial result':'Resultado de Contrarreloj';
   header.append(heading);
   if(exit){
-    exit.textContent=en?'Back to time trial':'Volver a Contrarreloj';exit.classList.remove('primary');header.append(exit);
+    exit.textContent=backToGarage?(en?'Back to garage':'Volver al garaje'):(en?'Back to time trial':'Volver a Contrarreloj');exit.classList.remove('primary');header.append(exit);
   }
   modal.prepend(header);
   label.textContent=en?'CIRCUIT · TIME TRIAL':'CIRCUITO · CONTRARRELOJ';

@@ -5,8 +5,7 @@ import {renderStoryDashboard} from '../story/storyUi.js';
 import {hasTrack} from '../tracks/trackRegistry.js';
 import {duelTrackGroups,isDuelCourse} from './duelCatalog.js';
 import {getTrackPublicName} from '../tracks/trackPublicNames.js';
-import {circuitVariantParent,circuitVariantFor,isCircuitAlternate,saveCircuitDirection,selectedCircuitRaceId} from '../tracks/trackReverseVariant.js';
-import {devFullTrackAccessEnabled,isTrackUnlocked} from '../tracks/trackUnlocks.js';
+import {isCircuitAlternate,selectedCircuitRaceId} from '../tracks/trackReverseVariant.js';
 import {selectorPhotoPath} from '../tracks/trackSelectorPhotos.js';
 import {JINAMAR_NATIVE_TRACK} from '../jinamar/nativeVenue.mjs';
 import {practiceGarageCars} from '../cars/practiceCars.js';
@@ -119,7 +118,7 @@ export function mountRaceProgram(scene,lobby,returnFocus,{initial,setup:rawSetup
     tile(grid,msg('Rally','Rally'),'03',
       msg('Tramos, rallies completos y Jinámar','Stages, full rallies and Jinámar'),'rally',rallyCatalogue);
     tile(grid,msg('Práctica','Practice'),'04',
-      msg('Todas las pistas y coches, sin progreso','All tracks and cars, no progression'),'practice',()=>practise(true));
+      msg('Todas las pistas y coches, sin progreso','All tracks and cars, no progression'),'practice',practise);
   }
   function story(){
     host.replaceChildren();
@@ -141,7 +140,7 @@ export function mountRaceProgram(scene,lobby,returnFocus,{initial,setup:rawSetup
       onBack:selection=>{
         viewSetup=normalizedProgramSetup(selection||settings);
         if(!settings.fromClock)cachedAiSetup=viewSetup;
-        if(settings.fromClock)practise(false);else arena('ai');
+        arena('ai');
       }
     });
   }
@@ -163,37 +162,32 @@ export function mountRaceProgram(scene,lobby,returnFocus,{initial,setup:rawSetup
     let pending=null;
     try{pending=readDuels().pending;}catch{}
     const grid=raceTiles(card);
-    const practice=tile(grid,msg('Contrarreloj','Time trial'),'01',
-      msg('Bate tu mejor tiempo','Beat your best time'),'practice',()=>practise(false));
-    tile(grid,msg('Contra la IA','Against AI'),'02',
+    const aiTile=tile(grid,msg('Contra la IA','Against AI'),'01',
       msg('Elige tu parrilla y compite','Pick your grid and race'),'ai',()=>{
         configureAi({...cachedAiSetup,rated:true});
       });
-    tile(grid,msg('Amigos por turnos','Pass-and-play'),'03',
+    tile(grid,msg('Amigos por turnos','Pass-and-play'),'02',
       pending&&modeTrack(pending.tracks[0],discipline)?msg('Duelo en curso · Continuar','Duel in progress · Continue'):msg('Pásale el mando a un colega','Hand it over to a friend'),'duel',setup);
-    tile(grid,msg('Gran Premio semanal','Weekly Grand Prix'),'04',
+    tile(grid,msg('Gran Premio semanal','Weekly Grand Prix'),'03',
       msg('Nueva pista cada semana','A new track each week'),'weekly-gp',weeklyGp);
     const foot=el('div','','tdr-program-footer');
     const history=button(msg('Palmarés · Duelos por turnos','History · Pass-and-play'),archive);
     const aiHistory=button(msg('Mis carreras IA','My AI races'),()=>aiArchive(()=>arena('ai-history')));
     foot.append(aiHistory,history);card.append(foot);
-    const target=previous==='ai-history'?aiHistory:previous==='history'?history:previous?grid.querySelector(`[data-kind="${previous}"]`):practice;
+    const target=previous==='ai-history'?aiHistory:previous==='history'?history:previous?grid.querySelector(`[data-kind="${previous}"]`):aiTile;
     target?.focus({preventScroll:true});
   }
-  function practise(isolated){
+  function practise(){
     host.replaceChildren();
-    const {card}=sheet(host,isolated?msg('Práctica','Practice'):msg('Contrarreloj','Time trial'),
-     isolated?msg('ENTRENAMIENTO LIBRE','FREE PRACTICE'):msg('CIRCUITO · EN SOLITARIO','CIRCUIT · SOLO'),
-     isolated?lobbyModes:()=>arena('practice'));
+    const {card}=sheet(host,msg('Práctica','Practice'),msg('ENTRENAMIENTO LIBRE','FREE PRACTICE'),lobbyModes);
     const layout=el('div','','tdr-program-practice');
-    const remembered=isolated?readPracticeSelection(globalThis.localStorage):{};
-    const selection=isolated?(initial==='practice'?{...remembered,...normalizedProgramSetup(rawSetup)}:remembered):viewSetup;
+    const remembered=readPracticeSelection(globalThis.localStorage);
+    const selection=initial==='practice'?{...remembered,...normalizedProgramSetup(rawSetup)}:remembered;
     const venue=mountDuelVenueCard({name:course,photo:trackArt,english:en()});
     const options=el('section','','tdr-program-practice-controls');
     const label=el('label',msg('Pista','Track'));
     const select=el('select');select.setAttribute('aria-label',msg('Pista','Track'));
-    const available=id=>isolated?hasTrack(id)&&isDuelCourse(id):modeTrack(id,'circuit')&&
-      (devFullTrackAccessEnabled()||isTrackUnlocked(id));
+    const available=id=>hasTrack(id)&&isDuelCourse(id);
     const {circuits,rallies}=duelTrackGroups();
     function add(label,ids){
       const group=el('optgroup');group.label=label;
@@ -203,9 +197,7 @@ export function mountRaceProgram(scene,lobby,returnFocus,{initial,setup:rawSetup
       if(group.children.length)select.append(group);
     }
     add(msg('Circuitos','Circuits'),circuits.filter(id=>id!==JINAMAR_NATIVE_TRACK));
-    if(isolated){
-      for(const rally of rallies)add(rally.name,rally.tracks);
-    }
+    for(const rally of rallies)add(rally.name,rally.tracks);
     try{
       const current=selectedCircuitRaceId(scene.selectedTrackKey,localStorage);
       if(available(current))select.value=current;
@@ -213,7 +205,7 @@ export function mountRaceProgram(scene,lobby,returnFocus,{initial,setup:rawSetup
     if(selection.trackKey&&available(selection.trackKey)&&Array.from(select.children).some(group=>Array.from(group.children).some(opt=>opt.value===selection.trackKey)))select.value=selection.trackKey;
     const carLabel=el('label',msg('Coche','Car'));
     const carSelect=el('select');carSelect.setAttribute('aria-label',msg('Coche','Car'));
-    const cars=new Map(practiceGarageCars({allPublished:isolated}).map(spec=>[spec.id,spec]));
+    const cars=new Map(practiceGarageCars({allPublished:true}).map(spec=>[spec.id,spec]));
     for(const spec of cars.values()){
       const opt=el('option',spec.name);opt.value=spec.id;carSelect.append(opt);
     }
@@ -229,85 +221,40 @@ export function mountRaceProgram(scene,lobby,returnFocus,{initial,setup:rawSetup
       const id=select.value;
       const practiceCarId=carSelect.value;
       if(go.disabled||!cars.has(practiceCarId)||!available(id))return;
-      if(isolated){
-        go.disabled=true;select.disabled=true;carSelect.disabled=true;
-        go.textContent=msg('Cargando pista…','Loading track…');
-        issue.textContent=msg('Preparando la pista seleccionada.','Preparing the selected track.');
-        try{
-          let ready=await globalThis.__tdrWarmRaceScene?.();
-          // Retry failed resource loads before asking the page to refresh.
-          if(ready!==true&&globalThis.__tdrRaceResourceFailed===true&&card.isConnected)
-            ready=await globalThis.__tdrWarmRaceScene?.();
-          if(ready!==true)throw Error('race bundle unavailable');
-          if(!card.isConnected||scene.sys?.isActive?.()===false)return;
-          rememberPracticeSelection(globalThis.localStorage,{trackKey:id,carId:practiceCarId});
-          scene.scene.start('race',{gameMode:'timeattack',trackKey:id,carId:practiceCarId,practiceSession:true});
-        }catch(error){
-          if(!card.isConnected)return;
-          if(globalThis.__tdrRaceResourceFailed===true){
-            try{
-              rememberPracticeSelection(globalThis.localStorage,{trackKey:id,carId:practiceCarId});
-              issue.textContent=msg('Actualizando el juego para recuperar la carga…','Refreshing the game to recover loading…');
-              if(recoverPracticeLoad({storage:globalThis.sessionStorage,location:globalThis.location}))return;
-            }catch{}
-          }
-          console.warn('[practice] Could not start',error);
-          issue.textContent=msg('No se pudo cargar la pista. Reintenta o vuelve a abrir el juego.','Could not load the track. Retry or reopen the game.');
-          go.disabled=false;select.disabled=false;carSelect.disabled=false;
-          go.textContent=msg('Entrar en pista','Start driving');go.focus({preventScroll:true});
-        }
-        return;
-      }
-      if(typeof scene._startSelectedMode!=='function')return;
-      // Keep Circuito's selector alive while the race module is loading. Do not
-      // write the garage route or hand off to the lobby on a failed warmup.
-      go.disabled=select.disabled=carSelect.disabled=true;
+      go.disabled=true;select.disabled=true;carSelect.disabled=true;
       go.textContent=msg('Cargando pista…','Loading track…');
       issue.textContent=msg('Preparando la pista seleccionada.','Preparing the selected track.');
-      const reset=copy=>{
-        if(!card.isConnected)return;
-        issue.textContent=copy;go.disabled=select.disabled=carSelect.disabled=false;
-        go.textContent=msg('Entrar en pista','Start driving');go.focus({preventScroll:true});
-      };
       try{
         let ready=await globalThis.__tdrWarmRaceScene?.();
+        // Retry failed resource loads before asking the page to refresh.
         if(ready!==true&&globalThis.__tdrRaceResourceFailed===true&&card.isConnected)
           ready=await globalThis.__tdrWarmRaceScene?.();
         if(ready!==true)throw Error('race bundle unavailable');
-      }catch{
-        reset(msg('No se pudo cargar la pista. Reintenta o vuelve a abrir el juego.','Could not load the track. Retry or reopen the game.'));
-        return;
+        if(!card.isConnected||scene.sys?.isActive?.()===false)return;
+        rememberPracticeSelection(globalThis.localStorage,{trackKey:id,carId:practiceCarId});
+        scene.scene.start('race',{gameMode:'timeattack',trackKey:id,carId:practiceCarId,practiceSession:true});
+      }catch(error){
+        if(!card.isConnected)return;
+        if(globalThis.__tdrRaceResourceFailed===true){
+          try{
+            rememberPracticeSelection(globalThis.localStorage,{trackKey:id,carId:practiceCarId});
+            issue.textContent=msg('Actualizando el juego para recuperar la carga…','Refreshing the game to recover loading…');
+            if(recoverPracticeLoad({storage:globalThis.sessionStorage,location:globalThis.location}))return;
+          }catch{}
+        }
+        console.warn('[practice] Could not start',error);
+        issue.textContent=msg('No se pudo cargar la pista. Reintenta o vuelve a abrir el juego.','Could not load the track. Retry or reopen the game.');
+        go.disabled=false;select.disabled=false;carSelect.disabled=false;
+        go.textContent=msg('Entrar en pista','Start driving');go.focus({preventScroll:true});
       }
-      if(!card.isConnected||scene.sys?.isActive?.()===false)return;
-      // Values are pinned before the established clock-mode departure.
-      try{
-        const base=circuitVariantParent(id)||id;
-        localStorage.setItem('tdr2:trackKey',base);
-        if(circuitVariantFor(base))
-          saveCircuitDirection(localStorage,base,(base==='karting-tenerife'?id!==base:id===base)?'normal':'inverse');
-        if(selectedCircuitRaceId(base,localStorage)!==id)throw Error('track direction unavailable');
-      }catch{
-        reset(msg('No se pudo seleccionar la pista.','Could not select the track.'));return;
-      }
-      close();scene._startSelectedMode('timeattack',{practiceCarId,raceProgramOrigin:'clock'});
     },'is-primary');
-    go.disabled=!cars.size||!select.value||(!isolated&&typeof scene._startSelectedMode!=='function');
+    go.disabled=!cars.size||!select.value;
     label.append(select);carLabel.append(carSelect);
     const picks=el('div','','tdr-program-practice-picks');picks.append(label,carLabel);
-    options.append(picks,el('p',isolated?
-      msg('Coches de serie. Sin premios, Elo ni récords.','Stock cars. No rewards, Elo or records.'):
-      msg('Corre contra tu mejor tiempo.','Race against your best time.')),go);
-    if(!isolated&&typeof scene._openOfflineFourSetup==='function'){
-      const ai=button(msg('Practicar contra la IA','Practice against AI'),()=>{
-        const practiceCarId=carSelect.value;
-        if(go.disabled||!cars.has(practiceCarId))return;
-        configureAi({rated:false,fromClock:true,carId:practiceCarId,trackKey:select.value});
-      });
-      ai.disabled=!cars.size;options.append(ai);
-    }
+    options.append(picks,el('p',msg('Coches de serie. Sin premios, Elo ni récords.','Stock cars. No rewards, Elo or records.')),go);
     options.append(issue);
     layout.append(venue.root,options);card.append(layout);
-    (isolated?go:select).focus({preventScroll:true});
+    go.focus({preventScroll:true});
   }
   function aiArchive(returnTo,restore=null){
     host.replaceChildren();
@@ -501,13 +448,13 @@ export function mountRaceProgram(scene,lobby,returnFocus,{initial,setup:rawSetup
   }
   switch(initial){
     case 'story':story();break;
-    case 'practice':practise(true);break;
+    case 'practice':practise();break;
     case 'rally-duel':discipline='rally';setup();break;
     case 'circuit-duel':setup();break;
     case 'rally-history':discipline='rally';archive();break;
     case 'circuit-history':archive();break;
     case 'rally-ai-history':discipline='rally';aiArchive(rallyCatalogue);break;
-    case 'clock':practise(false);break;
+    case 'clock':close();break;
     case 'circuit-ai':configureAi(viewSetup);break;
     case 'circuit':arena();break;
     case 'weekly-gp':weeklyGp();break;
