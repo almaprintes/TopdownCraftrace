@@ -1,8 +1,5 @@
-name: Build Google Play V11 Black Friday no-ads AAB (do not publish)
-# Rerun: corrected independent version parsing in cold-entry test.
-# Play V11: Black Friday ad-free promotion (coins, PB publishing, x2, ghost access).
-# Play: require a real signature block; verify separately from jarsigner exit.
-# No Play publishing action. Original upload keystore required for an uploadable AAB.
+name: Build Google Play Android candidate (no publication)
+# Packages the complete selected main build. This workflow cannot upload to Play.
 on:
   push:
     branches: [main]
@@ -14,10 +11,10 @@ on:
       - 'scripts/race-control-exact-replay-smoke.mjs'
   workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
 jobs:
   play_aab:
-    name: Production package 1.3.64, original Play application
+    name: Production package 1.4.0, original Play application
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -47,6 +44,51 @@ jobs:
           test -n "$ANDROID_HOME"
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;36.0.0' 'platform-tools'
+      - name: Build real Android production assets and smoke test
+        run: |
+          npm ci --no-audit --no-fund
+          # Build runs prebuild installers for every authored circuit; integration
+          # tests require the generated registries in production mode.
+          npm run build:android
+          node scripts/environment-first-entry-isolation-smoke.mjs
+          node scripts/inverse-environment-collisions-smoke.mjs
+          node scripts/ghost-static-panel-zoom-smoke.mjs
+          node scripts/ghost-atlantico-world-version-smoke.mjs
+          node scripts/session-insight-bank-smoke.mjs
+          node scripts/android-portable-save-smoke.mjs
+          node scripts/release-language-audit.mjs
+          node scripts/android-release-candidate-smoke.mjs
+          node scripts/ad-free-november-smoke.mjs
+          node scripts/november-suspension-behavior-smoke.mjs
+          node scripts/play-production-candidate-smoke.mjs
+          node scripts/verify-android-launcher.mjs
+      - name: Compile isolated APK for Redmi
+        working-directory: android
+        env:
+          TDR_CI_BRIDGE_TEST: '1'
+        run: |
+          test ! -f keystore.properties
+          ./gradlew :app:testBridgeTestReleaseUnitTest :app:assembleBridgeTestRelease --stacktrace
+      - name: Verify isolated APK and preserve download
+        shell: bash
+        run: |
+          set -euo pipefail
+          src=android/app/build/outputs/apk/bridgeTest/release/app-bridgeTest-release.apk
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          "$tools/apksigner" verify --print-certs "$src"
+          "$tools/aapt" dump badging "$src" > redmi-apk-badging.txt
+          grep -Fq "package: name='com.craftracestudio.topdownrace.bridgetest'" redmi-apk-badging.txt
+          mkdir -p redmi-apk
+          cp "$src" redmi-apk/TDR-Android-1.4.0-Redmi-QA.apk
+          cd redmi-apk
+          sha256sum *.apk > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TDR-1.4.0-Redmi-QA-APK
+          path: redmi-apk/
+          compression-level: 0
+          retention-days: 30
+          if-no-files-found: error
       - name: Original Play upload signing key check
         id: key
         env:
@@ -81,28 +123,10 @@ jobs:
           prop.chmod(0o600)
           PY
           echo "signed=true" >> "$GITHUB_OUTPUT"
-      - name: Build real Android production assets and smoke test
-        run: |
-          npm ci --no-audit --no-fund
-          # Build runs prebuild installers for every authored circuit; integration
-          # tests require the generated registries in production mode.
-          npm run build:android
-          node scripts/environment-first-entry-isolation-smoke.mjs
-          node scripts/inverse-environment-collisions-smoke.mjs
-          node scripts/ghost-static-panel-zoom-smoke.mjs
-          node scripts/ghost-atlantico-world-version-smoke.mjs
-          node scripts/session-insight-bank-smoke.mjs
-          node scripts/android-portable-save-smoke.mjs
-          node scripts/release-language-audit.mjs
-          node scripts/android-release-candidate-smoke.mjs
-          node scripts/ad-free-november-smoke.mjs
-          node scripts/november-suspension-behavior-smoke.mjs
-          node scripts/play-production-candidate-smoke.mjs
-          node scripts/verify-android-launcher.mjs
       - name: Compile original production Play AAB
         working-directory: android
         run: ./gradlew :app:testProductionReleaseUnitTest :app:bundleProductionRelease --stacktrace
-      - name: Audit AAB (real production package, v11, signed only with original key)
+      - name: Audit AAB (real production package, v12, signed only with original key)
         shell: bash
         run: |
           set -euo pipefail
@@ -119,46 +143,28 @@ jobs:
               exit 1
             fi
             jarsigner -verify -strict "$src"
-            dest=bundle-output/TDR-PLAY-1.3.64-vc11-FIRMADO-CANDIDATO.aab
+            dest=bundle-output/TDR-PLAY-1.4.0-vc12-FIRMADO-CANDIDATO.aab
             echo 'Signed original upload key candidate. Verify its certificate in Play Console.' >> "$GITHUB_STEP_SUMMARY"
           else
             if test -n "$signature_blocks"; then
               echo '::error::Unexpected cryptographic signer without the original upload key.'
               exit 1
             fi
-            dest=bundle-output/TDR-PLAY-1.3.64-vc11-NO_PUBLICAR_SIN_FIRMA.aab
+            dest=bundle-output/TDR-PLAY-1.4.0-vc12-NO_PUBLICAR_SIN_FIRMA.aab
             echo 'NO PUBLICABLE: original Play upload key must sign this AAB on owner Mac.' >> "$GITHUB_STEP_SUMMARY"
           fi
           cp "$src" "$dest"
           sha256sum "$dest" | tee "$dest.sha256"
           ls -lh "$dest"
+          echo "Source commit: $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
           echo 'No Play publishing action performed.' >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
-          name: TDR-PLAY-1.3.64-vc11-${{ steps.key.outputs.signed }}
+          name: TDR-PLAY-1.4.0-vc12-${{ steps.key.outputs.signed }}-${{ github.sha }}
           path: bundle-output/*
           compression-level: 0
           retention-days: 30
           if-no-files-found: error
-      - name: Offer direct AAB candidate download, without uploading to Play
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          tag=tdr-play-candidate-1.3.64-vc11
-          candidate="$(find bundle-output -maxdepth 1 -name '*.aab' -print -quit)"
-          test -s "$candidate"
-          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "::error::A candidate with this immutable version already exists. Refuse to overwrite."
-            exit 1
-          fi
-          printf '%s\n' 'AAB for the actual Google Play application com.craftracestudio.topdownrace, versionCode 11, versionName 1.3.64.'             'NOT published in Google Play; owner must test QA first.'             'If the file is named NO_PUBLICAR_SIN_FIRMA, it is UNSIGNED: sign it with the original upload certificate before uploading.'             "Source commit: $GITHUB_SHA" > play-candidate-notes.txt
-          if ! gh release create "$tag" "$candidate" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
-            --title 'Top Down RACE 1.3.64 · Google Play AAB v11 candidate' --notes-file play-candidate-notes.txt; then
-            echo '::warning::GitHub release unavailable (often 403). Validated AAB remains in the uploaded Actions artifact.'
-            echo 'Download the Actions artifact for this run; do not claim the unsigned AAB is Play-ready.' >> "$GITHUB_STEP_SUMMARY"
-          fi
       - name: Remove temporary upload signer
         if: always()
         run: |
