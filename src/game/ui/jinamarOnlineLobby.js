@@ -10,7 +10,7 @@ import {createLiveV2Lobby,joinLiveV2Lobby,setReadyLiveV2Lobby,leaveLiveV2Lobby,
 import './craftraceLiveV2Lobby.css';
 import './app-header.css';
 
-export function openJinamarOnlineLobby(scene,{initialRoom=null}={}){
+export function openJinamarOnlineLobby(scene,{initialRoom=null,onBack}={}){
  if(!canOpenJinamarOnline(IS_PROD_BUILD)||document.getElementById('cr-live4'))return;
  const en=getLanguage()==='en',t=(es,eng)=>en?eng:es;
  const element=(tag,copy='',cls='')=>{
@@ -32,7 +32,7 @@ export function openJinamarOnlineLobby(scene,{initialRoom=null}={}){
  const entry=element('div','','cr4-entry');
  const createCard=element('section','','cr4-card'),joinCard=element('section','','cr4-card');
  const create=element('button',t('Crear sala','Create room'),'cr4-primary');
- const join=element('button',t('Unirme','Join room'),'cr4-secondary');
+ const join=element('button',t('Unirse con código','Join with a code'),'cr4-secondary');
  const code=element('input');code.maxLength=7;code.autocomplete='off';code.autocapitalize='characters';code.spellcheck=false;
  code.placeholder=t('7 caracteres','7 characters');code.setAttribute('aria-label',t('Código de invitación','Invite code'));
  createCard.append(element('h3',t('Organizar duelo','Host duel')),create);
@@ -58,6 +58,7 @@ export function openJinamarOnlineLobby(scene,{initialRoom=null}={}){
   if(busy||launching||closed)return;
   const id=room?.id,state=room?.state;
   dispose();
+  onBack?.();
   if(id&&state==='waiting')await leaveLiveV2Lobby(id).catch(()=>{});
  }
  const escape=e=>{if(e.key==='Escape')void exit();};
@@ -124,11 +125,11 @@ export function openJinamarOnlineLobby(scene,{initialRoom=null}={}){
    await prepareTrack();
    if(closed||scene.sys?.isActive?.()===false)return;
    stageLive4RaceSession(snapshot,identity);
-   // TrackGarage owns the lobby. Its shutdown, not the Start tap, removes
-   // it, so a failed lazy load never dumps either player back to Rally.
+   // Scene shutdown, not the Start tap, removes the lobby. Keep the
+   // same room available for a retry if the track cannot load.
    scene.scene.start('race',{gameMode:'online',trackKey:JINAMAR_ONLINE_FORMAT.trackId,carId:JINAMAR_ONLINE_FORMAT.carId,
     liveV2RoomId:snapshot.id,liveGridSlot:handoff.localIndex,
-    liveStartAt:Number.isFinite(snapshot.start_at_ms)?snapshot.start_at_ms:null,rallyFromCatalog:true});
+    liveStartAt:Number.isFinite(snapshot.start_at_ms)?snapshot.start_at_ms:null});
    if(!closed)launchTimer=setTimeout(()=>failed(),5000);
   }catch(error){failed(error);}
  }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {normalizedProgramSetup,programFromMenuData,consumeMenuEntry,profileReturn,
- returnFromPilotChild,openModeSettings,returnFromSettings,settingsReturn,returnFromRace,openRallyCatalogue} from '../src/game/navigation/gameNavigation.js';
+ returnFromPilotChild,openModeSettings,returnFromSettings,settingsReturn,returnFromRace,openRallyCatalogue,openOnlineProgram} from '../src/game/navigation/gameNavigation.js';
 const action=(fn,extra={})=>{
  let result;
  const scene={...extra,scene:{start:(key,data)=>{result={key,data};}}};
@@ -36,6 +36,10 @@ assert.deepEqual(action(returnFromRace,{_practiceSession:true,trackKey:'jinamar-
 assert.deepEqual(action(returnFromRace,{_raceEntryData:{raceProgramOrigin:'clock'},trackKey:'santa-cruz-inverso',carId:'helix_spark'}),{key:'menu',data:{}});
 const aiSettings={trackKey:'santa-cruz-inverso',carId:'avenir_gripline',capacity:17,rated:true,laps:10,difficulty:3,contact:'soft'};
 assert.deepEqual(action(returnFromRace,{_raceEntryData:{raceProgramOrigin:'circuit-ai',offlineFromClock:true},_offlineFourRace:aiSettings}),menu('circuit-ai',{...aiSettings,fromClock:true}));
+assert.equal(programFromMenuData({openProgram:'online'}),'online');
+assert.deepEqual(action(returnFromRace,{_jinamarOnline:{},_raceEntryData:{rallyFromCatalog:true}}),menu('online'));
+const rematchRoom={id:'new-room',members:[]};
+assert.deepEqual(action(s=>openOnlineProgram(s,rematchRoom)),{key:'menu',data:{openProgram:'online',onlineRoom:rematchRoom}});
 const catalogue={key:'TrackGarageScene',data:{mode:'player',rallyCatalogOnly:true}};
 assert.deepEqual(action(openRallyCatalogue),catalogue);
 assert.deepEqual(action(returnFromRace,{_raceEntryData:{rallyFromCatalog:true}}),catalogue);

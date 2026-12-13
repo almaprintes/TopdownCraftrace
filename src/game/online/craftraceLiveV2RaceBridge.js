@@ -6,7 +6,7 @@ import {AI_ELO_PILOTS} from '../ai/craftraceAiEloLeague.js';
 // Server v2 handles room admission and provisional finish results.
 import {makeJinamarOnlineLocalClock,isJinamarOnlineRoom} from './jinamarOnlineRace.mjs';
 import {routeGrade} from '../jinamar/nativeVenue.mjs';
-import {openRallyCatalogue} from '../navigation/gameNavigation.js';
+import {openOnlineProgram} from '../navigation/gameNavigation.js';
 import {consumeLive4RaceSession} from './craftraceLiveV2RaceSession.js';
 import {CrafRaceLive4RemoteModel} from './craftraceLiveV2RaceModel.js';
 import {CrafRaceLive4PositionLink} from './craftraceLiveV2PositionLink.js';
@@ -263,6 +263,7 @@ export function attachCrafRaceLive4Pilot(scene,roomId){
  const openRematchLobby=next=>{
    if(!next?.id||!Array.isArray(next?.members))throw Error('Revancha sin sala autorizada');
    // Never reuse an existing room or its saved result rows.
+   if(isJinamarOnlineRoom(next))return openOnlineProgram(scene,next);
    // StatsScene is a lazily registered Phaser key; lowercase 'stats' is
    // NOT an alias. Starting an unknown key closed the race into a black screen.
    scene.scene.start('StatsScene',{
@@ -564,8 +565,8 @@ export function attachCrafRaceLive4Pilot(scene,roomId){
      }
    }
    const back=document.createElement('button');back.type='button';
-   back.textContent=jinamar?'VOLVER A RALLY':'VOLVER AL MENÚ';
-   back.onclick=()=>jinamar?openRallyCatalogue(scene):scene.scene.start('menu');
+   back.textContent=jinamar?'VOLVER A ONLINE':'VOLVER AL MENÚ';
+   back.onclick=()=>jinamar?openOnlineProgram(scene):scene.scene.start('menu');
    panel.append(back);results.append(panel);
    panel.scrollTop=Math.min(savedScrollTop,
      Math.max(0,panel.scrollHeight-panel.clientHeight));

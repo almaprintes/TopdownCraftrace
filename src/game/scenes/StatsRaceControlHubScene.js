@@ -2,7 +2,6 @@
 // Keep the existing Stats/Race Control scene and data pipeline fully intact.
 // No extra inheritance layer is added to the driving scene.
 import { StatsScene as PreviousStatsScene } from './StatsTesterExchangeScene.js';
-import {isJinamarOnlineRoom} from '../online/jinamarOnlineRace.mjs';
 import { getLanguage } from '../i18n/index.js';
 import { mountRaceControlHub } from '../ui/raceControlHub.js';
 import { mountRaceControlDirectory } from '../ui/raceControlDirectory.js';
@@ -31,15 +30,6 @@ export class StatsScene extends PreviousStatsScene {
     this.events.once('shutdown', () => this._disposeRaceControlHub());
     this.events.once('destroy', () => this._disposeRaceControlHub());
     if(enterHub) this._showRaceControlHub();
-    // Revancha returns to RACE CONTROL with a NEW authorized waiting room.
-    // This runs only on explicit host proposal or human acceptance; no auto
-    // consent and no reuse of the previous locked grid/result rows.
-    if(onlineEntry&&isJinamarOnlineRoom(data?.live4RematchRoom)){
-      void import('../ui/jinamarOnlineLobby.js').then(({openJinamarOnlineLobby})=>{
-        if(this.scene?.isActive?.()&&this._root?.isConnected)
-          openJinamarOnlineLobby(this,{initialRoom:data.live4RematchRoom});
-      }).catch(e=>console.error('[Jinámar] No se pudo abrir la revancha',e));
-    }
     if(legacyLiveEnabled&&onlineEntry&&data?.live4RematchRoom?.id){
       const next=data.live4RematchRoom;
       void import('../ui/craftraceLiveV2Lobby.js').then(({openCrafRaceLiveV2Lobby})=>{

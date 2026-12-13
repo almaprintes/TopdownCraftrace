@@ -1,6 +1,6 @@
 // Local, transient navigation routes. Never persist these in progress or let
 // an arbitrary scene ID through from UI state.
-const PROGRAM=new Set(['modes','story','practice','circuit','clock','circuit-ai',
+const PROGRAM=new Set(['modes','story','practice','circuit','clock','circuit-ai','online',
  'weekly-gp','rally-duel','circuit-duel','rally-history','circuit-history','rally-ai-history']);
 const identifier=v=>typeof v==='string'&&/^[a-z0-9][a-z0-9_-]{0,95}$/i.test(v)?v:null;
 export function programFromMenuData(data){
@@ -47,6 +47,9 @@ export function returnFromSettings(scene,context){
   return scene.scene.start('menu',{openProgram:'modes',focusModeSettings:true});
  return returnFromPilotChild(scene,context);
 }
+export function openOnlineProgram(scene,onlineRoom){
+ return scene.scene.start('menu',{openProgram:'online',...(onlineRoom?{onlineRoom}:{})});
+}
 export function openRallyCatalogue(scene,detail={}){
  const rallyId=identifier(detail.rallyId),rallyTrack=identifier(detail.trackKey);
  return scene.scene.start('TrackGarageScene',{mode:'player',rallyCatalogOnly:true,
@@ -60,6 +63,7 @@ export function returnFromRace(scene,{afterDuel=false}={}){
  // Keep editor/vehicle test routes on their established destinations.
  if(scene._testMode&&scene._returnSceneKey)
   return scene.scene.start(scene._returnSceneKey,scene._returnSceneData||{});
+ if(scene._jinamarOnline)return openOnlineProgram(scene);
  if(scene._weeklyGpContext)return menu('weekly-gp');
  if(scene._storyJinamarContext&&scene._returnToStoryJinamar)return scene._returnToStoryJinamar();
  if(scene._storyRaceContext)return menu('story');

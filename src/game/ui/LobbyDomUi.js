@@ -246,7 +246,8 @@ export function installLobbyDom(scene) {
       root.querySelector('.tdr-lobby-right')?.prepend(modeButton);
       if(scene._entryGameProgram){
         const initial=scene._entryGameProgram,setup=scene._entryGameProgramSetup;scene._entryGameProgram=null;
-        mountRaceProgram(scene,root,modeButton,{initial,setup,focusSettings:scene._focusModeSettings});
+        mountRaceProgram(scene,root,modeButton,{initial,setup,focusSettings:scene._focusModeSettings,onlineRoom:scene._entryOnlineRoom});
+        scene._entryOnlineRoom=null;
         scene._focusModeSettings=false;
       }
     }

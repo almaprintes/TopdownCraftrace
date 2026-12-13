@@ -31,6 +31,7 @@ const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 export class MenuScene extends CurrentMenuScene {
   create(data){
     this._entryGameProgram=consumeMenuEntry(this.sys.settings,data);
+    this._entryOnlineRoom=this._entryGameProgram==='online'?data?.onlineRoom:null;
     this._focusModeSettings=this._entryGameProgram==='modes'&&data?.focusModeSettings===true;
     this._entryGameProgramSetup=normalizedProgramSetup(data?.programSetup);
     this._entryPilot=data?.openPilot===true?{scroll:Number(data?.pilotScroll)||0}:null;

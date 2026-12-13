@@ -56,8 +56,8 @@ assert.ok(!source.includes("scene.scene.start('stats'"));
 let navigation=null;
 const sceneForTest={carId:'avenir',scene:{start:(key,data)=>{navigation={key,data};}}};
 const priorRoom={members:[{player_id:'test-host',seat:0}]};
-const onRematch=Function('scene','room',source+';return openRematchLobby;')(
-  sceneForTest,priorRoom);
+const onRematch=Function('scene','room','isJinamarOnlineRoom','openOnlineProgram',source+';return openRematchLobby;')(
+  sceneForTest,priorRoom,next=>next.track_id==='jinamar-historico-v1',(scene,next)=>scene.scene.start('menu',{openProgram:'online',onlineRoom:next}));
 const newRoom={id:'new-room',track_id:'karting-canarias-4096',car_id:'avenir',
  members:[{player_id:'test-host',seat:0}],state:'waiting'};
 onRematch(newRoom);
@@ -67,6 +67,9 @@ assert.equal(navigation.data.live4RematchRoom,newRoom,
 assert.equal(navigation.data.live4RematchExpectedHumans,1);
 assert.equal(navigation.data.liveCarId,'avenir');
 assert.equal(navigation.data.raceControlTrackId,'karting-canarias-4096');
+const jinamarRoom={...newRoom,track_id:'jinamar-historico-v1'};
+onRematch(jinamarRoom);
+assert.deepEqual(navigation,{key:'menu',data:{openProgram:'online',onlineRoom:jinamarRoom}});
 assert.throws(()=>onRematch({id:'invalid-room'}),/Revancha sin sala autorizada/);
 const director=readFileSync('src/game/online/craftraceLiveV2BotDirector.js','utf8');
 assert.ok(director.includes('rollEloAiDie(bot.aiPilot.elo)'));

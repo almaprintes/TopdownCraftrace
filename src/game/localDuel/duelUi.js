@@ -8,6 +8,8 @@ import {getTrackPublicName} from '../tracks/trackPublicNames.js';
 import {isCircuitAlternate,selectedCircuitRaceId} from '../tracks/trackReverseVariant.js';
 import {selectorPhotoPath} from '../tracks/trackSelectorPhotos.js';
 import {JINAMAR_NATIVE_TRACK} from '../jinamar/nativeVenue.mjs';
+import {canOpenJinamarOnline} from '../online/jinamarOnlineRace.mjs';
+import {IS_PROD_BUILD} from '../buildTarget.js';
 import {practiceGarageCars} from '../cars/practiceCars.js';
 import {readPracticeSelection,rememberPracticeSelection} from './practiceSelection.js';
 import {recoverPracticeLoad} from './practiceLoadRecovery.js';
@@ -90,7 +92,7 @@ function tile(parent,title,kicker,description,kind,action){
   return b;
 }
 
-export function mountRaceProgram(scene,lobby,returnFocus,{initial,setup:rawSetup,focusSettings=false}={}){
+export function mountRaceProgram(scene,lobby,returnFocus,{initial,setup:rawSetup,focusSettings=false,onlineRoom=null}={}){
   if(!lobby?.isConnected||lobby.inert)return;
   lobby.inert=true;lobby.dataset.modeChooserOpen='true';
   const host=el('div');document.body.append(host);
@@ -107,7 +109,7 @@ export function mountRaceProgram(scene,lobby,returnFocus,{initial,setup:rawSetup
     return grid;
   }
   let discipline='circuit',viewSetup=normalizedProgramSetup(rawSetup),cachedAiSetup={};
-  function lobbyModes(){
+  function lobbyModes({autoOnline=false,focusOnline=false}={}){
     host.replaceChildren();
     const {root,card,header}=sheet(host,msg('Elige cómo jugar','Choose how to play'),msg('TOP DOWN RACE','TOP DOWN RACE'));
     root.classList.add('tdr-mode-home');
@@ -130,6 +132,32 @@ export function mountRaceProgram(scene,lobby,returnFocus,{initial,setup:rawSetup
       msg('Tramos, rallies completos y Jinámar','Stages, full rallies and Jinámar'),'rally',rallyCatalogue);
     tile(grid,msg('Práctica','Practice'),'04',
       msg('Todas las pistas y coches, sin progreso','All tracks and cars, no progression'),'practice',practise);
+    if(canOpenJinamarOnline(IS_PROD_BUILD)){
+      grid.dataset.hasOnline='true';
+      const open=async(initialRoom=null)=>{
+        if(online.disabled)return;
+        online.disabled=true;status.textContent='';
+        try{
+          const {openJinamarOnlineLobby}=await import('../ui/jinamarOnlineLobby.js');
+          if(!root.isConnected)return;
+          const opened=openJinamarOnlineLobby(scene,{initialRoom,onBack:()=>lobbyModes({focusOnline:true})});
+          if(!opened)throw Error('Online unavailable');
+          root.remove();
+        }catch{
+          if(root.isConnected){
+            status.textContent=msg('No se pudo abrir Online. Vuelve a pulsar.','Could not open Online. Try again.');
+            online.disabled=false;online.focus({preventScroll:true});
+          }
+        }
+      };
+      const online=tile(grid,'Online','BETA',msg('Jinámar · Duelo en directo','Jinámar · Live duel'),'online',()=>void open());
+      dressCourse(online,JINAMAR_NATIVE_TRACK);
+      const status=el('span','','tdr-online-entry-status');
+      status.setAttribute('role','status');
+      card.append(status);
+      if(focusOnline)online.focus({preventScroll:true});
+      if(autoOnline)void open(onlineRoom);
+    }
   }
   function story(){
     host.replaceChildren();
@@ -466,6 +494,7 @@ export function mountRaceProgram(scene,lobby,returnFocus,{initial,setup:rawSetup
     showDuelWorkshop(card,entry,currentAiCareerScope());
   }
   switch(initial){
+    case 'online':lobbyModes({autoOnline:true});break;
     case 'story':story();break;
     case 'practice':practise();break;
     case 'rally-duel':discipline='rally';setup();break;

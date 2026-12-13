@@ -1,5 +1,5 @@
 # Jinámar online · beta DEV
-Ruta: **Rally → Jinámar online**. Dos cuentas permanentes, un código privado,
+Ruta: **Elige cómo jugar → Online · BETA**. Dos cuentas permanentes, un código privado,
 Hélix Spark de serie y sin bots. Ambos pilotos marcan Listo; el anfitrión
 inicia el duelo; ambos arrancan el motor. La salida se programa tras la
 confirmación de carga de los dos pilotos en el canal privado.
@@ -10,6 +10,7 @@ Los coches remotos se dibujan sin influir en la física local y la profundidad
 del puente se decide por la aproximación de cada coche. La comparativa usa
 el resultado de los dos miembros guardado por el servidor, no el estado
 del coche remoto. La revancha abre una sala nueva y conserva la anterior.
+Jinámar sin conexión permanece en Rally.
 Ninguna otra pista pasa a estar disponible online por este cambio.
 
 Los resultados son amistosos: el servidor autentica el puesto y congela la

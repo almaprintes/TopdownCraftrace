@@ -247,3 +247,29 @@
   flex:1 1 0;min-height:0;grid-auto-rows:minmax(0,1fr);
  }
 }
+
+/* Six equal tiles when the DEV online beta is available; preserve the
+   original split garage hero in builds without that entry. */
+.tdr-racing-menu .tdr-duel-tiles--modes[data-program="main"][data-has-online="true"]{
+ grid-template-columns:repeat(3,minmax(0,1fr));
+}
+.tdr-racing-menu .tdr-duel-tiles--modes[data-program="main"][data-has-online="true"] .tdr-duel-tile[data-kind="progression"]{
+ grid-row:auto;
+}
+.tdr-racing-menu .tdr-duel-tiles--modes .tdr-duel-tile[data-kind="online"]{
+ background:linear-gradient(0deg,#101318 3%,#101318e0 32%,#0d162a4a),var(--duel-course-art) center/cover no-repeat;
+ border-bottom-color:#ee766e;
+}
+.tdr-racing-menu .tdr-duel-tile[data-kind="online"] .tdr-entry-index{
+ color:#fff;background:#9c242e;border-color:#faa6aa;padding-inline:7px;letter-spacing:.11em;
+}
+.tdr-online-entry-status:empty{display:none}
+.tdr-online-entry-status{font-size:.875rem;color:#ffc2bf}
+@media (max-width:620px) and (orientation:portrait){
+ .tdr-racing-menu .tdr-duel-tiles--modes[data-program="main"][data-has-online="true"]{
+  grid-template-columns:repeat(2,minmax(0,1fr));
+ }
+ .tdr-racing-menu .tdr-duel-tiles--modes[data-program="main"][data-has-online="true"] .tdr-duel-tile[data-kind="progression"]{
+  grid-column:auto;min-height:120px;
+ }
+}
