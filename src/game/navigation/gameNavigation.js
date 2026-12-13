@@ -70,5 +70,6 @@ export function returnFromRace(scene,{afterDuel=false}={}){
  if(data.rallyFromCatalog)return openRallyCatalogue(scene);
  if(cfg&&data.raceProgramOrigin==='circuit-ai')
   return menu('circuit-ai',{...cfg,fromClock:data.offlineFromClock===true});
- return scene.scene.start('menu');
+ // Explicit empty data clears Phaser's previous menu entry (e.g. boot's mode picker).
+ return scene.scene.start('menu',{});
 }

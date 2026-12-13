@@ -15,7 +15,7 @@ assert.deepEqual(normalizedProgramSetup({trackKey:'../../data',carId:'helix_spar
 assert.deepEqual(action(returnFromRace,{_storyRaceContext:{}}),menu('story'));
 assert.deepEqual(action(returnFromRace,{_weeklyGpContext:{}}),menu('weekly-gp'));
 assert.deepEqual(action(returnFromRace,{_practiceSession:true,trackKey:'jinamar-historico-v1',carId:'helix_spark'}),menu('practice',{trackKey:'jinamar-historico-v1',carId:'helix_spark'}));
-assert.deepEqual(action(returnFromRace,{_raceEntryData:{raceProgramOrigin:'clock'},trackKey:'santa-cruz-inverso',carId:'helix_spark'}),{key:'menu',data:undefined});
+assert.deepEqual(action(returnFromRace,{_raceEntryData:{raceProgramOrigin:'clock'},trackKey:'santa-cruz-inverso',carId:'helix_spark'}),{key:'menu',data:{}});
 const aiSettings={trackKey:'santa-cruz-inverso',carId:'avenir_gripline',capacity:17,rated:true,laps:10,difficulty:3,contact:'soft'};
 assert.deepEqual(action(returnFromRace,{_raceEntryData:{raceProgramOrigin:'circuit-ai',offlineFromClock:true},_offlineFourRace:aiSettings}),menu('circuit-ai',{...aiSettings,fromClock:true}));
 const catalogue={key:'TrackGarageScene',data:{mode:'player',rallyCatalogOnly:true}};
@@ -32,7 +32,7 @@ assert.deepEqual(action(s=>returnFromSettings(s,settingsReturn({settingsFrom:'mo
 assert.deepEqual(action(s=>returnFromSettings(s,settingsReturn({settingsFrom:'modes',returnPilot:true,pilotScroll:84}))),{key:'menu',data:{openPilot:true,pilotScroll:84}});
 assert.deepEqual(action(s=>returnFromSettings(s,settingsReturn({settingsFrom:'not-a-scene'}))),{key:'menu',data:undefined});
 assert.deepEqual(action(returnFromRace,{_testMode:true,_returnSceneKey:'TrackStudioScene',_returnSceneData:{fromTrackStudioPreview:true}}),{key:'TrackStudioScene',data:{fromTrackStudioPreview:true}});
-assert.deepEqual(action(returnFromRace),{key:'menu',data:undefined});
+assert.deepEqual(action(returnFromRace),{key:'menu',data:{}});
 console.log('PASS navigation: exact race origins, preserved selections, rally, duels, profile and editor fallback.');
 
 const {recoverPracticeLoad,takePracticeRecovery,isRaceResourceLoadFailure}=await import('../src/game/localDuel/practiceLoadRecovery.js');
