@@ -1,0 +1,26 @@
+.tdr-gp-receipt{--gp-gold:#ffcf91;display:grid;gap:6px;color:#f5f7fa;margin:3px 0 8px}
+.tdr-gp-receipt-own,.tdr-gp-receipt-winner{border:1px solid #47515e;border-radius:8px;background:linear-gradient(130deg,#28323e,#171d25);min-width:0}
+.tdr-gp-receipt-own{display:grid;grid-template-columns:1fr 1fr;gap:9px;padding:8px 11px;border-inline-start:3px solid var(--gp-gold)}
+.tdr-gp-receipt-own>div{min-width:0}
+.tdr-gp-receipt small{display:block;color:#ced7e1;font:850 .65rem/1.2 system-ui;letter-spacing:.07em;margin-bottom:3px}
+.tdr-gp-receipt-own strong,.tdr-gp-receipt-own time{font:900 clamp(1.15rem,6.7dvh,2rem)/1.05 system-ui;font-variant-numeric:tabular-nums;white-space:nowrap;color:#fff}
+.tdr-gp-receipt-own strong,.tdr-gp-receipt-gap{color:var(--gp-gold)}
+.tdr-gp-receipt-own span{font-size:.77rem;color:#c5cfdb;white-space:nowrap}
+.tdr-gp-receipt-winner{display:grid;grid-template-columns:32px minmax(0,1fr) max-content;gap:7px;align-items:center;padding:5px 8px}
+.tdr-gp-receipt-winner .tdr-result-portrait{width:32px;height:32px}
+.tdr-gp-receipt-winner strong{font:850 .84rem/1.2 system-ui;overflow-wrap:anywhere}
+.tdr-gp-receipt-gap{font:800 .76rem/1.2 system-ui;font-variant-numeric:tabular-nums;text-align:right}
+.tdr-offline-results .tdr-gp-finish-panel header{flex:none;padding:8px 11px;border-bottom:1px solid #48525d;background:#171d25}
+.tdr-offline-results .tdr-gp-finish-panel header h2{margin:0;color:#ffcf91}
+.tdr-offline-results .tdr-gp-finish-panel>.tdr-result-body{background:#12181f}
+.tdr-offline-results .tdr-gp-finish-panel details{background:#1b222c;border-color:#48525d;margin:6px 0 0;padding:0 6px}
+.tdr-offline-results .tdr-gp-finish-panel summary{display:list-item;padding:12px 4px;box-sizing:border-box;min-height:44px}
+.tdr-offline-results .tdr-gp-finish-panel summary:focus-visible{outline:2px solid #ffcf91;outline-offset:-3px}
+.tdr-offline-results .tdr-gp-finish-panel .tdr-offline-actions{grid-template-columns:1fr;background:#171d25;border-color:#48525d}
+.tdr-offline-results .tdr-gp-finish-panel .tdr-offline-actions:has(button:nth-child(2)){grid-template-columns:1fr 1fr}
+.tdr-offline-results .tdr-gp-finish-panel .tdr-offline-actions button{min-height:44px}
+.tdr-offline-results .tdr-gp-finish-panel .tdr-offline-actions button:only-child{justify-self:end}
+@media(max-width:445px){
+ .tdr-gp-receipt-winner{grid-template-columns:32px minmax(0,1fr)}
+ .tdr-gp-receipt-gap{grid-column:2;text-align:left}
+}

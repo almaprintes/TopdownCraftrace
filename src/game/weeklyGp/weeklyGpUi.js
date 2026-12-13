@@ -9,6 +9,7 @@ import {formatRaceResultTime} from '../ui/raceResultTime.js';
 import {resultPortrait} from '../ui/raceResultsPresentation.js';
 import {raceChronicle} from '../ui/raceChronicle.js';
 import {raceChronicleArticle} from '../ui/raceChronicleUi.js';
+import {weeklyGpResultCard} from './weeklyGpResultCard.js';
 import {GP_QUAL_LAPS,GP_RACE_LAPS,gpIdentity,gpRoundConfig,weeklyGpWeek} from './weeklyGpState.js';
 import {hydrateWeeklyGp,pendingWeeklyGp,persistWeeklyGp} from './weeklyGpPersistence.js';
 import './weeklyGpUi.css';
@@ -120,7 +121,10 @@ export async function renderWeeklyGp(card,scene){
   const gridPlace=entry.qualifying.findIndex(r=>r.id==='human')+1;
   side.append(details(T('Parrilla de salida','Starting grid')+' · P'+gridPlace,makeList(entry.qualifying,'lapMs',humanName,true),{open:!entry.race}));
   if(entry.race){
-   side.prepend(raceArticle(entry,humanName,dates));
+   const summary=weeklyGpResultCard(raceChronicle(entry.race,{grid:entry.qualifying}),id=>driverName(id,humanName));
+   if(summary)side.prepend(summary,lazyReport(T('Ver clasificación y crónica','View standings and report'),
+    ()=>raceArticle(entry,humanName,dates)));
+   else side.prepend(raceArticle(entry,humanName,dates));
   }
  }else side.append(el('p',T('La parrilla se publicará al terminar la clasificación.',
   'The starting grid will be published after qualifying.')));
