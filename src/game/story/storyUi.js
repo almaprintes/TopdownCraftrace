@@ -24,6 +24,7 @@ import {finishStoryStage} from './storyRuntime.js';
 import {createStory,storyRound,storyAge,storySkillLevel,
  nominateStorySuccessor,retireStoryHuman,pickStoryObjective,storyObjective,STORY_GOALS,STORY_CAR,STORY_EVENTS,STORY_SKILLS,STORY_SEASON_LENGTH} from './storyState.js';
 import './storyUi.css';
+import {pressShareButton} from './storyPressShare.js';
 import {storyDebutStory} from './storyDebut.js';
 import {campaignPressArticle,campaignDebutArticle,pressMasthead,pressTrackFigure} from './storyPressUi.js';
 
@@ -169,7 +170,7 @@ export function renderStoryDashboard(card,scene){
    const feed=storyJournal(s,36),latest=feed.find(e=>e.kind==='result');
    if(debutNews)feed.push(debutNews);
    panel.append(pressMasthead(latest?T('TEMPORADA ','SEASON ')+latest.season:T('TEMPORADA 1 · EDICIÓN INAUGURAL','SEASON 1 · INAUGURAL EDITION')),
-    journalUi(feed,course,openDriver,{openReport,openDebut,teaser,frontPage:true,pressTrackFigure}));
+    journalUi(feed,course,openDriver,{openReport,openDebut,teaser,frontPage:true,pressTrackFigure,shareNews:pressShareButton}));
    container.append(panel);return;
   }
   if(view.kind==='debut-article'&&debutNews){
@@ -189,7 +190,10 @@ export function renderStoryDashboard(card,scene){
     name,portrait,editorial,points:report.player?storyPoints(report.player.rank):null,
     results:()=>resultsTable(event,{full:true,state:s})
    });
-   container.append(campaignPressArticle(article,{track:event.track,venue:course(event.track),edition:T('EDICIÓN ','EDITION ')+String(event.event+1).padStart(2,'0')}));return;
+   container.append(campaignPressArticle(article,{track:event.track,venue:course(event.track),edition:T('EDICIÓN ','EDITION ')+String(event.event+1).padStart(2,'0'),
+    cover:{headline:editorial.headline,lead:editorial.lead,slug:'prueba-'+(event.event+1),
+     podium:report.podium.slice(0,3).map(p=>({rank:p.rank,name:name(p.id),time:formatRaceResultTime(p.ms)}))}
+   }));return;
   }
   if(view.kind==='recovery'){
    const panel=node('section','','tdr-story-sidebar'),receipt=pendingStoryResult(scope);

@@ -1,5 +1,6 @@
 import {selectorPhotoUrl} from '../tracks/trackSelectorPhotos.js';
 import {T,node,control,storyPortrait} from './storyLeagueUi.js';
+import {pressShareButton} from './storyPressShare.js';
 import './storyPressUi.css';
 
 export function pressMasthead(edition){
@@ -19,9 +20,10 @@ export function pressTrackFigure(track,venue){
  return figure;
 }
 
-export function campaignPressArticle(article,{track,venue,edition}){
+export function campaignPressArticle(article,{track,venue,edition,cover}){
  article.classList.add('tdr-press','tdr-press-article');
  article.prepend(pressMasthead(edition));
+ if(cover)article.querySelector('h2')?.after(pressShareButton({...cover,track,venue,edition}));
  const copy=article.querySelector('.tdr-chronicle-copy');
  const figure=pressTrackFigure(track,venue);
  if(figure)copy?.querySelector('.tdr-chronicle-lead')?.after(figure);
@@ -42,7 +44,8 @@ export function campaignDebutArticle(story,venue,openDriver,continueCareer){
  for(const paragraph of story.paragraphs)copy.append(node('p',paragraph));
  article.append(pressMasthead(T('EDICIÓN INAUGURAL','INAUGURAL EDITION')),
   node('p',T('CAMPAÑA · TEMPORADA 1 · DEBUT','CAMPAIGN · SEASON 1 · DEBUT'),'tdr-chronicle-kicker'),
-  node('h2',story.headline),byline,copy);
+  node('h2',story.headline),pressShareButton({headline:story.headline,lead:story.lead,
+   track:story.track,venue,edition:T('EDICIÓN INAUGURAL','INAUGURAL EDITION'),slug:'debut'}),byline,copy);
  if(continueCareer)article.append(control(T('Continuar a Campaña','Continue to Campaign'),continueCareer,'tdr-story-article-link'));
  return article;
 }

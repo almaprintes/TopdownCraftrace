@@ -1,0 +1,16 @@
+.tdr-press-share{width:min(92vw,650px);max-height:calc(100dvh - 24px);background:#151f28;border-color:#48535a}
+.tdr-press-share [hidden]{display:none}
+.tdr-press-share-body{display:grid;grid-template-columns:1fr minmax(128px,38%);align-items:center;gap:14px}
+.tdr-press-share-preview{display:block;width:100%;height:min(58dvh,460px);object-fit:contain}
+.tdr-press-share-actions{display:grid;justify-items:stretch;gap:8px}
+.tdr-press-share-actions a{justify-content:center;text-decoration:none}
+.tdr-press-share-actions p:empty{display:none}
+.tdr-press-share-link{margin-inline-end:7px;min-height:44px}
+@media (orientation:portrait){
+ .tdr-press-share-body{grid-template-columns:1fr}
+ .tdr-press-share-preview{height:min(55dvh,460px)}
+ .tdr-press-share-actions{display:flex;flex-wrap:wrap;justify-content:center}
+}
+.tdr-press-news-actions{display:flex;flex-wrap:wrap;gap:0 7px}
+.tdr-story-content .tdr-press .tdr-press-share-link{color:var(--press-red);background:transparent}
+.tdr-story-content .tdr-press .tdr-press-share-link:hover{color:#fff9ef;background:var(--press-red)}

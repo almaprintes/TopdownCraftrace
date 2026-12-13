@@ -1,3 +1,4 @@
+import {formatRaceResultTime} from '../ui/raceResultTime.js';
 import {getLanguage} from '../i18n/index.js';
 import {resultAvatarUrl,resultPortrait} from '../ui/raceResultsPresentation.js';
 import {normalizeStoryIdentity,STORY_LIVERIES,STORY_STYLE_IDS} from './storyIdentity.js';
@@ -110,7 +111,7 @@ export function standingsUi(s,rows,openDriver,{activeCount=null}={}){
    'Best finishes break points ties. Points reset each season; Elo does not.')));
  table.append(rules);return table;
 }
-export function journalUi(feed,course,openDriver,{compact=false,openReport=null,openDebut=null,teaser=null,frontPage=false,pressTrackFigure=null}={}){
+export function journalUi(feed,course,openDriver,{compact=false,openReport=null,openDebut=null,teaser=null,frontPage=false,pressTrackFigure=null,shareNews=null}={}){
  const has=(id,name)=>id?control(name,()=>openDriver(id),'tdr-story-link'):node('b',name);
  const list=node('ol','','tdr-story-journal');
  if(!feed.length){
@@ -144,6 +145,17 @@ export function journalUi(feed,course,openDriver,{compact=false,openReport=null,
    const read=control(T('Leer crónica','Read report'),()=>openReport(e.event),'tdr-story-article-link');
    read.setAttribute('aria-label',T('Leer crónica de ','Read report for ')+course(e.track)+' · T'+e.season+'/'+e.slot);
    item.append(read);
+  }
+  if(shareNews){
+   const edition=e.kind==='debut'?T('EDICIÓN INAUGURAL','INAUGURAL EDITION'):e.kind==='result'?
+    T('EDICIÓN ','EDITION ')+String(e.event).padStart(2,'0'):'T'+e.season+' / '+T('P','R')+e.slot;
+   const actions=node('div','','tdr-press-news-actions');
+   const read=item.querySelector('.tdr-story-article-link');
+   if(read)actions.append(read);
+   actions.append(shareNews({headline:line.textContent,lead:editorial?.lead??tag,edition,
+    track:e.track,venue:e.track?course(e.track):'',slug:e.kind==='debut'?'debut':e.kind+'-'+e.event,
+    podium:editorial?.report?.podium?.slice(0,3).map(p=>({rank:p.rank,name:editorial.name(p.id),time:formatRaceResultTime(p.ms)}))}));
+   item.append(actions);
   }
   list.append(item);
  }
