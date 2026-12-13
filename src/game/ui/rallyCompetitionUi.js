@@ -285,6 +285,53 @@ function competitionBoard(ui,edition,attempt,elo=null,{stageFirst=false,showItin
     ui.body.append(itinerary);
   }
 }
+function competitionFinishSummary(ui,edition,attempt,rated,elo=null){
+  const index=attempt.stages.length-1,latest=attempt.stages[index];
+  const stage=edition.stages[index],hasOverall=edition.stages.length>1;
+  const report=node('section','','tdr-rally-finish-report');
+  const label=node('span',T('TRAMO ','STAGE ')+(index+1)+' / '+edition.stages.length);
+  const title=node('h3',getTrackPublicName(stage.trackId,getLanguage())||stage.name);
+  const heading=node('div','','tdr-rally-finish-stage');
+  heading.append(label,title);
+  const grid=node('div','','tdr-rally-finish-times');
+  const metric=(caption,elapsedMs,row=null)=>{
+    const card=node('div','','tdr-rally-finish-time');
+    card.append(node('span',caption),node('time',clock(elapsedMs)));
+    if(row){
+      const gap=row.gapMs?'+'+clock(row.gapMs)+T(' al líder',' to leader'):T('En cabeza','In the lead');
+      card.append(node('small','P'+row.position+' · '+gap));
+    }
+    grid.append(card);
+  };
+  const human=index=>rated?rallyClassification(attempt,index).find(row=>row.id==='human'):null;
+  metric(T('TIEMPO DEL TRAMO','STAGE TIME'),latest.elapsedMs,human(index));
+  if(hasOverall)metric(
+    rated?(attempt.completed?T('GENERAL FINAL','FINAL OVERALL'):T('GENERAL PROVISIONAL','PROVISIONAL OVERALL')):
+      (attempt.completed?T('TIEMPO TOTAL','TOTAL TIME'):T('ACUMULADO','RUNNING TOTAL')),
+    attempt.totalMs,human(null));
+  report.append(heading,grid);
+  ui.body.append(report);
+  const details=node('details','','tdr-rally-finish-details');
+  details.append(node('summary',rated?T('Ver clasificación y parciales','View standings and splits'):T('Ver parciales','View splits')));
+  const content=node('div','','tdr-rally-finish-detail-body');
+  details.append(content);ui.body.append(details);
+  // Build detail rows only when opened; the summary is immediately visible.
+  details.addEventListener('toggle',()=>{
+    if(!details.open||content.childElementCount)return;
+    if(rated)competitionBoard({...ui,body:content},edition,attempt,elo,{showItinerary:false});
+    if(latest.splitsMs?.length){
+      const sectors=node('ul','','tdr-rally-finish-sectors');
+      let previous=0;
+      for(const [i,mark] of [...latest.splitsMs,latest.elapsedMs].entries()){
+        const sector=node('li');
+        sector.append(node('span',T('Sector ','Sector ')+(i+1)),node('time',clock(mark-previous)));
+        sectors.append(sector);previous=mark;
+      }
+      content.append(node('h4',T('Mis sectores del tramo','My stage sectors')),sectors);
+    }
+    content.append(node('h4',T('Mis tiempos por tramo','My stage times')),stageList(edition,attempt));
+  });
+}
 const ratedPaceOptions=(scene,entry,stage,attempt)=>({
  points:timedRallyAiLine(scene),distanceM:stage.distanceM,
  paceVersion:attempt.paceVersion,repetitions:attempt.repetitions?.[entry.trackId],trackMeta:scene.track?.meta,
@@ -345,6 +392,7 @@ export function showRallyCompetitionFinish(scene,finish){
       scene._raceEntryData?.lapChallenge||scene._crafRaceLiveOnlineIntent||scene._raceEntryData?.gameMode!=='timeattack'||
       scene.track?.closed!==false||!scene._openStageFinished)return false;
   const ui=frame(scene,edition,{dismissible:false,defer:true});if(!ui)return false;
+  ui.dialog.classList.add('is-rally-finish');
   const goBack=()=>{ui.close();returnFromRace(scene);};
   let attempt;
   try{
@@ -359,25 +407,23 @@ export function showRallyCompetitionFinish(scene,finish){
     const rivals=opts.rated&&current?.id===entry.attemptId?
       (live?.entryId===entry.entryId&&live.rivals)||simulateLocalRallyGrid(ratedPaceOptions(scene,entry,expected,current)):null;
     attempt=comp.accept(entry,{trackId,carId,elapsedMs,splitsMs,valid:true,rivals});
-    if(!opts.rated)summary(ui,edition,attempt);
     if(attempt.completed){
       ui.kicker.textContent=opts.rated?T('CLASIFICACIÓN FINAL · IA','FINAL STANDINGS · AI'):T('RALLY COMPLETADO','RALLY COMPLETE');
       if(opts.rated){
         const saved=syncCareer(edition,attempt,true);
         const elo=saved?readAiRaceElo(currentAiCareerScope(),careerRecord(edition,attempt).id):null;
-        competitionBoard(ui,edition,attempt,elo);
+        competitionFinishSummary(ui,edition,attempt,true,elo);
         ui.body.append(node('p',saved?T('Palmarés y Elo local actualizados.','Local honours and Elo updated.'):
           T('Resultado guardado, pero no se pudo registrar el cambio de Elo.','Result saved, but the Elo change could not be recorded.')));
-      }
+      }else competitionFinishSummary(ui,edition,attempt,false);
       const best=comp.listResults(edition.id,{currentOnly:true})[0];
       ui.body.append(node('p',best?.id===attempt.id?T('Tu mejor rally en este dispositivo.','Your best rally on this device.'):
         T('Resultado guardado en este dispositivo.','Result saved on this device.')));
     }else{
       ui.kicker.textContent=opts.rated?T('PARCIAL · RALLY CONTRA LA IA','SPLIT · AI RALLY'):
         T('TRAMO GUARDADO · EN SOLITARIO','STAGE SAVED · SOLO');
-      if(opts.rated)competitionBoard(ui,edition,attempt,null,{stageFirst:true});
-      else ui.body.append(node('p',T('Este intento es en solitario. Para comparar tus tiempos con otros pilotos, elige «Contra la IA» al iniciar el rally.',
-        'This run is solo. To compare times with other drivers, choose “Race against AI” when starting the rally.')));
+      competitionFinishSummary(ui,edition,attempt,opts.rated);
+      ui.body.append(node('p',T('Tramo guardado en este dispositivo.','Stage saved on this device.'),'tdr-rally-finish-saved'));
       ui.button(T('Siguiente tramo','Next stage'),()=>{
         if(opts.rated){
           // Re-enter through the selector: a photo-native race restart can
