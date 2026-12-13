@@ -2,7 +2,7 @@ import {canOpenJinamarOnline,isJinamarOnlineRoom,JINAMAR_ONLINE_FORMAT,makeJinam
 import {getJinamarVenue} from '../jinamar/nativeVenueData.js';
 import {IS_PROD_BUILD} from '../buildTarget.js';
 import {getLanguage} from '../i18n/index.js';
-import {stageLive4RaceSession} from '../online/craftraceLiveV2RaceSession.js';
+import {stageLive4RaceSession,discardLive4RaceSession,peekLive4RaceSession} from '../online/craftraceLiveV2RaceSession.js';
 import {liveIdentity} from '../online/craftraceLiveTransport.js';
 import {liveV2Grid} from '../online/craftraceLiveV2Roster.js';
 import {createLiveV2Lobby,joinLiveV2Lobby,setReadyLiveV2Lobby,leaveLiveV2Lobby,
@@ -43,14 +43,15 @@ export function openJinamarOnlineLobby(scene,{initialRoom=null}={}){
  const copy=element('button',t('Copiar código','Copy code'));
  const ready=element('button',t('Estoy listo','Ready'),'cr4-primary');
  const start=element('button',t('Iniciar duelo','Start duel'),'cr4-secondary');start.hidden=true;
- invite.append(inviteCode,copy);actions.append(ready,start);roomView.append(invite,seats,actions);
+ const retry=element('button',t('Reintentar entrada','Retry entering track'),'cr4-secondary');retry.hidden=true;
+ invite.append(inviteCode,copy);actions.append(ready,start,retry);roomView.append(invite,seats,actions);
  panel.append(status,entry,roomView);root.append(panel);document.body.append(root);
- for(const b of [create,join,copy,ready,start])b.type='button';
- let room=null,identity=null,monitor=null,closed=false,busy=false,launching=false,latestGrid=null;
+ for(const b of [create,join,copy,ready,start,retry])b.type='button';
+ let room=null,identity=null,monitor=null,closed=false,busy=false,launching=false,latestGrid=null,launchTimer=null;
  const say=text=>{if(!closed)status.textContent=text;};
  function dispose(){
   if(closed)return;
-  closed=true;monitor?.stop();root.remove();scene.events?.off('shutdown',dispose);
+  closed=true;clearTimeout(launchTimer);monitor?.stop();root.remove();scene.events?.off('shutdown',dispose);
   document.removeEventListener('keydown',escape);
  }
  async function exit(){
@@ -68,8 +69,9 @@ export function openJinamarOnlineLobby(scene,{initialRoom=null}={}){
   create.disabled=join.disabled=close.disabled=busy||launching;
   ready.disabled=busy||!me||room.state!=='waiting';
   ready.textContent=me?.ready?t('Cancelar listo','Not ready'):t('Estoy listo','Ready');
-  start.hidden=room?.host_id!==identity?.id;
+  start.hidden=room?.host_id!==identity?.id||room?.state!=='waiting';
   start.disabled=busy||launching||!latestGrid?.canStart||latestGrid.humanCount!==2;
+  retry.disabled=busy||launching;
  };
  const update=(snapshot,grid=liveV2Grid(snapshot))=>{
   if(closed||launching||!isJinamarOnlineRoom(snapshot)||snapshot.id!==room?.id)return;
@@ -88,22 +90,49 @@ export function openJinamarOnlineLobby(scene,{initialRoom=null}={}){
   }
   paintActions();
   if(['countdown','racing'].includes(room.state)){
-   try{
-    const handoff=makeJinamarOnlineHandoff(getJinamarVenue(),room,identity.id);
-    launching=true;
-    stageLive4RaceSession(room,identity);
-    dispose();
-    scene.scene.start('race',{gameMode:'online',trackKey:JINAMAR_ONLINE_FORMAT.trackId,carId:JINAMAR_ONLINE_FORMAT.carId,
-     liveV2RoomId:room.id,liveGridSlot:handoff.localIndex,
-     liveStartAt:Number.isFinite(room.start_at_ms)?room.start_at_ms:null,rallyFromCatalog:true});
-   }catch(error){launching=false;say(error.message);paintActions();}
+   if(retry.hidden)void launch(room);
    return;
   }
+  retry.hidden=true;
   if(room.state==='finished')say(t('Ese duelo ya terminó. Usa una sala nueva para volver a correr.',
    'That duel has ended. Use a new room to race again.'));
   else say(latestGrid.canStart?t('Los dos pilotos están listos.','Both drivers are ready.'):
    t('Comparte el código y confirma que los dos están listos.','Share the code and make sure both drivers are ready.'));
  };
+ async function prepareTrack(){
+  const [raceReady,bridge]=await Promise.all([
+   globalThis.__tdrWarmRaceScene?.(),
+   import('../online/craftraceLiveV2RaceBridge.js')
+  ]);
+  if(raceReady!==true||typeof bridge.attachCrafRaceLive4Pilot!=='function')
+   throw Error(t('No se pudo cargar Jinámar. Vuelve a intentarlo sin salir de la sala.',
+    'Could not load Jinámar. Try again without leaving the room.'));
+ }
+ async function launch(snapshot){
+  if(closed||launching)return;
+  launching=true;retry.hidden=true;paintActions();
+  say(t('Cargando Jinámar… Mantén el juego abierto.','Loading Jinámar… Keep the game open.'));
+  const failed=error=>{
+   if(closed)return;
+   if(peekLive4RaceSession(snapshot.id))discardLive4RaceSession();
+   launching=false;retry.hidden=false;paintActions();
+   say(error?.message||t('No se abrió la pista. Reintenta desde esta sala.',
+    'The track did not open. Retry from this room.'));
+  };
+  try{
+   const handoff=makeJinamarOnlineHandoff(getJinamarVenue(),snapshot,identity.id);
+   await prepareTrack();
+   if(closed||scene.sys?.isActive?.()===false)return;
+   stageLive4RaceSession(snapshot,identity);
+   // TrackGarage owns the lobby. Its shutdown, not the Start tap, removes
+   // it, so a failed lazy load never dumps either player back to Rally.
+   scene.scene.start('race',{gameMode:'online',trackKey:JINAMAR_ONLINE_FORMAT.trackId,carId:JINAMAR_ONLINE_FORMAT.carId,
+    liveV2RoomId:snapshot.id,liveGridSlot:handoff.localIndex,
+    liveStartAt:Number.isFinite(snapshot.start_at_ms)?snapshot.start_at_ms:null,rallyFromCatalog:true});
+   if(!closed)launchTimer=setTimeout(()=>failed(),5000);
+  }catch(error){failed(error);}
+ }
+ retry.onclick=()=>void launch(room);
  const enter=async snapshot=>{
   if(!isJinamarOnlineRoom(snapshot)||!snapshot.members?.some(m=>m.player_id===identity.id))
    throw Error(t('El código no pertenece a una sala de Jinámar.','This is not a Jinámar room code.'));
@@ -138,7 +167,11 @@ export function openJinamarOnlineLobby(scene,{initialRoom=null}={}){
  };
  ready.onclick=()=>void run(async()=>update(await setReadyLiveV2Lobby(room.id,
   !room.members.find(m=>m.player_id===identity.id)?.ready)));
- start.onclick=()=>void run(async()=>update(await startLiveV2Lobby(room.id)));
+ start.onclick=()=>void run(async()=>{
+  say(t('Preparando la pista…','Preparing the track…'));
+  await prepareTrack();
+  if(!closed)update(await startLiveV2Lobby(room.id));
+ });
  if(initialRoom)void run(async()=>enter(initialRoom));
  else create.focus({preventScroll:true});
  return dispose;
