@@ -1,3 +1,4 @@
+import {cleanWorkshopReceipt} from './competitionWorkshopReceipts.js';
 import {circuitWorkshopCredit,circuitWorkshopItems} from '../ai/circuitWorkshopRules.js';
 import { GARAGE_ITEMS, EVOLUTION_CHAIN, EVOLUTION_COST, findRecipe, findStripRecipe, statDeltaForPart, tuningForPart } from './partsCatalog.js';
 import { getBaseInternalStats, displayStat } from '../cars/performanceRating.js';
@@ -28,25 +29,29 @@ export function saveGarage(s,storage=globalThis.localStorage){
   }
   return writeGarage(s,storage);
 }
-export function creditCircuitWorkshopRows(scope,rows,{storage=globalThis.localStorage}={}){
-  if(typeof scope!=='string'||!/^tdr2:aiGarageCareer:v1:(account|guest):[a-zA-Z0-9_-]{1,100}$/.test(scope))return {};
-  const eligible=rows.filter(row=>row.workshop);
-  if(!eligible.length)return {};
+export function creditCircuitWorkshopRows(scope,rows,options){
+  return applyWorkshopCredits(scope,rows.filter(row=>row.workshop).map(row=>({id:row.id,credit:circuitWorkshopCredit(row)})),options);
+}
+export function creditCompetitionWorkshopReceipts(scope,receipts,options){
+  return applyWorkshopCredits(scope,receipts.map(cleanWorkshopReceipt).filter(Boolean)
+    .map(r=>({id:r.id,credit:r})),options);
+}
+function applyWorkshopCredits(scope,credits,{storage=globalThis.localStorage}={}){
+  if(typeof scope!=='string'||!/^tdr2:aiGarageCareer:v1:(account|guest):[a-zA-Z0-9_-]{1,100}$/.test(scope)||!credits.length)return {};
   const state=loadStoredGarage(storage,true);
   const ledger=state.circuitWorkshopV1??={count:0,totals:{},owners:{}};
   const owned=ledger.owners[scope]??={carryMs:0,rollIndex:0,receipts:{}};
   const result={};let changed=false;
-  for(const row of eligible){
-    if(Object.hasOwn(owned.receipts,row.id)){result[row.id]=owned.receipts[row.id];continue;}
-    const credit=circuitWorkshopCredit(row);
+  for(const {id,credit} of credits){
+    if(Object.hasOwn(owned.receipts,id)){result[id]=owned.receipts[id];continue;}
     if(!credit)continue;
     const {items,carryMs,rollIndex}=circuitWorkshopItems(credit,owned.carryMs,owned.rollIndex);
-    for(const [id,n] of Object.entries(items)){
-      addItem(state,id,n);ledger.totals[id]=(ledger.totals[id]??0)+n;
+    for(const [item,n] of Object.entries(items)){
+      addItem(state,item,n);ledger.totals[item]=(ledger.totals[item]??0)+n;
     }
     owned.carryMs=carryMs;owned.rollIndex=rollIndex;ledger.count++;
     const receipt={items,carryMs};
-    owned.receipts[row.id]=receipt;result[row.id]=receipt;changed=true;
+    owned.receipts[id]=receipt;result[id]=receipt;changed=true;
   }
   // One storage write commits both the materials and every claim ID. Do not
   // modify lastReward, coins, classic loot credit, ads, or equipment.

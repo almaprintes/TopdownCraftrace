@@ -1,3 +1,4 @@
+import {appendWorkshopReceipts,competitionWorkshopReceipt} from '../garage/competitionWorkshopReceipts.js';
 import {normalizeStoryRaceFacts} from './storyRaceFacts.js';
 import {mutateStory} from './storyPersistence.js';
 import {finishStoryRound,readStory,storyRound,writeStory} from './storyState.js';
@@ -10,6 +11,7 @@ export function makeStoryResultReceipt(ctx,finishers,quality){
  const facts=normalizeStoryRaceFacts(quality?.facts,Array.isArray(finishers)?finishers:[],ctx.round.kind);
  return {format,pilot:ctx.state.human.name,token:ctx.round.token,track:ctx.round.key,
   event:ctx.state.eventNumber,generation:ctx.state.human.generation,
+  ...(quality?.workshopEligible===true?{workshopVersion:1}:{}),
   finishers,quality:{clean:quality?.clean===true,consistent:quality?.consistent===true,...(facts&&{facts})}};
 }
 export function stashStoryResult(scope,receipt,storage){
@@ -32,9 +34,16 @@ export function prepareStoryRecovery(s,receipt){
  // A pending receipt is only valid for the exact campaign and round that
  // issued it. Never overwrite an existing result or carry it across pilots.
  if(r.key!==receipt.track||receipt.token!==r.token)return null;
- return finishStoryRound(s,{token:r.token,track:r.key,finishers:receipt.finishers,
+ const next=finishStoryRound(s,{token:r.token,track:r.key,finishers:receipt.finishers,
   quality:{clean:receipt.quality?.clean===true,consistent:receipt.quality?.consistent===true,facts:receipt.quality?.facts}});
+ if(!next||receipt.workshopVersion!==1)return next;
+ const result=next.results.at(-1),id=campaignWorkshopId(next,result);
+ const human=result.rows.find(row=>row.id==='human');
+ const others=result.rows.filter(row=>row.id!=='human').map(row=>row.ms);
+ const marker=competitionWorkshopReceipt('campaign',id.slice('campaign:'.length),human?.ms,others,r.kind==='rally'?390000:450000);
+ return appendWorkshopReceipts(next,[marker]);
 }
+export const campaignWorkshopId=(state,result)=>'campaign:'+state.id+':'+result.event;
 export function commitStoryReceipt(scope,receipt,storage=globalThis.localStorage){
  const latest=readStory(scope,storage);
  const next=prepareStoryRecovery(latest,receipt);

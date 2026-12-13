@@ -573,7 +573,8 @@ init(data) {
     this._offlineFourRace=!IS_PROD_BUILD&&data?.gameMode==='offline-ai'?
       makeOfflineFourRace(data.offlineFourRace):null;
     const ratedWorkshopCircuit=this._offlineFourRace?.rated===true&&data?.raceProgramOrigin==='circuit-ai';
-    const stockCarSetup=this._practiceSession||this._usesRallyCompetitionSpec||ratedWorkshopCircuit;
+    const ratedWorkshopJinamar=!IS_PROD_BUILD&&data?.gameMode==='duel'&&data.trackKey===JINAMAR_NATIVE_TRACK&&data.rallyFromCatalog===true;
+    const stockCarSetup=this._practiceSession||this._usesRallyCompetitionSpec||ratedWorkshopCircuit||ratedWorkshopJinamar;
     this._offlineFourBridge=null;this._offlineFourError=null;
     // Local DEV camera producer. No player seat, server state or real-time channel.
     this._crafRaceDirectorPreview=!IS_PROD_BUILD&&data?.directorPreview===true&&

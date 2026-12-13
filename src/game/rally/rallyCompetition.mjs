@@ -1,3 +1,4 @@
+import {appendWorkshopReceipts,competitionWorkshopReceipt,cleanWorkshopReceipt} from '../garage/competitionWorkshopReceipts.js';
 import {RALLY_AI_IDS,RALLY_AI_PACE_VERSION,rallyAiTimesValid} from './localRallyAi.js';
 import {AI_ROUTE_REPETITION_CAP} from '../ai/aiPilotCareer.js';
 import {getRallyEdition} from './rallyEditions.mjs';
@@ -90,7 +91,7 @@ export function createRallyCompetition({storage=globalThis.localStorage,ownerId,
     if(!edition)fail('unknown_rally','Rally no disponible.');
     return edition;
   };
-  const key=edition=>[RALLY_COMPETITION_STORAGE_KEY,ownerId,edition.id,...(rated?['rated',soloTrackId||'rally']:[])].join(':');
+  const key=edition=>[RALLY_COMPETITION_STORAGE_KEY,ownerId,edition.id,...(rated?['rated',soloTrackId||'rally']:soloTrackId?['solo',soloTrackId]:[])].join(':');
   function read(edition){
     try{
       const data=storage.getItem(key(edition));
@@ -150,13 +151,13 @@ export function createRallyCompetition({storage=globalThis.localStorage,ownerId,
     active.entryId=entryId;
     save(edition,state);
     return Object.freeze({attemptId:attempt.id,rallyId:attempt.rallyId,revision:attempt.revision,
-      stageIndex:attempt.stageIndex,trackId:attempt.nextStage.trackId,carId:attempt.carId,entryId,...(rated?{rated:true,soloTrackId}:{})});
+      stageIndex:attempt.stageIndex,trackId:attempt.nextStage.trackId,carId:attempt.carId,entryId,...(rated?{rated:true}:{}),...(rated||soloTrackId?{soloTrackId}:{})});
   }
-  function accept(context,result){
+  function accept(context,result,{workshopScope=null}={}){
     const edition=editionFor(context?.rallyId);
     const state=read(edition),active=state.active;
     const attempt=publicAttempt(active,edition,false,rated);
-    if(!attempt||(context.rated===true)!==rated||(rated&&(context.soloTrackId??null)!==soloTrackId)||context.attemptId!==attempt.id||context.revision!==edition.revision||
+    if(!attempt||(context.rated===true)!==rated||(context.soloTrackId??null)!==soloTrackId||context.attemptId!==attempt.id||context.revision!==edition.revision||
       context.stageIndex!==attempt.stageIndex||context.carId!==attempt.carId||
       context.trackId!==attempt.nextStage.trackId||!validId(context.entryId)||context.entryId!==active.entryId)
       fail('stale_entry','La salida no corresponde al tramo pendiente de este intento.');
@@ -176,6 +177,16 @@ export function createRallyCompetition({storage=globalThis.localStorage,ownerId,
       state.active=null;
     }
     const value=publicAttempt(active,edition,complete,rated);
+    if(typeof workshopScope==='string'&&/^tdr2:aiGarageCareer:v1:(account|guest):[a-zA-Z0-9_-]{1,100}$/.test(workshopScope)){
+      const stage=attempt.nextStage;
+      const limit=Math.min(450000,Math.max(1000,Math.round((stage.distanceM||3000)*32)));
+      const stageReceipt=competitionWorkshopReceipt('rally-stage',attempt.id+':'+stage.trackId,
+        t.elapsedMs,rated?Object.values(result.rivals):[],limit);
+      const full=complete&&edition.stages.length>1?competitionWorkshopReceipt('rally-full',attempt.id):null;
+      const byOwner=state.workshopByOwner??={};
+      const next=appendWorkshopReceipts({workshopReceipts:byOwner[workshopScope]},[stageReceipt,full]);
+      if(next.workshopReceipts)byOwner[workshopScope]=next.workshopReceipts;
+    }
     save(edition,state);
     return value;
   }
@@ -184,5 +195,9 @@ export function createRallyCompetition({storage=globalThis.localStorage,ownerId,
     if(!state.active)return false;
     state.active=null;save(edition,state);return true;
   }
-  return Object.freeze({getActive,listResults,begin,launch,accept,abandon});
+  function listWorkshopReceipts(rallyId,scope){
+    const rows=read(editionFor(rallyId)).workshopByOwner?.[scope];
+    return Array.isArray(rows)?rows.map(cleanWorkshopReceipt).filter(Boolean):[];
+  }
+  return Object.freeze({getActive,listResults,listWorkshopReceipts,begin,launch,accept,abandon});
 }

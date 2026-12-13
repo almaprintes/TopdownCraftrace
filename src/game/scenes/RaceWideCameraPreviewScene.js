@@ -338,6 +338,7 @@ export class RaceScene extends CurrentRaceScene {
     if (!newest || !Number.isFinite(newest.lapMs)) return;
 
     if(this._arafoBrakePilot)return; // Keep time in this report only.
+    if(this._raceEntryData?.rallyCompetitionEntry)return; // Official Rally pays only its validated STOP receipt.
     // Completing a lap must never crash the race because a HUD animation or
     // garage/localStorage side effect fails. Each phase is reported separately.
     // The lap history was already committed by the base RaceScene.

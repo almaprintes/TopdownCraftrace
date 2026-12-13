@@ -1,3 +1,5 @@
+import {campaignWorkshopId} from './storyResultRecovery.js';
+import {attachWorkshopNotice,settleCurrentWorkshop} from '../ui/competitionWorkshopNotice.js';
 import {storyFinishReceipt} from './storyFinishReceipt.js';
 import {storyJinamarTile,storyJinamarPanel} from './storyJinamarUi.js';
 import {consumeStoryJinamarReturn} from './storyJinamarRuntime.js';
@@ -458,7 +460,7 @@ export function renderStoryDashboard(card,scene){
   layout.append(standingsUi(s,rows,openDriver,{activeCount:1+s.grid.length}),side);container.append(layout);
  };
  container.append(node('p',T('Cargando Campaña…','Loading Campaign…')));
- void hydrateStory(scope).then(()=>{if(card.isConnected)render();});
+ void hydrateStory(scope).then(s=>{void settleCurrentWorkshop(scope,s?.workshopReceipts);if(card.isConnected)render();});
  return back;
 }
 export function showStoryStageFinish(scene,finish){
@@ -483,6 +485,9 @@ export function showStoryStageFinish(scene,finish){
    const result=s.results.at(-1);
    const receipt=storyFinishReceipt(result);
    if(receipt)body.append(receipt);
+   const id=campaignWorkshopId(s,result);
+   if(s.workshopReceipts?.some(r=>r.id===id))
+    attachWorkshopNotice(body,{scope:scene._storyRaceContext.scope,receipts:s.workshopReceipts,ids:[id]});
    const full=lazyDetail(T('Ver clasificación y parciales','View standings and splits'),()=>{
     const content=node('div');
     if(result.facts?.humanSplits?.length)content.append(node('p',result.facts.humanSplits

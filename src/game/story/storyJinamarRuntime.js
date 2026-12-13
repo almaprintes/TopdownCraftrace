@@ -1,3 +1,5 @@
+import {appendWorkshopReceipts,competitionWorkshopReceipt} from '../garage/competitionWorkshopReceipts.js';
+import {attachWorkshopNotice} from '../ui/competitionWorkshopNotice.js';
 import {currentAiCareerScope} from '../ai/aiPilotCareerScope.js';
 import {currentStory,mutateStory} from './storyPersistence.js';
 import {nextStoryJinamarHumanHeat,recordStoryJinamarHeat} from './storyJinamar.js';
@@ -90,12 +92,21 @@ export function showStoryJinamarOutcome(scene){
    let saved=null;
    try{
     if(currentAiCareerScope()!==ctx.scope)throw Error('campaign-owner-changed');
-    saved=await mutateStory(ctx.scope,s=>s&&recordStoryJinamarHeat(s,ctx.heat.token,{
-      humanMs:Math.round(a.elapsedMs),rivalMs:b.elapsedMs==null?null:Math.round(b.elapsedMs),rivalDnf:outcome.rivalDnf===true,playerWon:humanWon}));
+    const humanMs=Math.round(a.elapsedMs),rivalMs=b.elapsedMs==null?null:Math.round(b.elapsedMs);
+    saved=await mutateStory(ctx.scope,s=>{
+      const next=s&&recordStoryJinamarHeat(s,ctx.heat.token,{
+        humanMs,rivalMs,rivalDnf:outcome.rivalDnf===true,playerWon:outcome.winner==='player'});
+      if(!next)return null;
+      const receipt=competitionWorkshopReceipt('jinamar',ctx.heat.token,humanMs,[rivalMs],150000);
+      return appendWorkshopReceipts(next,[receipt]);
+    });
    }catch{}
    if(!dialog.isConnected)return;
    status.textContent=saved?T('Cuadro actualizado.','Bracket updated.'):T('No se pudo guardar la eliminatoria.','Could not save this heat.');
    saveButton.hidden=!!saved;exit.disabled=false;
+   const id='jinamar:'+ctx.heat.token;
+   if(saved?.workshopReceipts?.some(r=>r.id===id))
+    attachWorkshopNotice(content,{scope:ctx.scope,receipts:saved.workshopReceipts,ids:[id]});
   }
   actions.append(saveButton,exit);
   queueMicrotask(()=>void submit());

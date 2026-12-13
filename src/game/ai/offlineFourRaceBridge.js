@@ -1,3 +1,5 @@
+import {campaignWorkshopId} from '../story/storyResultRecovery.js';
+import {attachWorkshopNotice} from '../ui/competitionWorkshopNotice.js';
 import {compactRaceReceipt,storyFinishReceipt} from '../story/storyFinishReceipt.js';
 import {advanceLive4PhysicalLap} from '../online/craftraceLive4LapGates.js';
 import {returnFromRace} from '../navigation/gameNavigation.js';
@@ -160,7 +162,12 @@ export function attachOfflineFourRace(scene,config){
       label.append(title,element('small','',getTrackPublicName(config.trackKey)));
       campaignHeader.append(label);
       panel.prepend(campaignHeader);
-      if(campaignCard)body.append(campaignCard);
+      if(campaignCard){
+        body.append(campaignCard);
+        const id=campaignWorkshopId(storyResult,savedResult);
+        if(storyResult.workshopReceipts?.some(r=>r.id===id))
+          attachWorkshopNotice(body,{scope:story.scope,receipts:storyResult.workshopReceipts,ids:[id]});
+      }
       technical=element('details','tdr-campaign-finish-details');
       technical.append(element('summary','',tr('Ver clasificación y vueltas','View standings and laps')));
     }else if(gpCard){

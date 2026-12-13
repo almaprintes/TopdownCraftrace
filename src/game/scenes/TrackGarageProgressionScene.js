@@ -1,3 +1,5 @@
+import {currentAiCareerScope} from '../ai/aiPilotCareerScope.js';
+import {settleStandaloneJinamarWorkshop} from '../ai/circuitWorkshopRuntime.js';
 import {openRallyCompetition} from '../ui/rallyCompetitionUi.js';
 import {getRallyEdition} from '../rally/rallyEditions.mjs';
 import { IS_PROD_BUILD } from '../buildTarget.js';
@@ -228,6 +230,8 @@ export class TrackGarageScene extends CurrentTrackGarageScene {
       })();
       // Jinámar belongs exclusively to Rally, including the shared catalogue.
       if(this._rallyCatalogOnly&&category==='rallies'&&!group){
+        const scope=currentAiCareerScope();
+        void settleStandaloneJinamarWorkshop(scope,null,{activeScope:currentAiCareerScope});
         const shortcuts=document.createElement('nav');shortcuts.className='tdr-rally-catalog-shortcuts';
         shortcuts.setAttribute('aria-label',lang==='en'?'Rally tools':'Opciones de Rally');
         for(const [view,es,en] of [['rally-duel','Amigos por turnos','Pass-and-play'],

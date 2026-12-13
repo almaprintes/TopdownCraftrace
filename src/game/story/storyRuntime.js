@@ -22,7 +22,7 @@ export function completeStoryRace(ctx,finishers,quality){
  if(!ctx||(ctx.round?.kind==='circuit'&&ctx.phase!=='race'))return null;
  // Pin the destination to the save that started the race. A renewal of
  // the login session cannot write into another account or drop a result.
- const receipt=makeStoryResultReceipt(ctx,finishers,quality);
+ const receipt=makeStoryResultReceipt(ctx,finishers,{...quality,workshopEligible:true});
  stashStoryResult(ctx.scope,receipt);
  return commitDurableStoryReceipt(ctx.scope,receipt);
 }

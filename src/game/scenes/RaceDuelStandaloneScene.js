@@ -1,3 +1,6 @@
+import {competitionWorkshopReceipt} from '../garage/competitionWorkshopReceipts.js';
+import {settleStandaloneJinamarWorkshop} from '../ai/circuitWorkshopRuntime.js';
+import {attachWorkshopNotice} from '../ui/competitionWorkshopNotice.js';
 import {storyJinamarRaceContext,showStoryJinamarOutcome,returnToStoryJinamar} from '../story/storyJinamarRuntime.js';
 import {returnFromRace} from '../navigation/gameNavigation.js';
 import {finishFreePractice} from '../story/practiceFinish.js';
@@ -133,6 +136,7 @@ export class RaceScene extends CurrentRaceScene {
       ?readAiRouteRepetitions(this._jinamarCareerScope,[this.trackKey])[this.trackKey]?.[this._jinamarPilot.id]:0;
     this._jinamarPilotPlan=this._jinamarPilot?jinamarPilotPlan(this._jinamarPilot,Math.random,aiRouteFamiliarity(practice)):null;
     this._jinamarCareerId=this._jinamarCareerScope?newAiRaceId():null;
+    this._standaloneJinamarWorkshop=null;
     this._duelResultDom=null;
     this._duelHud=null;
     this._duelPlayer={armed:false,laps:0,lastLapAt:0,lapTimes:[],distance:0,prevX:null,prevY:null,lastProgress:null};
@@ -259,6 +263,16 @@ export class RaceScene extends CurrentRaceScene {
           {id:this._jinamarPilot.id,elapsedMs:Math.round(clocks.cpu.elapsedMs)}
         ]}))this._jinamarCareerElo=readAiRaceElo(this._jinamarCareerScope,this._jinamarCareerId);
     }
+    if(this._raceEntryData?.rallyFromCatalog===true&&this._jinamarCareerScope&&this._jinamarPilot&&
+       !this._jinamarPractice&&!this._jinamarLocal&&outcome?.status==='finished'){
+      const scope=this._jinamarCareerScope;
+      const receipt=competitionWorkshopReceipt('jinamar',this._jinamarCareerId,
+        Math.round(clocks?.player?.elapsedMs),outcome.rivalDnf?[]:[Math.round(clocks?.cpu?.elapsedMs)],150000);
+      if(receipt){
+        const settle=()=>settleStandaloneJinamarWorkshop(scope,receipt,{activeScope:currentAiCareerScope});
+        this._standaloneJinamarWorkshop={receipt,settle,initial:settle()};
+      }
+    }
     try{this.physics?.world?.pause?.();}catch{}
     this._duelHud?._title?.setText?.(winner==='unclassified'?'DUELO · SIN CLASIFICAR':winner==='player'?'🏆 DUELO · VICTORIA':`🏎️ DUELO · ${this._duelRivalName()} GANA`);
     this._duelHud?._state?.setText?.(this._jinamarDuel?(winner==='unclassified'?'CONTROL PENDIENTE':'2/2 PASADAS · FIN'):`${this._duelLapTarget}/${this._duelLapTarget} VUELTAS · FIN`);
@@ -305,6 +319,10 @@ export class RaceScene extends CurrentRaceScene {
       card.appendChild(credit);
     }
     document.body.appendChild(root);this._duelResultDom=root;
+    const workshop=this._standaloneJinamarWorkshop;
+    if(workshop)attachWorkshopNotice(card,{ids:[workshop.receipt.id],settle:()=>{
+      const initial=workshop.initial;workshop.initial=null;return initial??workshop.settle();
+    }});
     root.querySelector('[data-a="again"]')?.addEventListener('click',()=>{
       const restart=(pilot)=>{
         root.remove();this._duelResultDom=null;
