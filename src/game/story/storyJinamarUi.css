@@ -97,3 +97,12 @@
 .tdr-jin-replay-driver time{font:800 16px ui-monospace,monospace}
 .tdr-jin-replay [role=status]{min-height:1em;margin-top:6px}
 @media(orientation:portrait){.tdr-jin-replay canvas{height:min(53dvh,440px)}}
+/* Keep the primary action visible even with split times expanded on short phones. */
+@media(max-height:390px) and (orientation:landscape){
+ .tdr-jin-result{padding:8px 12px}
+ .tdr-jin-result-headline{min-height:37px}
+ .tdr-jin-result-lane{padding:6px 9px}
+ .tdr-jin-result-driver :is(.tdr-story-helmet,.tdr-result-portrait){width:34px;height:34px}
+ .tdr-jin-result-splits summary{min-height:32px}
+ .tdr-jin-result-split-grid > *{padding-block:3px}
+}
