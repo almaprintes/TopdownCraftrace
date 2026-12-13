@@ -57,7 +57,7 @@ function sheet(host,title,label,back,focusFrom,beforeBack){
   identity.append(brand,heading);header.append(identity);
   if(back)header.append(button(msg('Volver','Back'),()=>{if(beforeBack?.())return;root.remove();back();focusFrom?.focus({preventScroll:true});}));
   card.append(header);root.append(card);host.append(root);
-  return {root,card};
+  return {root,card,header};
 }
 function tile(parent,title,kicker,description,kind,action){
   const b=button('',action||(()=>{}),'tdr-duel-tile');b.dataset.kind=kind;
@@ -97,12 +97,12 @@ export function mountRaceProgram(scene,lobby,returnFocus,{initial,setup:rawSetup
   let discipline='circuit',viewSetup=normalizedProgramSetup(rawSetup),cachedAiSetup={};
   function lobbyModes(){
     host.replaceChildren();
-    const {card}=sheet(host,msg('Elige cómo jugar','Choose how to play'),msg('TOP DOWN RACE','TOP DOWN RACE'));
+    const {card,header}=sheet(host,msg('Elige cómo jugar','Choose how to play'),msg('TOP DOWN RACE','TOP DOWN RACE'));
     const settings=button('',()=>openModeSettings(scene),'tdr-mode-settings');
     settings.dataset.modeSettings='1';
     settings.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"/><circle cx="9" cy="5" r="2" fill="#222b35"/><circle cx="15" cy="12" r="2" fill="#222b35"/><circle cx="8" cy="19" r="2" fill="#222b35"/></svg>';
     settings.append(el('span',msg('Configuración','Settings')));
-    card.querySelector('.tdr-duel-top').append(settings);
+    header.append(settings);
     if(focusSettings){focusSettings=false;settings.focus({preventScroll:true});}
     const grid=raceTiles(card);grid.dataset.program='main';
     tile(grid,msg('Progresión','Progression'),msg('CRAFTRACE CLÁSICO','CLASSIC CRAFTRACE'),
