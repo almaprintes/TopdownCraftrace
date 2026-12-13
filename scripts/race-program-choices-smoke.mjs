@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
+import {readPracticeSelection,rememberPracticeSelection,PRACTICE_SELECTION_KEY} from '../src/game/localDuel/practiceSelection.js';
 import {normalizedProgramSetup,openRallyCatalogue} from '../src/game/navigation/gameNavigation.js';
 
 // Evaluate the actual menu handlers with a minimal document. Heavy game
@@ -32,7 +33,7 @@ const storage=new Map();
 const localStorage={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)};
 let previewCar;
 const launch=runInNewContext(src+'\nmountRaceProgram;',{
-  normalizedProgramSetup,openRallyCatalogue,__tdrWarmRaceScene:async()=>true,hasTrack:()=>true,renderStoryDashboard:card=>card.append(Object.assign(new Node('p'),{textContent:'CAMPAIGN QA'})),
+  normalizedProgramSetup,openRallyCatalogue,readPracticeSelection,rememberPracticeSelection,__tdrWarmRaceScene:async()=>true,hasTrack:()=>true,renderStoryDashboard:card=>card.append(Object.assign(new Node('p'),{textContent:'CAMPAIGN QA'})),
   renderWeeklyGp:card=>card.append(Object.assign(new Node('p'),{textContent:'WEEKLY GP QA'})),
   env:{},document:{body,createElement:t=>new Node(t)},localStorage,getLanguage:()=>'es',
   getTrackPublicName:id=>id,duelTurn:()=>null,getPilotProfile:()=>({name:'Piloto'}),
@@ -79,12 +80,20 @@ carSelect.value='locked_car';carSelect.handlers.change();
 select.value='jinamar';await byLabel('Entrar en pista').click();
 assert.deepEqual(action,['race','{"gameMode":"timeattack","trackKey":"jinamar","carId":"locked_car","practiceSession":true}']);
 assert.equal(localStorage.getItem('tdr2:trackKey'),null);
+assert.deepEqual(JSON.parse(localStorage.getItem(PRACTICE_SELECTION_KEY)),{trackKey:'jinamar',carId:'locked_car'});
+byLabel('Volver').click();kind('practice').click();
+const rememberedPicks=tree(body).filter(n=>n.tag==='select');
+assert.deepEqual(rememberedPicks.map(n=>n.value),['jinamar','locked_car']);
+localStorage.setItem(PRACTICE_SELECTION_KEY,'invalid json');
+assert.deepEqual(readPracticeSelection(localStorage),{});
+assert.equal(rememberPracticeSelection({setItem(){throw Error('quota');}},{trackKey:'base',carId:'helix_spark'}),false);
 byLabel('Volver').click();kind('circuit').click();
 assert.equal(kind('online'),undefined);
 kind('weekly-gp').click();assert.ok(tree(body).some(n=>n.textContent==='WEEKLY GP QA'));
 byLabel('Volver').click();
 kind('practice').click();
 const [lapSelect,selectedCar]=tree(body).filter(n=>n.tag==='select');
+assert.deepEqual([lapSelect.value,selectedCar.value],['base','avenir_gripline']);
 assert.deepEqual(tree(lapSelect).filter(n=>n.tag==='option').map(n=>n.value),['base','back']);
 lapSelect.value='back';selectedCar.value='helix_spark';await byLabel('Entrar en pista').click();
 assert.deepEqual(action,['timeattack','base','inverse','helix_spark']);assert.equal(lobby.inert,false);

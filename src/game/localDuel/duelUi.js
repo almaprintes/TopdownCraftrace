@@ -10,6 +10,7 @@ import {devFullTrackAccessEnabled,isTrackUnlocked} from '../tracks/trackUnlocks.
 import {selectorPhotoPath} from '../tracks/trackSelectorPhotos.js';
 import {JINAMAR_NATIVE_TRACK} from '../jinamar/nativeVenue.mjs';
 import {practiceGarageCars} from '../cars/practiceCars.js';
+import {readPracticeSelection,rememberPracticeSelection} from './practiceSelection.js';
 import {getLanguage} from '../i18n/index.js';
 import {getPilotProfile} from '../social/pilotProfile.js';
 import {DUEL_CAR,clock,formatGap,rankDuel,readDuels,duelTurn,createDuel,cancelDuel,saveDuelFinish,launchSavedDuel} from './duelState.js';
@@ -183,6 +184,8 @@ export function mountRaceProgram(scene,lobby,returnFocus,{initial,setup:rawSetup
      isolated?msg('ENTRENAMIENTO LIBRE','FREE PRACTICE'):msg('CIRCUITO · EN SOLITARIO','CIRCUIT · SOLO'),
      isolated?lobbyModes:()=>arena('practice'));
     const layout=el('div','','tdr-program-practice');
+    const remembered=isolated?readPracticeSelection(globalThis.localStorage):{};
+    const selection=isolated?(initial==='practice'?{...remembered,...normalizedProgramSetup(rawSetup)}:remembered):viewSetup;
     const venue=mountDuelVenueCard({name:course,photo:trackArt,english:en()});
     const options=el('section','','tdr-program-practice-controls');
     const label=el('label',msg('Pista','Track'));
@@ -205,7 +208,7 @@ export function mountRaceProgram(scene,lobby,returnFocus,{initial,setup:rawSetup
       const current=selectedCircuitRaceId(scene.selectedTrackKey,localStorage);
       if(available(current))select.value=current;
     }catch{}
-    if(viewSetup.trackKey&&available(viewSetup.trackKey))select.value=viewSetup.trackKey;
+    if(selection.trackKey&&available(selection.trackKey)&&Array.from(select.children).some(group=>Array.from(group.children).some(opt=>opt.value===selection.trackKey)))select.value=selection.trackKey;
     const carLabel=el('label',msg('Coche','Car'));
     const carSelect=el('select');carSelect.setAttribute('aria-label',msg('Coche','Car'));
     const cars=new Map(practiceGarageCars({allPublished:isolated}).map(spec=>[spec.id,spec]));
@@ -213,7 +216,7 @@ export function mountRaceProgram(scene,lobby,returnFocus,{initial,setup:rawSetup
       const opt=el('option',spec.name);opt.value=spec.id;carSelect.append(opt);
     }
     if(cars.has(scene.selectedCarId))carSelect.value=scene.selectedCarId;
-    if(cars.has(viewSetup.carId))carSelect.value=viewSetup.carId;
+    if(cars.has(selection.carId))carSelect.value=selection.carId;
     const showCar=()=>venue.setPracticeCar(cars.get(carSelect.value));
     carSelect.addEventListener('change',showCar);
     venue.update(select.value);showCar();
@@ -223,17 +226,25 @@ export function mountRaceProgram(scene,lobby,returnFocus,{initial,setup:rawSetup
     const go=button(msg('Entrar en pista','Start driving'),async()=>{
       const id=select.value;
       const practiceCarId=carSelect.value;
-      if(!cars.has(practiceCarId)||!available(id)||typeof scene._startSelectedMode!=='function')return;
+      if(go.disabled||!cars.has(practiceCarId)||!available(id))return;
       if(isolated){
-        go.disabled=true;
+        go.disabled=true;select.disabled=true;carSelect.disabled=true;
+        go.textContent=msg('Cargando pista…','Loading track…');
+        issue.textContent=msg('Preparando la pista seleccionada.','Preparing the selected track.');
         try{
           if(await globalThis.__tdrWarmRaceScene?.()!==true)throw Error();
-          if(!card.isConnected)return;
+          if(!card.isConnected||scene.sys?.isActive?.()===false)return;
+          rememberPracticeSelection(globalThis.localStorage,{trackKey:id,carId:practiceCarId});
           scene.scene.start('race',{gameMode:'timeattack',trackKey:id,carId:practiceCarId,practiceSession:true});
-        }catch{issue.textContent=msg('No se pudo cargar la pista.','Could not load the track.');}
-        finally{go.disabled=false;}
+        }catch{
+          if(!card.isConnected)return;
+          issue.textContent=msg('No se pudo cargar la pista. Puedes reintentar.','Could not load the track. You can try again.');
+          go.disabled=false;select.disabled=false;carSelect.disabled=false;
+          go.textContent=msg('Entrar en pista','Start driving');go.focus({preventScroll:true});
+        }
         return;
       }
+      if(typeof scene._startSelectedMode!=='function')return;
       // Preserve the same track preferences and normal time-trial departure.
       // Tenerife's historic base is anti-clockwise; other bases are normal.
       try{
@@ -247,7 +258,7 @@ export function mountRaceProgram(scene,lobby,returnFocus,{initial,setup:rawSetup
       }
       close();scene._startSelectedMode('timeattack',{practiceCarId,raceProgramOrigin:'clock'});
     },'is-primary');
-    go.disabled=!cars.size||!select.value||typeof scene._startSelectedMode!=='function';
+    go.disabled=!cars.size||!select.value||(!isolated&&typeof scene._startSelectedMode!=='function');
     label.append(select);carLabel.append(carSelect);
     const picks=el('div','','tdr-program-practice-picks');picks.append(label,carLabel);
     options.append(picks,el('p',isolated?
@@ -263,7 +274,7 @@ export function mountRaceProgram(scene,lobby,returnFocus,{initial,setup:rawSetup
     }
     options.append(issue);
     layout.append(venue.root,options);card.append(layout);
-    select.focus({preventScroll:true});
+    (isolated?go:select).focus({preventScroll:true});
   }
   function aiArchive(returnTo,restore=null){
     host.replaceChildren();
