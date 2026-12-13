@@ -73,15 +73,53 @@ const {useCompactJinamarOnlineArt,mountJinamarScenery}=await import('../src/game
 assert.equal(useCompactJinamarOnlineArt({}, {userAgent:'Mozilla (iPhone)'}),true);
 assert.equal(useCompactJinamarOnlineArt({}, {userAgent:'Mozilla (Android 15)'}),false);
 assert.equal(useCompactJinamarOnlineArt(null,{userAgent:'Mozilla (iPhone)'}),false);
-let images=0,updates=0;
-const image={setOrigin(){return this;},setDisplaySize(){return this;},setDepth(){return this;},destroy(){}};
-const mockScene={_jinamarDuel:{artFrame:{x:0,y:0,width:3000,height:2100}},
- textures:{exists:()=>true,remove(){}},add:{image(){images++;return image;}},
- events:{on(){updates++;},off(){},once(){}}};
-const mockPlan={version:'v1',overview:'overview.webp',deck:{file:'deck.webp',x:10,y:15,width:20,height:30}};
-const compact=mountJinamarScenery(mockScene,mockPlan,{details:false});
-assert.equal(images,2);assert.equal(updates,0);assert.equal(compact.tiles.size,0);
-compact.stop();
+assert.equal(useCompactJinamarOnlineArt({}, {platform:'MacIntel',maxTouchPoints:5}),true);
+const {EventEmitter}=await import('node:events');
+const mockPlan={version:'v1',root:'/',decodeLimit:1408,overview:'overview.webp',
+ deck:{file:'deck.webp',x:10,y:15,width:20,height:30},
+ tiles:Array.from({length:12},(_,i)=>({id:String(i),file:'tile-'+i+'.webp',x:i%6*2048,y:Math.floor(i/6)*2048,width:2048,height:2048}))};
+const keys=new Set(['jinamar-painted-v1-overview.webp','jinamar-painted-v1-deck.webp']);
+const visible=[];
+const events=new EventEmitter();
+const camera={width:932,height:430,zoom:.8};
+const mockScene={_jinamarDuel:{artFrame:{x:0,y:0,width:12288,height:4096}},game:{renderer:{
+ gl:{MAX_TEXTURE_SIZE:3379,getParameter:()=>4096}
+}}, cameras:{main:camera},carBody:{x:2070,y:2050},events,
+ textures:{exists:k=>keys.has(k),remove:k=>keys.delete(k),addImage(k){keys.add(k);return true;}},
+ add:{image(x,y,k){visible.push(k);return {setOrigin(){return this;},setDisplaySize(){return this;},setDepth(){return this;},destroy(){visible.splice(visible.indexOf(k),1);}};}}};
+const requests=[];
+globalThis.Image=class{
+ set src(value){this.url=value;requests.push(this);}
+ removeAttribute(){this.url=null;}
+ deliver(w=1024,h=w){this.naturalWidth=w;this.naturalHeight=h;const fn=this.onload;this.onload=null;this.onerror=null;fn?.();}
+};
+const detail=mountJinamarScenery(mockScene,mockPlan,{iosOnline:true});
+assert.equal(visible.length,2,'overview and bridge immediately available');
+assert.equal(requests.length,1,'only one image may decode on the first frame');
+events.emit('postupdate',100);
+assert.equal(requests.length,1,'no parallel decode while the previous tile is pending');
+requests[0].deliver(2048);
+assert.equal(visible.length,2,'oversized detail never reaches GPU; leave overview');
+for(let now=200;now<=1500;now+=100){
+ requests.at(-1).deliver();
+ events.emit('postupdate',now);
+ assert.ok(detail.tiles.size<=6);
+ assert.ok([...detail.tiles.values()].filter(t=>t.image).length<=1);
+ assert.ok(keys.size<=8);
+}
+assert.ok(visible.length>=5,'recover real detail at racing zoom');
+const old=visible.filter(k=>k.startsWith('jinamar-hd-'));
+camera.worldView={width:900,height:500,centerX:11500,centerY:1000};
+events.emit('postupdate',1600);
+assert.ok(old.every(k=>!keys.has(k)),'pan evicts previous GPU textures');
+const late=requests.at(-1);
+events.emit('shutdown');
+late.deliver();
+assert.equal(keys.size,0,'shutdown releases even the fallback and deck');
+assert.equal(visible.length,0);
+assert.equal(events.listenerCount('postupdate'),0);
+delete globalThis.Image;
 assert.match(read('scenes/RaceScene.js'),/this\._compactJinamarOnlineArt\)\)queueJinamarScenery/);
 assert.match(read('scenes/RaceScene.js'),/if \(!imageNativeVisual && this\._compactJinamarOnlineArt\) \{[\s\S]+this\.bgOff=null/);
-console.log('PASS iOS online uses only the small overview and deck; no texture streaming or procedural world mask at launch.');
+assert.match(read('scenes/RaceDuelStandaloneScene.js'),/mountJinamarScenery\(this,jinamarSceneryPlan,\{iosOnline:this\._compactJinamarOnlineArt\}\)/);
+console.log('PASS iOS online restores painted detail within its texture and decode budgets, preserving the no-world-mask fallback.');
