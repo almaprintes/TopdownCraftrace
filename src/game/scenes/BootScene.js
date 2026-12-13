@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { applyCarOverrides } from '../cars/carSpecs.js';
 import { IS_PROD_BUILD } from '../buildTarget.js';
 import { duelEnabled } from '../localDuel/duelState.js';
+import {takePracticeRecovery} from '../localDuel/practiceLoadRecovery.js';
 
 function bootMark(phase, extra={}) {
   try {
@@ -62,7 +63,11 @@ export class BootScene extends Phaser.Scene {
     // but DEV web opens directly on the mode chooser after account setup.
     const launchMenu=()=>{
       bootMark('menu-start');
-      this.scene.start('menu',duelEnabled(IS_PROD_BUILD)?{openProgram:'modes'}:undefined);
+      let openProgram='modes';
+      if(duelEnabled(IS_PROD_BUILD)){
+        try{if(takePracticeRecovery({storage:sessionStorage,location}))openProgram='practice';}catch{}
+      }
+      this.scene.start('menu',duelEnabled(IS_PROD_BUILD)?{openProgram}:undefined);
     };
 
     // Public builds must enter the lobby immediately: no DEV-only modal or click gate.

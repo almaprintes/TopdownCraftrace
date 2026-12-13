@@ -11,6 +11,7 @@ import {selectorPhotoPath} from '../tracks/trackSelectorPhotos.js';
 import {JINAMAR_NATIVE_TRACK} from '../jinamar/nativeVenue.mjs';
 import {practiceGarageCars} from '../cars/practiceCars.js';
 import {readPracticeSelection,rememberPracticeSelection} from './practiceSelection.js';
+import {recoverPracticeLoad} from './practiceLoadRecovery.js';
 import {getLanguage} from '../i18n/index.js';
 import {getPilotProfile} from '../social/pilotProfile.js';
 import {DUEL_CAR,clock,formatGap,rankDuel,readDuels,duelTurn,createDuel,cancelDuel,saveDuelFinish,launchSavedDuel} from './duelState.js';
@@ -98,7 +99,8 @@ export function mountRaceProgram(scene,lobby,returnFocus,{initial,setup:rawSetup
   let discipline='circuit',viewSetup=normalizedProgramSetup(rawSetup),cachedAiSetup={};
   function lobbyModes(){
     host.replaceChildren();
-    const {card,header}=sheet(host,msg('Elige cómo jugar','Choose how to play'),msg('TOP DOWN RACE','TOP DOWN RACE'));
+    const {root,card,header}=sheet(host,msg('Elige cómo jugar','Choose how to play'),msg('TOP DOWN RACE','TOP DOWN RACE'));
+    root.classList.add('tdr-mode-home');
     const settings=button('',()=>openModeSettings(scene),'tdr-mode-settings');
     settings.dataset.modeSettings='1';
     settings.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"/><circle cx="9" cy="5" r="2" fill="#222b35"/><circle cx="15" cy="12" r="2" fill="#222b35"/><circle cx="8" cy="19" r="2" fill="#222b35"/></svg>';
@@ -232,13 +234,21 @@ export function mountRaceProgram(scene,lobby,returnFocus,{initial,setup:rawSetup
         go.textContent=msg('Cargando pista…','Loading track…');
         issue.textContent=msg('Preparando la pista seleccionada.','Preparing the selected track.');
         try{
-          if(await globalThis.__tdrWarmRaceScene?.()!==true)throw Error();
+          if(await globalThis.__tdrWarmRaceScene?.()!==true)throw Error('race bundle unavailable');
           if(!card.isConnected||scene.sys?.isActive?.()===false)return;
           rememberPracticeSelection(globalThis.localStorage,{trackKey:id,carId:practiceCarId});
           scene.scene.start('race',{gameMode:'timeattack',trackKey:id,carId:practiceCarId,practiceSession:true});
-        }catch{
+        }catch(error){
           if(!card.isConnected)return;
-          issue.textContent=msg('No se pudo cargar la pista. Puedes reintentar.','Could not load the track. You can try again.');
+          if(globalThis.__tdrRaceResourceFailed===true){
+            try{
+              rememberPracticeSelection(globalThis.localStorage,{trackKey:id,carId:practiceCarId});
+              issue.textContent=msg('Actualizando el juego para recuperar la carga…','Refreshing the game to recover loading…');
+              if(recoverPracticeLoad({storage:globalThis.sessionStorage,location:globalThis.location}))return;
+            }catch{}
+          }
+          console.warn('[practice] Could not start',error);
+          issue.textContent=msg('No se pudo cargar la pista. Reintenta o vuelve a abrir el juego.','Could not load the track. Retry or reopen the game.');
           go.disabled=false;select.disabled=false;carSelect.disabled=false;
           go.textContent=msg('Entrar en pista','Start driving');go.focus({preventScroll:true});
         }

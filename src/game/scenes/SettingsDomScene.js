@@ -4,6 +4,7 @@ import {observeAppHeader,appBackLabel} from '../ui/TdrAppHeader.js';
 import { defaultControlLayout, saveControlLayout, resetControlLayout, sanitizeLayoutPoint } from '../controls/controlLayout.js';
 import { t, getLanguage } from '../i18n/index.js';
 import settingsPremiumCss from '../ui/settings-premium.css?inline';
+import settingsChooserCss from '../ui/settings-racing-chooser.css?inline';
 
 const STORAGE_KEY='tdr2:settings';
 const AUDIO_EVENT='tdr2:audio-settings';
@@ -59,11 +60,17 @@ export class SettingsScene extends Phaser.Scene{
     // Append the shared modern Paddock skin after the old per-scene
     // rules. DOM, user preferences and calibration events remain unchanged.
     style.textContent += '\n' + settingsPremiumCss;
+    const fromModes=this._settingsNavigation?.settingsFrom==='modes';
+    if(fromModes)style.textContent += '\n' + settingsChooserCss;
     document.head.appendChild(style);
-    const root=document.createElement('div');root.id='tdr-settings2';this.root=root;
+    const root=document.createElement('div');root.id='tdr-settings2';if(fromModes)root.classList.add('s2-racing-chooser');this.root=root;
     root.innerHTML=`<div class="s2top"><button class="s2back">${appBackLabel()}</button><div class="s2title">${t('settings.title')}</div><div class="s2save">${getLanguage()==='en'?'SETTINGS SAVED':'AJUSTES GUARDADOS'}</div></div><div class="s2tabs"><button class="s2tab on" data-tab="controls">${t('settings.controls')}</button><button class="s2tab" data-tab="video">${t('settings.video')}</button><button class="s2tab" data-tab="audio">${t('settings.audio')}</button><button class="s2tab" data-tab="legal">${t('settings.legal')}</button></div><div class="s2body"></div>`;
     document.body.appendChild(root);
-    this._appHeaderDispose=observeAppHeader(root,'.s2top');
+    if(fromModes){
+      root.querySelector('.s2back').textContent=getLanguage()==='en'?'Back':'Volver';
+      const title=root.querySelector('.s2title');
+      const heading=document.createElement('h1');heading.className=title.className;heading.textContent=getLanguage()==='en'?'Settings':'Configuración';title.replaceWith(heading);
+    }else this._appHeaderDispose=observeAppHeader(root,'.s2top');
     root.querySelector('.s2back').onclick=()=>returnFromSettings(this,this._settingsNavigation);
     root.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>this._renderTab(b.dataset.tab));
     this._renderTab('controls');

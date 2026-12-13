@@ -34,3 +34,15 @@ assert.deepEqual(action(s=>returnFromSettings(s,settingsReturn({settingsFrom:'no
 assert.deepEqual(action(returnFromRace,{_testMode:true,_returnSceneKey:'TrackStudioScene',_returnSceneData:{fromTrackStudioPreview:true}}),{key:'TrackStudioScene',data:{fromTrackStudioPreview:true}});
 assert.deepEqual(action(returnFromRace),{key:'menu',data:undefined});
 console.log('PASS navigation: exact race origins, preserved selections, rally, duels, profile and editor fallback.');
+
+const {recoverPracticeLoad,takePracticeRecovery,isRaceResourceLoadFailure}=await import('../src/game/localDuel/practiceLoadRecovery.js');
+const session=new Map(),storage={getItem:k=>session.get(k),setItem:(k,v)=>session.set(k,v),removeItem:k=>session.delete(k)};
+const loc={href:'https://almaprintes.github.io/TopdownCraftrace/dev/',replace(url){this.href=url;}};
+assert.equal(isRaceResourceLoadFailure(new Error('Importing a module script failed.')),true);
+assert.equal(isRaceResourceLoadFailure(new Error('Missing scene export RaceScene')),false);
+assert.equal(recoverPracticeLoad({storage,location:loc,now:1800000000000}),true);
+assert.match(loc.href,/practiceUpdate=1800000000000$/);
+assert.equal(recoverPracticeLoad({storage,location:loc}),false);
+assert.equal(takePracticeRecovery({storage,location:loc}),true);
+assert.equal(takePracticeRecovery({storage,location:loc}),false);
+assert.equal(recoverPracticeLoad({storage,location:{href:'https://almaprintes.github.io/TopdownCraftrace/beta/'}}),false);

@@ -1,0 +1,57 @@
+/* Same graphite and warm emphasis as the opening selector. No setting changes. */
+#tdr-settings2.s2-racing-chooser{
+ --s2-amber:#f5be79;--s2-paper:#f6f7fa;--s2-grey:#c6cdd5;--s2-border:#4b5460;
+ background:radial-gradient(ellipse at 82% 0%,#23313e 0%,transparent 57%),linear-gradient(160deg,#111820,#0d1218 67%);
+ padding:0 max(calc((100vw - 1000px)/2),calc(12px + 2vw),env(safe-area-inset-right,0px))
+  max(7px,env(safe-area-inset-bottom,0px)) max(calc((100vw - 1000px)/2),calc(12px + 2vw),env(safe-area-inset-left,0px));
+}
+#tdr-settings2.s2-racing-chooser .s2top{
+ min-height:54px;height:auto;gap:7px;flex-shrink:0;
+ padding:max(4px,env(safe-area-inset-top,0px)) 8px 4px;
+ background:#161e27;clip-path:none;border:0;border-bottom:1px solid #48525d;box-shadow:0 6px 12px #080c125b
+}
+#tdr-settings2.s2-racing-chooser .s2top::before{display:none}
+#tdr-settings2.s2-racing-chooser .s2title{
+ font:950 italic clamp(18px,4.9dvh,34px)/1.02 system-ui,sans-serif;letter-spacing:-.04em;
+ text-transform:capitalize;margin:0;padding:0 0 0 9px;min-width:0;color:var(--s2-paper);
+ position:relative;text-shadow:none;overflow-wrap:anywhere;flex:1 1 auto
+}
+#tdr-settings2.s2-racing-chooser .s2title::before{
+ content:'';position:absolute;inset:10% auto 10% 1px;width:3px;transform:skewX(-11deg);background:var(--s2-amber)
+}
+#tdr-settings2.s2-racing-chooser .s2back{order:3;flex:none}
+#tdr-settings2.s2-racing-chooser .s2save{
+ margin:0;padding:0;white-space:normal;color:var(--s2-grey);font-size:.64rem;
+ border:0;background:none;clip-path:none;letter-spacing:normal
+}
+#tdr-settings2.s2-racing-chooser .s2save::before{content:none}
+#tdr-settings2.s2-racing-chooser .s2tabs{
+ display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;
+ margin:6px 0;flex-shrink:0
+}
+#tdr-settings2.s2-racing-chooser :is(.s2tab,.s2choice,.s2back,.s2cta,.s2apply){
+ display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:0;
+ padding:5px 8px;clip-path:none;border-radius:7px;
+ background:linear-gradient(180deg,#303842,#1a222b);border:1px solid var(--s2-border);color:var(--s2-paper);
+ box-shadow:none;text-shadow:none;font-weight:800;letter-spacing:normal
+}
+#tdr-settings2.s2-racing-chooser .s2tab{font-size:clamp(.65rem,1.35vw,.83rem)}
+#tdr-settings2.s2-racing-chooser :is(.s2tab.on,.s2choice.on,.s2apply,.s2cta){
+ background:linear-gradient(165deg,#ffdfa5,#f3b56c);color:#24160c;border-color:#ffe0a6
+}
+#tdr-settings2.s2-racing-chooser .s2body{padding:1px 0 6px;scrollbar-color:#776654 #121820}
+#tdr-settings2.s2-racing-chooser .s2grid{gap:7px}
+#tdr-settings2.s2-racing-chooser .s2card{
+ clip-path:none;min-height:0;padding:8px 10px;border:1px solid #394550;border-radius:7px;background:#1a222b;
+ box-shadow:none
+}
+#tdr-settings2.s2-racing-chooser .s2card::before,#tdr-settings2.s2-racing-chooser .s2card::after{display:none}
+#tdr-settings2.s2-racing-chooser .s2row{gap:5px;margin-top:6px}
+#tdr-settings2.s2-racing-chooser :is(.s2desc,.s2note){color:var(--s2-grey)}
+#tdr-settings2.s2-racing-chooser .s2switch{min-height:36px;border-color:#67717b;background:#242d38}
+#tdr-settings2.s2-racing-chooser .s2switch.on{border-color:var(--s2-amber);background:#765234}
+#tdr-settings2.s2-racing-chooser .s2range{accent-color:var(--s2-amber)}
+#tdr-settings2.s2-racing-chooser .s2val{color:var(--s2-amber)}
+@media(max-width:540px) and (orientation:portrait){
+ #tdr-settings2.s2-racing-chooser .s2tabs{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
