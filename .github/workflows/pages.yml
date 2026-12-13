@@ -475,6 +475,9 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          # Large game assets may still be syncing when the default 10 minutes expire.
+          timeout: '1200000'
       - name: Verify the LIVE DEV serves this commit
         shell: bash
         env:
