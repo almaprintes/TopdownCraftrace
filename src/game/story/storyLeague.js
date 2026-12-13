@@ -105,3 +105,23 @@ export function storyJournal(s,limit=28){
   const order={roster:0,succession:1,season:2,result:3,leader:4};
   return entries.sort((a,b)=>b.event-a.event||order[a.kind]-order[b.kind]).slice(0,limit);
 }
+
+// A ceremony is a read of the official season, never a new result or award.
+export function storySeasonFinale(s,season){
+  if(!Number.isSafeInteger(season)||season<1||season*STORY_SEASON_LENGTH>s.eventNumber)return null;
+  const results=s.results.filter(r=>r.season===season);
+  if(new Set(results.map(r=>r.slot)).size!==STORY_SEASON_LENGTH||
+     !Array.from({length:STORY_SEASON_LENGTH},(_,slot)=>results.some(r=>r.slot===slot)))return null;
+  const rows=storyStandings(s,season).filter(row=>row.starts);
+  const last=results.find(r=>r.slot===STORY_SEASON_LENGTH-1);
+  const player=rows.find(row=>row.id===key('human',last.generation));
+  return rows.length&&player?{season,player,podium:rows.filter(row=>row.rank<=3),last}:null;
+}
+export function pendingStorySeasonFinale(s){
+  if(!s?.eventNumber||s.eventNumber%STORY_SEASON_LENGTH)return null;
+  const season=s.eventNumber/STORY_SEASON_LENGTH;
+  return (s.seasonFinaleSeen??0)<season?storySeasonFinale(s,season):null;
+}
+export function acknowledgeStorySeasonFinale(s,season){
+  return pendingStorySeasonFinale(s)?.season===season?{...s,seasonFinaleSeen:season}:null;
+}

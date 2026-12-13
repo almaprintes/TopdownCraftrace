@@ -215,3 +215,40 @@ try{
  if(oldSession)Object.defineProperty(globalThis,'sessionStorage',oldSession);else delete globalThis.sessionStorage;
 }
 console.log('PASS Campaign GP: flying laps, 17-person grid with rookies, reload, quota/retry, and no XP/Elo before race.');
+
+const {storySeasonFinale,pendingStorySeasonFinale,acknowledgeStorySeasonFinale}=await import('../src/game/story/storyLeague.js');
+let year=league;
+const placements=[1,1,1,1,2,3,4,7,11,12];
+placements.forEach((place,i)=>{
+ const r=storyRound(year);
+ const ids=year.grid.map(p=>p.id);
+ // Different leaders throughout the season, with Falcón winning the finale.
+ const order=i===9?ids:[...ids.slice(i),...ids.slice(0,i)];
+ order.splice(place-1,0,'human');
+ year=finishStoryRound(year,{track:r.key,token:r.token,finishers:order.map((id,j)=>({id,elapsedMs:54000+j*300}))});
+ if(i<9)assert.equal(pendingStorySeasonFinale(year),null);
+});
+const finale=pendingStorySeasonFinale(year);
+assert.equal(finale.player.points,151);
+assert.equal(finale.player.rank,1);
+assert.deepEqual(finale.podium.map(row=>row.rank),[1,2,3]);
+assert.equal(finale.last.rows[0].id,'falcon');
+assert.equal(storySeasonFinale(year,2),null);
+assert.equal(storySeasonFinale({...year,results:year.results.slice(1)},1),null);
+const acknowledged=acknowledgeStorySeasonFinale(year,1);
+assert.deepEqual(acknowledged,{...year,seasonFinaleSeen:1});
+assert.equal(acknowledgeStorySeasonFinale(acknowledged,1),null);
+assert.equal(pendingStorySeasonFinale(JSON.parse(JSON.stringify(acknowledged))),null);
+assert.deepEqual(storySeasonFinale(acknowledged,1),finale);
+assert.deepEqual(storySeasonFinale(finish(year,16),1),finale);
+assert.equal(pendingStorySeasonFinale(finish(year,16)),null);
+const second=Array.from({length:10}).reduce(s=>finish(s,16),acknowledged);
+assert.equal(pendingStorySeasonFinale(second).season,2);
+assert.equal(pendingStorySeasonFinale(second).player.rank,17);
+const tie=Array.from({length:10}).reduce(s=>{
+ const r=storyRound(s);
+ return finishStoryRound(s,{track:r.key,token:r.token,finishers:
+  [s.human,...s.grid].map((p,i)=>({id:p.id,elapsedMs:Math.max(1,i)*1000}))});
+},league);
+assert.deepEqual(pendingStorySeasonFinale(tie).podium.map(p=>p.rank),[1,1,3]);
+console.log('PASS Campaign season ceremony: prior saves, 151-point champion vs different finale victor, countback, ties, losses, persistent acknowledgement and no change to records.');

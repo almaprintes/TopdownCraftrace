@@ -20,7 +20,8 @@ import {storyChronicle,storyChronicleTeaser} from './storyChronicle.js';
 import {raceChronicleArticle} from '../ui/raceChronicleUi.js';
 import {normalizeStoryIdentity} from './storyIdentity.js';
 import {commitDurableStoryReceipt,pendingStoryResult,prepareStoryRecovery} from './storyResultRecovery.js';
-import {storyDriver,storyDriverKey,storyStandings,storyJournal,storyPoints} from './storyLeague.js';
+import {storyDriver,storyDriverKey,storyStandings,storyJournal,storyPoints,storySeasonFinale,pendingStorySeasonFinale,acknowledgeStorySeasonFinale} from './storyLeague.js';
+import {storySeasonPodium} from './storySeasonPodium.js';
 import {storyPortrait,storyIdentityFields,styleName,standingsUi,journalUi} from './storyLeagueUi.js';
 import {showRallyBroadcastAfter} from '../rally/rallyBroadcast.js';
 import {finishStoryStage} from './storyRuntime.js';
@@ -116,6 +117,7 @@ export function renderStoryDashboard(card,scene){
  };
  const openDriver=id=>go({kind:'driver',id});
  const openReport=event=>go({kind:'report',event});
+ const openPodium=season=>go({kind:'podium',season});
  const openDebut=()=>go({kind:'debut-article'});
  const render=()=>{
   container.replaceChildren();
@@ -165,6 +167,20 @@ export function renderStoryDashboard(card,scene){
   const firstVenue=course(STORY_EVENTS[0].key);
   const debutNews=storyDebutStory(s,{venue:firstVenue,language:getLanguage()});
   const editOwn=()=>go({kind:'driver',id:playerId,edit:true});
+  const pendingFinale=view.kind==='league'?pendingStorySeasonFinale(s):null;
+  const finale=pendingFinale||(view.kind==='podium'?storySeasonFinale(s,view.season):null);
+  if(finale){
+   heading.textContent=T('Fin de temporada','Season finale');
+   container.append(storySeasonPodium(s,finale,{
+    onStandings:()=>go({kind:'season',season:finale.season}),
+    onContinue:pendingFinale?async()=>{
+     if(currentAiCareerScope()!==scope)throw Error('campaign-owner-changed');
+     const saved=await mutateStory(scope,latest=>latest?.id===s.id?acknowledgeStorySeasonFinale(latest,finale.season):null);
+     if(!saved&&pendingStorySeasonFinale(currentStory(scope)))throw Error('campaign-finale-not-saved');
+     if(card.isConnected){render();scroller.scrollTop=0;heading?.focus({preventScroll:true});}
+    }:null
+   }));return;
+  }
   heading.textContent=({league:T('Campaña','Campaign'),driver:T('Ficha de piloto','Driver profile'),
     news:T('Noticias de la parrilla','Grid news'),report:T('Crónica de la prueba','Race report'),recovery:T('Recuperar resultado','Recover result'),archive:T('Archivo deportivo','Race archives'),
     'debut-article':T('El debut','The debut'),season:T('Temporada ','Season ')+view.season})[view.kind]||T('Campaña','Campaign');
@@ -173,7 +189,7 @@ export function renderStoryDashboard(card,scene){
    const feed=storyJournal(s,36),latest=feed.find(e=>e.kind==='result');
    if(debutNews)feed.push(debutNews);
    panel.append(pressMasthead(latest?T('TEMPORADA ','SEASON ')+latest.season:T('TEMPORADA 1 · EDICIÓN INAUGURAL','SEASON 1 · INAUGURAL EDITION')),
-    journalUi(feed,course,openDriver,{openReport,openDebut,teaser,frontPage:true,pressTrackFigure,shareNews:pressShareButton}));
+    journalUi(feed,course,openDriver,{openReport,openDebut,openPodium,teaser,frontPage:true,pressTrackFigure,shareNews:pressShareButton}));
    container.append(panel);return;
   }
   if(view.kind==='debut-article'&&debutNews){
@@ -247,6 +263,8 @@ export function renderStoryDashboard(card,scene){
   if(view.kind==='season'){
    const result=node('section','','tdr-story-sidebar');
    result.append(node('h2',T('Resultados por prueba','Event results')));
+   if(storySeasonFinale(s,view.season)&&!stack.some(p=>p.view.kind==='podium'||(p.view.kind==='league'&&pendingStorySeasonFinale(s))))
+    result.append(button(T('Ver podio de temporada','View season podium'),()=>openPodium(view.season)));
    const events=s.results.filter(x=>x.season===view.season);
    for(let slot=0;slot<STORY_SEASON_LENGTH;slot++){
     const event=events.find(e=>e.slot===slot);
@@ -368,6 +386,8 @@ export function renderStoryDashboard(card,scene){
   avatar.append(storyPortrait(p),node('span',(userStanding?.rank?'P'+userStanding.rank+' · ':'')+p.name));
   const links=node('nav','','tdr-story-links');
   links.setAttribute('aria-label',T('Secciones de Campaña','Campaign sections'));
+  if(r.season>1&&storySeasonFinale(s,r.season-1))
+   links.append(button(T('Último podio','Latest podium'),()=>openPodium(r.season-1)));
   links.append(button(T('Noticias','News'),()=>go({kind:'news'})),
     button(T('Temporadas','Seasons'),()=>go({kind:'archive'})),avatar);
   top.append(live,links);container.append(top);
