@@ -36,13 +36,12 @@ export function storyJinamarPanel(s,scene,scope,refresh){
  const live=nextStoryJinamarHumanHeat(s,t);
  const activeRound=jinamarActiveRound(t),pending=pendingStoryJinamarAiHeats(s,t);
  const champion=seedById.get(t.champion);
- panel.append(el('p',T('Los cruces se fijan con la clasificación tras cinco pruebas. No reparten puntos ni Elo.','Seeded from the standings after five rounds. No championship points or Elo.')));
- if(!human)panel.append(el('p',T('Tu piloto no entró en los 16 clasificados. Puedes consultar el cuadro completo.','Your driver did not make the top 16. You can still view the full bracket.')));
- else panel.append(el('p',T('Entras como cabeza de serie n.º ','Your seed: ')+human.seed+'/16'));
- if(champion)panel.append(el('h3',T('Campeón: ','Champion: ')+champion.name,'tdr-story-jinamar-champion'));
+ const header=el('header','','tdr-jin-board-head');
+ const lead=el('div'); lead.append(el('small',T('CARRERA DE CAMPEONES','RACE OF CHAMPIONS')),el('h3',champion?champion.name:activeRound>=0?names[activeRound]:'Jinámar'));
+ const sub=champion?T('Campeón de Jinámar','Jinámar champion'):human?T('Cabeza de serie ','Seed ')+human.seed+' / 16':T('Fuera de los 16 clasificados','Outside the top 16');
+ header.append(lead,el('span',sub,'tdr-jin-board-tag'));panel.append(header);
  const status=el('p','','tdr-story-status');status.setAttribute('role','status');
  const actions=el('div','','tdr-story-jinamar-actions');
- if(activeRound>=0)panel.append(el('p',(T('RONDA ACTUAL · ','CURRENT ROUND · ')+names[activeRound]),'tdr-story-jinamar-round'));
  if(pending.length&&!live&&!champion){
   const sim=makeButton(T('Simular IA · ','Simulate AI · ')+names[activeRound],async()=>{
    sim.disabled=true;status.textContent=T('Guardando cuadro…','Saving bracket…');
@@ -71,15 +70,18 @@ export function storyJinamarPanel(s,scene,scope,refresh){
  const heat=(match)=>{
   const box=el('li','','tdr-story-jinamar-match');
   if(match.ids.includes(human?.id)&&human)box.dataset.human='true';
+  if(match.result)box.dataset.complete='true';
   match.ids.forEach((id,lane)=>{
-   const pilot=seedById.get(id),row=el('span');
+   const pilot=seedById.get(id),row=el('div','','tdr-jin-match-driver');
    if(id&&match.result?.winner===id)row.dataset.winner='true';
-   row.append(el('b',pilot?('#'+pilot.seed):'—'),el('strong',pilot?.name??T('Por decidir','TBD')));
+   row.append(el('b',pilot?String(pilot.seed).padStart(2,'0'):'—'),el('strong',pilot?.name??T('Por decidir','TBD')));
    if(match.result){const time=match.result.times[lane];row.append(el('time',time==null?'DNF':formatRaceResultTime(time)));}
    box.append(row);
   });
-  if(match.result?.simulated)box.append(el('small',match.result.timing==='legacy-two-pass'?
-   T('Estimación anterior · dos pasadas','Earlier estimate · two passes'):T('Simulación · total de dos pasadas','Simulation · two-pass total')));
+  const footer=el('div','','tdr-jin-match-footer');
+  footer.append(el('small',match.result?.timing==='legacy-two-pass'?T('Estimación','Estimate'):
+   match.result?.simulated?T('Simulada','Simulated'):match.result?T('Oficial','Official'):
+   match.ids.every(Boolean)?T('Pendiente','Pending'):T('Por decidir','TBD')));
   if(match.result?.simulationVersion===JINAMAR_AI_SIM_VERSION){
    const watch=makeButton(T('Ver manga','Watch heat'),()=>{
     const input=jinamarAiHeatInput(s,t,match),replay=replayJinamarAiHeat(input,match.result);
@@ -91,21 +93,31 @@ export function storyJinamarPanel(s,scene,scope,refresh){
    });
    watch.className='tdr-jin-watch';
    watch.setAttribute('aria-label',T('Ver manga: ','Watch heat: ')+match.ids.map(id=>seedById.get(id).name).join(' / '));
-   box.append(watch);
+   footer.append(watch);
   }
-  return box;
+  box.append(footer);return box;
  };
- for(const half of ['A','B']){
-  const side=el('section','','tdr-story-jinamar-half');side.append(el('h3',T('Mitad ','Half ')+half));
-  bracket.slice(0,3).forEach((round,i)=>{
-   const list=el('ul');round.filter(match=>match.half===half).forEach(match=>list.append(heat(match)));
-   side.append(el('h4',names[i]),list);
-  });
-  grid.append(side);
+ const picker=el('nav','','tdr-jin-board-picker');picker.setAttribute('aria-label',T('Fase del torneo','Tournament round'));
+ const phases=[];
+ function select(index){
+  phases.forEach(({button,view},i)=>{button.setAttribute('aria-pressed',String(i===index));view.hidden=i!==index;});
  }
- const final=el('section','','tdr-story-jinamar-final'),last=el('ul');
- last.append(heat(bracket[3][0]));
- final.append(el('h3',names[3]),last);grid.append(final);
+ bracket.forEach((matches,i)=>{
+  const button=el('button',names[i]);button.type='button';button.setAttribute('aria-controls','tdr-jin-phase-'+i);
+  button.onclick=()=>select(i);picker.append(button);
+  const view=el('section','','tdr-jin-board-phase');view.id='tdr-jin-phase-'+i;view.setAttribute('aria-label',names[i]);
+  if(i===3){const list=el('ul');list.append(heat(matches[0]));view.append(list);}
+  else{
+   const sides=el('div','','tdr-jin-board-sides');
+   for(const half of ['A','B']){
+    const side=el('section');const list=el('ul');matches.filter(match=>match.half===half).forEach(match=>list.append(heat(match)));
+    side.append(el('h4',T('Mitad ','Half ')+half),list);sides.append(side);
+   }
+   view.append(sides);
+  }
+  phases.push({button,view});grid.append(view);
+ });
+ select(activeRound<0?3:activeRound);panel.append(picker);
  panel.append(grid);
  return panel;
 }

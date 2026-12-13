@@ -32,8 +32,8 @@ function resultLane(pilot,clock,lane,won,dnf){
  const info=el('div','','tdr-jin-result-name');
  info.append(el('small',T('CARRIL ','LANE ')+lane),el('strong',pilot.name));
  const head=el('div','','tdr-jin-result-driver');head.append(storyPortrait(pilot),info);
- card.append(head,el('time',dnf?'DNF':raceTime(clock.elapsedMs)),el('small',won?T('GANADOR','WINNER'):
-  dnf?T('NO FINALIZÓ','DID NOT FINISH'):T('TOTAL · 2 PASADAS','TOTAL · 2 PASSES')));
+ card.append(head,el('time',dnf?'DNF':raceTime(clock.elapsedMs)),el('small',won?T('Ganador','Winner'):
+  dnf?T('No finalizó','Did not finish'):T('Tiempo total','Total time'),'tdr-jin-result-flag'));
  return card;
 }
 export function showStoryJinamarOutcome(scene){
@@ -61,22 +61,24 @@ export function showStoryJinamarOutcome(scene){
   actions.append(button(T('Reintentar eliminatoria','Retry heat'),()=>scene.scene.restart({...scene._raceEntryData})),exit);
  }else{
   const humanWon=outcome.winner==='player',last=ctx.heat.h.round===3;
-  const winner=humanWon?ctx.state.human.name:ctx.heat.rival.name;
-  title.textContent=winner+(last?T(' gana en Jinámar',' wins at Jinámar'):T(' pasa de ronda',' advances'));
+  title.textContent=last?(humanWon?T('Campeón de Jinámar','Jinámar champion'):T('Subcampeón','Runner-up')):
+   humanWon?T('A la siguiente ronda','Through to the next round'):T('Fin de la eliminatoria','Knocked out');
   const compare=el('div','','tdr-jin-result-comparison');
   const dnf=outcome.rivalDnf===true;
   const diff=dnf?null:Math.abs(Math.round(a.elapsedMs)-Math.round(b.elapsedMs));
   const margin=el('div','','tdr-jin-result-margin');
   margin.append(el('small',T('DIFERENCIA','GAP')),
    el('strong',diff===null?'DNF':diff===0?'0.000 s':'+'+(diff/1000).toFixed(3)+' s'));
-  compare.append(resultLane(ctx.state.human,a,'A',humanWon,false),margin,resultLane(ctx.heat.rival,b,'B',!humanWon,dnf));
+  const headline=el('div','','tdr-jin-result-headline');
+  title.replaceWith(headline);headline.append(title,margin);
+  compare.append(resultLane(ctx.state.human,a,'A',humanWon,false),resultLane(ctx.heat.rival,b,'B',!humanWon,dnf));
   dialog.append(compare);
   if(Number.isFinite(a.splitMs)||Number.isFinite(b.splitMs)){
    const details=el('details','','tdr-jin-result-splits'),table=el('div','','tdr-jin-result-split-grid');
    details.append(el('summary',T('Ver tiempos por pasada','View split times')));
-   for(const [pilot,clock] of [[ctx.state.human,a],[ctx.heat.rival,b]]){
-    const row=el('div');row.append(el('strong',pilot.name),el('span','1 · '+raceTime(clock.splitMs)),
-     el('span','2 · '+raceTime(Number.isFinite(clock.splitMs)?clock.elapsedMs===null?null:clock.elapsedMs-clock.splitMs:null)));table.append(row);
+   const second=clock=>Number.isFinite(clock.splitMs)&&Number.isFinite(clock.elapsedMs)?clock.elapsedMs-clock.splitMs:null;
+   for(const [i,times] of [[1,[a.splitMs,b.splitMs]],[2,[second(a),second(b)]]]){
+    table.append(el('time',raceTime(times[0])),el('span',T('Pasada ','Pass ')+i),el('time',raceTime(times[1])));
    }
    details.append(table);dialog.append(details);
   }
@@ -97,7 +99,7 @@ export function showStoryJinamarOutcome(scene){
   actions.append(saveButton,exit);
   queueMicrotask(()=>void submit());
  }
- dialog.append(status,actions);
+ const footer=el('footer','','tdr-jin-result-footer');footer.append(status,actions);dialog.append(footer);
  document.body.append(dialog);dialog.showModal();
  return true;
 }
