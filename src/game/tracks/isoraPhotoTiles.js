@@ -1,3 +1,4 @@
+import {rallyOriginalPhotoUrl} from './rallyOriginalPhotoUrl.js';
 import {makeIsoraTileWindow} from './isoraTileWindow.js';
 import {createIsoraSceneryClient} from './isoraSceneryClient.js';
 import {PHOTO_RALLY_STAGE_IDS,photoRallyAssetTrackId} from './rallyDrivingProfile.js';
@@ -61,14 +62,16 @@ export function mountIsoraPhotoTiles(scene,{trackId,offset,view,ignoreCamera,dep
       if(scenery)t.cancelPaint=scenery.paint(t.image,mount,()=>t.rank);
       else mount(null);
     };
+    const original=rallyOriginalPhotoUrl(assetRoot,path);
+    if(original!==assetRoot+path)t.image.crossOrigin='anonymous';
     let useOriginal=!artDir,attemptedFallback=false;
     t.image.onerror=()=>{
       if(!active||t.aborted)return;
       if(!attemptedFallback&&fallbackArtDir){attemptedFallback=true;t.image.src=assetRoot+fallbackArtDir+path;return;}
-      if(!useOriginal){useOriginal=true;t.image.src=assetRoot+path;return;}
+      if(!useOriginal){useOriginal=true;t.image.src=original;return;}
       t.image=null;t.failedAt=performance.now();
     };
-    t.image.src=assetRoot+artDir+path;
+    t.image.src=artDir?assetRoot+artDir+path:original;
     return t;
   }
   function step(now){

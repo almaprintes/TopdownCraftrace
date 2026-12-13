@@ -295,7 +295,11 @@ jobs:
           node scripts/pilot-lap-detail-smoke.mjs
           node scripts/lap-challenge-smoke.mjs
           node scripts/driver-welcome-smoke.mjs
+          export VITE_TDR_RALLY_SOURCE_PIN="$GITHUB_SHA"
+          VITE_TDR_RALLY_SOURCE_ATLASES="$(node scripts/pages-rally-originals.mjs prepare .pages-rally-originals.json)"
+          export VITE_TDR_RALLY_SOURCE_ATLASES
           npx vite build --base=/TopdownCraftrace/dev/
+          node scripts/pages-rally-originals.mjs prune .pages-rally-originals.json dist
           # Do not publish a DEV bundle that silently lost the Studio avatar manager.
           grep -Rqs 'AVATARES · STUDIO' dist/assets/ || { echo 'Avatar Studio missing from DEV bundle'; exit 1; }
           node --input-type=module -e "import {readFileSync} from 'node:fs';import {nextVersionFromPublishedHtml} from './scripts/stamp-dev-version.mjs';const version=nextVersionFromPublishedHtml(readFileSync('.live-dev-index.html','utf8'));if(!readFileSync('dist/index.html','utf8').includes('content='+String.fromCharCode(34)+version+String.fromCharCode(34)))process.exit(1);console.log('Verified DEV bundle '+version)"
@@ -475,9 +479,6 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
-        with:
-          # Large game assets may still be syncing when the default 10 minutes expire.
-          timeout: '1200000'
       - name: Verify the LIVE DEV serves this commit
         shell: bash
         env:

@@ -53,3 +53,15 @@ await assert.rejects(paintWorldAtlas(context,plan,smallD,{load:async()=>{throw E
 const abort=new AbortController();abort.abort();
 await assert.rejects(paintWorldAtlas(context,plan,smallD,{load,signal:abort.signal}),{name:'AbortError'});
 console.log('Complete world capture: all rally manifests, scale budget, alignment, fallback and fail-closed export are checked.');
+
+const {rallyOriginalPhotoUrl}=await import('../src/game/tracks/rallyOriginalPhotoUrl.js');
+const pin='d7ef41e9e35c4c60bedec033563a4de6c6ea8fa1';
+const atlas='rally-isla-poris-arico-viejo',other='rally-laguna-candelaria';
+const base='/TopdownCraftrace/dev/assets/tracks/'+atlas+'/';
+const raw='https://raw.githubusercontent.com/almaprintes/TopdownCraftrace/'+pin+'/public/assets/tracks/'+atlas+'/';
+assert.equal(rallyOriginalPhotoUrl(base,'hd_-1_4.webp',pin,atlas+','+other),raw+'hd_-1_4.webp');
+assert.equal(rallyOriginalPhotoUrl(base,'hd_-1_4.webp',pin,other),base+'hd_-1_4.webp');
+assert.equal(rallyOriginalPhotoUrl(base,'control_2_-1.webp',pin,atlas),base+'control_2_-1.webp');
+assert.equal(rallyOriginalPhotoUrl(base,'hd_0_0.webp','main',atlas),base+'hd_0_0.webp');
+assert.equal(rallyOriginalPhotoUrl(base,'../hd_0_0.webp',pin,atlas),base+'../hd_0_0.webp');
+console.log('PASS Pages reference URLs: revision pinned, selected rally originals only; controls and local builds unchanged.');

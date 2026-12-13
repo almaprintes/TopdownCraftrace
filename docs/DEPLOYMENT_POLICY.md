@@ -35,3 +35,13 @@ Si GitHub Actions vuelve a sufrir una caída real:
 - Ante un nuevo correo `Production deployment failed` **posterior a la desconexión**, comprobar el origen del nuevo intento: proyecto reconectado, CLI, hook u otro servicio. **No** restablecer Git automáticamente ni cambiar Pages.
 
 **Fuentes de control interno:** `AGENTS.md`, `docs/PLATFORM_RELEASE_MATRIX.md`, `.github/workflows/pages.yml` y esta política.
+
+## Reducir el artefacto DEV sin cambiar el juego
+
+Pages lleva el arte jugable completo. Solo los originales ortofotográficos
+de referencia (utilizados en Track Studio y como último respaldo de un
+mosaico) pueden descargarse desde el repositorio público, fijados al SHA
+exacto de la versión. El empaquetado compara el contenido de cada original
+con su objeto Git y conserva el atlas local completo si faltara algún archivo
+o la ilustración jugable. La jugabilidad, los archivos originales del repo,
+la resolución, los controles Recalvi y los builds nativos quedan intactos.

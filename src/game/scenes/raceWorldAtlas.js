@@ -1,3 +1,4 @@
+import {rallyOriginalPhotoUrl} from '../tracks/rallyOriginalPhotoUrl.js';
 const ATLAS_WORKERS=4;
 const TILE_TIMEOUT_MS=14000;
 const cleanDirectory=value=>typeof value==='string'&&/^[a-z0-9-]+$/.test(value)?value+'/':'';
@@ -25,7 +26,7 @@ export function buildWorldAtlasPlan(photos,assetRoot,offset,{worldW,worldH},styl
     const key=`${ix}:${iy}`;
     if(occupied.has(key))throw Error('Duplicate capture tile');
     occupied.add(key);
-    tiles.push({x,y,size,urls:folders.map(dir=>assetRoot+dir+path)});
+    tiles.push({x,y,size,urls:folders.map(dir=>dir?assetRoot+dir+path:rallyOriginalPhotoUrl(assetRoot,path))});
   }
   if(!tiles.length)throw Error('Empty capture atlas');
   return tiles;
