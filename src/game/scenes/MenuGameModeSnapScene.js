@@ -245,6 +245,7 @@ export class MenuScene extends CurrentMenuScene {
       this._closeGameModeModal();
       if(onBack)onBack(snapshot);else this._openGameModeModal();
     };
+    header.append(back);
     const start=button(tr('COMENZAR CARRERA','START RACE'),true);
     start.onclick=async()=>{
       if(start.disabled)return;

@@ -90,7 +90,7 @@ export function openPilotDossier({en=false,trackCatalog={},carCatalog={},onAccou
     <div class="pd-shell">
       <header class="pd-top">
         <button type="button" data-pd-back autofocus>‹ <span>${tx('Volver','Back')}</span></button>
-        <span class="pd-wordmark">TOP DOWN <b>RACE</b></span>
+        <span class="pd-wordmark" id="tdr-pilot-dossier-title">${tx('Mi piloto','My driver')}</span>
         <button type="button" data-pd-account>${tx('Ajustes de cuenta','Account settings')}</button>
       </header>
       <main class="pd-content">
@@ -101,7 +101,7 @@ export function openPilotDossier({en=false,trackCatalog={},carCatalog={},onAccou
           </div>
           <div class="pd-identity">
             <p class="pd-kicker">${tx('CARNÉ DE PILOTO','DRIVER CARD')}</p>
-            <h1 id="tdr-pilot-dossier-title" data-pd-name>${tx('Mi piloto','My driver')}</h1>
+            <h1 data-pd-name>${tx('Mi piloto','My driver')}</h1>
             <div class="pd-driver-meta">
               <p class="pd-status" data-pd-state role="status"></p>
               <p class="pd-elo"><span>${tx('Elo local','Local Elo')}</span> <strong data-pd-elo></strong></p>

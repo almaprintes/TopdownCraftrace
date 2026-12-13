@@ -29,7 +29,7 @@ export function presentJinamarDuelIntro({previousId,onContinue}={}){
   const actions=node('footer','tdr-jinamar-intro-actions');
   const cancel=node('button','tdr-jinamar-intro-cancel',t('Volver','Back'));cancel.type='button';
   const go=node('button','tdr-jinamar-intro-go',t('A la parrilla','To the grid'));go.type='button';go.autofocus=true;
-  actions.append(cancel,go);dialog.append(header,duel,rules,actions);document.body.append(dialog);
+  header.append(cancel);actions.append(go);dialog.append(header,duel,rules,actions);document.body.append(dialog);
   let settled=false;
   const close=()=>{if(settled)return;settled=true;if(dialog.open)dialog.close();dialog.remove();};
   dialog.addEventListener('cancel',e=>{e.preventDefault();close();});cancel.addEventListener('click',close);

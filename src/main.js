@@ -1,4 +1,5 @@
 import './style.css';
+import './game/ui/fixedRaceScreens.css';
 import {rememberIncomingLapChallenge} from './game/social/lapChallengeLink.js';
 try{rememberIncomingLapChallenge(location.href);}catch{}
 import {installAdFreePromoControl} from './game/monetization/adFreeNovember.js';

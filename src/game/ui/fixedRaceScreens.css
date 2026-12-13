@@ -1,0 +1,92 @@
+/* Screen chrome belongs above the scrolling list, not to the list.
+   Most legacy full screens already use fixed siblings (garage, workshop,
+   store, selector, settings, statistics and season). Keep those dimensions. */
+.tdr-app-header{flex-shrink:0}
+.tdr-duel-sheet.tdr-racing-menu{
+ padding-top:0;scroll-padding-top:calc(67px + env(safe-area-inset-top,0px));
+}
+.tdr-racing-menu .tdr-duel-page .tdr-duel-top{
+ position:sticky;z-index:5;top:0;box-sizing:border-box;min-height:54px;
+ padding:max(4px,env(safe-area-inset-top,0px)) 8px 4px;
+ background:#161e27;border-bottom:1px solid #48525d;
+ box-shadow:0 6px 12px #080c125b;margin:0 0 8px;
+}
+.tdr-duel-top .tdr-duel-identity{min-width:0;display:grid;align-content:center;gap:2px}
+.tdr-duel-top .tdr-duel-identity .tdr-duel-brand{gap:4px;line-height:1}
+.tdr-duel-top .tdr-duel-brand img{display:none}
+.tdr-racing-menu .tdr-duel-page .tdr-duel-top .tdr-duel-title{
+ margin:0;padding:0 0 0 8px;font-size:clamp(17px,4.9dvh,34px);line-height:1.04;overflow-wrap:anywhere;
+}
+.tdr-duel-top>button{flex:none}
+.tdr-duel-title:focus{outline:none}
+.tdr-story-content .tdr-story-standings{max-height:none;overflow:visible}
+.tdr-rally-competition-head{
+ display:flex;align-items:center;justify-content:space-between;gap:8px;flex-shrink:0;
+ padding-bottom:6px;margin-bottom:5px;border-bottom:1px solid #43505c;
+}
+.tdr-rally-competition-head>div{min-width:0}
+.tdr-rally-competition-head h2{margin:0;overflow-wrap:anywhere;font-size:clamp(18px,4.5dvh,30px)}
+.tdr-rally-competition-head .tdr-rally-competition-kicker{margin:0 0 3px}
+.tdr-rally-competition-head button{
+ flex:none;min-height:44px;background:var(--tdr-race-button,#242d38);color:#fff;
+ border:1px solid #566372;border-radius:7px;padding:4px 8px;font:800 clamp(.68rem,1.8vw,.8rem) system-ui;
+}
+.tdr-rally-competition-actions:empty{display:none}
+.tdr-ai-setup.tdr-ai-setup,.cr4-panel.cr4-panel,.cr-live-panel.cr-live-panel,.tdr-feedback-panel.tdr-feedback-panel,
+.tdr-jinamar-intro.tdr-jinamar-intro,.tdr-race-pause-card.tdr-race-pause-card{min-height:0;scroll-padding-top:64px}
+.tdr-ai-setup .tdr-ai-header,.cr4-panel .cr4-header,#cr-live-lab .cr-live-panel>.cr-live-head,
+.tdr-feedback-panel .tdr-feedback-head,.tdr-jinamar-intro>header,.tdr-race-pause-card .tdr-race-pause-head{
+ position:sticky;top:0;z-index:4;background:#15202b;border-radius:5px;
+}
+.tdr-ai-setup .tdr-ai-header{
+ display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 6px;align-items:center;text-align:left;padding:5px 8px
+}
+.tdr-ai-setup .tdr-ai-header h2,.tdr-ai-setup .tdr-ai-header p{margin:0;grid-column:1}
+.tdr-ai-setup .tdr-ai-header .tdr-ai-brand{display:none}
+.tdr-ai-header .tdr-ai-back{grid-column:2;grid-row:1/span 2;min-height:44px;border:1px solid #526478;border-radius:6px;color:#f7f4ed;padding:0 10px;font-weight:800}
+.tdr-ai-setup .tdr-ai-actions{grid-template-columns:1fr}
+.tdr-jinamar-intro>header{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;padding:5px 8px;gap:2px 6px}
+.tdr-jinamar-intro>header :is(h1,p){margin:0;grid-column:1}
+.tdr-jinamar-intro>header button{grid-row:1/span 2;grid-column:2;min-height:44px}
+.tdr-jinamar-intro .tdr-jinamar-intro-actions{display:flex;justify-content:flex-end}
+.tdr-race-pause-card .tdr-race-pause-head,.tdr-feedback-panel .tdr-feedback-head{padding:5px 8px}
+.tdr-race-pause .tdr-race-pause-card{touch-action:pan-y;overscroll-behavior:contain}
+.tdr-jin-result[open]{display:flex;flex-direction:column;overflow:hidden}
+.tdr-jin-result .tdr-jin-result-body{min-height:0;overflow:auto;overscroll-behavior:contain}
+.tdr-jin-result .tdr-jin-result-mast,.tdr-jin-result .tdr-jin-result-footer{flex-shrink:0}
+#tdr-pilot-dossier{scroll-padding-top:60px}
+#tdr-pilot-dossier .pd-top{padding:4px 0}
+#tdr-pilot-dossier .pd-top .pd-wordmark{color:#ffc487}
+@media (max-height:430px) and (orientation:landscape){
+ .tdr-racing-menu .tdr-duel-page .tdr-duel-top{min-height:49px;margin-bottom:6px}
+ .tdr-racing-menu .tdr-duel-tiles--modes .tdr-duel-tile[data-kind]{padding-block:7px;min-height:min(43dvh,160px)}
+ .tdr-racing-menu .tdr-duel-tiles--modes[data-program="main"] .tdr-duel-tile[data-kind]{min-height:0}
+ .tdr-racing-menu .tdr-duel-tiles--modes[data-program="main"]{grid-auto-rows:minmax(0,clamp(86px,29dvh,126px))}
+ .tdr-story-content .tdr-story-round{margin-top:7px;padding-top:7px}
+ #tdr-pilot-dossier .pd-content{margin-top:8px;gap:9px}
+ #tdr-pilot-dossier .pd-hero{grid-template-columns:clamp(64px,18dvh,96px) minmax(0,1fr);gap:10px}
+ .tdr-rally-competition.tdr-rally-competition{padding:7px 10px}
+ .tdr-rally-competition .tdr-rally-competition-actions{gap:5px;margin-top:5px}
+ .tdr-race-pause .tdr-race-pause-card{padding:8px 12px;max-height:calc(100dvh - 26px)}
+ .tdr-race-pause .tdr-race-pause-head{margin-bottom:6px}
+ .tdr-race-pause .tdr-race-pause-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+ .tdr-race-pause .tdr-race-pause-grid>button{min-height:44px;font-size:clamp(9px,1.7vw,12px);border-radius:8px;padding:5px}
+ .tdr-race-pause .tdr-race-pause-grid>.primary{grid-column:1/-1}
+ .tdr-race-pause .tdr-race-pause-grid>.wide,.tdr-race-pause .tdr-race-pause-grid>.danger{grid-column:auto}
+ .tdr-race-pause .tdr-race-pause-grid>[data-a="timing"]{grid-column:1/-1}
+}
+/* The overlay itself must allow the inner panel to pan on touch hardware. */
+.tdr-race-pause.tdr-race-pause{touch-action:pan-y}
+.tdr-story-stage-end[open]:has(>.tdr-stage-fixed-head){display:flex;flex-direction:column;overflow:hidden;padding:7px 10px 9px}
+.tdr-story-stage-end>.tdr-stage-fixed-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-shrink:0;border-bottom:1px solid #43505c}
+.tdr-story-stage-end>.tdr-stage-fixed-head h2{margin:0}
+.tdr-story-stage-end>.tdr-stage-fixed-body{overflow:auto;min-height:0;overscroll-behavior:contain}
+.tdr-story-stage-end>.tdr-stage-fixed-body>p{margin:6px 0}
+#tdr-cloud-account-modal:not([data-inline="1"]) .tdr-cloud-panel .tdr-cloud-head{
+ position:sticky;top:0;z-index:3;background:#15202b;padding:3px 6px;border-radius:4px;
+}
+.duel-v .duel-c>.duel-t{position:sticky;top:0;z-index:3;background:#101b28;padding:4px 6px}
+.duel-v .duel-c>.duel-a{position:sticky;bottom:0;z-index:3;background:#101b28;padding:4px}
+.duel-c [data-duel-sector-tables]>summary{
+ cursor:pointer;padding:7px 4px;color:#bed3e3;font-weight:800;
+}

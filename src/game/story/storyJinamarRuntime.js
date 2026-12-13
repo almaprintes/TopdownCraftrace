@@ -47,6 +47,7 @@ export function showStoryJinamarOutcome(scene){
  const mast=el('header','','tdr-jin-result-mast');
  mast.append(el('strong','JINÁMAR'),el('span',T('CARRERA DE CAMPEONES','RACE OF CHAMPIONS')),el('b',phase));
  const title=el('h2');title.id='tdr-jin-result-title';
+ const content=el('div','','tdr-jin-result-body');
  const status=el('p','','tdr-jin-result-status');status.setAttribute('role','status');
  const actions=el('div','','tdr-jin-result-actions');
  const button=(copy,action)=>{const n=el('button',copy);n.type='button';n.onclick=action;return n;};
@@ -54,10 +55,10 @@ export function showStoryJinamarOutcome(scene){
  scene._duelResultDom=dialog;
  const exit=button(T('Ver cuadro de Jinámar','View Jinámar bracket'),()=>returnToStoryJinamar(scene));
  exit.className='is-primary';
- dialog.append(mast,title);
+ dialog.append(mast,content);content.append(title);
  if(outcome?.status!=='finished'){
   title.textContent=T('Eliminatoria pendiente','Heat pending');
-  dialog.append(el('p',T('No se validaron las dos pasadas. Tu eliminatoria sigue pendiente.','Both passes must be validated. Your heat is still pending.')));
+  content.append(el('p',T('No se validaron las dos pasadas. Tu eliminatoria sigue pendiente.','Both passes must be validated. Your heat is still pending.')));
   actions.append(button(T('Reintentar eliminatoria','Retry heat'),()=>scene.scene.restart({...scene._raceEntryData})),exit);
  }else{
   const humanWon=outcome.winner==='player',last=ctx.heat.h.round===3;
@@ -72,7 +73,7 @@ export function showStoryJinamarOutcome(scene){
   const headline=el('div','','tdr-jin-result-headline');
   title.replaceWith(headline);headline.append(title,margin);
   compare.append(resultLane(ctx.state.human,a,'A',humanWon,false),resultLane(ctx.heat.rival,b,'B',!humanWon,dnf));
-  dialog.append(compare);
+  content.append(compare);
   if(Number.isFinite(a.splitMs)||Number.isFinite(b.splitMs)){
    const details=el('details','','tdr-jin-result-splits'),table=el('div','','tdr-jin-result-split-grid');
    details.append(el('summary',T('Ver tiempos por pasada','View split times')));
@@ -80,7 +81,7 @@ export function showStoryJinamarOutcome(scene){
    for(const [i,times] of [[1,[a.splitMs,b.splitMs]],[2,[second(a),second(b)]]]){
     table.append(el('time',raceTime(times[0])),el('span',T('Pasada ','Pass ')+i),el('time',raceTime(times[1])));
    }
-   details.append(table);dialog.append(details);
+   details.append(table);content.append(details);
   }
   const saveButton=button(T('Reintentar guardado','Retry save'),()=>void submit());
   async function submit(){

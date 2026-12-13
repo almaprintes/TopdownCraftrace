@@ -23,11 +23,11 @@
 .tdr-racing-menu .tdr-duel-brand span{
  color:var(--tdr-race-muted);font-size:clamp(9px,2.1vw,12px);letter-spacing:.14em;
 }
-.tdr-racing-menu .tdr-duel-page>h1{
+.tdr-racing-menu .tdr-duel-top .tdr-duel-title{
  position:relative;font-size:var(--tdr-race-title);margin:9px 0 clamp(11px,3.8vh,22px);
  padding-inline-start:13px;font-weight:950;
 }
-.tdr-racing-menu .tdr-duel-page>h1::before{
+.tdr-racing-menu .tdr-duel-top .tdr-duel-title::before{
  content:"";position:absolute;inset:13% auto 13% 2px;width:3px;
  transform:skewX(-11deg);background:var(--tdr-race-accent);
 }

@@ -29,7 +29,6 @@ export function storyJinamarTile(s,onOpen){
 
 export function storyJinamarPanel(s,scene,scope,refresh){
  const panel=el('section','','tdr-story-round tdr-story-jinamar-panel'),season=storyJinamarSeason(s),t=currentStoryJinamar(s);
- panel.append(el('small',T('ESPECIAL · TEMPORADA ','SPECIAL EVENT · SEASON ')+season));
  if(!t){panel.append(el('p',T('El cuadro se fija tras la quinta prueba.','The bracket opens after round five.')));return panel;}
  const names=roundNames(),seedById=new Map(t.seeds.map(row=>[row.id,row]));
  const human=seedById.get('human:'+s.human.generation);
@@ -37,7 +36,7 @@ export function storyJinamarPanel(s,scene,scope,refresh){
  const activeRound=jinamarActiveRound(t),pending=pendingStoryJinamarAiHeats(s,t);
  const champion=seedById.get(t.champion);
  const header=el('header','','tdr-jin-board-head');
- const lead=el('div'); lead.append(el('small',T('CARRERA DE CAMPEONES','RACE OF CHAMPIONS')),el('h3',champion?champion.name:activeRound>=0?names[activeRound]:'Jinámar'));
+ const lead=el('div'); lead.append(el('small',T('TEMPORADA ','SEASON ')+season),el('h3',champion?champion.name:activeRound>=0?names[activeRound]:'Jinámar'));
  const sub=champion?T('Campeón de Jinámar','Jinámar champion'):human?T('Cabeza de serie ','Seed ')+human.seed+' / 16':T('Fuera de los 16 clasificados','Outside the top 16');
  header.append(lead,el('span',sub,'tdr-jin-board-tag'));panel.append(header);
  const status=el('p','','tdr-story-status');status.setAttribute('role','status');

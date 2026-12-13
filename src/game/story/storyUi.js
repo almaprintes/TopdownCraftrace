@@ -460,21 +460,25 @@ export function showStoryStageFinish(scene,finish){
  if(scene._storyRaceContext?.round.kind!=='rally')return false;
  const dialog=node('dialog','','tdr-story-stage-end');
  dialog.addEventListener('cancel',e=>e.preventDefault());
+ const header=node('header','','tdr-stage-fixed-head'),title=node('h2',T('Tramo de Campaña','Campaign stage'));
+ const back=button(T('Volver a Campaña','Back to Campaign'),()=>returnFromRace(scene),'is-primary');
+ const body=node('div','','tdr-stage-fixed-body');
+ header.append(title,back);dialog.append(header,body);
  const submit=async()=>{
-  dialog.replaceChildren(node('h2',T('Tramo de Campaña','Campaign stage')),
-   node('p',T('Guardando clasificación…','Saving standings…')));
+  back.disabled=true;
+  body.replaceChildren(node('p',T('Guardando clasificación…','Saving standings…')));
   let s=null;
   try{s=await finishStoryStage(scene,finish);}catch(error){console.warn('[campaign] Could not save stage',error);}
   if(!dialog.isConnected)return;
-  dialog.replaceChildren(node('h2',s?T('Tramo de Campaña','Campaign stage'):T('Tramo no registrado','Stage not recorded')));
+  title.textContent=s?T('Tramo de Campaña','Campaign stage'):T('Tramo no registrado','Stage not recorded');
+  body.replaceChildren();back.disabled=false;
   if(s){
    const result=s.results.at(-1);
-   dialog.append(node('p',T('Resultado guardado.','Result saved.')),
+   body.append(node('p',T('Resultado guardado.','Result saved.')),
     resultsTable(result,{state:s}),detail(T('Clasificación completa','Full standings'),resultsTable(result,{full:true,state:s})),
     node('p',Object.entries(result.skillGain).map(([skill,xp])=>skillName(skill)+' +'+xp+' XP').join(' · ')));
-  }else dialog.append(node('p',T('La prueba sigue pendiente en Campaña.','The event is still pending in Campaign.')),
+  }else body.append(node('p',T('La prueba sigue pendiente en Campaña.','The event is still pending in Campaign.')),
    button(T('Reintentar guardado','Retry save'),submit));
-  dialog.append(button(T('Volver a Campaña','Back to Campaign'),()=>returnFromRace(scene),'is-primary'));
  };
  scene.events.once('shutdown',()=>dialog.remove());document.body.append(dialog);
  showRallyBroadcastAfter(scene,()=>{if(dialog.isConnected&&!dialog.open)dialog.showModal();});

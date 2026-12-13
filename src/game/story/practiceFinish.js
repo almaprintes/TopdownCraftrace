@@ -18,8 +18,11 @@ export function finishFreePractice(scene,ms){
  scene._setSharedRaceControlsVisible?.(false);
  const back=()=>returnFromRace(scene);
  dialog.addEventListener('cancel',e=>{e.preventDefault();back();});
- dialog.append(title,time,desc,mk(en?'Retry':'Repetir',()=>scene.scene.restart(scene._raceEntryData)),
-   mk(en?'Back to practice':'Volver a Práctica',back));
+ const head=document.createElement('header'),body=document.createElement('div');
+ head.className='tdr-stage-fixed-head';body.className='tdr-stage-fixed-body';
+ head.append(title,mk(en?'Back to practice':'Volver a Práctica',back));
+ body.append(time,desc,mk(en?'Retry':'Repetir',()=>scene.scene.restart(scene._raceEntryData)));
+ dialog.append(head,body);
  scene.events.once('shutdown',()=>dialog.remove());
  document.body.append(dialog);dialog.showModal();return true;
 }

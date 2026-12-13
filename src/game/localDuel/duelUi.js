@@ -52,9 +52,10 @@ function sheet(host,title,label,back,focusFrom,beforeBack){
   root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.setAttribute('aria-label',title);
   const card=el('div','','tdr-duel-page'),header=el('header','','tdr-duel-top');
   const brand=el('div','','tdr-duel-brand');brand.append(logo(),el('span',label));
-  header.append(brand);
+  const heading=el('h1',title,'tdr-duel-title'),identity=el('div','','tdr-duel-identity');
+  identity.append(brand,heading);header.append(identity);
   if(back)header.append(button(msg('Volver','Back'),()=>{if(beforeBack?.())return;root.remove();back();focusFrom?.focus({preventScroll:true});}));
-  card.append(header,el('h1',title));root.append(card);host.append(root);
+  card.append(header);root.append(card);host.append(root);
   return {root,card};
 }
 function tile(parent,title,kicker,description,kind,action){

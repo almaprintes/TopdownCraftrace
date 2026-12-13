@@ -117,9 +117,9 @@ export class RaceScene extends CurrentRaceScene {
     const cpuTable=cpuLaps.length&&typeof this._f1LapTable==='function'?this._f1LapTable(cpuReport):'<div class="duel-empty">CPU1 no registró vueltas completas.</div>';
     if(!playerTable&&!cpuTable)return;
 
-    const section=document.createElement('section');
+    const section=document.createElement('details');
     section.dataset.duelSectorTables='1';
-    section.innerHTML=`<div class="duel-tables"><div><div class="duel-sector-title">TÚ · VUELTAS Y SECTORES</div>${playerTable}</div><div><div class="duel-sector-title cpu">CPU1 · VUELTAS Y SECTORES</div>${cpuTable}</div></div>`;
+    section.innerHTML=`<summary>Ver vueltas y sectores</summary><div class="duel-tables"><div><div class="duel-sector-title">TÚ · VUELTAS Y SECTORES</div>${playerTable}</div><div><div class="duel-sector-title cpu">CPU1 · VUELTAS Y SECTORES</div>${cpuTable}</div></div>`;
 
     const exportButton=document.createElement('button');
     exportButton.type='button';exportButton.dataset.a='export';exportButton.textContent='EXPORTAR CSV';

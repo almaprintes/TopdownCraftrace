@@ -51,11 +51,12 @@ function frame(scene,edition,{dismissible=true,defer=false}={}){
   const body=node('div','','tdr-rally-competition-body');
   const actions=node('div','','tdr-rally-competition-actions');
   const status=node('p','','tdr-rally-competition-status');status.setAttribute('role','status');
-  dialog.append(kicker,title,body,status,actions);
+  const header=node('header','','tdr-rally-competition-head'),heading=node('div');
+  heading.append(kicker,title);header.append(heading);dialog.append(header,body,status,actions);
   const close=()=>{scene.events?.off?.('shutdown',close);dialog.remove();};
   dialog.addEventListener('cancel',e=>{e.preventDefault();if(dismissible)close();});
   scene.events?.once?.('shutdown',close);
-  const button=(label,fn,primary=false)=>{
+  const button=(label,fn,primary=false,placement=actions)=>{
     const el=node('button',label,primary?'primary':'');el.type='button';
     el.onclick=async()=>{
       if(el.disabled)return;
@@ -63,11 +64,11 @@ function frame(scene,edition,{dismissible=true,defer=false}={}){
       try{await fn();}catch(e){status.textContent=e.message;}
       finally{if(el.isConnected)el.disabled=false;}
     };
-    actions.append(el);return el;
+    placement.append(el);return el;
   };
   document.body.append(dialog);
   if(!defer)dialog.showModal();
-  return {dialog,body,kicker,status,actions,button,close};
+  return {dialog,body,kicker,status,actions,button,close,back:(label,fn,primary=false)=>button(label,fn,primary,header)};
 }
 function stageList(edition,attempt){
   const list=node('ol','','tdr-rally-competition-list');
@@ -195,7 +196,7 @@ export function openRallyCompetition(scene,rallyId,options={}){
       competition.abandon(rallyId);ui.close();openRallyCompetition(scene,rallyId,opts);
     });
   }catch(e){ui.status.textContent=e.message;}
-  ui.button(T('Volver','Back'),ui.close);
+  ui.back(T('Volver','Back'),ui.close);
   return true;
 }
 function careerRecord(edition,attempt){
@@ -389,7 +390,7 @@ export function showRallyCompetitionFinish(scene,finish){
       },true);
     }
   }catch(e){ui.status.textContent=e.message;}
-  ui.button(attempt?.completed?T('Volver al rally','Back to rally'):attempt?T('Volver a los tramos','Back to stages'):T('Salir sin registrar','Exit without saving'),goBack,!attempt||attempt.completed);
+  ui.back(attempt?.completed?T('Volver al rally','Back to rally'):attempt?T('Volver a los tramos','Back to stages'):T('Salir sin registrar','Exit without saving'),goBack,!attempt||attempt.completed);
   showRallyBroadcastAfter(scene,()=>{if(ui.dialog.isConnected&&!ui.dialog.open)ui.dialog.showModal();});
   return true;
 }

@@ -1,0 +1,45 @@
+.tdr-jin-replay{
+ --tv-gold:#ffc487;--tv-ink:#f7f4ed;--tv-line:#414b57;
+ box-sizing:border-box;width:min(960px,96vw);max-width:96vw;
+ height:min(630px,calc(100dvh - max(14px,env(safe-area-inset-top)) - max(14px,env(safe-area-inset-bottom))));
+ max-height:none;margin:auto;padding:7px 10px 8px;overflow:hidden;
+ color:var(--tv-ink);background:#10161e;border:1px solid var(--tv-line);
+ border-radius:9px;box-shadow:0 16px 70px #000b;font:650 13px/1.14 system-ui,sans-serif;
+}
+.tdr-jin-replay[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto auto auto;gap:4px}
+.tdr-jin-replay::backdrop{background:#02060ad9}
+.tdr-jin-tv-head{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:clamp(6px,2vw,16px);border-bottom:1px solid var(--tv-line);padding:0 0 4px}
+.tdr-jin-tv-head h2{margin:0;font:950 italic clamp(20px,4.7vh,36px)/1 system-ui;letter-spacing:-.03em}
+.tdr-jin-tv-head small,.tdr-jin-tv-replay,.tdr-jin-tv-camera{font:850 clamp(8px,1.3vw,11px)/1.1 system-ui;letter-spacing:.11em}
+.tdr-jin-tv-head small{color:var(--tv-gold)}
+.tdr-jin-tv-replay{padding:5px 7px;background:#822737;color:#fff4ed;border-left:3px solid #e5848b;text-align:center}
+.tdr-jin-tv-cameras{position:relative;min-height:0;min-width:0;background:#1a2934;overflow:hidden;border-radius:4px}
+.tdr-jin-tv-cameras canvas{display:block;width:100%;height:100%;min-height:0}
+.tdr-jin-tv-camera{position:absolute;inset:7px auto auto 7px;padding:4px 5px;background:#10161ee8;border-left:2px solid var(--tv-gold);pointer-events:none}
+.tdr-jin-tv-camera:last-child{left:calc(50% + 7px);border-color:#7bdceb}
+.tdr-jin-replay-timing{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+.tdr-jin-replay-driver{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:6px;min-width:0;
+ background:#202832;border-left:3px solid var(--lane);border-radius:4px;padding:3px 6px}
+.tdr-jin-replay-driver[data-winner=true]{background:linear-gradient(100deg,#413025,#232a32 80%)}
+.tdr-jin-replay-driver .tdr-result-portrait{width:clamp(21px,8vh,40px);height:clamp(21px,8vh,40px)}
+.tdr-jin-replay-driver strong{display:block;overflow-wrap:anywhere;font-size:clamp(.65rem,1.75vw,.93rem);font-weight:850}
+.tdr-jin-replay-driver small{display:block;color:var(--lane);font-size:clamp(.56rem,1.2vw,.7rem)}
+.tdr-jin-replay-driver time{font-weight:900;font-size:clamp(.78rem,2.1vw,1.4rem);font-variant-numeric:tabular-nums;white-space:nowrap;line-height:1}
+.tdr-jin-tv-status{margin:0;background:#181f28;border-left:3px solid var(--tv-gold);padding:4px 7px;color:var(--tv-gold);font-size:clamp(.61rem,1.65vw,.81rem);font-weight:850;overflow-wrap:anywhere}
+.tdr-jin-replay-playback{display:grid;grid-template-columns:minmax(86px,max-content) 48px minmax(0,1fr);align-items:center;gap:6px}
+.tdr-jin-replay-playback input{min-width:0;width:100%;height:36px;margin:0;accent-color:var(--tv-gold)}
+.tdr-jin-replay button{background:linear-gradient(#2c3643,#19212a);color:var(--tv-ink);font:800 clamp(.66rem,1.5vw,.8rem) system-ui;
+ border:1px solid var(--tv-line);border-radius:5px;padding:5px 7px;min-height:44px;cursor:pointer}
+.tdr-jin-replay button:disabled{opacity:.55}
+.tdr-jin-replay :is(button,input):focus-visible{outline:2px solid #9deafa;outline-offset:1px}
+@media(max-width:500px) and (orientation:portrait){
+ .tdr-jin-tv-camera:last-child{left:7px;top:calc(50% + 7px)}
+ .tdr-jin-replay-driver{grid-template-columns:auto minmax(0,1fr)}
+ .tdr-jin-replay-driver time{grid-column:2}
+}
+/* At extreme viewport heights or larger system text keep content reachable;
+   normal landscape uses the flexible video row and needs no scrolling. */
+@media(max-height:285px){
+ .tdr-jin-replay[open]{overflow:auto;grid-template-rows:auto minmax(84px,1fr) auto auto auto;scroll-padding-top:52px}
+ .tdr-jin-tv-head{position:sticky;top:0;z-index:2;background:#10161e}
+}

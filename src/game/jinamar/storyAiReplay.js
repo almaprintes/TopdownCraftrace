@@ -1,6 +1,8 @@
 import {jinamarSceneryPlan as plan} from './nativeSceneryManifest.js';
 import {getJinamarVenue} from './nativeVenueData.js';
 import {formatRaceResultTime as format} from '../ui/raceResultTime.js';
+import {resultPortrait} from '../ui/raceResultsPresentation.js';
+import './storyAiReplay.css';
 
 const colors=['#ffc084','#7bdceb'];
 const el=(tag,copy='',cls='')=>{const n=document.createElement(tag);n.textContent=copy;n.className=cls;return n;};
@@ -14,24 +16,28 @@ function sample(frames,ms){
 export function openJinamarAiReplay({pilotA,pilotB,trace,onClose,lang='es'}={}){
  const riders=[pilotA,pilotB],T=(es,en)=>lang==='en'?en:es;
  if(!Array.isArray(trace?.runners)||trace.runners.length!==2||!trace.runners.every(r=>r?.frames?.length>=2&&Number.isFinite(r.timeMs))||riders.some(p=>!p?.name)||!plan)return null;
- const modal=el('dialog','','tdr-jin-replay'),header=el('header'),intro=el('div'),title=el('h2',T('Jinámar · Repetición IA','Jinámar · AI replay'));
+ const modal=el('dialog','','tdr-jin-replay'),header=el('header','','tdr-jin-tv-head'),intro=el('div'),title=el('h2','Jinámar');
  title.id='tdr-jin-replay-title';modal.setAttribute('aria-labelledby',title.id);
- intro.append(title,el('small',T('Repetición de una manga simulada','Replay of a simulated heat')));header.append(intro);
+ intro.append(el('small',T('CARRERA DE CAMPEONES','RACE OF CHAMPIONS')),title);
+ const badge=el('span',T('REPETICIÓN IA','AI REPLAY'),'tdr-jin-tv-replay');header.append(intro,badge);
  const button=label=>{const b=el('button',label);b.type='button';return b;};
- const back=button(T('Volver al cuadro','Back to bracket'));header.append(back);
- const canvas=el('canvas');canvas.setAttribute('aria-hidden','true');
+ const back=button(T('‹ Volver al cuadro','‹ Back to bracket'));back.autofocus=true;header.append(back);
+ const cameras=el('div','','tdr-jin-tv-cameras'),canvas=el('canvas');canvas.setAttribute('aria-hidden','true');
+ cameras.append(canvas,...riders.map((_,i)=>el('span',T('CÁMARA ','CAMERA ')+(i+1),'tdr-jin-tv-camera')));
  const ctx=canvas.getContext('2d');if(!ctx)return null;
  const timing=el('div','','tdr-jin-replay-timing'),passLabel=T('Pasada','Pass');
  const cards=riders.map((p,i)=>{
   const row=el('div','','tdr-jin-replay-driver');row.style.setProperty('--lane',colors[i]);
-  const time=el('time','—'),pass=el('small',passLabel+' 1/2');row.append(el('strong',p.name),time,pass);timing.append(row);return {time,pass};
+  const time=el('time','—'),pass=el('small',passLabel+' 1/2'),driver=el('div');
+  const portrait=resultPortrait({name:p.name,aiId:p.id});
+  driver.append(pass,el('strong',p.name));row.append(portrait,driver,time);timing.append(row);return {time,pass,row};
  });
  const total=Math.max(...trace.times),pause=T('Pausa','Pause'),play=T('Reproducir','Play');
  const toolbar=el('div','','tdr-jin-replay-playback'),toggle=button(pause),speed=button('1×'),seek=el('input');
  seek.type='range';seek.min='0';seek.max=String(total);seek.value='0';seek.step='1';
  seek.setAttribute('aria-label',T('Posición de la repetición','Replay position'));toolbar.append(toggle,speed,seek);
- const status=el('p',T('Cargando el circuito…','Loading circuit…'));status.setAttribute('role','status');
- modal.append(header,canvas,timing,toolbar,status);
+ const status=el('p',T('Cargando el circuito…','Loading circuit…'),'tdr-jin-tv-status');status.setAttribute('role','status');
+ modal.append(header,cameras,timing,status,toolbar);
  const art=getJinamarVenue().artFrame;
  let alive=true,active=true,raf=0,clock=0,previous=null,speedFactor=1,images=null;
  function paint(){
@@ -41,7 +47,7 @@ export function openJinamarAiReplay({pilotA,pilotB,trace,onClose,lang='es'}={}){
   if(canvas.width!==px||canvas.height!==py){canvas.width=px;canvas.height=py;}
   ctx.setTransform(d,0,0,d,0,0);ctx.fillStyle='#0b1521';ctx.fillRect(0,0,w,h);
   const views=trace.runners.map(r=>sample(r.frames,Math.min(clock,r.timeMs)));
-  const stack=w<500,gap=2,vw=stack?w:(w-gap)/2,vh=stack?(h-gap)/2:h;
+  const stack=globalThis.matchMedia('(orientation: portrait)').matches&&w<500,gap=2,vw=stack?w:(w-gap)/2,vh=stack?(h-gap)/2:h;
   const box=(image,r)=>ctx.drawImage(image,r.x,r.y,r.width,r.height);
   function car(p,i,zoom){
    ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.yaw);
@@ -51,7 +57,7 @@ export function openJinamarAiReplay({pilotA,pilotB,trace,onClose,lang='es'}={}){
    ctx.restore();
   }
   views.forEach((v,i)=>{
-   const x=stack?0:i*(vw+gap),y=stack?i*(vh+gap):0,zoom=Math.max(.10,Math.min(.34,vw/1480,vh/1270));
+   const x=stack?0:i*(vw+gap),y=stack?i*(vh+gap):0,zoom=Math.max(.10,Math.min(.34,vw/1170,vh/960));
    ctx.save();ctx.beginPath();ctx.rect(x,y,vw,vh);ctx.clip();ctx.fillStyle='#263a37';ctx.fillRect(x,y,vw,vh);
    ctx.translate(x+vw/2,y+vh/2);ctx.scale(zoom,zoom);ctx.translate(-v.x,-v.y);
    box(images[0],art);views.forEach((p,n)=>{if(!p.above)car(p,n,zoom);});
@@ -68,8 +74,12 @@ export function openJinamarAiReplay({pilotA,pilotB,trace,onClose,lang='es'}={}){
    if(cards[i].pass.textContent!==pass)cards[i].pass.textContent=pass;
   });
   const winner=clock>=total?riders.find(p=>p.id===trace.winner):null;
-  const result=winner?winner.name+T(' gana la manga',' wins the heat'):'';
+  const gap=Math.abs(trace.times[0]-trace.times[1]);
+  const result=winner?T('GANADOR · ','WINNER · ')+winner.name+'  /  +'+(gap/1000).toFixed(3)+' s':T('DOS PASADAS · MANGA SIMULADA','TWO PASSES · SIMULATED HEAT');
   if(images&&status.textContent!==result)status.textContent=result;
+  const winId=winner?.id;for(let i=0;i<cards.length;i++){
+   const won=String(winId===riders[i].id);if(cards[i].row.dataset.winner!==won)cards[i].row.dataset.winner=won;
+  }
  }
  function tick(now){
   if(!alive||!modal.isConnected){dispose();return;}
