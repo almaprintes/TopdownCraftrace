@@ -1,4 +1,4 @@
-import {storyFinishReceipt} from '../story/storyFinishReceipt.js';
+import {compactRaceReceipt,storyFinishReceipt} from '../story/storyFinishReceipt.js';
 import {advanceLive4PhysicalLap} from '../online/craftraceLive4LapGates.js';
 import {returnFromRace} from '../navigation/gameNavigation.js';
 import {finishWeeklyGp} from '../weeklyGp/weeklyGpRuntime.js';
@@ -31,7 +31,7 @@ export function attachOfflineFourRace(scene,config){
   const roster=offlineFourRoster(config.difficulty,config.humanSeat,config.capacity),hostId='local-player';
   const story=scene._storyRaceContext,gp=scene._weeklyGpContext,qual=(story?.phase??gp?.phase)==='qualifying';
   const seed=config.seed,careerScope=story||gp?null:currentAiCareerScope(),careerId=newAiRaceId();
-  let careerSaved=false,careerElo=null,storyResult=null,storyError=null;
+  let careerSaved=false,careerRecorded=false,careerElo=null,storyResult=null,storyError=null;
   let saveStoryClassification=null,storySaving=false,gpResult=null,storyQualResult=null;
   const en=getLanguage()==='en',tr=(es,eng)=>en?eng:es;
   const guided=isLive4GuidedGSupported({trackId:config.trackKey,dev:true,aiDifficulty:config.difficulty})||(config.difficulty===3&&matchesAtlanticoAuthorWorld(scene.track?.meta));
@@ -135,6 +135,7 @@ export function attachOfflineFourRace(scene,config){
     lastSnapshot=snapshot;
     const allFinished=rows.every(x=>x.elapsedMs!==null);
     const compactGp=Boolean(gp&&!qual&&allFinished);
+    const compactAi=allFinished&&!story&&!gp&&scene._raceEntryData?.raceProgramOrigin==='circuit-ai';
     const gpReport=compactGp?raceChronicle(gpResult?.race??rows.map(r=>({
       id:r.human?'human':r.aiId,elapsedMs:Math.round(r.elapsedMs)
     }))):null;
@@ -149,13 +150,13 @@ export function attachOfflineFourRace(scene,config){
     const savedResult=storyResult?.results.at(-1);
     const campaignCard=savedResult?storyFinishReceipt(savedResult):null;
     let technical=body,campaignHeader=null;
-    if(campaignCard){
+    if(campaignCard||compactAi){
       campaignHeader=element('header','tdr-campaign-finish-head');
       const label=element('div');
       label.append(title,element('small','',getTrackPublicName(config.trackKey)));
       campaignHeader.append(label);
       panel.prepend(campaignHeader);
-      body.append(campaignCard);
+      if(campaignCard)body.append(campaignCard);
       technical=element('details','tdr-campaign-finish-details');
       technical.append(element('summary','',tr('Ver clasificación y vueltas','View standings and laps')));
     }else if(gpCard){
@@ -167,8 +168,8 @@ export function attachOfflineFourRace(scene,config){
       technical=element('details','tdr-gp-finish-details');
       technical.append(element('summary','',tr('Ver clasificación y vueltas','View standings and laps')));
     }
-    const status=element('p','',allFinished?(story?tr('CLASIFICACIÓN FINAL · CAMPAÑA','FINAL CLASSIFICATION · CAMPAIGN'):gp?tr('CLASIFICACIÓN FINAL · GRAN PREMIO','FINAL CLASSIFICATION · GRAND PRIX'):config.rated?tr('CLASIFICACIÓN FINAL · ELO LOCAL','FINAL CLASSIFICATION · LOCAL ELO'):tr('CLASIFICACIÓN FINAL · SIN ELO','FINAL CLASSIFICATION · NO ELO')):tr('ESPERANDO A LOS RIVALES…','WAITING FOR RIVALS…'));if(!gpCard&&!campaignCard)body.append(status);
-    if(!qual&&!gpCard&&!campaignCard){
+    const status=element('p','',allFinished?(story?tr('CLASIFICACIÓN FINAL · CAMPAÑA','FINAL CLASSIFICATION · CAMPAIGN'):gp?tr('CLASIFICACIÓN FINAL · GRAN PREMIO','FINAL CLASSIFICATION · GRAND PRIX'):config.rated?tr('CLASIFICACIÓN FINAL · ELO LOCAL','FINAL CLASSIFICATION · LOCAL ELO'):tr('CLASIFICACIÓN FINAL · SIN ELO','FINAL CLASSIFICATION · NO ELO')):tr('ESPERANDO A LOS RIVALES…','WAITING FOR RIVALS…'));if(!gpCard&&!campaignCard&&!compactAi)body.append(status);
+    if(!qual&&!gpCard&&!campaignCard&&!compactAi){
       // A checked finish uses the same timed rows as the final classification.
       // Never promote the last proximity-based HUD estimate to a finish place.
       const place=rows.findIndex(r=>r.human&&Number.isFinite(r.elapsedMs))+1;
@@ -234,10 +235,31 @@ export function attachOfflineFourRace(scene,config){
           };
           void saveStoryClassification();
         }else if(config.rated){
-          if(saveRatedAiCareerRace(careerScope,record))careerElo=readAiRaceElo(careerScope,careerId);
-        }else saveAiCareerRace(careerScope,{...record,unrated:true});
+          careerRecorded=saveRatedAiCareerRace(careerScope,record);
+          if(careerRecorded)careerElo=readAiRaceElo(careerScope,careerId);
+        }else careerRecorded=saveAiCareerRace(careerScope,{...record,unrated:true});
       }
-      if(!gpCard&&!campaignCard)body.append(resultHero(rows.map(r=>({...r,time:fmt(qual?gpBestLap(r.lapTimes):r.elapsedMs)}))));
+      if(compactAi){
+        const index=rows.findIndex(r=>r.human),winner=rows[0],player=rows[index];
+        const gap=Math.round(player.elapsedMs)-Math.round(winner.elapsedMs);
+        const margin=Math.round(rows[1].elapsedMs)-Math.round(winner.elapsedMs);
+        const verdict=index===0?(margin>0?tr('Victoria por ','Victory by ')+gapFmt(margin).slice(1):
+          tr('Primero con el mismo crono','First with the same time')):
+          tr('Ganó ','Winner: ')+winner.name+(gap>0?' · '+gapFmt(gap):' · '+tr('mismo crono','same time'));
+        const elo=careerElo?.get('human'),signed=n=>n>0?'+'+n:n<0?'−'+Math.abs(n):'0';
+        const card=compactRaceReceipt({place:index+1,ms:player.elapsedMs,verdict,saved:careerRecorded,
+          metricLabel:elo?'ELO':tr('CARRERA','RACE'),metric:elo?signed(elo.delta):!config.rated?tr('Sin Elo','Unrated'):null,
+          metricDetail:elo?elo.before+' → '+elo.after:null});
+        card.classList.add('tdr-ai-finish-receipt');
+        body.append(card);
+        if(!careerRecorded){
+          const retry=element('button','tdr-ai-save-retry',tr('Reintentar guardado','Retry save'));
+          retry.type='button';
+          retry.onclick=()=>{careerSaved=false;lastSnapshot='';show();};
+          body.append(retry);
+        }
+      }
+      if(!gpCard&&!campaignCard&&!compactAi)body.append(resultHero(rows.map(r=>({...r,time:fmt(qual?gpBestLap(r.lapTimes):r.elapsedMs)}))));
       if(storySaving)body.append(element('p','tdr-offline-hud-foot',tr('Guardando resultado…','Saving result…')));
       if(savedResult)technical.append(element('p','tdr-offline-hud-foot',
         Object.entries(savedResult.skillGain).map(([skill,xp])=>skill+' +'+xp+' XP').join(' · ')));
@@ -253,7 +275,7 @@ export function attachOfflineFourRace(scene,config){
         reward.append(element('strong','',tr('PREMIO SIMULADO','SIMULATED PRIZE')+' · '+preview.total+' '+tr('monedas','coins')),
           element('small','',tr('Finalización','Completion')+' +'+preview.base+' · '+tr('Competición','Competition')+' +'+preview.bonus+' · '+preview.position+'/'+preview.capacity),
           element('small','',tr('DEV · No se abona al garaje','DEV · Not credited to garage')));
-        body.append(reward);
+        (compactAi?technical:body).append(reward);
       }
     }
     const officialRanks=new Map(savedResult?.rows.map(r=>[r.id,r.place]));
@@ -279,10 +301,13 @@ export function attachOfflineFourRace(scene,config){
       }
       scroll.append(table);technical.append(scroll);
     }
-    if(gpCard||campaignCard)body.append(technical);
+    if(gpCard||campaignCard||compactAi)body.append(technical);
     const actions=element('div','tdr-offline-actions');
     if(allFinished&&!story&&!gp){const repeat=element('button','',tr('REVANCHA · MISMA PARRILLA','REMATCH · SAME GRID'));repeat.type='button';
-      repeat.onclick=()=>scene.scene.restart({...scene._raceEntryData,gameMode:'offline-ai',offlineFourRace:config,trackKey:config.trackKey,carId:config.carId});actions.append(repeat);}
+      repeat.onclick=()=>scene.scene.restart({...scene._raceEntryData,gameMode:'offline-ai',offlineFourRace:config,trackKey:config.trackKey,carId:config.carId});
+      if(compactAi){repeat.textContent=tr('Revancha','Rematch');repeat.className='tdr-ai-rematch';}
+      actions.append(repeat);
+    }
     const back=element('button','',story?(storyQualResult?tr('VER PARRILLA Y CORRER','VIEW GRID AND RACE'):tr('VOLVER A CAMPAÑA','BACK TO CAMPAIGN')):gp?(qual&&gpResult?tr('VER PARRILLA Y CORRER','VIEW GRID AND RACE'):!allFinished?tr('ABANDONAR SIN GUARDAR','LEAVE WITHOUT SAVING'):tr('VOLVER AL GRAN PREMIO','BACK TO GRAND PRIX')):scene._raceEntryData?.raceProgramOrigin==='circuit-ai'?tr('VOLVER A CARRERA IA','BACK TO AI RACE'):tr('VOLVER AL MENÚ','BACK TO MENU'));
     if((story||gp)&&storyError&&saveStoryClassification){
       const retry=element('button','',tr('REINTENTAR GUARDADO','RETRY SAVE'));
@@ -293,7 +318,12 @@ export function attachOfflineFourRace(scene,config){
        'Drivers are still racing. Leave without saving the session?')))return;
       returnFromRace(scene);
     };
-    if(campaignHeader)campaignHeader.append(back);
+    if(compactAi){
+      back.textContent=tr('Volver a carrera IA','Back to AI race');
+      actions.className='tdr-ai-finish-actions';
+      actions.append(back);
+      campaignHeader.append(actions);
+    }else if(campaignHeader)campaignHeader.append(back);
     else{actions.append(back);panel.append(actions);}
     results.append(panel);
   };
