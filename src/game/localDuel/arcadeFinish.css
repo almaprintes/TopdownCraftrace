@@ -16,3 +16,24 @@
 [data-arcade-finish].is-arcade-expanded .tdr-arcade-finish strong{font-size:21px}
 [data-arcade-finish] .actions>[data-a="exit"]{grid-column:2!important;grid-row:1!important;min-height:44px}
 [data-arcade-finish] .actions>.tdr-arcade-details{grid-column:1!important;grid-row:1!important;min-height:44px}
+[data-clock-finish] .tdr-clock-finish-head{
+ flex:none;display:flex;align-items:center;justify-content:space-between;gap:7px;
+ padding:5px 10px;background:#161e27;border-bottom:1px solid #48525d;
+}
+[data-clock-finish] .tdr-clock-finish-head h2{
+ margin:0;color:#f7f4ed;font:950 italic clamp(15px,4.6dvh,26px)/1.12 system-ui;overflow-wrap:anywhere
+}
+[data-clock-finish] .tdr-clock-finish-head button{
+ flex:none;min-height:44px;background:linear-gradient(#303842,#1a222b);color:#f7f4ed;
+ border:1px solid #4b5460;border-radius:6px;padding:4px 8px;font:800 clamp(.65rem,1.65vw,.81rem) system-ui;cursor:pointer
+}
+[data-clock-finish] .tdr-arcade-finish{
+ padding:8px 12px;border-left:3px solid #ffc487;background:linear-gradient(112deg,#302a25,#202b37 82%);
+}
+[data-clock-finish] .tdr-arcade-finish h2{font-size:clamp(16px,4.5dvh,29px)}
+[data-clock-finish] .tdr-arcade-finish strong{font-size:clamp(20px,5.3dvh,36px);white-space:nowrap}
+[data-clock-finish] .tdr-arcade-finish :is(small,span){font-size:.68rem;color:#ffc487}
+[data-clock-finish] .tdr-arcade-finish p{font-size:.78rem;color:#d4dbe3}
+[data-clock-finish] .actions>.tdr-clock-repeat{background:#ffc487;color:#181411;border-color:#ffc487;min-height:44px!important}
+[data-clock-finish] .actions>.tdr-arcade-details{min-height:44px!important}
+[data-clock-finish] button:focus-visible{outline:2px solid #9deafa;outline-offset:1px}

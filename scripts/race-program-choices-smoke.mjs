@@ -31,9 +31,9 @@ const tree=n=>[n,...n.children.flatMap(tree)];
 const body=new Node('body');
 const storage=new Map();
 const localStorage={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)};
-let previewCar;
+let previewCar,warmReady=true;
 const launch=runInNewContext(src+'\nmountRaceProgram;',{
-  normalizedProgramSetup,openRallyCatalogue,readPracticeSelection,rememberPracticeSelection,__tdrWarmRaceScene:async()=>true,hasTrack:()=>true,renderStoryDashboard:card=>card.append(Object.assign(new Node('p'),{textContent:'CAMPAIGN QA'})),
+  normalizedProgramSetup,openRallyCatalogue,readPracticeSelection,rememberPracticeSelection,__tdrWarmRaceScene:async()=>warmReady,hasTrack:()=>true,renderStoryDashboard:card=>card.append(Object.assign(new Node('p'),{textContent:'CAMPAIGN QA'})),
   renderWeeklyGp:card=>card.append(Object.assign(new Node('p'),{textContent:'WEEKLY GP QA'})),
   env:{},document:{body,createElement:t=>new Node(t)},localStorage,getLanguage:()=>'es',
   getTrackPublicName:id=>id,duelTurn:()=>null,getPilotProfile:()=>({name:'Piloto'}),
@@ -95,7 +95,12 @@ kind('practice').click();
 const [lapSelect,selectedCar]=tree(body).filter(n=>n.tag==='select');
 assert.deepEqual([lapSelect.value,selectedCar.value],['base','avenir_gripline']);
 assert.deepEqual(tree(lapSelect).filter(n=>n.tag==='option').map(n=>n.value),['base','back']);
-lapSelect.value='back';selectedCar.value='helix_spark';await byLabel('Entrar en pista').click();
+lapSelect.value='back';selectedCar.value='helix_spark';
+warmReady=false;await byLabel('Entrar en pista').click();
+assert.equal(lobby.inert,true);assert.equal(byLabel('Entrar en pista').disabled,false);
+assert.equal(localStorage.getItem('tdr2:trackKey'),null);
+assert.deepEqual([lapSelect.value,selectedCar.value],['back','helix_spark']);
+warmReady=true;await byLabel('Entrar en pista').click();
 assert.deepEqual(action,['timeattack','base','inverse','helix_spark']);assert.equal(lobby.inert,false);
 open();kind('circuit').click();kind('ai').click();assert.deepEqual(action,['circuits',4,true,undefined,undefined]);
 aiOptions.onBack({rated:true,trackKey:'back'});assert.ok(tree(body).some(n=>n.textContent==='Circuito'));

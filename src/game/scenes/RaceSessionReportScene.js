@@ -341,7 +341,16 @@ export class RaceScene extends CurrentRaceScene {
     const diagnosticPage=root.querySelector('[data-report-page="resumen"]');
     if(diagnosticPage&&!isPhotoRallyStage(this.trackKey)){diagnosticPage.appendChild(testButton);diagnosticPage.appendChild(testResult);}
 
-    if(arcade)mountArcadeFinish(root,r,!!this._sharedRallyScale);
+    if(arcade){
+      const onRetry=this._raceEntryData?.raceProgramOrigin==='clock'?()=>{
+        if(this._sessionReportLeaving)return;
+        this._sessionReportLeaving=true;
+        const entry={...this._raceEntryData};
+        this._destroySessionReportUi();
+        this.scene.restart(entry);
+      }:null;
+      mountArcadeFinish(root,r,!!this._sharedRallyScale,{onRetry});
+    }
 
     root.querySelector('[data-a="continue"]')?.addEventListener('click',()=>this._closeSessionReport(true));
     root.querySelector('[data-a="export"]')?.addEventListener('click',()=>this._exportSessionReport(r));

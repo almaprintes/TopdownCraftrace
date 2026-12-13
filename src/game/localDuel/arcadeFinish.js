@@ -2,7 +2,7 @@ import {getLanguage} from '../i18n/index.js';
 import {clock} from './duelState.js';
 import './arcadeFinish.css';
 
-export function mountArcadeFinish(root,report,stage){
+export function mountArcadeFinish(root,report,stage,{onRetry}={}){
   const modal=root?.querySelector('.modal'),details=modal?.querySelector('.scroll'),actions=modal?.querySelector('.actions');
   if(!details||!actions)return;
   const en=getLanguage()==='en';
@@ -32,5 +32,24 @@ export function mountArcadeFinish(root,report,stage){
   open.addEventListener('click',()=>display(open.getAttribute('aria-expanded')!=='true'));
   actions.prepend(open);
   const exit=actions.querySelector('[data-a="exit"]');
-  if(exit)exit.textContent=en?'Back to garage':'Volver al garaje';
+  if(typeof onRetry!=='function'){
+    if(exit)exit.textContent=en?'Back to garage':'Volver al garaje';
+    return;
+  }
+  root.dataset.clockFinish='1';
+  const header=document.createElement('header');header.className='tdr-clock-finish-head';
+  const heading=document.createElement('h2');heading.textContent=en?'Time trial result':'Resultado de Contrarreloj';
+  header.append(heading);
+  if(exit){
+    exit.textContent=en?'Back to time trial':'Volver a Contrarreloj';exit.classList.remove('primary');header.append(exit);
+  }
+  modal.prepend(header);
+  label.textContent=en?'CIRCUIT · TIME TRIAL':'CIRCUITO · CONTRARRELOJ';
+  const completed=(report.laps||[]).length;
+  line.textContent=report.carName+' · '+completed+' '+(completed===1?(en?'lap':'vuelta'):(en?'laps':'vueltas'));
+  const retry=document.createElement('button');retry.type='button';retry.className='tdr-clock-repeat';
+  retry.textContent=en?'Race again':'Repetir';
+  retry.addEventListener('click',()=>{if(retry.disabled)return;retry.disabled=true;if(exit)exit.disabled=true;onRetry();});
+  actions.append(retry);
+  retry.focus({preventScroll:true});
 }

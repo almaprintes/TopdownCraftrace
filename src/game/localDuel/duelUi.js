@@ -259,8 +259,27 @@ export function mountRaceProgram(scene,lobby,returnFocus,{initial,setup:rawSetup
         return;
       }
       if(typeof scene._startSelectedMode!=='function')return;
-      // Preserve the same track preferences and normal time-trial departure.
-      // Tenerife's historic base is anti-clockwise; other bases are normal.
+      // Keep Circuito's selector alive while the race module is loading. Do not
+      // write the garage route or hand off to the lobby on a failed warmup.
+      go.disabled=select.disabled=carSelect.disabled=true;
+      go.textContent=msg('Cargando pista…','Loading track…');
+      issue.textContent=msg('Preparando la pista seleccionada.','Preparing the selected track.');
+      const reset=copy=>{
+        if(!card.isConnected)return;
+        issue.textContent=copy;go.disabled=select.disabled=carSelect.disabled=false;
+        go.textContent=msg('Entrar en pista','Start driving');go.focus({preventScroll:true});
+      };
+      try{
+        let ready=await globalThis.__tdrWarmRaceScene?.();
+        if(ready!==true&&globalThis.__tdrRaceResourceFailed===true&&card.isConnected)
+          ready=await globalThis.__tdrWarmRaceScene?.();
+        if(ready!==true)throw Error('race bundle unavailable');
+      }catch{
+        reset(msg('No se pudo cargar la pista. Reintenta o vuelve a abrir el juego.','Could not load the track. Retry or reopen the game.'));
+        return;
+      }
+      if(!card.isConnected||scene.sys?.isActive?.()===false)return;
+      // Values are pinned before the established clock-mode departure.
       try{
         const base=circuitVariantParent(id)||id;
         localStorage.setItem('tdr2:trackKey',base);
@@ -268,7 +287,7 @@ export function mountRaceProgram(scene,lobby,returnFocus,{initial,setup:rawSetup
           saveCircuitDirection(localStorage,base,(base==='karting-tenerife'?id!==base:id===base)?'normal':'inverse');
         if(selectedCircuitRaceId(base,localStorage)!==id)throw Error('track direction unavailable');
       }catch{
-        issue.textContent=msg('No se pudo seleccionar la pista.','Could not select the track.');return;
+        reset(msg('No se pudo seleccionar la pista.','Could not select the track.'));return;
       }
       close();scene._startSelectedMode('timeattack',{practiceCarId,raceProgramOrigin:'clock'});
     },'is-primary');
@@ -281,7 +300,7 @@ export function mountRaceProgram(scene,lobby,returnFocus,{initial,setup:rawSetup
     if(!isolated&&typeof scene._openOfflineFourSetup==='function'){
       const ai=button(msg('Practicar contra la IA','Practice against AI'),()=>{
         const practiceCarId=carSelect.value;
-        if(!cars.has(practiceCarId))return;
+        if(go.disabled||!cars.has(practiceCarId))return;
         configureAi({rated:false,fromClock:true,carId:practiceCarId,trackKey:select.value});
       });
       ai.disabled=!cars.size;options.append(ai);
