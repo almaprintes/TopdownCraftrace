@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {normalizedProgramSetup,programFromMenuData,profileReturn,
- returnFromPilotChild,returnFromRace,openRallyCatalogue} from '../src/game/navigation/gameNavigation.js';
+ returnFromPilotChild,openModeSettings,returnFromSettings,settingsReturn,returnFromRace,openRallyCatalogue} from '../src/game/navigation/gameNavigation.js';
 const action=(fn,extra={})=>{
  let result;
  const scene={...extra,scene:{start:(key,data)=>{result={key,data};}}};
@@ -27,6 +27,10 @@ assert.deepEqual(action(s=>returnFromRace(s,{afterDuel:true}),{_localDuelIsolati
 assert.deepEqual(action(returnFromRace,{_localDuelIsolation:true,track:{closed:true}}),menu('circuit-duel'));
 assert.deepEqual(profileReturn({returnPilot:true,pilotScroll:-5}),{returnPilot:true,pilotScroll:0});
 assert.deepEqual(action(s=>returnFromPilotChild(s,{returnPilot:true,pilotScroll:133})),{key:'menu',data:{openPilot:true,pilotScroll:133}});
+assert.deepEqual(action(openModeSettings),{key:'SettingsScene',data:{settingsFrom:'modes'}});
+assert.deepEqual(action(s=>returnFromSettings(s,settingsReturn({settingsFrom:'modes'}))),{key:'menu',data:{openProgram:'modes',focusModeSettings:true}});
+assert.deepEqual(action(s=>returnFromSettings(s,settingsReturn({settingsFrom:'modes',returnPilot:true,pilotScroll:84}))),{key:'menu',data:{openPilot:true,pilotScroll:84}});
+assert.deepEqual(action(s=>returnFromSettings(s,settingsReturn({settingsFrom:'not-a-scene'}))),{key:'menu',data:undefined});
 assert.deepEqual(action(returnFromRace,{_testMode:true,_returnSceneKey:'TrackStudioScene',_returnSceneData:{fromTrackStudioPreview:true}}),{key:'TrackStudioScene',data:{fromTrackStudioPreview:true}});
 assert.deepEqual(action(returnFromRace),{key:'menu',data:undefined});
 console.log('PASS navigation: exact race origins, preserved selections, rally, duels, profile and editor fallback.');

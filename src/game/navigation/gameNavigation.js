@@ -30,6 +30,17 @@ export function returnFromPilotChild(scene,context){
  const origin=profileReturn(context);
  return origin?scene.scene.start('menu',{openPilot:true,pilotScroll:origin.pilotScroll}):scene.scene.start('menu');
 }
+export function settingsReturn(data){
+ return profileReturn(data)??(data?.settingsFrom==='modes'?{settingsFrom:'modes'}:null);
+}
+export function openModeSettings(scene){
+ return scene.scene.start('SettingsScene',{settingsFrom:'modes'});
+}
+export function returnFromSettings(scene,context){
+ if(settingsReturn(context)?.settingsFrom==='modes')
+  return scene.scene.start('menu',{openProgram:'modes',focusModeSettings:true});
+ return returnFromPilotChild(scene,context);
+}
 export function openRallyCatalogue(scene,detail={}){
  const rallyId=identifier(detail.rallyId),rallyTrack=identifier(detail.trackKey);
  return scene.scene.start('TrackGarageScene',{mode:'player',rallyCatalogOnly:true,

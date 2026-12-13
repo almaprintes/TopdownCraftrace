@@ -209,7 +209,9 @@ export function installLobbyDom(scene) {
     const header=root.querySelector('.tdr-lobby-header');header?.classList.add('tdr-app-header');if(header)header.dataset.tdrAppHeader='1';root.querySelector('.tdr-lobby-right')?.append(createAppWallet({className:'tdr-lobby-wallet',amountAttribute:'coins',label:tr('lobby.coins')}));host.appendChild(root); scene._lobbyDomRoot = root;
     const disposeBlackFriday=installBlackFridayPromoUi(root);
     const disposeCommunications=installLiveCommunicationsUi(root);
-    const top = root.querySelector('.tdr-lobby-top-actions'); top.append(makeButton({ cls:'tdr-lobby-button--gold', icon:'icon_inventory.webp', label:tr('lobby.inventory'), action:()=>scene._openLobbyInventoryModal?.('materials') }), makeButton({ cls:'tdr-lobby-button--purple', icon:'icon_store.webp', label:tr('lobby.store'), action:()=>scene._openStoreModal?.('materials') }), makeButton({ icon:'icon_settings.webp', label:tr('lobby.settings'), action:()=>scene.scene.start('SettingsScene') }));
+    const hasModeChooser=duelEnabled(IS_PROD_BUILD);
+    const top = root.querySelector('.tdr-lobby-top-actions'); top.append(makeButton({ cls:'tdr-lobby-button--gold', icon:'icon_inventory.webp', label:tr('lobby.inventory'), action:()=>scene._openLobbyInventoryModal?.('materials') }), makeButton({ cls:'tdr-lobby-button--purple', icon:'icon_store.webp', label:tr('lobby.store'), action:()=>scene._openStoreModal?.('materials') }));
+    if(!hasModeChooser)top.append(makeButton({ icon:'icon_settings.webp', label:tr('lobby.settings'), action:()=>scene.scene.start('SettingsScene') }));
     // Direct help: one tap opens the complete form and its category selector.
     const helpButton=document.createElement('button');
     helpButton.type='button';helpButton.className='tdr-lobby-help';
@@ -230,7 +232,7 @@ export function installLobbyDom(scene) {
     const lane=root.querySelector('.tdr-lobby-play-slot');
     lane?.classList.add('tdr-lobby-action-capsule');
     lane?.append(makeRewardShortcut('daily',scene),play,makeRewardShortcut('video',scene));
-    if(duelEnabled(IS_PROD_BUILD)){
+    if(hasModeChooser){
       const modeButton=document.createElement('button');
       modeButton.type='button';modeButton.className='tdr-lobby-mode-switch';modeButton.dataset.lobbyModeSwitch='1';
       const label=getLanguage()==='en'?'Change mode':'Cambiar modo';
@@ -244,7 +246,8 @@ export function installLobbyDom(scene) {
       root.querySelector('.tdr-lobby-right')?.prepend(modeButton);
       if(scene._entryGameProgram){
         const initial=scene._entryGameProgram,setup=scene._entryGameProgramSetup;scene._entryGameProgram=null;
-        mountRaceProgram(scene,root,modeButton,{initial,setup});
+        mountRaceProgram(scene,root,modeButton,{initial,setup,focusSettings:scene._focusModeSettings});
+        scene._focusModeSettings=false;
       }
     }
     // Only LobbyDomUi owns the bottom navigation; polish must not replace it.

@@ -1,3 +1,4 @@
+import {openModeSettings} from '../navigation/gameNavigation.js';
 import {openRallyCatalogue,returnFromRace,normalizedProgramSetup} from '../navigation/gameNavigation.js';
 import {renderWeeklyGp} from '../weeklyGp/weeklyGpUi.js';
 import {renderStoryDashboard} from '../story/storyUi.js';
@@ -77,7 +78,7 @@ function tile(parent,title,kicker,description,kind,action){
   return b;
 }
 
-export function mountRaceProgram(scene,lobby,returnFocus,{initial,setup:rawSetup}={}){
+export function mountRaceProgram(scene,lobby,returnFocus,{initial,setup:rawSetup,focusSettings=false}={}){
   if(!lobby?.isConnected||lobby.inert)return;
   lobby.inert=true;lobby.dataset.modeChooserOpen='true';
   const host=el('div');document.body.append(host);
@@ -97,6 +98,12 @@ export function mountRaceProgram(scene,lobby,returnFocus,{initial,setup:rawSetup
   function lobbyModes(){
     host.replaceChildren();
     const {card}=sheet(host,msg('Elige cómo jugar','Choose how to play'),msg('TOP DOWN RACE','TOP DOWN RACE'));
+    const settings=button('',()=>openModeSettings(scene),'tdr-mode-settings');
+    settings.dataset.modeSettings='1';
+    settings.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"/><circle cx="9" cy="5" r="2" fill="#222b35"/><circle cx="15" cy="12" r="2" fill="#222b35"/><circle cx="8" cy="19" r="2" fill="#222b35"/></svg>';
+    settings.append(el('span',msg('Configuración','Settings')));
+    card.querySelector('.tdr-duel-top').append(settings);
+    if(focusSettings){focusSettings=false;settings.focus({preventScroll:true});}
     const grid=raceTiles(card);grid.dataset.program='main';
     tile(grid,msg('Progresión','Progression'),msg('CRAFTRACE CLÁSICO','CLASSIC CRAFTRACE'),
       msg('Gana materiales, fabrica piezas y desbloquea coches','Earn materials, craft parts and unlock cars'),'progression',()=>{
