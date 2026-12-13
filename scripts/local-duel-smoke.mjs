@@ -90,6 +90,7 @@ console.log('Duelo local: stock, checkpoint y salida, sin doble llegada, reanuda
 await import('./race-program-choices-smoke.mjs');
 
 await import('./local-duel-driver-label-smoke.mjs');
+await import('./local-duel-workshop-smoke.mjs');
 
 await import('./ai-pilot-career-smoke.mjs');
 await import('./circuit-workshop-economy-smoke.mjs');

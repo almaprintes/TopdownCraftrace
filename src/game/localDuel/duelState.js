@@ -1,3 +1,5 @@
+import {competitionWorkshopReceipt} from '../garage/competitionWorkshopReceipts.js';
+
 export const DUEL_CAR='helix_spark';
 export const DUEL_STORAGE='tdr2:localDuel:v1';
 export const cleanName=value=>String(value??'').replace(/[\p{Cc}\p{Cf}]/gu,'').trim().replace(/\s+/gu,' ').slice(0,20);
@@ -24,11 +26,26 @@ export function duelTurn(entry){
   const leg=entry.times.length;
   return {id:entry.id,leg,track:entry.tracks[0],driver:entry.drivers[leg]};
 }
-export function createDuel(drivers,track,storage=globalThis.localStorage){
+const workshopOwner=scope=>typeof scope==='string'&&/^tdr2:aiGarageCareer:v1:(account|guest):[a-zA-Z0-9_-]{1,100}$/.test(scope);
+const canaryDay=new Intl.DateTimeFormat('sv-SE',{timeZone:'Atlantic/Canary',year:'numeric',month:'2-digit',day:'2-digit'});
+const rewardDay=at=>Number.isSafeInteger(at)&&Math.abs(at)<=8640000000000000?canaryDay.format(at):'';
+
+export function localDuelWorkshopReceipt(entry,scope){
+  if(!workshopOwner(scope)||entry?.workshopScope!==scope||entry.workshopVersion!==1||
+     !validEntry(entry)||entry.times.length!==2)return null;
+  return competitionWorkshopReceipt('local-duel',rewardDay(entry.at));
+}
+
+export function localDuelWorkshopReceipts(history,scope){
+  return history.map(entry=>localDuelWorkshopReceipt(entry,scope)).filter(Boolean);
+}
+
+export function createDuel(drivers,track,storage=globalThis.localStorage,{scope}={}){
   const state=readDuels(storage);
   if(state.pending)return state.pending;
   const entry={id:globalThis.crypto.randomUUID(),mode:'duel',drivers:drivers.map(cleanName),tracks:[track,track],times:[]};
   if(!validEntry(entry))return null;
+  if(workshopOwner(scope))entry.workshopScope=scope;
   storage.setItem(DUEL_STORAGE,JSON.stringify({...state,pending:entry}));
   return entry;
 }
@@ -60,16 +77,24 @@ export async function launchSavedDuel(turn,{warmRace,isCurrent,start,storage,tim
   }catch{return isCurrent()?'unavailable':'left';}
   finally{clearTimeout(timer);}
 }
-export function saveDuelFinish(request,{track,car,ms},storage=globalThis.localStorage){
+export function saveDuelFinish(request,{track,car,ms},storage=globalThis.localStorage,{scope,now=Date.now}={}){
   const value=Math.round(ms);
   if(!validTime(value)||!matchTurn(request,track,car,storage))return null;
   const state=readDuels(storage);
   const entry={...state.pending,times:[...state.pending.times,value]};
+  // Changing profile in either turn leaves the old duel playable but unrated
+  // and without ownership of a workshop reward.
+  if(entry.workshopScope!==scope)delete entry.workshopScope;
   const next=duelTurn(entry);
   if(next)state.pending=entry;
   else{
     state.pending=null;
-    entry.at=Date.now();
+    entry.at=now();
+    if(workshopOwner(scope)&&entry.workshopScope===scope){
+      const date=rewardDay(entry.at);
+      if(date&&!state.history.some(row=>localDuelWorkshopReceipt(row,scope)?.id==='local-duel:'+date))
+        entry.workshopVersion=1;
+    }
     state.history.unshift(entry);
   }
   storage.setItem(DUEL_STORAGE,JSON.stringify(state));
@@ -87,7 +112,7 @@ export function clock(ms){
 export const formatGap=(ms,lang='es')=>(ms/1000).toFixed(3).replace('.',lang==='en'?'.':',')+' s';
 
 // Called exclusively at the native finish line check. Do not increment the
-// normal race lap counter or produce any personal record, reward or replay.
+// normal race lap counter or produce any personal record, classic loot or replay.
 export function duelCrossing(scene,{directed,now}){
   if(!scene._raceStarted||!scene.timing?.started||scene._stageWaitingForStart||
      scene._openStageFinished||scene._lapCooldownMs!==0||!directed)return false;

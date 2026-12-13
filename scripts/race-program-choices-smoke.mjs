@@ -49,7 +49,7 @@ const launch=runInNewContext(src+'\nmountRaceProgram;',{
   AI_ELO_PILOTS:[{id:'comet',name:'Vera Cometa'}],RALLY_EDITIONS:[{name:'Rally Guía de Isora'}],
   LOCAL_AI_PLAYER_START_ELO:1350,
   aiRaceEloBadge:change=>change?Object.assign(new Node('span'),{textContent:'Elo '+change.before+' → '+change.after+' (+'+change.delta+')'}):null,
-  currentAiCareerScope:()=> 'active-pilot',
+  currentAiCareerScope:()=> 'active-pilot',localDuelWorkshopReceipts:()=>[],settleCurrentWorkshop:async()=>({}),
   readAiRaceHistory:scope=>{
     assert.equal(scope,'active-pilot');
     const player={id:'human',position:2,elapsedMs:62000,gapMs:2000,elo:{before:1350,after:1354,delta:4}};

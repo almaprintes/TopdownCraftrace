@@ -18,3 +18,13 @@ libro compartido para no duplicar materiales. Si no se escribe el premio,
 volver al menú del GP recupera los recibos pendientes aunque haya cambiado la
 semana. El premio usa los tiempos oficiales, referencia de los rivales y tope
 de 90 s por vuelta. No cambia la parrilla, el Elo ni la Campaña.
+
+## Amigos por turnos
+
+El primer duelo válido completado por perfil y día (hora canaria) deposita
+una chatarra en el taller local compartido. Empates y victorias pagan igual.
+Cambiar el rival o la pista no reinicia el límite. Se registra con el segundo
+tiempo oficial; un turno, los duelos anteriores a la función, los duelos
+iniciados con otro perfil y los duelos online no generan este premio.
+El importe no aporta tiempo acumulado ni afecta al Elo. Abrir la
+configuración o el Palmarés del duelo vuelve a intentar los premios pendientes.

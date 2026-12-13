@@ -15,6 +15,8 @@ import {getLanguage} from '../i18n/index.js';
 import {getPilotProfile} from '../social/pilotProfile.js';
 import {DUEL_CAR,clock,formatGap,rankDuel,readDuels,duelTurn,createDuel,cancelDuel,saveDuelFinish,launchSavedDuel} from './duelState.js';
 import {mountDuelVenueCard} from './duelGrid.js';
+import {attachWorkshopNotice,settleCurrentWorkshop} from '../ui/competitionWorkshopNotice.js';
+import {localDuelWorkshopReceipt,localDuelWorkshopReceipts} from './duelState.js';
 import {mountPhotoFinish} from './photoFinish.js';
 import {AI_ELO_PILOTS} from '../ai/craftraceAiEloLeague.js';
 import {LOCAL_AI_PLAYER_START_ELO,readAiRaceHistory} from '../ai/aiPilotCareer.js';
@@ -48,6 +50,10 @@ const archiveKind=r=>r.unrated?msg('Práctica IA','AI practice'):r.id.startsWith
   r.standings.length===2?msg('Duelo IA','AI duel'):msg('Carrera IA','AI race');
 const raceStamp=at=>new Intl.DateTimeFormat(en()?'en':'es',{dateStyle:'medium',timeStyle:'short'}).format(at);
 const logo=()=>{const n=el('img');n.src=BASE+'assets/logo.webp';n.alt='';return n;};
+function showDuelWorkshop(parent,entry,scope){
+  const receipt=localDuelWorkshopReceipt(entry,scope);
+  if(receipt&&parent)attachWorkshopNotice(parent,{scope,receipts:[receipt],ids:[receipt.id]});
+}
 const trackRaceData=turn=>({gameMode:'timeattack',trackKey:turn.track,carId:DUEL_CAR,localDuelTurn:turn});
 function sheet(host,title,label,back,focusFrom,beforeBack){
   const root=el('section','','tdr-duel-sheet tdr-duel-program tdr-racing-menu');
@@ -321,7 +327,11 @@ export function mountRaceProgram(scene,lobby,returnFocus,{initial,setup:rawSetup
     const cockpit=el('section','','tdr-grid-cockpit');
     const error=el('p','','tdr-duel-error');error.setAttribute('role','alert');
     let entry;
-    try{entry=readDuels().pending;}catch{
+    const scope=currentAiCareerScope();
+    try{
+      const ledger=readDuels();entry=ledger.pending;
+      void settleCurrentWorkshop(scope,localDuelWorkshopReceipts(ledger.history,scope));
+    }catch{
       error.textContent=msg('No se pudo leer el duelo guardado.','Could not read the saved duel.');card.append(error);return;
     }
     const turn=duelTurn(entry);
@@ -408,11 +418,12 @@ export function mountRaceProgram(scene,lobby,returnFocus,{initial,setup:rawSetup
     venue.update(select.value);
     select.addEventListener('change',()=>venue.update(select.value));
     const start=el('button',msg('Preparar duelo','Set up duel'),'is-primary');start.type='submit';
-    cockpit.append(start,el('small',msg('Dos pilotos · Un dispositivo · Palmarés local','Two drivers · One device · Local duel history')),error);
+    cockpit.append(start,el('small',msg('Tu primer duelo completo del día da 1 chatarra al taller.',
+      'Your first completed duel of the day earns 1 scrap for the workshop.')),error);
     form.addEventListener('submit',e=>{
       e.preventDefault();
       try{
-        if(modeTrack(select.value,discipline)&&createDuel([a.value,b.value],select.value))setup();
+        if(modeTrack(select.value,discipline)&&createDuel([a.value,b.value],select.value,undefined,{scope}))setup();
         else error.textContent=msg('Escribe dos nombres distintos de al menos tres caracteres.','Enter two different names with at least three characters.');
       }catch{error.textContent=msg('No se pudo guardar el duelo en este dispositivo.','Could not save the duel on this device.');}
     });
@@ -422,7 +433,9 @@ export function mountRaceProgram(scene,lobby,returnFocus,{initial,setup:rawSetup
     host.replaceChildren();
     const {card}=sheet(host,msg('Palmarés','Duel history'),msg('ARCHIVO · DUELOS LOCALES','ARCHIVE · LOCAL DUELS'),goDiscipline);
     let list;
+    const scope=currentAiCareerScope();
     try{list=readDuels().history;}catch{card.append(el('p',msg('No se pudo leer el palmarés.','Could not read duel history.')));return;}
+    void settleCurrentWorkshop(scope,localDuelWorkshopReceipts(list,scope));
     if(!list.length){card.append(el('p',msg('Termina un duelo para ver aquí los dos tiempos y la diferencia.','Finish a duel to see both times and the margin here.')));return;}
     const table=el('ol','','tdr-duel-archive');
     for(const entry of list){
@@ -445,6 +458,7 @@ export function mountRaceProgram(scene,lobby,returnFocus,{initial,setup:rawSetup
       row.append(el('span',String(p.rank).padStart(2,'0')),el('strong',p.name),el('time',clock(p.time)));roster.append(row);
     }
     card.append(roster);
+    showDuelWorkshop(card,entry,currentAiCareerScope());
   }
   switch(initial){
     case 'story':story();break;
@@ -482,7 +496,8 @@ function driverOrder(entry,turn,{compact=false}={}){
 export function presentDuelFinish(scene,ms,defer){
   if(!scene._localDuelIsolation||scene._localDuelOverlay?.isConnected)return;
   let result=null;
-  try{result=saveDuelFinish(scene._localDuelTurn,{track:scene.trackKey,car:scene.carId,ms});}catch{}
+  const scope=currentAiCareerScope();
+  try{result=saveDuelFinish(scene._localDuelTurn,{track:scene.trackKey,car:scene.carId,ms},undefined,{scope});}catch{}
   const show=()=>{
   scene._sessionFinalizing=true;
   scene._tdrPauseMenuOpen=true;
@@ -495,7 +510,15 @@ export function presentDuelFinish(scene,ms,defer){
       trackName:course(scene.trackKey),actionLabel:msg('VER PALMARÉS','VIEW RESULTS'),onClose:home,en:en()
     });
     if(scene._localDuelOverlay){
-      dressCourse(scene._localDuelOverlay,scene.trackKey);return;
+      dressCourse(scene._localDuelOverlay,scene.trackKey);
+      const receipt=localDuelWorkshopReceipt(result.entry,scope);
+      if(receipt){
+        const foot=scene._localDuelOverlay.querySelector('.tdr-photo-foot');
+        const payout=el('div','','tdr-photo-workshop');
+        foot.insertBefore(payout,foot.querySelector('.tdr-photo-go'));
+        attachWorkshopNotice(payout,{scope,receipts:[receipt],ids:[receipt.id]});
+      }
+      return;
     }
   }
   const {root,card}=sheet(document.body,result?msg('Turno guardado','Turn saved'):msg('No se guardó el tiempo','Time not saved'),

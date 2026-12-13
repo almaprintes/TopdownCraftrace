@@ -64,6 +64,8 @@
 .tdr-photo-ident strong{font-size:clamp(14px,2.3vw,26px);overflow-wrap:anywhere}
 .tdr-photo-pilot time{white-space:nowrap;font-size:clamp(18px,3.8vw,44px);font-weight:950;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.04em}
 .tdr-photo-foot p{margin:0;color:#c5d3df;font-size:clamp(12px,1.7vw,15px)}
+.tdr-photo-foot .tdr-competition-workshop-notice{margin:0;color:#ffe1a1;font-size:clamp(11px,1.5vw,14px)}
+.tdr-photo-workshop{flex:1;min-width:0}
 .tdr-photo-go{
   min-height:44px;flex-shrink:0;padding:0 clamp(10px,2.6vw,26px);
   background:linear-gradient(#ffdf9e,#f8b86c);border:1px solid #ffe6b4;border-radius:4px;box-shadow:0 3px 0 #7f532d;
