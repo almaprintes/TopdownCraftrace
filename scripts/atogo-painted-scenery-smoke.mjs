@@ -23,8 +23,9 @@ for(const [x,y,tile] of tiles){
 assert.ok(statSync('public/'+selectorPhotoPath(id)).size<100000);
 const source=readFileSync('src/game/tracks/isoraPhotoTiles.js','utf8');
 assert.match(source,/const artDir=style==='rally'/);
-assert.match(source,/t.image.src=assetRoot\+artDir\+path/);
-assert.match(source,/if\(!useOriginal\)\{useOriginal=true;t.image.src=assetRoot\+path;return;/);
+assert.match(source,/t.image.src=artDir\?assetRoot\+artDir\+path:original/);
+assert.match(source,/const original=rallyOriginalPhotoUrl\(assetRoot,path\)/);
+assert.match(source,/if\(!useOriginal\)\{useOriginal=true;t.image.src=original;return;/);
 const studio=readFileSync('src/game/studio/isoraTrackStudioReference.js','utf8');
 assert.doesNotMatch(studio,/style:\s*['"]rally/);
 console.log(`PASS Atogo: ${tiles.length} new cartographic illustrations, pixel-aligned coverage, original Studio photos, fallback and card.`);
