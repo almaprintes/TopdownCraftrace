@@ -98,8 +98,9 @@
   "dependencies": {
     "@capacitor/android": "8.5.2",
     "@capacitor/core": "8.5.2",
-    "phaser": "^3.90.0",
-    "@jsquash/webp": "1.5.0"
+    "@jsquash/webp": "1.5.0",
+    "@supabase/supabase-js": "2.95.3",
+    "phaser": "^3.90.0"
   },
   "devDependencies": {
     "@capacitor/cli": "8.5.2",

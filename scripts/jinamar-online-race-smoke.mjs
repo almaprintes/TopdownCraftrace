@@ -1,17 +1,17 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createJinamarVenue} from '../src/game/jinamar/nativeVenue.mjs';
-import {JINAMAR_ONLINE_FORMAT,isJinamarOnlineRoom,makeJinamarOnlineHandoff,makeJinamarOnlineLocalClock} from '../src/game/online/jinamarOnlineRace.mjs';
+import {JINAMAR_ONLINE_FORMAT,canOpenJinamarOnline,isJinamarOnlineRoom,makeJinamarOnlineHandoff,makeJinamarOnlineLocalClock} from '../src/game/online/jinamarOnlineRace.mjs';
 
 const venue=createJinamarVenue(JSON.parse(readFileSync(new URL('../src/game/jinamar/roc-jinamar-guide.json',import.meta.url))));
 const [host,guest,outsider]=[1,2,3].map(n=>'10000000-1000-4000-8000-00000000000'+n);
 const members=[host,guest].map((player_id,seat)=>({player_id,seat,ready:true,online:true}));
 const room={id:'20000000-2000-4000-8000-000000000001',host_id:host,track_id:JINAMAR_ONLINE_FORMAT.trackId,
-  laps:1,physics_version:1,direction:'forward',capacity:2,fill_ai:false,state:'countdown',members,
+  car_id:JINAMAR_ONLINE_FORMAT.carId,laps:1,physics_version:1,direction:'forward',capacity:2,fill_ai:false,state:'countdown',members,
   locked_roster:members.map(({player_id,seat})=>({player_id,seat,kind:'human'}))};
 assert.equal(isJinamarOnlineRoom(room),true);
 assert.throws(()=>makeJinamarOnlineHandoff(venue,room,outsider));
-for(const [field,value] of Object.entries({track_id:'circuito-atlantico',capacity:4,fill_ai:true,laps:2,direction:'reverse',physics_version:2,state:'waiting'})){
+for(const [field,value] of Object.entries({track_id:'circuito-atlantico',car_id:'other',capacity:4,fill_ai:true,laps:2,direction:'reverse',physics_version:2,state:'waiting'})){
   assert.throws(()=>makeJinamarOnlineHandoff(venue,{...room,[field]:value},host));
 }
 assert.throws(()=>makeJinamarOnlineHandoff(venue,{...room,locked_roster:[room.locked_roster[0],{...room.locked_roster[1],kind:'ai',difficulty:2,owner_id:host}]},host));
@@ -49,3 +49,18 @@ for(const [who,expected,other] of [[host,'A','B'],[guest,'B','A']]){
   assert.equal(shortcut.position().pass,0);
 }
 console.log('PASS Jinámar online route boundary: two human seats, native gates and bridge, immutable provisional finish');
+
+const dev={pathname:'/TopdownCraftrace/dev/'};
+assert.equal(canOpenJinamarOnline(false,dev),true);
+assert.equal(canOpenJinamarOnline(true,dev),false);
+assert.equal(canOpenJinamarOnline(false,dev,{isNativePlatform:()=>true}),false);
+assert.equal(canOpenJinamarOnline(false,{pathname:'/TopdownCraftrace/'}),false);
+const read=name=>readFileSync(new URL('../src/game/'+name,import.meta.url),'utf8');
+assert.match(read('scenes/TrackGarageProgressionScene.js'),/dataset.jinamarOnlineEntry/);
+assert.match(read('ui/jinamarOnlineLobby.js'),/latestGrid.humanCount!==2/);
+assert.match(read('ui/jinamarOnlineLobby.js'),/makeJinamarOnlineHandoff[\s\S]+stageLive4RaceSession\(room,identity\)/);
+assert.match(read('scenes/RaceScene.js'),/spawnSlot=this._jinamarOnline\?\.seat\.spawn/);
+assert.match(read('online/craftraceLiveV2RaceBridge.js'),/makeJinamarOnlineLocalClock\(venue,jinamar\)/);
+assert.match(read('online/craftraceLiveV2RaceBridge.js'),/localFinish&&!localFinish.invalid&&!localFinishPosted\)saveResult/);
+assert.doesNotMatch(read('ui/jinamarOnlineLobby.js'),/Workshop|saveAiCareerRace|trackRecords/);
+console.log('PASS Jinámar DEV beta UI/race wiring, invalid race not posted and no rewards.');

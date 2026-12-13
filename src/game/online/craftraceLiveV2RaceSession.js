@@ -19,6 +19,9 @@ export function stageLive4RaceSession(room,identity,aiPilotIds=null){
  }
  pending={room,identity,aiPilotIds:selected};
 }
+export function peekLive4RaceSession(roomId){
+ return pending?.room.id===roomId?pending:null;
+}
 export function consumeLive4RaceSession(roomId){
  if(!pending||pending.room.id!==roomId)return null;
  const session=pending;pending=null;return session;

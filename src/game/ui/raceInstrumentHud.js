@@ -211,7 +211,7 @@ function mountJinamarDuelInfo(scene,root){
   const runner=scene._jinamarLocal?duelDriverLabel(scene,{english:getLanguage()==='en'}):null;
   if(runner)rival.append(runner);
   else{
-    name.textContent=scene._jinamarLocal?'Piloto':scene._jinamarPilot?.name||'Rival';
+    name.textContent=scene._jinamarLocal?'Piloto':scene._jinamarOnlinePilot||scene._jinamarPilot?.name||'Rival';
     if(scene._jinamarPilot)rival.append(resultPortrait({name:name.textContent,aiId:scene._jinamarPilot.id}));
     rival.append(name);
   }
@@ -225,7 +225,8 @@ function updateJinamarDuelInfo(scene,state){
   const remaining=a?.elapsedMs!=null
     ?Math.max(0,Math.ceil((JINAMAR_AI_FINISH_GRACE_MS-(c.elapsed-a.elapsedMs))/1000)):0;
   let next='Pasada '+(a?.passes>=1?'2/2':'1/2');
-  if(scene._jinamarHudError)next='Rival no disponible';
+  if(scene._jinamarOnline)next='Pasada '+(scene._jinamarOnlinePass>=1?'2/2':'1/2');
+  if(scene._jinamarHudError)next=scene._jinamarOnline?'Control pendiente':'Rival no disponible';
   else if(scene._duelFinished)next='Duelo terminado';
   else if(a?.elapsedMs!=null)next=`Meta · esperando (${remaining} s)`;
   else if(a?.missedGate||a?.firstPassIssue)next+=' · Control pendiente';

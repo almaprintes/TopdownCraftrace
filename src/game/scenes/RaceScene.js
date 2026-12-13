@@ -574,7 +574,7 @@ init(data) {
       makeOfflineFourRace(data.offlineFourRace):null;
     const ratedWorkshopCircuit=this._offlineFourRace?.rated===true&&data?.raceProgramOrigin==='circuit-ai';
     const ratedWorkshopJinamar=!IS_PROD_BUILD&&data?.gameMode==='duel'&&data.trackKey===JINAMAR_NATIVE_TRACK&&data.rallyFromCatalog===true;
-    const stockCarSetup=this._practiceSession||this._usesRallyCompetitionSpec||ratedWorkshopCircuit||ratedWorkshopJinamar;
+    const stockCarSetup=!!this._jinamarOnline||this._practiceSession||this._usesRallyCompetitionSpec||ratedWorkshopCircuit||ratedWorkshopJinamar;
     this._offlineFourBridge=null;this._offlineFourError=null;
     // Local DEV camera producer. No player seat, server state or real-time channel.
     this._crafRaceDirectorPreview=!IS_PROD_BUILD&&data?.directorPreview===true&&
@@ -1333,7 +1333,7 @@ const gridPositions=canParallel
     {x:baseGrid.x-Math.cos(baseGrid.r)*longitudinalGap,
      y:baseGrid.y-Math.sin(baseGrid.r)*longitudinalGap,r:baseGrid.r}];
 // LIVE 4 uses a dedicated 2×2 or staggered single-file grid; never alter 2P.
-const live4Grid=(this._crafRaceLiveV2RoomId||this._offlineFourRace)
+const live4Grid=(!this._jinamarOnline&&this._crafRaceLiveV2RoomId||this._offlineFourRace)
  ?makeLive4StartingGrid({start:baseGrid,trackWidth,carScale:trackScale,capacity:this._offlineFourRace?.capacity??4,
    offlineFullGrid:this._offlineFourRace?.capacity===17,
    offlineAtlanticGrid:this._offlineFourRace?.capacity===17&&this.trackKey==='circuito-atlantico',
@@ -1342,10 +1342,10 @@ const live4Grid=(this._crafRaceLiveV2RoomId||this._offlineFourRace)
    compact:live4CompactGridTrack(this.trackKey)||this._offlineFourRace?.capacity===17,trackShape:t01.trackShape,
    vehicleVisualScale:CAR_SPECS[this.carId]?.visualScale??1}):null;
 this._crafRaceLiveV2Grid=live4Grid;
-const spawnSlot=live4Grid
+const spawnSlot=this._jinamarOnline?.seat.spawn??(live4Grid
  ?live4Grid.positions[this._offlineFourRace?.humanSeat??this._crafRaceLiveGridSlot??0]
- :onlineGrid?gridPositions[this._crafRaceLiveGridSlot===1?1:0]:slot0;
-const GRID_SPAWN_BACK = live4Grid?.trackAligned ? 0 : 44;
+ :onlineGrid?gridPositions[this._crafRaceLiveGridSlot===1?1:0]:slot0);
+const GRID_SPAWN_BACK = this._jinamarOnline||live4Grid?.trackAligned ? 0 : 44;
 // Aligned LIVE 4 grid positions are final physical centers: no extra shift.
 
 const spawn = spawnSlot
@@ -3848,7 +3848,7 @@ this._prevThrottleDown = throttleDown;
 //-------------------//
     // START LIGHTS: arrancar automáticamente 1 vez
 if(this._crafRaceLiveOnlineIntent&&this._startState==='COUNTDOWN'&&!this._crafRaceLiveStartAt){
- if(this._startStatus)this._startStatus.setText(this._crafRaceLiveV2RoomId?'ESPERANDO CARGA DE PILOTOS · LIVE 4':(this._crafRaceLiveReadyRequested?'ESPERANDO AL OTRO JUGADOR':'ESPERANDO TU CONFIRMACIÓN'));
+ if(this._startStatus)this._startStatus.setText(this._jinamarOnline?'JINÁMAR · ESPERANDO AL RIVAL':this._crafRaceLiveV2RoomId?'ESPERANDO CARGA DE PILOTOS · LIVE 4':(this._crafRaceLiveReadyRequested?'ESPERANDO AL OTRO JUGADOR':'ESPERANDO TU CONFIRMACIÓN'));
 }
 if(this._crafRaceLiveOnlineIntent&&this._crafRaceLiveStartAt&&this._crafRaceLiveReadyRequested&&this._crafRaceLiveBridge?.ownReady&&this._crafRaceLiveBridge?.otherReady&&this._startState==='COUNTDOWN'){
   const left=Math.max(0,this._crafRaceLiveStartAt-(Date.now()+(this._crafRaceLiveBridge?.serverOffsetMs||0)));

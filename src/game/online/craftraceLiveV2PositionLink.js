@@ -28,7 +28,7 @@ export class CrafRaceLive4PositionLink{
   const identity=await liveIdentity();
   if(identity.id!==this.localId)throw Error('Live 4 pilot identity changed');
   const {url,key}=playerBackendConfig();
-  const {createClient}=await import(/* @vite-ignore */ 'https://esm.sh/@supabase/supabase-js@2.119.0?target=es2022');
+  const {createClient}=await import('@supabase/supabase-js');
   const client=createClient(url,key,{
    auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}
   });

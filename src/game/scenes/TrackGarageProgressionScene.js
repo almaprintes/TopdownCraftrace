@@ -3,6 +3,7 @@ import {settleStandaloneJinamarWorkshop} from '../ai/circuitWorkshopRuntime.js';
 import {openRallyCompetition} from '../ui/rallyCompetitionUi.js';
 import {getRallyEdition} from '../rally/rallyEditions.mjs';
 import { IS_PROD_BUILD } from '../buildTarget.js';
+import {canOpenJinamarOnline} from '../online/jinamarOnlineRace.mjs';
 import {presentJinamarDuelIntro} from '../ui/jinamarDuelIntro.js';
 import { TrackGarageScene as CurrentTrackGarageScene } from './TrackGarageHideSpecialScene.js';
 import { isTrackUnlocked, isDevSelectableStage, devFullTrackAccessEnabled } from '../tracks/trackUnlocks.js';
@@ -248,7 +249,26 @@ export class TrackGarageScene extends CurrentTrackGarageScene {
         card.type='button';card.className='tdr-ts-rally-group tdr-ts-circuit-special';card.dataset.jinamarDuel='1';
         const specialPhoto=import.meta.env.BASE_URL+'assets/tracks/jinamar-historico-v1/painted-v1/overview.webp';
         card.innerHTML=(racingMenu?`<img class="tdr-ts-photo" src="${specialPhoto}" alt="" loading="lazy" decoding="async" draggable="false">`:'')+'<span class="tdr-ts-rally-icon" aria-hidden="true">›</span><span class="tdr-ts-rally-name">Circuito Islas Canarias · Jinámar</span><span class="tdr-ts-rally-count">'+(lang==='en'?'HEAD TO HEAD':'DUELO CARA A CARA')+'</span>';
-        root.querySelector('[data-rally-group]')?.parentElement.prepend(card);
+        const eventList=root.querySelector('[data-rally-group]')?.parentElement;
+        eventList?.prepend(card);
+        if(this._rallyCatalogOnly&&canOpenJinamarOnline(IS_PROD_BUILD)){
+          const online=card.cloneNode(true);
+          delete online.dataset.jinamarDuel;
+          online.dataset.jinamarOnlineEntry='1';
+          online.querySelector('.tdr-ts-rally-name').textContent='Jinámar online';
+          const badge=online.querySelector('.tdr-ts-rally-count');
+          badge.textContent=lang==='en'?'BETA · TWO PLAYERS':'BETA · DOS PILOTOS';
+          badge.style.color='#ff9494';
+          online.onclick=()=>{
+            online.disabled=true;
+            void import('../ui/jinamarOnlineLobby.js').then(({openJinamarOnlineLobby})=>{
+              if(root.isConnected)openJinamarOnlineLobby(this);
+            }).catch(()=>{if(root.isConnected)online.querySelector('.tdr-ts-rally-name').textContent=
+              lang==='en'?'Try opening Jinámar online again':'Vuelve a pulsar para abrir Jinámar online';})
+              .finally(()=>{online.disabled=false;});
+          };
+          card.after(online);
+        }
         card.addEventListener('click',()=>{
           if(card.disabled||document.querySelector('.tdr-jinamar-intro'))return;
           const dismiss=presentJinamarDuelIntro({onContinue:pilot=>{

@@ -4,6 +4,9 @@ import {AI_ELO_PILOTS} from '../ai/craftraceAiEloLeague.js';
 // human cars, and up to 3 locally simulated AI cars on HOST ONLY.
 // Nothing in here touches online LIVE 2, official records or rewards.
 // Server v2 handles room admission and provisional finish results.
+import {makeJinamarOnlineLocalClock,isJinamarOnlineRoom} from './jinamarOnlineRace.mjs';
+import {routeGrade} from '../jinamar/nativeVenue.mjs';
+import {openRallyCatalogue} from '../navigation/gameNavigation.js';
 import {consumeLive4RaceSession} from './craftraceLiveV2RaceSession.js';
 import {CrafRaceLive4RemoteModel} from './craftraceLiveV2RaceModel.js';
 import {CrafRaceLive4PositionLink} from './craftraceLiveV2PositionLink.js';
@@ -40,6 +43,12 @@ export function attachCrafRaceLive4Pilot(scene,roomId){
    hasLive4GuidedGForRoom(roomId);
  const model=new CrafRaceLive4RemoteModel({roomId,hostId,localId,roster});
  const localSeat=model.localSeat;
+ const jinamar=scene._jinamarOnline;
+ const venue=scene._jinamarDuel;
+ if(jinamar&&(!isJinamarOnlineRoom(room)||jinamar.localIndex!==localSeat||!venue))return null;
+ const jinamarClock=jinamar?makeJinamarOnlineLocalClock(venue,jinamar):null;
+ const remoteGrade=jinamar?{seat:jinamar.remoteSeat}:null;
+ if(jinamar)scene._jinamarOnlinePass=0;
  const sprite=scene.carRig.list.find(item=>item?.texture?.key);
  if(!sprite)throw Error('LIVE 4 car sprite unavailable');
  let stopped=false,linkReady=false,startAt=Number(room.start_at_ms)||0;
@@ -101,10 +110,10 @@ export function attachCrafRaceLive4Pilot(scene,roomId){
    perfExpanded=!perfExpanded;renderPerfHud();
  });
  renderPerfHud();
- document.body.append(perfHud);
+ if(!jinamar)document.body.append(perfHud);
  const results=document.createElement('section');
  results.className='cr4-result-shell';results.style.display='none';
- results.setAttribute('role','dialog');results.setAttribute('aria-label','Resultados provisionales LIVE 4');
+ results.setAttribute('role','dialog');results.setAttribute('aria-label',jinamar?'Resultados online de Jinámar':'Resultados provisionales LIVE 4');
  document.body.append(results);
  const raceEntries=model.roster;
  // The room snapshot is authenticated and authorized by server membership.
@@ -135,7 +144,7 @@ export function attachCrafRaceLive4Pilot(scene,roomId){
  };
  raceEntries.forEach(createVisual);
  let director=null,aiError=null;
- if(isHost){
+ if(isHost&&!jinamar){
    try{
      director=new CrafRaceLive4BotDirector(scene,{
        roster:raceEntries,hostId,localId,
@@ -187,6 +196,7 @@ export function attachCrafRaceLive4Pilot(scene,roomId){
    });
  };
  void startLink();
+ let roomError=null,rivalOffline=false;
  const monitor=new CrafRaceLiveV2LobbyMonitor(roomId,{
    snapshotMs:1250,heartbeatMs:5000,
    onSnapshot:s=>{
@@ -195,6 +205,8 @@ export function attachCrafRaceLive4Pilot(scene,roomId){
        clockOffset=clockOffset*.75+s.clientClockOffsetMs*.25;
      if(Number.isFinite(s.start_at_ms)&&s.start_at_ms>0)startAt=s.start_at_ms;
      updateNames(s);
+     roomError=null;
+     if(jinamar)rivalOffline=s.members?.find(m=>m.player_id===jinamar.remoteId)?.online===false;
      if(typeof s.rematch_room_id==='string')rematchRoomId=s.rematch_room_id;
      for(const item of raceEntries){
        const visual=paint.get(item.seat);
@@ -210,7 +222,14 @@ export function attachCrafRaceLive4Pilot(scene,roomId){
          lapTimes:bot.lapTimes,kind:'ai'});
      if(localFinish)showResults();
    },
-   onError:err=>{if(!stopped)console.warn('[LIVE 4] Snapshot:',err.message);}
+   onError:err=>{
+     if(stopped)return;
+     if(jinamar){
+       roomError=err.message;
+       if(localFinish)showResults();
+     }
+     console.warn('[LIVE 4] Snapshot:',err.message);
+   }
  });
  monitor.start();
  const sendPose=(seat,pose)=>{
@@ -226,10 +245,13 @@ export function attachCrafRaceLive4Pilot(scene,roomId){
    botPostAttempts.set('last'+seat,attemptAt);
    botPostAttempts.set('write'+seat,true);
    void finishLiveV2Lobby(roomId,seat,data.lapTimes,data.elapsedMs)
-     .then(()=>{
+     .then(saved=>{
+       if(jinamar&&(!saved?.saved||saved.seat!==seat||!Number.isSafeInteger(saved.elapsedMs)))
+         throw Error('Resultado aún no confirmado.');
        if(seat===localSeat)localFinishPosted=true;
        else postedBots.add(seat);
-       states.set(seat,{seat,elapsedMs:data.elapsedMs,lapTimes:data.lapTimes,
+       const final=jinamar?saved:data;
+       states.set(seat,{seat,elapsedMs:final.elapsedMs,lapTimes:final.lapTimes,
          kind:seat===localSeat?'human':'ai'});
        if(localFinish)showResults();
      })
@@ -255,7 +277,7 @@ export function attachCrafRaceLive4Pilot(scene,roomId){
    // Network acknowledgements may call this repeatedly while the player
    // reads the results. Replacing DOM resets <details> and scroll on iOS.
    const snapshot=JSON.stringify({
-     localFinish,localFinishPosted,linkReady,rematchRoomId,
+     localFinish,localFinishPosted,linkReady,rematchRoomId,roomError,rivalOffline,
      entries:raceEntries.map(entry=>({
        seat:entry.seat,name:displayName(entry),
        elapsedMs:states.get(entry.seat)?.elapsedMs??null,
@@ -276,10 +298,10 @@ export function attachCrafRaceLive4Pilot(scene,roomId){
    results.style.display='flex';
    results.replaceChildren();
    const panel=document.createElement('div');panel.className='cr4-result-panel';dressResultPanel(panel);
-   const headline=document.createElement('h2');headline.textContent='LIVE 4 · RESULTADOS AMISTOSOS';
+   const headline=document.createElement('h2');headline.textContent=jinamar?'JINÁMAR · RESULTADOS':'LIVE 4 · RESULTADOS AMISTOSOS';
    panel.append(headline);
    const intro=document.createElement('p');
-   intro.textContent=String(room.laps)+' VUELTAS · SIN RÉCORDS NI CRÉDITOS'+
+   intro.textContent=(jinamar?'DOS PASADAS · DUELO AMISTOSO':String(room.laps)+' VUELTAS · SIN RÉCORDS NI CRÉDITOS')+
      (guidedGTrial?' · IA G BÉZIER + DADOS':'');
    panel.append(intro);
    const list=document.createElement('ol');list.className='cr4-result-list';
@@ -290,7 +312,7 @@ export function attachCrafRaceLive4Pilot(scene,roomId){
      time:states.get(entry.seat)?.elapsedMs??
        (entry.seat===localSeat?localFinish.elapsedMs:null)
    }));
-   ordered.sort((a,b)=>(a.time??Infinity)-(b.time??Infinity));
+   ordered.sort((a,b)=>(a.time??Infinity)-(b.time??Infinity)||a.seat-b.seat);
    if(ordered.every(x=>x.time!==null))panel.append(resultHero(ordered.map(x=>({...x,time:fmt(x.time)}))));
    for(const entry of ordered){
      const li=document.createElement('li');
@@ -317,7 +339,7 @@ export function attachCrafRaceLive4Pilot(scene,roomId){
      }
      lapTable.append(tr);
    }
-   panel.append(lapTable);
+   if(!jinamar)panel.append(lapTable);
    if(guidedGTrial&&director?.results().length){
      const dice=document.createElement('details');
      // Keep the user's toggle open through real server-state updates.
@@ -360,6 +382,14 @@ export function attachCrafRaceLive4Pilot(scene,roomId){
      :(!linkReady
        ?'Red interrumpida · Las IA locales siguen compitiendo. Esperando resultados.'
        :'Esperando los resultados del resto de pilotos…');
+   if(jinamar){
+     status.textContent=localFinish.invalid?'Faltó un control: tu manga no tiene tiempo válido.':
+       allFinished&&localFinishPosted?'Resultado compartido · Sin Elo ni premios.':
+       roomError?'No se pudo confirmar la sala. Vuelve a Rally si la conexión no se recupera.':
+       !localFinishPosted?'Guardando tu tiempo…':
+       rivalOffline?'Rival desconectado. Su tiempo aún no está confirmado.':
+       'Tu tiempo está guardado. Esperando al otro piloto…';
+   }
    panel.append(status);
    if(allFinished&&director){
      // Host-only, observational telemetry; guests still see identical
@@ -499,7 +529,7 @@ export function attachCrafRaceLive4Pilot(scene,roomId){
    }
    // Authenticated rematch: only the previous host can propose. Former
    // human participants can accept without a second invitation code.
-   if(allFinished&&!unposted&&linkReady){
+   if(allFinished&&!localFinish.invalid&&!unposted&&linkReady){
      if(isHost&&!rematchRoomId){
        const repeat=document.createElement('button');
        repeat.type='button';repeat.textContent='REVANCHA · MISMA PARRILLA';
@@ -534,13 +564,32 @@ export function attachCrafRaceLive4Pilot(scene,roomId){
      }
    }
    const back=document.createElement('button');back.type='button';
-   back.textContent='VOLVER AL MENÚ';back.onclick=()=>scene.scene.start('menu');
+   back.textContent=jinamar?'VOLVER A RALLY':'VOLVER AL MENÚ';
+   back.onclick=()=>jinamar?openRallyCatalogue(scene):scene.scene.start('menu');
    panel.append(back);results.append(panel);
    panel.scrollTop=Math.min(savedScrollTop,
      Math.max(0,panel.scrollHeight-panel.clientHeight));
  };
  const finishCheck=now=>{
    if(!scene._raceStarted||localFinish)return;
+   if(jinamarClock){
+     const body=scene.carBody;
+     const at=Math.max(0,now-localStartPerf);
+     jinamarClock.step(body,at,Math.max(80,Number(scene.maxFwd||scene.carParams?.maxFwd||420)));
+     const state=jinamarClock.position();
+     scene._jinamarOnlinePass=state.pass;
+     scene.carRig?.setDepth(state.grade>=2?38:30);
+     const finish=jinamarClock.result();
+     if(!finish&&!state.invalid)return;
+     localFinish=finish?{seat:localSeat,...finish}:{seat:localSeat,invalid:true,elapsedMs:null};
+     if(state.invalid)scene._jinamarHudError=true;
+     scene._raceStarted=false;
+     scene._duelFinished=true;
+     body.setVelocity?.(0,0);
+     if(body.body)body.body.moves=false;
+     showResults();
+     return;
+   }
    const done=Math.max(0,Math.floor(Number(scene.lapCount)||0));
    if(done>completed&&done===completed+1&&localStartPerf!==null){
      const total=Math.round(now-localStartPerf);
@@ -569,11 +618,13 @@ export function attachCrafRaceLive4Pilot(scene,roomId){
      if(!linkReady||aiError||!startAt){
        if(scene._startStatus)scene._startStatus.setText(aiError?
          'ERROR IA FÍSICA · SALIDA BLOQUEADA':!linkReady?
-         'CONECTANDO PILOTOS · LIVE 4':'ESPERANDO CARGA DE LOS PILOTOS · LIVE 4');
+         (jinamar?'CONECTANDO CON TU RIVAL':'CONECTANDO PILOTOS · LIVE 4'):
+         (jinamar?'ESPERANDO A LOS DOS PILOTOS':'ESPERANDO CARGA DE LOS PILOTOS · LIVE 4'));
      }
    }
    reconnectLink(now);
-   if(scene._raceStarted&&localStartPerf===null)localStartPerf=now;
+   if(scene._raceStarted&&localStartPerf===null)
+     localStartPerf=jinamar&&startAt?now-Math.max(0,Date.now()+clockOffset-startAt):now;
    if(scene._raceStarted&&!localFinish&&localStartPerf!==null&&playerFirstMotionMs===null){
      const v=scene.carBody?.body?.velocity;
      if(Math.hypot(Number(v?.x)||0,Number(v?.y)||0)>=FIRST_MOTION_PX_S)
@@ -600,6 +651,11 @@ export function attachCrafRaceLive4Pilot(scene,roomId){
      visual.rig.setPosition(x,y)
        .setRotation(visual.rig.visible?visual.rig.rotation+offset*blend:target)
        .setVisible(textured);
+     if(remoteGrade){
+       const grade=routeGrade(venue,remoteGrade,{x,y,rotation:pose.angle});
+       visual.rig.setDepth(grade>=2?38:29);
+       visual.label.setDepth(grade>=2?40:31);
+     }
      visual.label.setPosition(x,y-40).setVisible(textured);
    }
    if(scene.carBody?.active&&linkReady&&(!localFinish)){
@@ -611,7 +667,7 @@ export function attachCrafRaceLive4Pilot(scene,roomId){
        sendPose(localSeat,{x:body.x,y:body.y,angle:body.rotation,
          speed:Math.hypot(v?.x||0,v?.y||0),
          tick:Math.max(0,Math.floor(scene.simTick||0)),
-         lap:Math.max(0,Math.floor(scene.lapCount||0))});
+         lap:jinamar?scene._jinamarOnlinePass:Math.max(0,Math.floor(scene.lapCount||0))});
      }
    }
    // LIVE 4 host physics must advance even if the private Realtime link
@@ -630,7 +686,7 @@ export function attachCrafRaceLive4Pilot(scene,roomId){
        if(!postedBots.has(bot.seat))saveResult(bot.seat,bot,now);
      }
    });
-   if(localFinish&&!localFinishPosted)saveResult(localSeat,localFinish,now);
+   if(localFinish&&!localFinish.invalid&&!localFinishPosted)saveResult(localSeat,localFinish,now);
    // Aggregate perf only every five seconds. Never render diagnostics each frame.
    if(lastUpdate){
      const ms=Math.max(0,now-lastUpdate);

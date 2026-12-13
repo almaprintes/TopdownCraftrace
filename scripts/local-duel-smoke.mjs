@@ -107,6 +107,7 @@ await import('./story-jinamar-smoke.mjs');
 await import('./story-chronicle-smoke.mjs');
 
 await import('./weekly-gp-smoke.mjs');
+await import('./jinamar-online-race-smoke.mjs');
 await import('./offline-finish-shared-smoke.mjs');
 
 await import("./game-navigation-smoke.mjs");

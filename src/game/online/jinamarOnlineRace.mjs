@@ -3,11 +3,13 @@ import {liveV2Grid} from './craftraceLiveV2Roster.js';
 
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 export const JINAMAR_ONLINE_FORMAT=Object.freeze({
-  trackId:JINAMAR_NATIVE_TRACK,laps:1,physicsVersion:1,direction:'forward',
+  trackId:JINAMAR_NATIVE_TRACK,carId:'helix_spark',laps:1,physicsVersion:1,direction:'forward',
   capacity:2,fillWithAi:false,
 });
+export const canOpenJinamarOnline=(prod=false,location=globalThis.location,native=globalThis.Capacitor)=>
+  !prod&&!native?.isNativePlatform?.()&&location?.pathname?.includes('/dev/')===true;
 export const isJinamarOnlineRoom=room=>!!room&&UUID.test(room.id||'')&&
-  room.track_id===JINAMAR_ONLINE_FORMAT.trackId&&room.laps===1&&room.physics_version===1&&
+  room.track_id===JINAMAR_ONLINE_FORMAT.trackId&&room.car_id===JINAMAR_ONLINE_FORMAT.carId&&room.laps===1&&room.physics_version===1&&
   room.direction==='forward'&&room.capacity===2&&room.fill_ai===false;
 
 // Consume only an already authenticated member snapshot, not data from a URL
@@ -47,7 +49,7 @@ export function makeJinamarOnlineLocalClock(venue,handoff){
     return true;
   }
   function position(){
-    return {pass:clock.passes,grade};
+    return {pass:clock.passes,grade,invalid:!!clock.invalid};
   }
   function result(){
     if(clock.passes!==2||clock.elapsedMs===null||clock.splitMs===null)return null;

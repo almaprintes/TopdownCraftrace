@@ -8,6 +8,8 @@ import {newAiRaceId,saveRatedAiCareerRace,readAiRaceElo,currentAiPilotRatings,re
 import {aiRaceEloBadge} from '../ui/aiRaceEloBadge.js';
 import {currentAiCareerScope} from '../ai/aiPilotCareerScope.js';
 import {IS_PROD_BUILD} from '../buildTarget.js';
+import {peekLive4RaceSession} from '../online/craftraceLiveV2RaceSession.js';
+import {canOpenJinamarOnline,JINAMAR_ONLINE_FORMAT,makeJinamarOnlineHandoff} from '../online/jinamarOnlineRace.mjs';
 import {getJinamarVenue} from '../jinamar/nativeVenueData.js';
 import { jinamarSceneryPlan } from '../jinamar/nativeSceneryManifest.js';
 import { jinamarSceneryAvailable, mountJinamarScenery } from '../jinamar/nativeScenery.mjs';
@@ -99,6 +101,15 @@ function fmtLap(ms){
 
 export class RaceScene extends CurrentRaceScene {
   init(data){
+    this._jinamarOnline=null;
+    this._jinamarOnlinePilot=null;
+    if(data?.gameMode==='online'&&data.trackKey===JINAMAR_NATIVE_TRACK){
+      const session=peekLive4RaceSession(data.liveV2RoomId);
+      if(!canOpenJinamarOnline(IS_PROD_BUILD)||!session||data.carId!==JINAMAR_ONLINE_FORMAT.carId)
+        throw Error('Abre una sala válida de Jinámar antes de entrar a pista.');
+      this._jinamarOnline=makeJinamarOnlineHandoff(getJinamarVenue(),session.room,session.identity.id);
+      this._jinamarOnlinePilot=session.room.members?.find(m=>m.player_id===this._jinamarOnline.remoteId)?.nick;
+    }
     this._storyJinamarContext=IS_PROD_BUILD?null:storyJinamarRaceContext(data);
     this._returnToStoryJinamar=this._storyJinamarContext?()=>returnToStoryJinamar(this):null;
     if(data?.storyJinamarToken&&!this._storyJinamarContext)throw Error('Esta eliminatoria de Jinámar ya no está disponible.');
@@ -113,14 +124,14 @@ export class RaceScene extends CurrentRaceScene {
     const introPilotId=data?.jinamarPilotId||entry.jinamarPilotId;
     this._jinamarLocal=!!this._localDuelIsolation&&this.trackKey===JINAMAR_NATIVE_TRACK;
     this._jinamarPractice=this._practiceSession&&this.trackKey===JINAMAR_NATIVE_TRACK;
-    if(this._jinamarLocal||this._jinamarPractice)this._jinamarDuel=getJinamarVenue();
-    this._jinamarPilot=this._jinamarDuel&&!this._jinamarLocal&&!this._jinamarPractice
+    if(this._jinamarLocal||this._jinamarPractice||this._jinamarOnline)this._jinamarDuel=getJinamarVenue();
+    this._jinamarPilot=this._jinamarDuel&&!this._jinamarLocal&&!this._jinamarPractice&&!this._jinamarOnline
       ?this._storyJinamarContext?.heat.rival||AI_ELO_PILOTS.find(p=>p.id===introPilotId)||
         selectJinamarPilot({previousId:data?.jinamarPreviousPilotId||entry.jinamarPreviousPilotId})
       :null;
 
     this._jinamarSceneryActive=!!this._jinamarDuel&&jinamarSceneryAvailable(this,jinamarSceneryPlan);
-    this._jinamarClocks=this._jinamarDuel?{player:makeJinamarClock(this._jinamarDuel.seats.A,{recoverEdge:true}),cpu:(this._jinamarLocal||this._jinamarPractice)?null:makeJinamarClock(this._jinamarDuel.seats.B,{recoverEdge:true}),elapsed:0}:null;
+    this._jinamarClocks=this._jinamarDuel&&!this._jinamarOnline?{player:makeJinamarClock(this._jinamarDuel.seats.A,{recoverEdge:true}),cpu:(this._jinamarLocal||this._jinamarPractice)?null:makeJinamarClock(this._jinamarDuel.seats.B,{recoverEdge:true}),elapsed:0}:null;
     this._duelLapTarget=this._jinamarDuel?1:this._duelStandalone?readDuelLaps():0;
     this._duelBot=null;
     this._duelProfile=null;
@@ -146,7 +157,7 @@ export class RaceScene extends CurrentRaceScene {
     // itself for the literal 'survival', so none of its grid/elimination code runs.
     const result=super.create(data);
     if(this._jinamarSceneryActive)this._jinamarScenery=mountJinamarScenery(this,jinamarSceneryPlan);
-    if(this._jinamarLocal||this._jinamarPractice)this._installJinamarDeck();
+    if(this._jinamarLocal||this._jinamarPractice||this._jinamarOnline)this._installJinamarDeck();
     if(this._duelStandalone){
       this._tdrGameMode='duel';
       this.time?.delayedCall?.(300,()=>this._initStandaloneDuel());
