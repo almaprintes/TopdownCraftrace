@@ -140,7 +140,7 @@ function isPointOnTrackWorld(px, py, geom) {
 export class RaceScene extends BaseScene {
 preload() {
   this.load.image('banner-inferior', 'assets/ui/banner-inferior.webp');
-  if(!IS_PROD_BUILD&&this.trackKey===JINAMAR_NATIVE_TRACK&&(this._raceEntryData?.gameMode==='duel'||this._localDuelIsolation||this._practiceSession))queueJinamarScenery(this,jinamarSceneryPlan);
+  if(!IS_PROD_BUILD&&this.trackKey===JINAMAR_NATIVE_TRACK&&(this._raceEntryData?.gameMode==='duel'||this._localDuelIsolation||this._practiceSession||this._compactJinamarOnlineArt))queueJinamarScenery(this,jinamarSceneryPlan);
 }
   constructor() {
     super('race');
@@ -1657,7 +1657,13 @@ this.time.delayedCall(500, () => {
 // 3) Fondo del mundo: OFF + GRASS BAND
 // =========================
 
-if (!imageNativeVisual) {
+if (!imageNativeVisual && this._compactJinamarOnlineArt) {
+ // Keep the road and collisions if the small baked overview cannot load.
+ // Never allocate world-sized procedural tiles or masks on this iOS path.
+ this.bgOff=null;
+ this.bgGrass=this.add.rectangle(this.worldW*.5,this.worldH*.5,this.worldW,this.worldH,0x354039,1).setDepth(-90);
+ this._grassMaskGfx=null;this._grassMask=null;
+} else if (!imageNativeVisual) {
 // // OFF: cubre todo el mundo (arena / tierra)
 this.bgOff = this.add.tileSprite(
   0, 0,

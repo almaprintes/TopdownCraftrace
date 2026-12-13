@@ -69,3 +69,19 @@ assert.match(read('ui/jinamarOnlineLobby.js'),/await prepareTrack\(\);[\s\S]+sta
 assert.match(read('ui/jinamarOnlineLobby.js'),/launching=false;retry\.hidden=false/);
 assert.doesNotMatch(read('ui/jinamarOnlineLobby.js'),/dispose\(\);\s*scene\.scene\.start\('race'/);
 console.log('PASS failed preloading keeps the room and does not lock the host into countdown.');
+const {useCompactJinamarOnlineArt,mountJinamarScenery}=await import('../src/game/jinamar/nativeScenery.mjs');
+assert.equal(useCompactJinamarOnlineArt({}, {userAgent:'Mozilla (iPhone)'}),true);
+assert.equal(useCompactJinamarOnlineArt({}, {userAgent:'Mozilla (Android 15)'}),false);
+assert.equal(useCompactJinamarOnlineArt(null,{userAgent:'Mozilla (iPhone)'}),false);
+let images=0,updates=0;
+const image={setOrigin(){return this;},setDisplaySize(){return this;},setDepth(){return this;},destroy(){}};
+const mockScene={_jinamarDuel:{artFrame:{x:0,y:0,width:3000,height:2100}},
+ textures:{exists:()=>true,remove(){}},add:{image(){images++;return image;}},
+ events:{on(){updates++;},off(){},once(){}}};
+const mockPlan={version:'v1',overview:'overview.webp',deck:{file:'deck.webp',x:10,y:15,width:20,height:30}};
+const compact=mountJinamarScenery(mockScene,mockPlan,{details:false});
+assert.equal(images,2);assert.equal(updates,0);assert.equal(compact.tiles.size,0);
+compact.stop();
+assert.match(read('scenes/RaceScene.js'),/this\._compactJinamarOnlineArt\)\)queueJinamarScenery/);
+assert.match(read('scenes/RaceScene.js'),/if \(!imageNativeVisual && this\._compactJinamarOnlineArt\) \{[\s\S]+this\.bgOff=null/);
+console.log('PASS iOS online uses only the small overview and deck; no texture streaming or procedural world mask at launch.');

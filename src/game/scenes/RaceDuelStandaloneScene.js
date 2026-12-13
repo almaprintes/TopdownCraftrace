@@ -12,7 +12,7 @@ import {peekLive4RaceSession} from '../online/craftraceLiveV2RaceSession.js';
 import {canOpenJinamarOnline,JINAMAR_ONLINE_FORMAT,makeJinamarOnlineHandoff} from '../online/jinamarOnlineRace.mjs';
 import {getJinamarVenue} from '../jinamar/nativeVenueData.js';
 import { jinamarSceneryPlan } from '../jinamar/nativeSceneryManifest.js';
-import { jinamarSceneryAvailable, mountJinamarScenery } from '../jinamar/nativeScenery.mjs';
+import { jinamarSceneryAvailable, mountJinamarScenery, useCompactJinamarOnlineArt } from '../jinamar/nativeScenery.mjs';
 import {makeJinamarClock,stepJinamarClock,routeGrade,jinamarDuelTiming,JINAMAR_NATIVE_TRACK} from '../jinamar/nativeVenue.mjs';
 import { hideRaceUi } from '../ui/raceUiVisibility.js';
 import {dressResultPanel,resultHero} from '../ui/raceResultsPresentation.js';
@@ -103,11 +103,13 @@ export class RaceScene extends CurrentRaceScene {
   init(data){
     this._jinamarOnline=null;
     this._jinamarOnlinePilot=null;
+    this._compactJinamarOnlineArt=false;
     if(data?.gameMode==='online'&&data.trackKey===JINAMAR_NATIVE_TRACK){
       const session=peekLive4RaceSession(data.liveV2RoomId);
       if(!canOpenJinamarOnline(IS_PROD_BUILD)||!session||data.carId!==JINAMAR_ONLINE_FORMAT.carId)
         throw Error('Abre una sala válida de Jinámar antes de entrar a pista.');
       this._jinamarOnline=makeJinamarOnlineHandoff(getJinamarVenue(),session.room,session.identity.id);
+      this._compactJinamarOnlineArt=useCompactJinamarOnlineArt(this._jinamarOnline);
       this._jinamarOnlinePilot=session.room.members?.find(m=>m.player_id===this._jinamarOnline.remoteId)?.nick;
     }
     this._storyJinamarContext=IS_PROD_BUILD?null:storyJinamarRaceContext(data);
@@ -156,7 +158,7 @@ export class RaceScene extends CurrentRaceScene {
     // Important: pass DUEL through unchanged. RaceSurvivalModeScene only enables
     // itself for the literal 'survival', so none of its grid/elimination code runs.
     const result=super.create(data);
-    if(this._jinamarSceneryActive)this._jinamarScenery=mountJinamarScenery(this,jinamarSceneryPlan);
+    if(this._jinamarSceneryActive)this._jinamarScenery=mountJinamarScenery(this,jinamarSceneryPlan,{details:!this._compactJinamarOnlineArt});
     if(this._jinamarLocal||this._jinamarPractice||this._jinamarOnline)this._installJinamarDeck();
     if(this._duelStandalone){
       this._tdrGameMode='duel';

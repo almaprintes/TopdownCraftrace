@@ -25,6 +25,10 @@ export function makeJinamarSceneryPlan(raw,base){
     decodeLimit:1408,root:base+ROOT};
 }
 
+export const useCompactJinamarOnlineArt=(online,device=globalThis.navigator)=>!!online&&
+  (/iPad|iPhone|iPod/.test(device?.userAgent||'')||
+    (device?.platform==='MacIntel'&&device?.maxTouchPoints>1));
+
 export function nearbyJinamarTiles(tiles,{x,y,halfW,halfH}){
   if(![x,y,halfW,halfH].every(finite))return [];
   const visible=[],prefetch=[];
@@ -51,7 +55,7 @@ export function queueJinamarScenery(scene,plan){
 export function jinamarSceneryAvailable(scene,plan){
   return !!plan&&scene.textures.exists(key(plan,plan.overview));
 }
-export function mountJinamarScenery(scene,plan){
+export function mountJinamarScenery(scene,plan,{details=true}={}){
   if(!jinamarSceneryAvailable(scene,plan))return null;
   const id=++run,entries=new Map(),fixed=[];
   let alive=true,last=-Infinity;
@@ -115,8 +119,7 @@ export function mountJinamarScenery(scene,plan){
       if(file&&scene.textures.exists(key(plan,file)))scene.textures.remove(key(plan,file));
     scene._jinamarDeck=null;
   }
-  scene.events.on('postupdate',step);
+  if(details){scene.events.on('postupdate',step);step(0);}
   scene.events.once('shutdown',stop);
-  step(0);
   return {stop,tiles:entries};
 }
