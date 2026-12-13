@@ -1,4 +1,5 @@
 import {getLanguage} from '../i18n/index.js';
+import {formatRaceResultTime} from './raceResultTime.js';
 import './rallyBroadcastHud.css';
 
 const SPEEDS=Object.freeze([1,4,16]);
@@ -33,7 +34,11 @@ export function mountRallyBroadcastHud({onPilot,onSpeed,onSkip,onExit}={}){
   const secondaryLabel=el('small');
   const secondaryValue=el('b');secondaryValue.dataset.rallyTvNext='1';
   secondary.append(secondaryLabel,secondaryValue);
-  ticker.append(flag,headline,timerWrap,secondary);
+  const personal=el('div','tdr-rally-tv-personal');
+  const personalTime=el('time');personalTime.dataset.rallyTvFinishTime='1';
+  personal.append(el('small','',tr('TU CRONO EN META','YOUR FINISH TIME')),personalTime);
+  personal.hidden=true;
+  ticker.append(flag,headline,personal,timerWrap,secondary);
 
   const dock=el('footer','tdr-rally-tv-dock');
   const pick=el('label','tdr-rally-tv-pick');
@@ -74,6 +79,9 @@ export function mountRallyBroadcastHud({onPilot,onSpeed,onSkip,onExit}={}){
     if(root.dataset.ended!==String(Boolean(ended)))root.dataset.ended=String(Boolean(ended));
     setText(headline,ended?tr('MANGA COMPLETA','HEAT COMPLETE'):tr('RALLY EN DIRECTO','RALLY LIVE'));
     setText(heatTime,timestamp(model.clockMs));
+    const showPersonal=post&&Number.isSafeInteger(model.officialTimeMs)&&model.officialTimeMs>0;
+    setHidden(personal,!showPersonal);
+    if(showPersonal)setText(personalTime,formatRaceResultTime(model.officialTimeMs));
     setText(secondaryLabel,post?tr('RIVALES EN META','RIVALS FINISHED'):tr('CONTROL HORARIO EN','TIME CONTROL IN'));
     setText(secondaryValue,post?msOrZero(model.finished)+' / '+msOrZero(model.total):
       timestamp((Number.isFinite(model.handoverAt)?model.handoverAt:msOrZero(model.humanStartsAt))-msOrZero(model.clockMs),true));

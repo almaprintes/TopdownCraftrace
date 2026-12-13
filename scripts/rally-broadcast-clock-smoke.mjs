@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {makeRallyBroadcastClock,advanceRallyBroadcast,rallyBroadcastLineArrival,rallyBroadcastStopExpired} from '../src/game/rally/rallyBroadcastClock.js';
+import {makeRallyBroadcastClock,finishRallyBroadcastClock,advanceRallyBroadcast,rallyBroadcastLineArrival,rallyBroadcastStopExpired} from '../src/game/rally/rallyBroadcastClock.js';
 import {RALLY_EDITIONS} from '../src/game/rally/rallyEditions.mjs';
 import {storyRallyControls} from '../src/game/rally/storyRallyControls.js';
 import {readFileSync} from 'node:fs';
@@ -15,8 +15,17 @@ advanceRallyBroadcast(heat,5000);assert.equal(heat.ms,480000);
 assert.equal(rallyBroadcastStopExpired(heat.ms+59999,heat.ms),false);
 assert.equal(rallyBroadcastStopExpired(heat.ms+60000,heat.ms),true);
 assert.equal(makeRallyBroadcastClock(0,800000).ms,-60000,'first entrant gets the full approach before 00:00');
+heat.phase='run';heat.humanStart=heat.ms;
+finishRallyBroadcastClock(heat,60000,65000);
+assert.equal(heat.phase,'stop');
+assert.equal(heat.humanFinish,540000,'physical finish drives the STOP window, not penalty time');
+assert.equal(heat.officialTimeMs,65000,'the pinned display includes the penalty');
+advanceRallyBroadcast(heat,50);
+assert.equal(heat.ms,540050,'arriving almost immediately at STOP must not alter the official time');
+assert.equal(heat.officialTimeMs,65000);
 heat.phase='post';heat.speed=16;
 advanceRallyBroadcast(heat,1000000);assert.equal(heat.ms,heat.lastEnd);
+assert.equal(heat.officialTimeMs,65000);
 for(const {trackId,distanceM} of [...RALLY_EDITIONS.flatMap(e=>e.stages),{trackId:'rally-arafo-los-loros',distanceM:500}]){
  const track=JSON.parse(readFileSync('src/game/tracks/library/'+trackId+'/track.json'));
  assert.ok(storyRallyControls(track,distanceM),trackId+' must have a pen-up and a STOP on untimed road');

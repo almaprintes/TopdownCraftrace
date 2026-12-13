@@ -272,7 +272,7 @@ export function tickRecalviProcedure(scene,body){
     // Keep shorter authored links entirely manual until the last metres.
     const speedLimit=c.stopPath&&metres>Math.min(60,c.stopMeters*.5)?null:recalviStopSpeedLimit(metres);
     if(speedLimit!==null)limit(body,speedLimit,.15);
-    if(d>40)header(scene,p,'STOP',T('Has pasado la zona · vuelve despacio','You passed the zone · reverse slowly'));
+    if(d>40)header(scene,p,T('META · ','FINISH · ')+clock(p.elapsed),T('Has pasado la zona · vuelve despacio','You passed the zone · reverse slowly'));
     else{
       const detail=metres<=4?T('Detente en el STOP','Stop at the board'):
         (speedLimit===null?'STOP · ':T('FRENA · STOP A ','BRAKE · STOP IN '))+metres+' m';
@@ -307,7 +307,7 @@ export function finishRecalviTimedPortion(scene,lapMs,stageRecord=null,rawMs=lap
   p.elapsed=Math.round(lapMs);p.rawMs=Math.round(rawMs);p.phase='stop';p.stageRecord=stageRecord;
   scene.timing.started=false;scene.timing.lapStart=null;
   scene._openStageFinished=true;
-  finishRallyBroadcastRun(scene,p.rawMs);
+  finishRallyBroadcastRun(scene,p.rawMs,p.elapsed);
   p.finishAt=rallyBroadcastTime(scene);
   header(scene,p,T('META · ','FINISH · ')+clock(p.elapsed),'CONTROL STOP · '+p.controls.stopMeters+' m');
   return true;

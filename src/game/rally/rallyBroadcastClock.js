@@ -6,7 +6,14 @@ export const RALLY_VIEW_SPEEDS=Object.freeze([1,4,16]);
 // control and cannot run into the player's control window.
 export function makeRallyBroadcastClock(humanStartsAt,rivalsEnd){
  const turnAt=humanStartsAt-RALLY_CONTROL_WINDOW_MS;
- return {ms:Math.min(0,turnAt),turnAt,lastEnd:rivalsEnd,speed:1,phase:'pre',humanStart:null,humanFinish:null};
+ return {ms:Math.min(0,turnAt),turnAt,lastEnd:rivalsEnd,speed:1,phase:'pre',humanStart:null,humanFinish:null,officialTimeMs:null};
+}
+// Penalties belong to the result, not to the physical finish or STOP window.
+export function finishRallyBroadcastClock(clock,timedMs,officialMs=timedMs){
+ if(clock.phase!=='run')return;
+ clock.officialTimeMs=officialMs;
+ clock.humanFinish=clock.humanStart+Math.max(0,timedMs);
+ clock.ms=clock.humanFinish;clock.phase='stop';
 }
 export function advanceRallyBroadcast(clock,dt){
  if(!Number.isFinite(dt)||dt<0)return clock.ms;

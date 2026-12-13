@@ -1,4 +1,4 @@
-import {makeRallyBroadcastClock,advanceRallyBroadcast,RALLY_VIEW_SPEEDS} from './rallyBroadcastClock.js';
+import {makeRallyBroadcastClock,finishRallyBroadcastClock,advanceRallyBroadcast,RALLY_VIEW_SPEEDS} from './rallyBroadcastClock.js';
 import {rallyTrafficPose} from './rallyTrafficTimeline.js';
 import {createRallyBroadcastCamera} from './rallyBroadcastCamera.js';
 import {mountRallyBroadcastHud} from '../ui/rallyBroadcastHud.js';
@@ -60,12 +60,9 @@ export function beginRallyBroadcastRun(scene){
  if(!view||view.clock.phase!=='control')return;
  view.clock.humanStart=view.clock.ms;view.clock.phase='run';
 }
-export function finishRallyBroadcastRun(scene,timedMs){
+export function finishRallyBroadcastRun(scene,timedMs,officialMs){
  const view=scene._rallyBroadcast;
- if(!view||view.clock.phase!=='run')return;
- const c=view.clock;
- c.humanFinish=c.humanStart+Math.max(0,timedMs);
- c.ms=c.humanFinish;c.phase='stop';
+ if(view)finishRallyBroadcastClock(view.clock,timedMs,officialMs);
 }
 export function showRallyBroadcastAfter(scene,onResults){
  const view=scene._rallyBroadcast;
@@ -111,7 +108,7 @@ export function tickRallyBroadcast(scene,now){
  if(now-view.hudAt<115)return;
  view.hudAt=now;
  const drivers=traffic.drivers.map(d=>({id:d.id,name:d.name||d.id,status:status(d),startsAt:d.startsAt}));
- view.hud.render({phase:clock.phase,clockMs:clock.ms,speed:clock.speed,selectedId:view.selected,
+ view.hud.render({phase:clock.phase,clockMs:clock.ms,officialTimeMs:clock.officialTimeMs,speed:clock.speed,selectedId:view.selected,
   drivers,humanStartsAt:traffic.human.startsAt,handoverAt:clock.turnAt,
   finished:drivers.filter(d=>d.status==='finished').length,total:drivers.length,
   canShowResults:clock.phase==='post'&&clock.ms>=clock.lastEnd});
