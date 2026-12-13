@@ -13,6 +13,9 @@ import {newAiRaceId,saveRatedAiCareerRace,readAiRaceElo,saveAiCareerRace,current
 import {aiRaceEloBadge} from '../ui/aiRaceEloBadge.js';
 import {currentAiCareerScope} from './aiPilotCareerScope.js';
 import {getTrackPublicName} from '../tracks/trackPublicNames.js';
+import {GARAGE_ITEMS} from '../garage/partsCatalog.js';
+import {circuitWorkshopMarker} from './circuitWorkshopRules.js';
+import {saveCircuitWorkshopRace} from './circuitWorkshopRuntime.js';
 import {competitionRewardPreview} from './offlineCompetitionRewards.js';
 import {matchesAtlanticoAuthorWorld} from '../online/craftraceAtlanticoAuthorBezier.js';
 // Reuse the physical LIVE4 bot director, never the network race bridge.
@@ -32,6 +35,7 @@ export function attachOfflineFourRace(scene,config){
   const story=scene._storyRaceContext,gp=scene._weeklyGpContext,qual=(story?.phase??gp?.phase)==='qualifying';
   const seed=config.seed,careerScope=story||gp?null:currentAiCareerScope(),careerId=newAiRaceId();
   let careerSaved=false,careerRecorded=false,careerElo=null,storyResult=null,storyError=null;
+  let workshop=null,workshopSaving=false,saveWorkshop=null;
   let saveStoryClassification=null,storySaving=false,gpResult=null,storyQualResult=null;
   const en=getLanguage()==='en',tr=(es,eng)=>en?eng:es;
   const guided=isLive4GuidedGSupported({trackId:config.trackKey,dev:true,aiDifficulty:config.difficulty})||(config.difficulty===3&&matchesAtlanticoAuthorWorld(scene.track?.meta));
@@ -186,7 +190,22 @@ export function attachOfflineFourRace(scene,config){
         careerSaved=true;
         const record={id:careerId,at:Date.now(),track:getTrackPublicName(config.trackKey),routes:[config.trackKey],
           finishers:rows.map(r=>({id:r.human?'human':r.aiId,elapsedMs:Math.round(r.elapsedMs)}))};
-        if(gp){
+        const marker=circuitWorkshopMarker(config,rows,scene._raceEntryData?.raceProgramOrigin,{story:!!story,gp:!!gp,qual});
+        if(marker){
+          record.workshop=marker;
+          saveWorkshop=async()=>{
+            if(workshopSaving)return;
+            workshopSaving=true;
+            try{
+              const outcome=await saveCircuitWorkshopRace(careerScope,record,{activeScope:currentAiCareerScope});
+              careerRecorded=outcome.saved;
+              workshop=outcome.reward;
+              if(careerRecorded)careerElo=readAiRaceElo(careerScope,careerId);
+            }catch{}
+            finally{workshopSaving=false;lastSnapshot='';if(!stopped)show();}
+          };
+          void saveWorkshop();
+        }else if(gp){
           saveStoryClassification=async()=>{
             if(storySaving)return;
             storySaving=true;storyError=null;
@@ -252,7 +271,23 @@ export function attachOfflineFourRace(scene,config){
           metricDetail:elo?elo.before+' → '+elo.after:null});
         card.classList.add('tdr-ai-finish-receipt');
         body.append(card);
-        if(!careerRecorded){
+        if(saveWorkshop){
+          if(workshop){
+            const prize=element('p','tdr-ai-workshop-award',tr('Enviado al taller','Sent to workshop'));
+            prize.setAttribute('role','status');
+            body.append(prize);
+            const loot=element('p','tdr-offline-reward-preview',
+              Object.entries(workshop.items).map(([id,n])=>n+' × '+(en?({scrap:'Scrap',rubber:'Rubber',compound:'Compound',
+                alloy:'Alloy',disc:'Brake disc',spring:'Spring',gear:'Gear'}[id]??id):(GARAGE_ITEMS[id]?.name??id))).join(' · '));
+            technical.append(loot);
+          }else if(workshopSaving)body.append(element('p','tdr-ai-workshop-award',tr('Guardando resultado y premio…','Saving result and reward…')));
+          else if(careerRecorded){
+            body.append(element('p','tdr-ai-workshop-award',tr('Premio pendiente. Se volverá a intentar al entrar en Contra la IA.','Reward pending. It will retry when you open Against AI.')));
+            const retry=element('button','tdr-ai-save-retry',tr('Reintentar premio','Retry reward'));
+            retry.type='button';retry.onclick=()=>{void saveWorkshop();lastSnapshot='';show();};body.append(retry);
+          }
+        }
+        if(!careerRecorded&&!workshopSaving){
           const retry=element('button','tdr-ai-save-retry',tr('Reintentar guardado','Retry save'));
           retry.type='button';
           retry.onclick=()=>{careerSaved=false;lastSnapshot='';show();};
@@ -269,7 +304,7 @@ export function attachOfflineFourRace(scene,config){
         tr('Clasificación guardada. Ya puedes correr el Gran Premio.','Qualifying saved. You can now race the Grand Prix.'):
         tr('Resultado del Gran Premio guardado.','Grand Prix result saved.')));
       if(storyError)body.append(element('p','tdr-offline-hud-foot',storyError));
-      const preview=!story&&!gp?competitionRewardPreview(config,rows,route.metrics.total):null;
+      const preview=!story&&!gp&&!compactAi?competitionRewardPreview(config,rows,route.metrics.total):null;
       if(preview){
         const reward=element('section','tdr-offline-reward-preview');
         reward.append(element('strong','',tr('PREMIO SIMULADO','SIMULATED PRIZE')+' · '+preview.total+' '+tr('monedas','coins')),
@@ -303,7 +338,7 @@ export function attachOfflineFourRace(scene,config){
     }
     if(gpCard||campaignCard||compactAi)body.append(technical);
     const actions=element('div','tdr-offline-actions');
-    if(allFinished&&!story&&!gp){const repeat=element('button','',tr('REVANCHA · MISMA PARRILLA','REMATCH · SAME GRID'));repeat.type='button';
+    if(allFinished&&!story&&!gp){const repeat=element('button','',tr('REVANCHA · MISMA PARRILLA','REMATCH · SAME GRID'));repeat.type='button';repeat.disabled=workshopSaving;
       repeat.onclick=()=>scene.scene.restart({...scene._raceEntryData,gameMode:'offline-ai',offlineFourRace:config,trackKey:config.trackKey,carId:config.carId});
       if(compactAi){repeat.textContent=tr('Revancha','Rematch');repeat.className='tdr-ai-rematch';}
       actions.append(repeat);
@@ -313,7 +348,7 @@ export function attachOfflineFourRace(scene,config){
       const retry=element('button','',tr('REINTENTAR GUARDADO','RETRY SAVE'));
       retry.type='button';retry.onclick=()=>{void saveStoryClassification();lastSnapshot='';show();};actions.append(retry);
     }
-    back.type='button';back.disabled=storySaving;back.onclick=()=>{
+    back.type='button';back.disabled=storySaving||workshopSaving;back.onclick=()=>{
       if((story||gp)&&!allFinished&&!globalThis.confirm(tr('Aún faltan pilotos. ¿Abandonar sin guardar la sesión?',
        'Drivers are still racing. Leave without saving the session?')))return;
       returnFromRace(scene);

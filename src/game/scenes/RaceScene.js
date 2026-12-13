@@ -570,9 +570,10 @@ init(data) {
     this._usesRallyCompetitionSpec=!!this._storyJinamarContext||!!this._weeklyGpContext||!!this._storyRaceContext||!!this._recalviProcedureSetup||this._localDuelIsolation||!IS_PROD_BUILD&&data?.gameMode==='timeattack'&&!!rallyEntry?.entryId&&
       rallyEntry.trackId===data.trackKey&&rallyEntry.carId===data.carId&&
       isPhotoRallyStage(data.trackKey)&&!data.testMode&&!data.factorySpec&&!data.isoraStudioTrack&&!data.lapChallenge;
-    const stockCarSetup=this._practiceSession||this._usesRallyCompetitionSpec;
     this._offlineFourRace=!IS_PROD_BUILD&&data?.gameMode==='offline-ai'?
       makeOfflineFourRace(data.offlineFourRace):null;
+    const ratedWorkshopCircuit=this._offlineFourRace?.rated===true&&data?.raceProgramOrigin==='circuit-ai';
+    const stockCarSetup=this._practiceSession||this._usesRallyCompetitionSpec||ratedWorkshopCircuit;
     this._offlineFourBridge=null;this._offlineFourError=null;
     // Local DEV camera producer. No player seat, server state or real-time channel.
     this._crafRaceDirectorPreview=!IS_PROD_BUILD&&data?.directorPreview===true&&

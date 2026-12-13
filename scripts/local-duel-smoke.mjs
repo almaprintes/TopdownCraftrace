@@ -92,6 +92,7 @@ await import('./race-program-choices-smoke.mjs');
 await import('./local-duel-driver-label-smoke.mjs');
 
 await import('./ai-pilot-career-smoke.mjs');
+await import('./circuit-workshop-economy-smoke.mjs');
 
 await import("./story-campaign-smoke.mjs");
 await import('./story-handling-smoke.mjs');

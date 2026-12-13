@@ -1,4 +1,4 @@
-const CRAFT_BASE = `${import.meta.env.BASE_URL || './'}assets/crafting/materials/`;
+const CRAFT_BASE = `${import.meta.env?.BASE_URL || './'}assets/crafting/materials/`;
 const MATERIAL_ASSET = file => `${CRAFT_BASE}${file}?v=20260812-2`;
 
 export const GARAGE_ITEMS = {

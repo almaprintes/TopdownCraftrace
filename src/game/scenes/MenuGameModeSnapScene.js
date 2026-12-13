@@ -1,3 +1,5 @@
+import {recoverCircuitWorkshop} from '../ai/circuitWorkshopRuntime.js';
+import {currentAiCareerScope} from '../ai/aiPilotCareerScope.js';
 import {consumeMenuEntry,normalizedProgramSetup} from '../navigation/gameNavigation.js';
 import {mountIncomingLapChallenge} from '../ui/lapChallengeUi.js';
 import { ISORA_RALLY_TRACK_ID, isSoloRallyTrack } from '../tracks/rallyDrivingProfile.js';
@@ -168,6 +170,7 @@ export class MenuScene extends CurrentMenuScene {
 
   _openOfflineFourSetup(initialCapacity=4,{rated=false,practiceCarId,practiceTrackKey,onBack,programSetup,fromClock=false}={}){
     if(IS_PROD_BUILD||this._gameModeDom?.isConnected)return;
+    if(rated&&onBack)void recoverCircuitWorkshop(currentAiCareerScope(),{activeScope:currentAiCareerScope});
     const restored=normalizedProgramSetup(programSetup);
     initialCapacity=restored.capacity||initialCapacity;
     const english=getLanguage()==='en';
@@ -221,7 +224,7 @@ export class MenuScene extends CurrentMenuScene {
     const extraFields=node('div','tdr-ai-extra-fields');
     if(!rated)extraFields.append(diffPills.wrap);
     extraFields.append(contactField);
-    extra.append(extraFields,node('p','',rated?tr('Esta carrera cuenta para tu Elo local.','This race counts towards your local Elo.'):
+    extra.append(extraFields,node('p','',rated?tr('Coche de serie. La carrera cuenta para tu Elo local y da materiales para el taller.','Stock car. The race counts towards your local Elo and earns workshop materials.'):
       tr('Esta sesión no cambia tu Elo.','This session does not affect your Elo.')));
     panel.append(extra);
     const note=node('small','tdr-ai-note');note.setAttribute('role','status');panel.append(note);

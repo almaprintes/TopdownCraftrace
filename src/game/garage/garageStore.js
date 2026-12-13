@@ -1,3 +1,4 @@
+import {circuitWorkshopCredit,circuitWorkshopItems} from '../ai/circuitWorkshopRules.js';
 import { GARAGE_ITEMS, EVOLUTION_CHAIN, EVOLUTION_COST, findRecipe, findStripRecipe, statDeltaForPart, tuningForPart } from './partsCatalog.js';
 import { getBaseInternalStats, displayStat } from '../cars/performanceRating.js';
 const KEY='tdr2:garageFusion:v1';
@@ -6,9 +7,52 @@ const EMPTY_LOOT_COUNTS={scrap:0,alloy:0,rubber:0,disc:0,spring:0,gear:0,compoun
 const EMPTY_TIME_CREDIT={baseMs:0,bonusMs:0,chestMs:0};
 const DEFAULT={inventory:{},equipped:{},equippedByCar:{},discoveries:[],coins:250,lastReward:null,rewardedToday:0,rewardedDay:'',lootPityEcu:0,lootBalance:{draws:0,counts:{...EMPTY_LOOT_COUNTS}},lootTimeCredit:{...EMPTY_TIME_CREDIT}};
 function selectedCarId(){try{return localStorage.getItem('tdr2:carId')||'stock';}catch{return'stock';}}
-function loadStoredGarage(){try{const raw=localStorage.getItem(KEY);if(!raw)return structuredClone(DEFAULT);const x=JSON.parse(raw)||{};return{...structuredClone(DEFAULT),...x,inventory:{...STARTER,...(x.inventory||{})},equipped:{...(x.equipped||{})},equippedByCar:{...(x.equippedByCar||{})},lootBalance:{draws:Number(x?.lootBalance?.draws||0),counts:{...EMPTY_LOOT_COUNTS,...(x?.lootBalance?.counts||{})}},lootTimeCredit:{baseMs:Math.max(0,Number(x?.lootTimeCredit?.baseMs||0)),bonusMs:Math.max(0,Number(x?.lootTimeCredit?.bonusMs||0)),chestMs:Math.max(0,Number(x?.lootTimeCredit?.chestMs||0))}};}catch{return structuredClone(DEFAULT);}}
+function loadStoredGarage(storage=globalThis.localStorage,strict=false){try{const raw=storage.getItem(KEY);if(!raw)return structuredClone(DEFAULT);const x=JSON.parse(raw);if(!x||typeof x!=='object'||Array.isArray(x))throw Error('invalid garage');return{...structuredClone(DEFAULT),...x,inventory:{...STARTER,...(x.inventory||{})},equipped:{...(x.equipped||{})},equippedByCar:{...(x.equippedByCar||{})},lootBalance:{draws:Number(x?.lootBalance?.draws||0),counts:{...EMPTY_LOOT_COUNTS,...(x?.lootBalance?.counts||{})}},lootTimeCredit:{baseMs:Math.max(0,Number(x?.lootTimeCredit?.baseMs||0)),bonusMs:Math.max(0,Number(x?.lootTimeCredit?.bonusMs||0)),chestMs:Math.max(0,Number(x?.lootTimeCredit?.chestMs||0))}};}catch(error){if(strict)throw error;return structuredClone(DEFAULT);}}
 export function loadGarage(){return loadStoredGarage();}
-export function saveGarage(s){localStorage.setItem(KEY,JSON.stringify(s));try{if(typeof window!=='undefined')window.dispatchEvent(new CustomEvent('tdr:garage-saved',{detail:{coins:s.coins}}));}catch{}return s;}
+const circuitState=s=>s?.circuitWorkshopV1;
+function writeGarage(s,storage){
+  storage.setItem(KEY,JSON.stringify(s));
+  try{if(typeof window!=='undefined')window.dispatchEvent(new CustomEvent('tdr:garage-saved',{detail:{coins:s.coins}}));}catch{}
+  return s;
+}
+export function saveGarage(s,storage=globalThis.localStorage){
+  // A garage menu can still hold a snapshot from before another tab deposited
+  // a prize. Carry over just the unobserved award, never overwrite its claim.
+  const current=circuitState(loadStoredGarage(storage)),previous=circuitState(s);
+  if(current?.count>(previous?.count??0)){
+    for(const [id,n] of Object.entries(current.totals||{})){
+      const delta=n-(previous?.totals?.[id]??0);
+      if(delta>0)addItem(s,id,delta);
+    }
+    s.circuitWorkshopV1=current;
+  }
+  return writeGarage(s,storage);
+}
+export function creditCircuitWorkshopRows(scope,rows,{storage=globalThis.localStorage}={}){
+  if(typeof scope!=='string'||!/^tdr2:aiGarageCareer:v1:(account|guest):[a-zA-Z0-9_-]{1,100}$/.test(scope))return {};
+  const eligible=rows.filter(row=>row.workshop);
+  if(!eligible.length)return {};
+  const state=loadStoredGarage(storage,true);
+  const ledger=state.circuitWorkshopV1??={count:0,totals:{},owners:{}};
+  const owned=ledger.owners[scope]??={carryMs:0,rollIndex:0,receipts:{}};
+  const result={};let changed=false;
+  for(const row of eligible){
+    if(Object.hasOwn(owned.receipts,row.id)){result[row.id]=owned.receipts[row.id];continue;}
+    const credit=circuitWorkshopCredit(row);
+    if(!credit)continue;
+    const {items,carryMs,rollIndex}=circuitWorkshopItems(credit,owned.carryMs,owned.rollIndex);
+    for(const [id,n] of Object.entries(items)){
+      addItem(state,id,n);ledger.totals[id]=(ledger.totals[id]??0)+n;
+    }
+    owned.carryMs=carryMs;owned.rollIndex=rollIndex;ledger.count++;
+    const receipt={items,carryMs};
+    owned.receipts[row.id]=receipt;result[row.id]=receipt;changed=true;
+  }
+  // One storage write commits both the materials and every claim ID. Do not
+  // modify lastReward, coins, classic loot credit, ads, or equipment.
+  if(changed)writeGarage(state,storage);
+  return result;
+}
 export function qty(s,id){return Number(s.inventory?.[id]||0);}
 export function addItem(s,id,n=1){s.inventory[id]=(s.inventory[id]||0)+n;return s;}
 export function consume(s,id,n=1){if(qty(s,id)<n)return false;s.inventory[id]-=n;return true;}

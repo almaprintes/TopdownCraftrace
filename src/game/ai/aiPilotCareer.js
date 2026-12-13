@@ -1,3 +1,4 @@
+import {cleanCircuitWorkshopMarker} from './circuitWorkshopRules.js';
 import {AI_ELO_PILOTS,calculateAiRaceElo} from './craftraceAiEloLeague.js';
 
 export const LOCAL_AI_PLAYER_START_ELO=1350;
@@ -28,7 +29,8 @@ function cleanRace(value){
   if(!seen.has('human'))return null;
   const routes=value.eloRule===LOCAL_AI_ELO_RULE&&value.unrated!==true&&Array.isArray(value.routes)
     ?[...new Set(value.routes.filter(aiRouteKey))].slice(0,32):[];
-  return {id:value.id,at:value.at,track:value.track,finishers,...(routes.length?{routes}:{}),...(value.unrated===true?{unrated:true}:value.eloRule===LOCAL_AI_ELO_RULE?{eloRule:LOCAL_AI_ELO_RULE}:{})};
+  const workshop=cleanCircuitWorkshopMarker(value,routes,finishers);
+  return {id:value.id,at:value.at,track:value.track,finishers,...(workshop?{workshop}:{}),...(routes.length?{routes}:{}),...(value.unrated===true?{unrated:true}:value.eloRule===LOCAL_AI_ELO_RULE?{eloRule:LOCAL_AI_ELO_RULE}:{})};
 }
 export function readAiCareer(scope,storage=globalThis.localStorage){
   if(!scope)return [];
