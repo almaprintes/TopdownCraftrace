@@ -1,0 +1,26 @@
+.tdr-campaign-receipt{color:#f3f5f6;min-width:0;border:1px solid #53606a;border-radius:8px;overflow:hidden;background:linear-gradient(120deg,#1d2d38,#101a21);font:800 .85rem/1.2 system-ui,sans-serif}
+.tdr-campaign-score{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:clamp(7px,2vw,20px);padding:10px 12px}
+.tdr-campaign-place{display:grid;place-items:center;min-width:1.9em;min-height:1.45em;padding:0 .14em;background:#ecbe83;color:#171c22;border-radius:4px;font-size:clamp(22px,6dvh,41px);font-style:italic;letter-spacing:-.035em}
+.tdr-campaign-clock,.tdr-campaign-points{display:grid;gap:3px}
+.tdr-campaign-score small{color:#c3d3de;font-size:.62rem;letter-spacing:.045em}
+.tdr-campaign-clock time,.tdr-campaign-points strong{white-space:nowrap;font-variant-numeric:tabular-nums}
+.tdr-campaign-clock time{font-size:clamp(1.05rem,5.5dvh,2.1rem);letter-spacing:-.025em}
+.tdr-campaign-points{text-align:right}
+.tdr-campaign-points strong{font-size:clamp(.85rem,4.25dvh,1.35rem);color:#ffd69f}
+.tdr-campaign-verdict{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;padding:8px 12px;background:#0b141c;overflow-wrap:anywhere}
+.tdr-campaign-saved{color:#a6e2c6;font-weight:650;font-size:.72rem}
+.tdr-campaign-finish-head{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 12px;background:#101b22;border-bottom:1px solid #896c49;color:#fff}
+.tdr-campaign-finish-head h2{margin:0!important;font:900 clamp(.94rem,4dvh,1.23rem)/1.1 system-ui,sans-serif}
+.tdr-campaign-finish-head small{display:block;color:#ced8e1;font:650 .73rem/1.25 system-ui,sans-serif;margin-top:3px}
+.tdr-campaign-finish-details{margin-top:7px;color:#e5eaf0}
+.tdr-campaign-finish-details>summary{display:list-item;padding:12px 8px;min-height:44px;box-sizing:border-box;font:750 .8rem/1.25 system-ui;cursor:pointer}
+.tdr-campaign-finish-details p{color:#c8d8e2;font:.78rem/1.45 system-ui}
+dialog.tdr-story-stage-end{padding:0;overflow:hidden}
+dialog.tdr-story-stage-end[open]{display:flex;flex-direction:column}
+.tdr-campaign-stage-body{padding:8px 12px;min-height:0;overflow:auto;overscroll-behavior:contain}
+.tdr-campaign-finish-head>button,.tdr-story-stage-end .tdr-campaign-finish-head>button{flex:none;min-height:44px;padding:5px 10px;margin:0;font:800 .73rem/1.1 system-ui;border-radius:4px;color:#171c22;background:#ecbe83;border:1px solid #ffc884;cursor:pointer}
+.tdr-campaign-finish-head button:disabled{opacity:.55}
+@media(max-width:440px){
+ .tdr-campaign-score{padding-inline:7px}
+ .tdr-campaign-score small{font-size:.54rem}
+}

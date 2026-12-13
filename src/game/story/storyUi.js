@@ -1,3 +1,4 @@
+import {storyFinishReceipt} from './storyFinishReceipt.js';
 import {storyJinamarTile,storyJinamarPanel} from './storyJinamarUi.js';
 import {consumeStoryJinamarReturn} from './storyJinamarRuntime.js';
 import {pendingStoryQualifying,persistStoryQualifying,storyCircuitConfig,storyCircuitQualifying} from './storyCircuitWeekend.js';
@@ -464,10 +465,12 @@ export function showStoryStageFinish(scene,finish){
  if(scene._storyRaceContext?.round.kind!=='rally')return false;
  const dialog=node('dialog','','tdr-story-stage-end');
  dialog.addEventListener('cancel',e=>e.preventDefault());
- const header=node('header','','tdr-stage-fixed-head'),title=node('h2',T('Tramo de Campaña','Campaign stage'));
+ const header=node('header','','tdr-campaign-finish-head'),title=node('h2',T('Tramo de Campaña','Campaign stage'));
+ const label=node('div');
+ label.append(title,node('small',course(scene._storyRaceContext.round.key)));
  const back=button(T('Volver a Campaña','Back to Campaign'),()=>returnFromRace(scene),'is-primary');
- const body=node('div','','tdr-stage-fixed-body');
- header.append(title,back);dialog.append(header,body);
+ const body=node('div','','tdr-campaign-stage-body');
+ header.append(label,back);dialog.append(header,body);
  const submit=async()=>{
   back.disabled=true;
   body.replaceChildren(node('p',T('Guardando clasificación…','Saving standings…')));
@@ -478,9 +481,19 @@ export function showStoryStageFinish(scene,finish){
   body.replaceChildren();back.disabled=false;
   if(s){
    const result=s.results.at(-1);
-   body.append(node('p',T('Resultado guardado.','Result saved.')),
-    resultsTable(result,{state:s}),detail(T('Clasificación completa','Full standings'),resultsTable(result,{full:true,state:s})),
-    node('p',Object.entries(result.skillGain).map(([skill,xp])=>skillName(skill)+' +'+xp+' XP').join(' · ')));
+   const receipt=storyFinishReceipt(result);
+   if(receipt)body.append(receipt);
+   const full=lazyDetail(T('Ver clasificación y parciales','View standings and splits'),()=>{
+    const content=node('div');
+    if(result.facts?.humanSplits?.length)content.append(node('p',result.facts.humanSplits
+      .map((ms,i)=>T('Sector ','Sector ')+(i+1)+' · '+formatRaceResultTime(ms)).join('  /  ')));
+    if(result.facts?.penaltyMs>0)content.append(node('p',T('Penalización: ','Penalty: ')+'+'+formatRaceResultTime(result.facts.penaltyMs)));
+    content.append(resultsTable(result,{full:true,state:s}),
+     node('p',Object.entries(result.skillGain).map(([skill,xp])=>skillName(skill)+' +'+xp+' XP').join(' · ')));
+    return content;
+   });
+   full.classList.add('tdr-campaign-finish-details');
+   body.append(full);
   }else body.append(node('p',T('La prueba sigue pendiente en Campaña.','The event is still pending in Campaign.')),
    button(T('Reintentar guardado','Retry save'),submit));
  };

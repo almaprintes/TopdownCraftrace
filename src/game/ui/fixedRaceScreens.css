@@ -77,11 +77,6 @@
 }
 /* The overlay itself must allow the inner panel to pan on touch hardware. */
 .tdr-race-pause.tdr-race-pause{touch-action:pan-y}
-.tdr-story-stage-end[open]:has(>.tdr-stage-fixed-head){display:flex;flex-direction:column;overflow:hidden;padding:7px 10px 9px}
-.tdr-story-stage-end>.tdr-stage-fixed-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-shrink:0;border-bottom:1px solid #43505c}
-.tdr-story-stage-end>.tdr-stage-fixed-head h2{margin:0}
-.tdr-story-stage-end>.tdr-stage-fixed-body{overflow:auto;min-height:0;overscroll-behavior:contain}
-.tdr-story-stage-end>.tdr-stage-fixed-body>p{margin:6px 0}
 #tdr-cloud-account-modal:not([data-inline="1"]) .tdr-cloud-panel .tdr-cloud-head{
  position:sticky;top:0;z-index:3;background:#15202b;padding:3px 6px;border-radius:4px;
 }
