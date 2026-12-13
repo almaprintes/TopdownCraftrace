@@ -41,15 +41,9 @@ if(!IS_PROD_BUILD)installCuperDrivingPhysics(RaceScene);
 return {RaceScene};},exportName:'RaceScene',warm:70},GarageDetailScene:{load:()=>import('./scenes/GarageDetailSpeedConsistencyScene.js'),exportName:'GarageDetailScene',warm:80}};
 const DEV_LAZY_SCENES=IS_PROD_BUILD?{}:{'admin-hub':{load:()=>import('./scenes/AdminHubScene.js'),exportName:'AdminHubScene',admin:true},'car-editor':{load:()=>import('./scenes/CarEditorSpeedConsistencyScene.js'),exportName:'CarEditorScene',admin:true},TrackEditorScene:{load:()=>import('./scenes/TrackEditorScene.js'),exportName:'TrackEditorScene',admin:true},TrackStudioScene:{load:()=>import('./scenes/TrackStudioScene.js'),exportName:'TrackStudioScene',admin:true},EnvironmentBuilderScene:{load:()=>import('./scenes/EnvironmentBuilderCanopyOcclusionScene.js'),exportName:'EnvironmentBuilderScene',admin:true}};
 const LAZY_SCENES={...PLAYER_LAZY_SCENES,...DEV_LAZY_SCENES};
-const lazyPromises=new Map();let lazyGame=null;function sceneExists(game,key){try{return !!game?.scene?.keys?.[key];}catch{return false;}}async function ensureLazyScene(key){const game=lazyGame,def=LAZY_SCENES[key];if(!game||!def)return false;if(sceneExists(game,key))return true;if(lazyPromises.has(key))return lazyPromises.get(key);const p=(async()=>{try{const mod=await def.load(),SceneClass=mod?.[def.exportName];if(typeof SceneClass!=='function')throw new Error(`Missing scene export ${def.exportName}`);if(!sceneExists(game,key))game.scene.add(key,SceneClass,false);return true;}catch(err){if(key==='race')window.__tdrRaceResourceFailed=isRaceResourceLoadFailure(err);console.error(`[lazy-scene] ${key} failed`,err);return false;}finally{lazyPromises.delete(key);}})();lazyPromises.set(key,p);return p;}function installLazySceneNavigation(game){lazyGame=game;
+const lazyPromises=new Map();let lazyGame=null;function sceneExists(game,key){try{return !!game?.scene?.keys?.[key];}catch{return false;}}async function ensureLazyScene(key){const game=lazyGame,def=LAZY_SCENES[key];if(!game||!def)return false;if(sceneExists(game,key))return true;if(lazyPromises.has(key))return lazyPromises.get(key);if(key==='race')window.__tdrRaceResourceFailed=false;const p=(async()=>{try{const mod=await def.load(),SceneClass=mod?.[def.exportName];if(typeof SceneClass!=='function')throw new Error(`Missing scene export ${def.exportName}`);if(!sceneExists(game,key))game.scene.add(key,SceneClass,false);return true;}catch(err){if(key==='race')window.__tdrRaceResourceFailed=isRaceResourceLoadFailure(err);console.error(`[lazy-scene] ${key} failed`,err);return false;}finally{lazyPromises.delete(key);}})();lazyPromises.set(key,p);return p;}function installLazySceneNavigation(game){lazyGame=game;
 // Optional warmup, invoked after the lobby turn begins; never decodes full circuit textures.
-window.__tdrWarmRaceScene=async()=>{
- window.__tdrRaceResourceFailed=false;
- if(await ensureLazyScene('race'))return true;
- // Vite marks a failed CSS preload as seen; retry the importer once so a
- // temporary stylesheet failure cannot keep the driver out of the scene.
- return window.__tdrRaceResourceFailed===true&&await ensureLazyScene('race');
-};
+window.__tdrWarmRaceScene=()=>ensureLazyScene('race');
 const proto=Phaser.Scenes.ScenePlugin?.prototype;if(!proto||proto.__tdrLazyStartInstalled)return;const originalStart=proto.start;proto.start=function(key,data){const target=String(key||'');
 // A checkpoint is sent on scene transitions, never once per frame. The
 // autosync worker is DEV web-only and ignores any ongoing race.

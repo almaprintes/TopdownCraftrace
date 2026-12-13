@@ -234,7 +234,11 @@ export function mountRaceProgram(scene,lobby,returnFocus,{initial,setup:rawSetup
         go.textContent=msg('Cargando pista…','Loading track…');
         issue.textContent=msg('Preparando la pista seleccionada.','Preparing the selected track.');
         try{
-          if(await globalThis.__tdrWarmRaceScene?.()!==true)throw Error('race bundle unavailable');
+          let ready=await globalThis.__tdrWarmRaceScene?.();
+          // Retry failed resource loads before asking the page to refresh.
+          if(ready!==true&&globalThis.__tdrRaceResourceFailed===true&&card.isConnected)
+            ready=await globalThis.__tdrWarmRaceScene?.();
+          if(ready!==true)throw Error('race bundle unavailable');
           if(!card.isConnected||scene.sys?.isActive?.()===false)return;
           rememberPracticeSelection(globalThis.localStorage,{trackKey:id,carId:practiceCarId});
           scene.scene.start('race',{gameMode:'timeattack',trackKey:id,carId:practiceCarId,practiceSession:true});
