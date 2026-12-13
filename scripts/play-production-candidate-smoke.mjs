@@ -8,6 +8,7 @@ assert.match(g,/applicationId "com\.craftracestudio\.topdownrace"/);
 assert.match(g,/versionCode 8\b/,'Base QA/default code must not change with the Play flavor');
 assert.match(production,/versionCode 12\b/,'Play update code must be 12');
 assert.match(production,/versionName '1\.4\.0'/);
+assert.match(production,/TDR_ADS_SUSPENDED', 'true'/,'Play candidate must not request real ads');
 assert.doesNotMatch(production,/applicationIdSuffix/,'Play original package is unchanged');
 assert.match(qa,/applicationIdSuffix '\.rewardedtest'/);
 assert.match(qa,/versionCode 1000336/);

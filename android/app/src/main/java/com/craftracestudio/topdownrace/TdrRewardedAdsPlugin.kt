@@ -52,6 +52,7 @@ class TdrRewardedAdsPlugin : Plugin() {
     fun getStatus(call: PluginCall) {
         val consent = consentManager().snapshot()
         val result = JSObject()
+        result.put("applicationId", BuildConfig.APPLICATION_ID)
         result.put("adsSuspended", BuildConfig.TDR_ADS_SUSPENDED)
         result.put("bridgeReady", true)
         result.put("configured", BuildConfig.TDR_REWARDED_CONFIGURED)

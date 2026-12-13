@@ -1,4 +1,5 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
+import {setAndroidSampleAds} from './adFreeNovember.js';
 
 const STATUS_TIMEOUT_MS=15000;
 const RewardedAdsPlugin=registerPlugin('TdrRewardedAds');
@@ -43,6 +44,7 @@ export async function installNativeRewardedBridge(){
       writable:false,
       value:bridge
     });
+    setAndroidSampleAds(status);
     RewardedAdsPlugin.addListener('rewardedFullscreen',event=>{
       try{window.dispatchEvent(new CustomEvent('tdr:rewardedfullscreen',{detail:{visible:event?.visible===true}}));}catch{}
     }).catch(()=>{});
@@ -51,6 +53,7 @@ export async function installNativeRewardedBridge(){
     emitStatus(detail);
     return detail;
   }catch(error){
+    setAndroidSampleAds(null);
     try{delete window.__tdrRewardedAds;}catch{}
     const detail={installed:false,reason:error?.message||'native_bridge_status_failed'};
     console.warn('[TDR rewarded bridge] unavailable');

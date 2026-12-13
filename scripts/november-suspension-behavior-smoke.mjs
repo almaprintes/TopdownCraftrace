@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {isAdFreePromoActive,isBlackFridayPromoWindow,refreshAdFreePromoControl} from '../src/game/monetization/adFreeNovember.js';
+import {isAdFreePromoActive,isBlackFridayPromoWindow,refreshAdFreePromoControl,setAndroidSampleAds} from '../src/game/monetization/adFreeNovember.js';
 import {showRewardedAd} from '../src/game/monetization/RewardedAdsProvider.js';
 import {rewardActionAllowed,REWARDED_PLACEMENTS} from '../src/game/monetization/rewardedActions.js';
 const read=p=>readFileSync(p,'utf8');
@@ -54,3 +54,25 @@ globalThis.fetch=async()=>({ok:true,json:async()=>[{id:'november_2026',enabled:f
 await remoteModule.refreshAdFreePromoControl({force:true});
 assert.equal(remoteModule.isAdFreePromoActive(Date.parse('2027-01-01')),true,'remote off must not end suspension');
 globalThis.fetch=originalFetch;
+
+const sampleStatus={bridgeReady:true,diagnosticBuild:true,googleSampleAdMode:true,adsSuspended:false,configured:false,
+ applicationId:'com.craftracestudio.topdownrace.bridgetest'};
+for(const invalid of [{...sampleStatus,applicationId:'com.craftracestudio.topdownrace'},
+ {...sampleStatus,adsSuspended:true},{...sampleStatus,configured:true},
+ {...sampleStatus,googleSampleAdMode:false},{...sampleStatus,bridgeReady:false},null]){
+ setAndroidSampleAds(invalid);
+ assert.equal(isAdFreePromoActive(),true,'all other builds retain the no-ads hold');
+}
+globalThis.window.__tdrRewardedAds.show=()=>{
+ calls++;
+ return {completed:false,verified:false,reason:'google_sample_ad_no_revenuecat_verification'};
+};
+setAndroidSampleAds(sampleStatus);
+assert.equal(isAdFreePromoActive(),false);
+const sample=await showRewardedAd(null,{placement:REWARDED_PLACEMENTS.POST_RACE_DOUBLE_LOOT,claimId:'qa-demo'});
+assert.equal(calls,1);
+assert.equal(rewardActionAllowed(sample),false,'sample play never grants an official reward');
+setAndroidSampleAds(null);
+assert.equal(isAdFreePromoActive(),true);
+assert.match(native,/if \(BuildConfig\.TDR_REWARDED_AD_UNIT_ID != GOOGLE_DEMO_REWARDED_UNIT_ID/);
+console.log('PASS isolated Redmi bridge plays only native Google demo ads without crediting a real reward.');

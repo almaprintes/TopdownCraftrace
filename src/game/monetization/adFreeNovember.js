@@ -8,6 +8,17 @@ export const ADS_SUSPENDED=true; // Release only after confirmed AdMob reinstate
 export const PROMO_START_MS=Date.parse('2026-11-01T00:00:00Z');
 export const PROMO_END_MS=Date.parse('2026-12-01T00:00:00Z');
 const REFRESH_MS=15*60*1000;
+let androidSampleAds=false;
+
+// Called only by the native Android bridge after reading its compiled flavor.
+export function setAndroidSampleAds(status){
+  androidSampleAds=status?.bridgeReady===true&&status?.diagnosticBuild===true&&
+    status?.googleSampleAdMode===true&&status?.adsSuspended===false&&status?.configured===false&&
+    status?.applicationId==='com.craftracestudio.topdownrace.bridgetest';
+  try{window.dispatchEvent(new CustomEvent('tdr:promotion-changed',
+    {detail:{active:isAdFreePromoActive()}}));}catch{}
+}
+
 let remote=null;
 let lastRead=0;
 let pending=null;
@@ -18,7 +29,7 @@ const validWindow=(start,end,now)=>Number.isFinite(start)&&Number.isFinite(end)&
 export function isAdFreePromoActive(now=Date.now()){
   // Neither a clock change, expired campaign nor remote disabled flag may
   // reactivate inventory while the publisher suspension remains unconfirmed.
-  return ADS_SUSPENDED||isBlackFridayPromoWindow(now);
+  return !androidSampleAds&&(ADS_SUSPENDED||isBlackFridayPromoWindow(now));
 }
 
 export function isBlackFridayPromoWindow(now=Date.now()){
