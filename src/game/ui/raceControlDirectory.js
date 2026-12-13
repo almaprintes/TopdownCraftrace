@@ -10,6 +10,7 @@ import {resultPortrait} from './raceResultsPresentation.js';
 import {formatRaceResultTime,formatRaceResultGap} from './raceResultTime.js';
 import {getPilotProfile} from '../social/pilotProfile.js';
 import './raceControlDirectory.css';
+import './app-header.css';
 
 const create=(tag,cls,text)=>{
  const el=document.createElement(tag);
@@ -102,7 +103,7 @@ function pilotDirectory(main,{copy,language,l,headline,back,onBack}){
  const drivers=buildAiPilotCareers(races);
  const driverById=new Map(drivers.map(d=>[d.id,d]));
  let selected=null,lastButton=null,listScroll=0;
- const setTitle=(title,button)=>{headline.textContent=title;back.textContent='‹ '+button;};
+ const setTitle=(title,button)=>{headline.textContent=title;back.setAttribute('aria-label',button);};
  const dateFmt=new Intl.DateTimeFormat(language==='en'?'en':'es',{dateStyle:'medium'});
  const backFrom=()=>{if(selected)showGrid();else onBack?.();};
  const showGrid=()=>{
@@ -292,9 +293,9 @@ export function mountRaceControlDirectory(root,{type='pilots',language='es',onBa
  const headline=create('div'),heading=create('h1','',title);
  append(headline,create('span','rc2-dir-eyebrow','RACE CONTROL · CRAFTRACE'),
   heading);
- const back=create('button','rc2-dir-back','‹ '+l.back);
+ const back=create('button','rc2-dir-back tdr-app-back',language==='en'?'Back':'Volver');back.setAttribute('aria-label',l.back);
  back.type='button';let goBack=()=>onBack?.();back.addEventListener('click',()=>goBack());
- append(head,headline,back);
+ append(head,back,headline);
  const main=create('main','rc2-dir-body');main.setAttribute('tabindex','-1');
  if(type==='pilots')goBack=pilotDirectory(main,{copy:careerCopy[language==='en'?'en':'es'],language,l,headline:heading,back,onBack});
  else if(type==='circuits')circuitList(main,l,onTrack);

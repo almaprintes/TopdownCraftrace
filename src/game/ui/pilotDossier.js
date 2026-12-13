@@ -10,6 +10,7 @@ import {carPreviewCandidates,attachCarPreviewFallback} from './carPreviewAssets.
 import {readCurrentPlayerAiElo} from '../ai/aiPilotCareer.js';
 import {currentAiCareerScope} from '../ai/aiPilotCareerScope.js';
 import './pilot-dossier.css';
+import './app-header.css';
 
 const ID='tdr-pilot-dossier';
 const catalogBase='https://almaprintes.github.io/TopdownCraftrace/studio-assets/avatars/';
@@ -89,7 +90,7 @@ export function openPilotDossier({en=false,trackCatalog={},carCatalog={},onAccou
   dialog.innerHTML=`
     <div class="pd-shell">
       <header class="pd-top">
-        <button type="button" data-pd-back autofocus>‹ <span>${tx('Volver','Back')}</span></button>
+        <button type="button" class="tdr-app-back" data-pd-back autofocus>${tx('Volver','Back')}</button>
         <span class="pd-wordmark" id="tdr-pilot-dossier-title">${tx('Mi piloto','My driver')}</span>
         <button type="button" data-pd-account>${tx('Ajustes de cuenta','Account settings')}</button>
       </header>

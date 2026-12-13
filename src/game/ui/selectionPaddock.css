@@ -60,13 +60,6 @@
 #tdr-track-selector-dom .tdr-app-wallet{min-width:88px}
 #tdr-garage-player-dom .tdr-app-wallet-copy strong,
 #tdr-track-selector-dom .tdr-app-wallet-copy strong{color:#fff}
-#tdr-garage-player-dom .tdr-app-header button.tdr-app-back,
-#tdr-track-selector-dom .tdr-app-header button.tdr-app-back{
-  background:rgba(10,44,56,.68)!important;
-  border-color:rgba(111,228,247,.38)!important;
-  border-radius:3px 12px 3px 12px!important;
-}
-
 /* GARAGE — vehicle collection on the left, card art floating above a luminous ring. */
 #tdr-garage-player-dom{
   grid-template-rows:clamp(48px,8.8vh,64px) minmax(0,1fr);

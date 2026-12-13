@@ -5,13 +5,12 @@
 .tdr-app-wallet-copy{display:grid;gap:4px;line-height:1;min-width:0}
 .tdr-app-wallet-copy small{font-size:clamp(7px,.72vw,10px);font-weight:850;letter-spacing:.14em;color:#93a7ba}
 .tdr-app-wallet-copy strong{font-size:clamp(16px,1.65vw,24px);font-weight:900;color:#fff;white-space:nowrap}
-.tdr-app-back{flex:none;display:grid;place-items:center;width:clamp(36px,5.8vh,46px);height:clamp(36px,5.8vh,46px);border:1px solid #36506c;border-radius:8px;background:#102337;color:#fff;font-size:23px;cursor:pointer;touch-action:manipulation}
 .tdr-app-title{margin:0;min-width:0;font-size:clamp(17px,2vw,28px);font-weight:950;letter-spacing:.06em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tdr-app-header-actions{margin-left:auto;display:flex;align-items:center;min-width:0;gap:8px}
 .tdr-store-header.tdr-app-header{flex:0 0 var(--tdr-app-header-height);height:var(--tdr-app-header-height);margin:max(8px,var(--tdr-safe-top,8px)) max(10px,var(--tdr-safe-right,10px)) 8px max(10px,var(--tdr-safe-left,10px));padding:0 clamp(10px,1.5vw,22px)}
 .tdr-lobby-header.tdr-app-header .tdr-app-wallet{margin-left:0;order:9}
 .tdr-lobby-header.tdr-app-header .tdr-lobby-top-actions{margin-left:auto}
-@media(max-height:430px){.tdr-app-header{--tdr-app-header-height:46px}.tdr-store-header.tdr-app-header{margin-top:max(5px,var(--tdr-safe-top,5px));margin-bottom:6px}.tdr-app-wallet-icon{width:26px;height:26px}.tdr-app-wallet-copy strong{font-size:16px}.tdr-app-back{width:36px;height:36px}}
+@media(max-height:430px){.tdr-app-header{--tdr-app-header-height:46px}.tdr-store-header.tdr-app-header{margin-top:max(5px,var(--tdr-safe-top,5px));margin-bottom:6px}.tdr-app-wallet-icon{width:26px;height:26px}.tdr-app-wallet-copy strong{font-size:16px}}
 
 /* Screen-specific geometry is shared, while existing content remains independent. */
 .tdr-phaser-header.tdr-app-header{position:absolute;top:max(8px,var(--tdr-safe-top,8px));left:max(10px,var(--tdr-safe-left,10px));right:max(10px,var(--tdr-safe-right,10px));height:clamp(48px,8.8vh,62px);padding:0 clamp(10px,1.5vw,22px);z-index:23000;pointer-events:auto}
@@ -28,22 +27,28 @@
 #tdr-season-dom .s-head.tdr-app-header .s-total{flex:0 1 170px;min-width:72px;max-width:180px}
 #tdr-workshop-mobile-dom .hdr.tdr-app-header{display:flex;grid-template-columns:none;gap:clamp(8px,1.4vw,18px);padding:4px max(10px,var(--tdr-safe-left,10px));height:48px}
 #tdr-workshop-mobile-dom .hdr.tdr-app-header .title{flex:1;min-width:0;text-align:center}
-#tdr-workshop-mobile-dom .hdr.tdr-app-header .back.tdr-app-back{width:36px;min-width:36px;padding:0}
 @media(max-height:430px){.tdr-phaser-header.tdr-app-header{height:46px}.tdr-app-header .tdr-app-wallet{min-width:88px;gap:5px}.tdr-app-header .tdr-app-wallet-copy small{font-size:7px}#tdr-season-dom .s-head.tdr-app-header .s-total{max-width:115px}}
 
-/* The sole compact Back treatment, including dynamic screen CSS overrides. */
-.tdr-app-header button.tdr-app-back{
- display:flex!important;align-items:center!important;justify-content:center!important;
- flex:0 0 clamp(64px,8.3vw,78px)!important;width:clamp(64px,8.3vw,78px)!important;
- min-width:0!important;max-width:78px!important;height:clamp(30px,5.7vh,36px)!important;
- max-height:calc(100% - 4px)!important;padding:0 6px!important;margin:0!important;
- font:900 clamp(9px,1.08vw,11px)/1 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important;
- letter-spacing:.035em!important;text-align:center!important;white-space:nowrap!important;
- text-overflow:clip!important;overflow:hidden!important;color:#fff!important;
- border:1px solid rgba(113,165,194,.42)!important;border-radius:8px!important;
- background:#102337!important;box-sizing:border-box!important;
- -webkit-tap-highlight-color:transparent;touch-action:manipulation;
+/* One graphitic, 44 px navigation target. Legacy classes keep their events
+   and layout hooks; only explicitly opted-in Back buttons get this face. */
+button.tdr-app-back{
+ display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:8px;
+ flex:0 0 86px!important;width:86px!important;min-width:86px!important;max-width:86px!important;
+ height:44px!important;min-height:44px!important;max-height:44px!important;
+ padding:0 8px!important;margin:0!important;
+ font:850 12px/1 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important;
+ letter-spacing:0!important;text-transform:none!important;text-align:center!important;white-space:nowrap!important;
+ color:#f8fbff!important;border:1px solid #536171!important;border-radius:8px!important;
+ background:linear-gradient(180deg,#303842,#1a222b)!important;box-shadow:none!important;
+ text-shadow:none!important;box-sizing:border-box!important;clip-path:none!important;
+ appearance:none;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;
 }
+button.tdr-app-back::before{
+ content:"";width:6px;height:6px;flex:none;border:solid #f5be79;border-width:0 0 2px 2px;
+ transform:rotate(45deg);margin-left:2px;box-sizing:content-box;
+}
+button.tdr-app-back:focus-visible{outline:2px solid #ffdfa5;outline-offset:2px}
+button.tdr-app-back:disabled{opacity:.55;cursor:default}
 /* The active player Garage/Track Selector are DOM, bypassing legacy Phaser UI. */
 #tdr-garage-player-dom .tdr-player-garage-head.tdr-app-header{
  min-width:0;width:100%;height:100%;padding:0 clamp(9px,1.4vw,18px);
@@ -57,11 +62,7 @@
 #tdr-track-selector-dom .tdr-ts-top .tdr-app-title{flex:1;text-align:center}
 #tdr-track-selector-dom .tdr-ts-top .tdr-app-wallet,
 #tdr-garage-player-dom .tdr-player-garage-head .tdr-app-wallet{margin-left:auto}
-#tdr-workshop-mobile-dom .hdr.tdr-app-header button.tdr-app-back{
- flex-basis:clamp(64px,8.3vw,78px)!important;width:clamp(64px,8.3vw,78px)!important;
-}
 @media(max-height:430px){
  #tdr-garage-player-dom .tdr-player-garage-head.tdr-app-header{height:100%}
  #tdr-track-selector-dom .tdr-ts-top.tdr-app-header{height:46px}
- .tdr-app-header button.tdr-app-back{font-size:9px!important}
 }

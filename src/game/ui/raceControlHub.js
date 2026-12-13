@@ -1,5 +1,6 @@
 // RACE CONTROL 2.0 — DEV visual hub. No online requests, no synthetic player stats.
 import './raceControlHub.css';
+import './app-header.css';
 
 const asset = path => `${import.meta.env.BASE_URL || '/'}assets/${path}`;
 const labels = {
@@ -72,9 +73,10 @@ export function mountRaceControlHub(root,{onAction,onExit,language='es',legacyLi
   };
   root.innerHTML=`<div class="tdr-rc2" role="region" aria-label="RACE CONTROL 2.0">
     <header class="rc2-head">
-      <div class="rc2-brand"><img src="${asset('logo.webp')}" alt="TOP DOWN RACE"><span>CRAFTRACE</span></div>
+      <div class="rc2-head-entry"><button type="button" class="rc2-back tdr-app-back" data-rc2-action="exit" aria-label="${l.exit}">${language==='en'?'Back':'Volver'}</button>
+      <div class="rc2-brand"><img src="${asset('logo.webp')}" alt="TOP DOWN RACE"><span>CRAFTRACE</span></div></div>
       <div class="rc2-headline"><h1>RACE CONTROL</h1><div class="rc2-stripes" aria-hidden="true"></div><p>${l.subtitle}</p></div>
-      <div class="rc2-headside"><span class="rc2-test-label">${l.build}</span><button type="button" class="rc2-back" data-rc2-action="exit" aria-label="${l.exit}">‹ ${l.back}</button></div>
+      <div class="rc2-headside"><span class="rc2-test-label">${l.build}</span></div>
     </header>
     <main class="rc2-board">
       <div class="rc2-col rc2-col-left">
@@ -97,7 +99,7 @@ export function mountRaceControlHub(root,{onAction,onExit,language='es',legacyLi
         ${panel({type:'seasons',photo:art.seasons,title:l.seasons,sub:l.seasonsSub,action:'seasons'})}
       </div>
     </main>
-    <footer class="rc2-footer"><span class="rc2-footer-id">◈ TOP DOWN RACE · CRAFTRACE</span><span class="rc2-footer-note">${legacyLiveEnabled?l.about:l.livePausedAbout}</span><button type="button" data-rc2-action="exit">‹ ${l.exit}</button></footer>
+    <footer class="rc2-footer"><span class="rc2-footer-id">◈ TOP DOWN RACE · CRAFTRACE</span><span class="rc2-footer-note">${legacyLiveEnabled?l.about:l.livePausedAbout}</span></footer>
   </div>`;
   const handleClick=event=>{
     const button=event.target.closest?.('[data-rc2-action]');

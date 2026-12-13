@@ -6,6 +6,8 @@
 .tdr-rc2 button{font:inherit;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .tdr-rc2 button:focus-visible{outline:3px solid #fff;outline-offset:-4px;z-index:20}
 .rc2-head{position:relative;flex:0 0 clamp(70px,18.8vh,132px);display:grid;grid-template-columns:minmax(155px,21%) 1fr minmax(125px,18%);align-items:center;padding:5px max(16px,env(safe-area-inset-right)) 5px max(16px,env(safe-area-inset-left));gap:8px;border-bottom:2px solid #10b9ed;background:linear-gradient(100deg,rgba(0,16,28,.86),rgba(2,33,55,.35),rgba(0,13,24,.78)),repeating-linear-gradient(125deg,transparent 0 90px,#12649428 90px 106px);box-shadow:0 6px 25px #00a9f62f}
+.rc2-head-entry{display:flex;align-items:center;gap:8px;min-width:0}
+.rc2-head-entry .rc2-brand{flex:1}
 .rc2-brand{display:flex;flex-direction:column;justify-content:center;align-items:center;min-width:0;max-height:100%;gap:0}
 .rc2-brand img{display:block;object-fit:contain;max-width:100%;max-height:clamp(36px,11vh,81px);filter:drop-shadow(0 1px 8px #006fae)}
 .rc2-brand span{font-weight:1000;font-size:clamp(6px,.85vw,11px);letter-spacing:.45em;color:#48deff}
@@ -89,3 +91,5 @@
  color:#a9f1ff;border-left:3px solid #4ce3ff;
  font:900 clamp(9px,1.03vw,14px) system-ui,sans-serif;letter-spacing:.06em}
 .rc2-status--archive{background:#08547a;border:1px solid #66cdea;color:#dcf8ff}
+
+@media(max-width:750px){.rc2-head{grid-template-columns:minmax(86px,22%) minmax(0,1fr) minmax(44px,16%)}.rc2-head-entry .rc2-brand{display:none}}

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {normalizedProgramSetup,programFromMenuData,consumeMenuEntry,profileReturn,
  returnFromPilotChild,openModeSettings,returnFromSettings,settingsReturn,returnFromRace,openRallyCatalogue} from '../src/game/navigation/gameNavigation.js';
 const action=(fn,extra={})=>{
@@ -63,3 +64,12 @@ assert.equal(recoverPracticeLoad({storage,location:loc}),false);
 assert.equal(takePracticeRecovery({storage,location:loc}),true);
 assert.equal(takePracticeRecovery({storage,location:loc}),false);
 assert.equal(recoverPracticeLoad({storage,location:{href:'https://almaprintes.github.io/TopdownCraftrace/beta/'}}),false);
+
+const chrome=path=>readFileSync(new URL('../src/game/'+path,import.meta.url),'utf8');
+assert.match(chrome('ui/app-header.css'),/button\.tdr-app-back\{[\s\S]+height:44px!important/);
+assert.match(chrome('localDuel/duelUi.js'),/header\.append\(button\(msg\('Volver','Back'\)[\s\S]+?'tdr-app-back'\)\);[\s\S]+?header\.append\(identity\)/);
+assert.match(chrome('scenes/SettingsDomScene.js'),/class="s2back tdr-app-back"/);
+assert.doesNotMatch(chrome('ui/settings-racing-chooser.css'),/\.s2back\{order:3/);
+assert.match(chrome('ui/TdrAppHeader.js'),/header\.append\(back,label,tools,/);
+assert.match(chrome('ui/jinamarOnlineLobby.js'),/title\.append\(close,heading\)/);
+console.log('PASS shared Back chrome: same 44-pixel control before title, without replacing navigation handlers.');

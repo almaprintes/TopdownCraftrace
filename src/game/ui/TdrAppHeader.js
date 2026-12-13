@@ -3,7 +3,7 @@ import {getLanguage,t} from '../i18n/index.js';
 import './app-header.css';
 const BASE=import.meta.env.BASE_URL||'/';
 export const APP_WALLET_UPDATED='tdr:garage-saved';
-export const appBackLabel=()=>getLanguage()==='en'?'BACK':'VOLVER';
+export const appBackLabel=()=>getLanguage()==='en'?'Back':'Volver';
 const fmt=coins=>Math.max(0,Math.floor(Number(coins)||0)).toLocaleString(getLanguage()==='en'?'en-US':'es-ES');
 export function createAppWallet({className='',amountAttribute='storeBalance',label}={}){
   const wallet=document.createElement('div');wallet.className=('tdr-app-wallet '+className).trim();wallet.dataset.tdrWallet='1';

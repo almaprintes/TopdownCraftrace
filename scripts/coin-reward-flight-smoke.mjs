@@ -158,7 +158,7 @@ assert.match(shared,/export const appBackLabel/,'localized back text');
 assert.match(shared,/back\.textContent=backLabel/,'word label in new header');
 assert.match(shared,/back\.textContent=appBackLabel\(\)/,'word label in existing headers');
 assert.doesNotMatch(shared,/backLabel:'←'/,'avoid oversized arrow only labels');
-assert.match(read('src/game/ui/app-header.css'),/font:900 clamp\(9px,1\.08vw,11px\)/,'compact back font');
+assert.match(read('src/game/ui/app-header.css'),/min-height:44px!important/,'44 px shared back target');
 assert.match(read('src/game/ui/WorkshopMobileDom.js'),/button\(appBackLabel\(\)/,'factory back text');
 
 /* Season rewards: the existing grant remains canonical and synchronous. */

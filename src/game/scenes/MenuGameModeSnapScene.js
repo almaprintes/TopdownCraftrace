@@ -5,6 +5,7 @@ import {mountIncomingLapChallenge} from '../ui/lapChallengeUi.js';
 import { ISORA_RALLY_TRACK_ID, isSoloRallyTrack } from '../tracks/rallyDrivingProfile.js';
 import '../ui/offlineAiSetup.css';
 import '../ui/racingMenu.css';
+import '../ui/app-header.css';
 import {createTrack,hasTrack} from '../tracks/trackRegistry.js';
 import {PUBLISHED_TRACK_IDS} from '../tracks/trackUnlocks.js';
 import {CAR_SPECS} from '../cars/carSpecs.js';
@@ -242,14 +243,14 @@ export class MenuScene extends CurrentMenuScene {
     };
     capacity.onchange=syncCapacity;syncCapacity();
     const actions=node('div','tdr-ai-actions');
-    const button=(text,primary)=>{const b=node('button',primary?'tdr-ai-start':'tdr-ai-back',text);b.type='button';actions.append(b);return b;};
-    const back=button(tr('VOLVER','BACK'),false);back.onclick=()=>{
+    const button=(text,primary)=>{const b=node('button',primary?'tdr-ai-start':'tdr-ai-back tdr-app-back',text);b.type='button';actions.append(b);return b;};
+    const back=button(tr('Volver','Back'),false);back.onclick=()=>{
       const snapshot={trackKey:tracks.value,carId,laps:Number(laps.value),capacity:Number(capacity.value),
         difficulty:Number(difficulty.value),contact:contact.value,rated,fromClock};
       this._closeGameModeModal();
       if(onBack)onBack(snapshot);else this._openGameModeModal();
     };
-    header.append(back);
+    header.prepend(back);
     const start=button(tr('COMENZAR CARRERA','START RACE'),true);
     start.onclick=async()=>{
       if(start.disabled)return;

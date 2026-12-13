@@ -20,6 +20,7 @@ import {resultPortrait} from './raceResultsPresentation.js';
 import {aiRaceEloBadge} from './aiRaceEloBadge.js';
 import './rallyCompetition.css';
 import './racingMenu.css';
+import './app-header.css';
 
 const T=(es,en)=>getLanguage()==='en'?en:es;
 const node=(tag,text='',cls='')=>{
@@ -203,7 +204,8 @@ export function openRallyCompetition(scene,rallyId,options={}){
       competition.abandon(rallyId);ui.close();openRallyCompetition(scene,rallyId,opts);
     });
   }catch(e){ui.status.textContent=e.message;}
-  ui.back(T('Volver','Back'),ui.close);
+  const back=ui.back(T('Volver','Back'),ui.close);
+  back.classList.add('tdr-app-back');back.parentElement.prepend(back);
   return true;
 }
 function careerRecord(edition,attempt){

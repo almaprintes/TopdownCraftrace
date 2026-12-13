@@ -67,7 +67,7 @@ export class SettingsScene extends CurrentSettingsScene {
     const title=this.root.querySelector('.s2title');
     const saved=this.root.querySelector('.s2save');
     const entry=this.root.classList.contains('s2-racing-chooser');
-    if(back)back.textContent=entry?(getLanguage()==='en'?'Back':'Volver'):t('settings.back');
+    if(back){const label=getLanguage()==='en'?'Back':'Volver';back.textContent=label;back.setAttribute('aria-label',label);}
     if(title)title.textContent=entry?(getLanguage()==='en'?'Settings':'Configuración'):t('settings.title');
     if(saved)saved.textContent=t('settings.saved');
 

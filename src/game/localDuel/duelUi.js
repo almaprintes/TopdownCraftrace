@@ -27,6 +27,7 @@ import {formatRaceResultTime,formatRaceResultGap} from '../ui/raceResultTime.js'
 import {aiRaceEloBadge} from '../ui/aiRaceEloBadge.js';
 import './duelUi.css';
 import '../ui/racingMenu.css';
+import '../ui/app-header.css';
 
 const BASE=import.meta.env?.BASE_URL||'/';
 const en=()=>getLanguage()==='en';
@@ -61,8 +62,12 @@ function sheet(host,title,label,back,focusFrom,beforeBack){
   const card=el('div','','tdr-duel-page'),header=el('header','','tdr-duel-top');
   const brand=el('div','','tdr-duel-brand');brand.append(logo(),el('span',label));
   const heading=el('h1',title,'tdr-duel-title'),identity=el('div','','tdr-duel-identity');
-  identity.append(brand,heading);header.append(identity);
-  if(back)header.append(button(msg('Volver','Back'),()=>{if(beforeBack?.())return;root.remove();back();focusFrom?.focus({preventScroll:true});}));
+  identity.append(brand,heading);
+  if(back){
+    header.classList.add('tdr-duel-top--back');
+    header.append(button(msg('Volver','Back'),()=>{if(beforeBack?.())return;root.remove();back();focusFrom?.focus({preventScroll:true});},'tdr-app-back'));
+  }
+  header.append(identity);
   card.append(header);root.append(card);host.append(root);
   return {root,card,header};
 }

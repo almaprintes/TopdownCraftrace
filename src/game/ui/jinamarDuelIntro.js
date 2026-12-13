@@ -2,6 +2,7 @@ import {getLanguage} from '../i18n/index.js';
 import {selectJinamarPilot} from '../ai/jinamarPilot.js';
 import {resultPortrait} from './raceResultsPresentation.js';
 import './jinamar-duel-intro.css';
+import './app-header.css';
 
 const node=(tag,cls,label)=>{const a=document.createElement(tag);if(cls)a.className=cls;if(label)a.textContent=label;return a;};
 export function presentJinamarDuelIntro({previousId,onContinue}={}){
@@ -27,9 +28,9 @@ export function presentJinamarDuelIntro({previousId,onContinue}={}){
   duel.append(driver(human),vs,driver(ai));
   const rules=node('p','tdr-jinamar-intro-rules',t('Salís en paralelo. Cambiáis de carril tras la primera pasada. Gana quien complete las dos en menos tiempo.','Start side by side. Swap lanes after the first pass. Fastest total time over both passes wins.'));
   const actions=node('footer','tdr-jinamar-intro-actions');
-  const cancel=node('button','tdr-jinamar-intro-cancel',t('Volver','Back'));cancel.type='button';
+  const cancel=node('button','tdr-jinamar-intro-cancel tdr-app-back',t('Volver','Back'));cancel.type='button';
   const go=node('button','tdr-jinamar-intro-go',t('A la parrilla','To the grid'));go.type='button';go.autofocus=true;
-  header.append(cancel);actions.append(go);dialog.append(header,duel,rules,actions);document.body.append(dialog);
+  header.prepend(cancel);actions.append(go);dialog.append(header,duel,rules,actions);document.body.append(dialog);
   let settled=false;
   const close=()=>{if(settled)return;settled=true;if(dialog.open)dialog.close();dialog.remove();};
   dialog.addEventListener('cancel',e=>{e.preventDefault();close();});cancel.addEventListener('click',close);

@@ -8,6 +8,7 @@ import {liveV2Grid} from '../online/craftraceLiveV2Roster.js';
 import {createLiveV2Lobby,joinLiveV2Lobby,setReadyLiveV2Lobby,leaveLiveV2Lobby,
  startLiveV2Lobby,CrafRaceLiveV2LobbyMonitor} from '../online/craftraceLiveV2LobbyClient.js';
 import './craftraceLiveV2Lobby.css';
+import './app-header.css';
 
 export function openJinamarOnlineLobby(scene,{initialRoom=null}={}){
  if(!canOpenJinamarOnline(IS_PROD_BUILD)||document.getElementById('cr-live4'))return;
@@ -20,9 +21,9 @@ export function openJinamarOnlineLobby(scene,{initialRoom=null}={}){
  root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');
  root.setAttribute('aria-label',t('Jinámar online','Jinámar online'));
  const title=element('header','','cr4-header'),heading=element('div','','cr4-title');
- const close=element('button',t('Volver','Back'));close.type='button';
+ const close=element('button',t('Volver','Back'),'tdr-app-back');close.type='button';
  heading.append(element('h2','JINÁMAR ONLINE'),element('strong',t('BETA · EN PRUEBAS','BETA · TESTING'),'cr4-beta'));
- title.append(heading,close);panel.append(title);
+ title.append(close,heading);panel.append(title);
  panel.append(element('p',t('Dos pilotos · Carriles opuestos · Dos pasadas · Hélix Spark de serie',
   'Two drivers · Opposite lanes · Two passes · Stock Hélix Spark'),'cr4-note'));
  const status=element('p',t('Sala privada por código. No modifica el Elo ni da premios.',

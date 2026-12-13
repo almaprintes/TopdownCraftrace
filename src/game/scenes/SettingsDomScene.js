@@ -64,10 +64,9 @@ export class SettingsScene extends Phaser.Scene{
     if(fromModes)style.textContent += '\n' + settingsChooserCss;
     document.head.appendChild(style);
     const root=document.createElement('div');root.id='tdr-settings2';if(fromModes)root.classList.add('s2-racing-chooser');this.root=root;
-    root.innerHTML=`<div class="s2top"><button class="s2back">${appBackLabel()}</button><div class="s2title">${t('settings.title')}</div><div class="s2save">${getLanguage()==='en'?'SETTINGS SAVED':'AJUSTES GUARDADOS'}</div></div><div class="s2tabs"><button class="s2tab on" data-tab="controls">${t('settings.controls')}</button><button class="s2tab" data-tab="video">${t('settings.video')}</button><button class="s2tab" data-tab="audio">${t('settings.audio')}</button><button class="s2tab" data-tab="legal">${t('settings.legal')}</button></div><div class="s2body"></div>`;
+    root.innerHTML=`<div class="s2top"><button type="button" class="s2back tdr-app-back">${appBackLabel()}</button><div class="s2title">${t('settings.title')}</div><div class="s2save">${getLanguage()==='en'?'SETTINGS SAVED':'AJUSTES GUARDADOS'}</div></div><div class="s2tabs"><button class="s2tab on" data-tab="controls">${t('settings.controls')}</button><button class="s2tab" data-tab="video">${t('settings.video')}</button><button class="s2tab" data-tab="audio">${t('settings.audio')}</button><button class="s2tab" data-tab="legal">${t('settings.legal')}</button></div><div class="s2body"></div>`;
     document.body.appendChild(root);
     if(fromModes){
-      root.querySelector('.s2back').textContent=getLanguage()==='en'?'Back':'Volver';
       const title=root.querySelector('.s2title');
       const heading=document.createElement('h1');heading.className=title.className;heading.textContent=getLanguage()==='en'?'Settings':'Configuración';title.replaceWith(heading);
     }else this._appHeaderDispose=observeAppHeader(root,'.s2top');

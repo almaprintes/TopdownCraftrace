@@ -18,13 +18,14 @@
  margin:0;padding:0 0 0 8px;font-size:clamp(17px,4.9dvh,34px);line-height:1.04;overflow-wrap:anywhere;
 }
 .tdr-duel-top>button{flex:none}
+.tdr-racing-menu .tdr-duel-top--back{justify-content:flex-start}
 .tdr-duel-title:focus{outline:none}
 .tdr-story-content .tdr-story-standings{max-height:none;overflow:visible}
 .tdr-rally-competition-head{
  display:flex;align-items:center;justify-content:space-between;gap:8px;flex-shrink:0;
  padding-bottom:6px;margin-bottom:5px;border-bottom:1px solid #43505c;
 }
-.tdr-rally-competition-head>div{min-width:0}
+.tdr-rally-competition-head>div{flex:1;min-width:0}
 .tdr-rally-competition-head h2{margin:0;overflow-wrap:anywhere;font-size:clamp(18px,4.5dvh,30px)}
 .tdr-rally-competition-head .tdr-rally-competition-kicker{margin:0 0 3px}
 .tdr-rally-competition-head button{
@@ -39,15 +40,15 @@
  position:sticky;top:0;z-index:4;background:#15202b;border-radius:5px;
 }
 .tdr-ai-setup .tdr-ai-header{
- display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 6px;align-items:center;text-align:left;padding:5px 8px
+ display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;align-items:center;text-align:left;padding:5px 8px
 }
-.tdr-ai-setup .tdr-ai-header h2,.tdr-ai-setup .tdr-ai-header p{margin:0;grid-column:1}
+.tdr-ai-setup .tdr-ai-header h2,.tdr-ai-setup .tdr-ai-header p{margin:0;grid-column:2}
 .tdr-ai-setup .tdr-ai-header .tdr-ai-brand{display:none}
-.tdr-ai-header .tdr-ai-back{grid-column:2;grid-row:1/span 2;min-height:44px;border:1px solid #526478;border-radius:6px;color:#f7f4ed;padding:0 10px;font-weight:800}
+.tdr-ai-header .tdr-ai-back{grid-column:1;grid-row:1/span 2}
 .tdr-ai-setup .tdr-ai-actions{grid-template-columns:1fr}
-.tdr-jinamar-intro>header{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;padding:5px 8px;gap:2px 6px}
-.tdr-jinamar-intro>header :is(h1,p){margin:0;grid-column:1}
-.tdr-jinamar-intro>header button{grid-row:1/span 2;grid-column:2;min-height:44px}
+.tdr-jinamar-intro>header{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;padding:5px 8px;gap:2px 10px}
+.tdr-jinamar-intro>header :is(h1,p){margin:0;grid-column:2}
+.tdr-jinamar-intro>header button{grid-row:1/span 2;grid-column:1}
 .tdr-jinamar-intro .tdr-jinamar-intro-actions{display:flex;justify-content:flex-end}
 .tdr-race-pause-card .tdr-race-pause-head,.tdr-feedback-panel .tdr-feedback-head{padding:5px 8px}
 .tdr-race-pause .tdr-race-pause-card{touch-action:pan-y;overscroll-behavior:contain}
