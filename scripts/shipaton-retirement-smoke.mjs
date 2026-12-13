@@ -17,7 +17,8 @@ assert.match(car,/isCarUnlocked\(carId\)\{return loadCarUnlocks\(\)\.unlocked\.i
 assert.match(tracks,/PUBLISHED_TRACK_IDS\.includes\(id\)&&loadTrackUnlocks\(\)\.unlocked\.includes\(id\)/);
 assert.match(selector,/function selectableKey\(key\)\{return key!=='karting-canarias-narrow70'&&\(isPublishedTrackId\(key\)\|\|isDevSelectableStage\(key\)\);\}/);
 assert.match(garage,/export function loadGarage\(\)\{return loadStoredGarage\(\);\}/);
-assert.match(garage,/export function saveGarage\(s\)\{localStorage\.setItem\(KEY,JSON\.stringify\(s\)\)/);
+assert.match(garage,/export function saveGarage\(s,storage=globalThis\.localStorage\)\{[\s\S]*?return writeGarage\(s,storage\);/);
+assert.match(garage,/function writeGarage\(s,storage\)\{\s*storage\.setItem\(KEY,JSON\.stringify\(s\)\)/);
 assert.doesNotMatch(settings,/data-shipaton-judge/);
 assert.match(settings,/data-tab="legal"/);
 assert.doesNotMatch(online,/get_my_shipaton_judge_access|activate_shipaton_judge_access/i);
