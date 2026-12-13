@@ -1,6 +1,6 @@
 const validId=id=>typeof id==='string'&&/^[a-z0-9][a-z0-9:_-]{0,191}$/i.test(id);
 const time=ms=>Number.isSafeInteger(ms)&&ms>=1000&&ms<=7200000;
-const modes=new Set(['rally-stage','rally-full','campaign','jinamar']);
+const modes=new Set(['rally-stage','rally-full','campaign','jinamar','weekly-gp']);
 export function cleanWorkshopReceipt(r){
   if(r?.version!==1||!validId(r.id)||!modes.has(r.kind)||!r.id.startsWith(r.kind+':')||
      !Number.isSafeInteger(r.baseMs)||r.baseMs<0||r.baseMs>450000||

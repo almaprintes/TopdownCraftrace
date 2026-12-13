@@ -14,6 +14,7 @@ export function finishWeeklyGp(context,rows){
  // A session started on Sunday can finish after midnight into its original
  // event; the next launch always resolves Canary time again.
  const receipt={scope:context.scope,week:context.week,phase:context.phase,
+  ...(context.phase==='race'?{workshopVersion:1}:{}),
   rows:rows.map(r=>({id:r.human?'human':r.aiId,lapTimes:[...r.lapTimes],seat:r.seat}))};
  stageWeeklyGp(receipt);
  return persistWeeklyGp(context.scope,receipt,()=>context.scope===currentAiCareerScope());

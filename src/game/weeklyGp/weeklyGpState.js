@@ -1,3 +1,4 @@
+import {cleanWorkshopReceipt,competitionWorkshopReceipt} from '../garage/competitionWorkshopReceipts.js';
 import {AI_ELO_PILOTS} from '../ai/craftraceAiEloLeague.js';
 export const GP_CAR='helix_spark';
 export const GP_QUAL_LAPS=3;
@@ -56,7 +57,12 @@ export function gpRoundConfig(week,phase,entry){
   humanSeat:phase==='qualifying'?0:gpGridFromQualifying(entry).humanSeat,
   laps:phase==='qualifying'?GP_QUAL_LAPS:GP_RACE_LAPS};
 }
-export function buildWeeklyGpEntry({week,phase,rows},ledger){
+export function weeklyGpWorkshopReceipt(entry){
+ const receipt=cleanWorkshopReceipt(entry?.workshop);
+ if(!entry?.race||receipt?.kind!=='weekly-gp'||receipt.id!=='weekly-gp:'+gpIdentity(entry.week))return null;
+ return receipt;
+}
+export function buildWeeklyGpEntry({week,phase,rows,workshopVersion},ledger){
  if(!week||typeof week.id!=='string')return null;
  const noon=Date.parse(week.id+'T12:00:00Z');
  if(!Number.isFinite(noon))return null;
@@ -73,7 +79,14 @@ export function buildWeeklyGpEntry({week,phase,rows},ledger){
    new Set(standings.map(r=>r.seat)).size!==17||
    (phase==='race'&&standings.some(r=>prior.qualifying[r.seat]?.id!==r.id)))return null;
  standings.sort((a,b)=>a[time]-b[time]||a.seat-b.seat);
- const next=phase==='qualifying'?{week,qualifying:standings}:{...prior,race:standings};
+ if(phase==='qualifying')return {week,qualifying:standings};
+ const next={...prior,race:standings};
+ // Seal only new, validated race finishes in the same write as the classification.
+ if(workshopVersion===1){
+  const human=standings.find(row=>row.id==='human');
+  next.workshop=competitionWorkshopReceipt('weekly-gp',gpIdentity(week),human.elapsedMs,
+   standings.filter(row=>row!==human).map(row=>row.elapsedMs),GP_RACE_LAPS*90000);
+ }
  return next;
 }
 export function acceptWeeklyGp({scope,week,phase,rows,storage=globalThis.localStorage}){

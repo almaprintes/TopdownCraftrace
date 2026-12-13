@@ -4,7 +4,7 @@ import {compactRaceReceipt,storyFinishReceipt} from '../story/storyFinishReceipt
 import {advanceLive4PhysicalLap} from '../online/craftraceLive4LapGates.js';
 import {returnFromRace} from '../navigation/gameNavigation.js';
 import {finishWeeklyGp} from '../weeklyGp/weeklyGpRuntime.js';
-import {gpBestLap} from '../weeklyGp/weeklyGpState.js';
+import {gpBestLap,weeklyGpWorkshopReceipt} from '../weeklyGp/weeklyGpState.js';
 import {weeklyGpResultCard} from '../weeklyGp/weeklyGpResultCard.js';
 import {raceChronicle} from '../ui/raceChronicle.js';
 import {completeStoryRace} from '../story/storyRuntime.js';
@@ -176,6 +176,8 @@ export function attachOfflineFourRace(scene,config){
       header.append(title);
       panel.prepend(header);
       body.append(gpCard);
+      const receipt=weeklyGpWorkshopReceipt(gpResult);
+      if(receipt)attachWorkshopNotice(body,{scope:gp.scope,receipts:[receipt],ids:[receipt.id]});
       technical=element('details','tdr-gp-finish-details');
       technical.append(element('summary','',tr('Ver clasificación y vueltas','View standings and laps')));
     }

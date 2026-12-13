@@ -7,3 +7,14 @@
 - No hay monedas nuevas ni consumo de servidor. Es el mismo inventario y saldo de tiempo de premios de Circuito. En Rally el tiempo abonable no pasa del tiempo real, del rival de referencia si existe o del tope de recorrido. Campaña y Jinámar tienen topes propios. Progresión conserva su botín, sus piezas y el x2; Práctica no escribe premios.
 - El recibo nuevo se conserva en la misma escritura que el resultado oficial siempre que ese modo lo archive. Para Jinámar independiente se conserva en el historial de cobro de la prueba sin cambiar las reglas de Elo cuando hay DNF. El taller abona una sola vez, aun tras cerrar, reintentar o abrir dos pestañas; reintenta los pendientes al volver a la pantalla de la modalidad. No se pagan resultados de versiones antiguas.
 - Fuera de alcance: GP semanal independiente y duelos humanos, por turnos u online.
+
+## Gran Premio semanal de Circuito
+
+Los cinco giros de carrera y la clasificación final validada de los 17 pilotos
+habilitan un recibo por semana y por perfil. La clasificación previa, abandonar
+la carrera y los resultados históricos no generan premios. El resultado oficial
+y el recibo se guardan juntos en el historial del GP; el abono al taller usa el
+libro compartido para no duplicar materiales. Si no se escribe el premio,
+volver al menú del GP recupera los recibos pendientes aunque haya cambiado la
+semana. El premio usa los tiempos oficiales, referencia de los rivales y tope
+de 90 s por vuelta. No cambia la parrilla, el Elo ni la Campaña.

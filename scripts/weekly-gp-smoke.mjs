@@ -93,3 +93,56 @@ try{
  for(const [k,d] of Object.entries(descs)){if(d)Object.defineProperty(globalThis,k,d);else delete globalThis[k];}
 }
 console.log('PASS weekly GP durable retry: pending receipt, quota failure, fallback, old archive, duplicate and owner guards.');
+
+const {weeklyGpWorkshopReceipt}=await import('../src/game/weeklyGp/weeklyGpState.js');
+const {settleCompetitionWorkshop}=await import('../src/game/ai/circuitWorkshopRuntime.js');
+const workshopScope='tdr2:aiGarageCareer:v1:guest:weekly-workshop';
+const garageKey='tdr2:garageFusion:v1';
+let blockGarage=false;
+const guarded={...storage,setItem(k,v){
+ if(blockGarage&&k===garageKey)throw Error('quota');
+ return storage.setItem(k,v);
+}};
+const workshopOptions={storage:guarded,locks:{request:(_key,fn)=>Promise.resolve().then(()=>fn({}))}};
+try{
+ temp('indexedDB',undefined);
+ temp('sessionStorage',session);
+ temp('localStorage',guarded);
+ const qualifyingReceipt={scope:workshopScope,week,phase:'qualifying',rows:qualifying,workshopVersion:1};
+ const scoredQ=await persistWeeklyGp(workshopScope,qualifyingReceipt);
+ assert.deepEqual(scoredQ,q,'Even a flagged qualifying run cannot award materials.');
+ assert.equal(weeklyGpWorkshopReceipt(scoredQ),null);
+ assert.equal(weeklyGpWorkshopReceipt(done),null,'No retroactive rewards for old finishes.');
+ assert.equal(storage.getItem(garageKey),undefined);
+ const official={...qualifyingReceipt,phase:'race',rows:result};
+ const invalid={...official,rows:result.slice(1)};
+ assert.equal(await persistWeeklyGp(workshopScope,invalid),null);
+ assert.equal(weeklyGpWorkshopReceipt(currentWeeklyGp(workshopScope)[week.id]),null);
+ stageWeeklyGp(official);
+ assert.deepEqual(pendingWeeklyGp(workshopScope),official);
+ const scored=await persistWeeklyGp(workshopScope,official);
+ const award=weeklyGpWorkshopReceipt(scored);
+ assert.ok(award);
+ assert.deepEqual(scored.race,done.race,'No change to the finishing order or times.');
+ assert.equal(award.id,'weekly-gp:gp-'+week.id+'-'+week.trackKey);
+ assert.deepEqual(await persistWeeklyGp(workshopScope,official),scored);
+ assert.equal(pendingWeeklyGp(workshopScope),null);
+ assert.deepEqual(await settleCompetitionWorkshop(workshopScope,[award],{...workshopOptions,activeScope:()=>scope}),{});
+ blockGarage=true;
+ assert.deepEqual(await settleCompetitionWorkshop(workshopScope,[award],workshopOptions),{});
+ assert.equal(storage.getItem(garageKey),undefined);
+ blockGarage=false;
+ const recoveredAward=weeklyGpWorkshopReceipt((await hydrateWeeklyGp(workshopScope))[week.id]);
+ assert.deepEqual(recoveredAward,award);
+ const paid=await settleCompetitionWorkshop(workshopScope,[recoveredAward],workshopOptions);
+ assert.ok(paid[award.id].items.scrap>0);
+ const saved=storage.getItem(garageKey);
+ assert.equal(JSON.parse(saved).circuitWorkshopV1.count,1);
+ await settleCompetitionWorkshop(workshopScope,[award],workshopOptions);
+ assert.equal(storage.getItem(garageKey),saved);
+ // Retrying an identical legacy result after update cannot retrofit an entitlement.
+ assert.deepEqual(await persistWeeklyGp(scope,{...official,scope}),done);
+}finally{
+ for(const [k,d] of Object.entries(descs)){if(d)Object.defineProperty(globalThis,k,d);else delete globalThis[k];}
+}
+console.log('PASS weekly GP workshop: finish-only, no legacy awards, durable recovery, scope and exact-once credit.');
