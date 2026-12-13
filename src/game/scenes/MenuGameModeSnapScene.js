@@ -1,4 +1,4 @@
-import {programFromMenuData,normalizedProgramSetup} from '../navigation/gameNavigation.js';
+import {consumeMenuEntry,normalizedProgramSetup} from '../navigation/gameNavigation.js';
 import {mountIncomingLapChallenge} from '../ui/lapChallengeUi.js';
 import { ISORA_RALLY_TRACK_ID, isSoloRallyTrack } from '../tracks/rallyDrivingProfile.js';
 import '../ui/offlineAiSetup.css';
@@ -27,7 +27,7 @@ const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 
 export class MenuScene extends CurrentMenuScene {
   create(data){
-    this._entryGameProgram=programFromMenuData(data);
+    this._entryGameProgram=consumeMenuEntry(this.sys.settings,data);
     this._focusModeSettings=this._entryGameProgram==='modes'&&data?.focusModeSettings===true;
     this._entryGameProgramSetup=normalizedProgramSetup(data?.programSetup);
     this._entryPilot=data?.openPilot===true?{scroll:Number(data?.pilotScroll)||0}:null;

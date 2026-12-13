@@ -9,6 +9,12 @@ export function programFromMenuData(data){
  return data?.openWeeklyGp?'weekly-gp':data?.openStory?'story':
   data?.openPractice?'practice':null;
 }
+// Phaser reuses the last scene data when a caller starts 'menu' without data.
+export function consumeMenuEntry(settings,data){
+ const program=programFromMenuData(data);
+ if(settings)settings.data={};
+ return program;
+}
 export function normalizedProgramSetup(data){
  const out={},trackKey=identifier(data?.trackKey),carId=identifier(data?.carId);
  if(trackKey)out.trackKey=trackKey;

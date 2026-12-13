@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {normalizedProgramSetup,programFromMenuData,profileReturn,
+import {normalizedProgramSetup,programFromMenuData,consumeMenuEntry,profileReturn,
  returnFromPilotChild,openModeSettings,returnFromSettings,settingsReturn,returnFromRace,openRallyCatalogue} from '../src/game/navigation/gameNavigation.js';
 const action=(fn,extra={})=>{
  let result;
@@ -10,6 +10,23 @@ const action=(fn,extra={})=>{
 const menu=(openProgram,programSetup)=>({key:'menu',data:{openProgram,...(programSetup?{programSetup}:{})}});
 assert.equal(programFromMenuData({openProgram:'circuit-ai'}),'circuit-ai');
 assert.equal(programFromMenuData({openProgram:'car-editor'}),null);
+// Phaser passes the previous settings.data on a start without a payload.
+const reusedMenuSettings={data:{}};
+const startMenu=data=>{
+ if(data)reusedMenuSettings.data=data;
+ return consumeMenuEntry(reusedMenuSettings,reusedMenuSettings.data);
+};
+const bootEntry={openProgram:'modes'};
+assert.equal(startMenu(bootEntry),'modes');
+assert.deepEqual(bootEntry,{openProgram:'modes'});
+assert.equal(startMenu(),null);
+assert.equal(startMenu({openProgram:'practice',programSetup:{carId:'helix_spark'}}),'practice');
+assert.equal(startMenu(),null);
+assert.equal(startMenu({openProgram:'modes',focusModeSettings:true}),'modes');
+assert.equal(startMenu(),null);
+assert.equal(startMenu({openPilot:true,pilotScroll:84}),null);
+assert.deepEqual(reusedMenuSettings.data,{});
+
 assert.equal(programFromMenuData({openWeeklyGp:true}),'weekly-gp');
 assert.deepEqual(normalizedProgramSetup({trackKey:'../../data',carId:'helix_spark',capacity:17,laps:42}),{carId:'helix_spark',capacity:17});
 assert.deepEqual(action(returnFromRace,{_storyRaceContext:{}}),menu('story'));
