@@ -38,6 +38,43 @@ export function storyStandings(s,season,{before=Infinity}={}){
     return {...row,rank:row.starts?rank:null,wins:row.places[0]};
   });
 }
+function projectedStanding(row,place,count=1){
+  const places=row.places.slice();places[place-1]+=count;
+  return {...row,places,points:row.points+storyPoints(place)*count};
+}
+
+// Use the very same countback as the standings. Time ties share places in
+// Campaign, so even a win for the leader does not rule out a rival also scoring P1.
+export function storyTitleOutlook(s,{season,slot,event}){
+  const rounds=slot+1,remaining=STORY_SEASON_LENGTH-rounds;
+  if(!Number.isInteger(remaining)||remaining<0||remaining>=STORY_SEASON_LENGTH)return null;
+  const played=new Set(s.results.filter(r=>r.season===season&&r.event<=event).map(r=>r.slot));
+  if(played.size!==rounds||!Array.from({length:rounds},(_,i)=>i).every(i=>played.has(i)))return null;
+  const table=storyStandings(s,season,{before:event+1}).filter(row=>row.starts);
+  const leader=table[0];
+  if(!leader||table.length<2)return null;
+  const available=storyPoints(1)*remaining;
+  const leaders=table.filter(row=>row.rank===1);
+  const worstLeader=projectedStanding(leader,17,remaining);
+  const rivals=table.slice(1).map(row=>{
+    const best=projectedStanding(row,1,remaining);
+    const comparison=sportingCompare(worstLeader,best);
+    const needs=remaining===1?Array.from({length:17},(_,i)=>i+1).find(place=>
+      sportingCompare(best,projectedStanding(leader,place))<0)??null:null;
+    return {row,max:best.points,reachable:comparison>=0,canPass:comparison>0,needs};
+  });
+  const clinched=leaders.length===1&&!rivals.some(rival=>rival.reachable);
+  let guarantee=null;
+  if(remaining===1&&!clinched){
+    for(let place=1;place<=17;place++){
+      const target=projectedStanding(leader,place);
+      if(rivals.every(rival=>sportingCompare(target,projectedStanding(rival.row,1))<0))guarantee=place;
+      else break;
+    }
+  }
+  return {leader,leaders,rivals,remaining,available,clinched,guarantee};
+}
+
 export function storyJournal(s,limit=28){
   const entries=[];
   const withResult=(r,kind,data)=>entries.push({kind,event:r.event+1,season:r.season,slot:r.slot+1,track:r.track,...data});

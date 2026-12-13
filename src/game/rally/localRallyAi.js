@@ -120,7 +120,7 @@ export function timedRallyAiRunIn(scene){
 export function simulateLocalRallyGrid(options){
   const {points,distanceM,stockParams,seed,trackId,eloSnapshot={},
     paceVersion=RALLY_AI_PACE_VERSION,trackMeta,runInM=0,chicane,repetitions={},splitFractions,onPilotSplits,onPilotMotion,
-    pilots=AI_ELO_PILOTS,storyJudgment}=options;
+    pilots=AI_ELO_PILOTS,storyJudgment,campaignPace=false}=options;
   if(paceVersion===1)return legacyGrid(options);
   const {ds,bend,length,width,path}=sampleRoad(points,distanceM,true,!!onPilotMotion);
   const profile=getRallyDrivingProfile(trackId,trackMeta,true);
@@ -150,6 +150,7 @@ export function simulateLocalRallyGrid(options){
   });
   const recalviBends=recalvi?averageBends(3):null;
   const learnedBends=hasPractice?averageBends(4):null;
+  const campaignBends=campaignPace?averageBends(3):null;
   return Object.fromEntries(pilots.map(p=>{
     const elo=Number(eloSnapshot[p.id]??p.elo);
     const skill=clamp((elo-900)/900,0,1.15);
@@ -158,11 +159,14 @@ export function simulateLocalRallyGrid(options){
     // The die only models taking a wider path around the bend; it never
     // touches the engine, corner target speed, braking or race clock directly.
     const extraRadius=(6-face)*.30;
-    const pace=clamp(.79+.21*skill,.78,.997);
+    const seasoned=campaignPace?clamp((elo-1050)/460,0,1):0;
+    // Campaign specialists carry more of their available momentum out of
+    // corners. The stock car's ceiling stays the same, as does each die face.
+    const pace=clamp(.79+.21*skill+.07*seasoned*(1-Math.min(1,skill)),.78,.997);
     // Arcade cornering envelope calibrated against the timed stage geometry.
     // These are estimates, not the actual lateral forces on the player's car.
     const margin=Number(storyJudgment?.[p.id]?.margin)||0;
-    const brake=serviceBrake*(.73+.27*Math.min(1,skill))*(1-margin*.65);
+    const brake=serviceBrake*Math.min(1,.73+.27*Math.min(1,skill)+.10*seasoned)*(1-margin*.65);
     // V5 removes the steep line-reading penalty just below the top rating.
     // Nobody borrows another driver's Elo, straight-line speed or braking.
     const lineSkill=recalvi?clamp((elo-1400)/400,0,1):0;
@@ -171,12 +175,17 @@ export function simulateLocalRallyGrid(options){
     // The middle of the expert band uses more of the stock car's grip
     // through linked bends, without moving the limits at either endpoint.
     const curveSkill=skill+(closeRecalviGrid ? .48*(lineSkill**.46-lineSkill):0);
-    const grip=11+28*curveSkill;
+    const utilization=1+seasoned*(.23-.13*Math.min(1,skill));
+    const grip=(11+28*curveSkill)*utilization;
     const familiarity=hasPractice?aiRouteFamiliarity(repetitions[p.id]):0;
     const v=bend.map((curvature,i)=>{
       const peak=Math.max(curvature,(bend[i-1]??0)*.62,(bend[i+1]??0)*.62);
       const relaxed=recalviBends?Math.max(peak*.52,Math.min(peak,recalviBends[i])):peak;
-      const base=peak+(relaxed-peak)*lineReading;
+      const original=peak+(relaxed-peak)*lineReading;
+      // Use the nearby arc where it only softens a local spike. A sustained
+      // tight bend still requires braking; less experienced pilots gain less.
+      const base=seasoned>0?Math.max(original*.80,original+.46*seasoned*
+        (Math.min(original,campaignBends[i])-original)):original;
       // Knowing the route reduces conservative peak readings across a
       // linked bend. A fully familiar driver still respects its tightest
       // part; no change to the die, the straight-line speed or the chicane.

@@ -156,7 +156,7 @@ export function renderStoryDashboard(card,scene){
   const recent=new Map(s.results.slice(-36).map(event=>[event.event+1,event]));
   const teaser=id=>{
    const event=recent.get(id);
-   return event&&storyChronicleTeaser(event,{venue:course(event.track),language:getLanguage()});
+   return event&&storyChronicleTeaser(event,{venue:course(event.track),language:getLanguage(),state:s});
   };
   const firstVenue=course(STORY_EVENTS[0].key);
   const debutNews=storyDebutStory(s,{venue:firstVenue,language:getLanguage()});

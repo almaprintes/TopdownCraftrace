@@ -1,6 +1,6 @@
 import {raceChronicle} from '../ui/raceChronicle.js';
 import {formatRaceResultTime} from '../ui/raceResultTime.js';
-import {storyStandings} from './storyLeague.js';
+import {storyStandings,storyTitleOutlook} from './storyLeague.js';
 import {STORY_SEASON_LENGTH} from './storyState.js';
 
 import {normalizeStoryRaceFacts} from './storyRaceFacts.js';
@@ -17,7 +17,7 @@ const languageTools=language=>{
 };
 const list=(rows,name,lang)=>new Intl.ListFormat(lang).format(rows.map(row=>row.name??name(row.id)));
 
-export function storyChronicleTeaser(event,{venue,language='es',grid}){
+export function storyChronicleTeaser(event,{venue,language='es',grid,state}){
  if(!Array.isArray(event?.rows)||event.rows.some(r=>!r))return null;
  const {lang,T,gap}=languageTools(language);
  const report=raceChronicle(event.rows,{grid,timeKey:'ms',honorRanks:true});
@@ -41,6 +41,19 @@ export function storyChronicleTeaser(event,{venue,language='es',grid}){
   T(wName+' marcó '+wTime+' y se impuso a '+rName+' por '+gap(r.gap)+'.',
    wName+' clocked '+wTime+' to beat '+rName+' by '+gap(r.gap)+'.');
 
+ const title=state?storyTitleOutlook(state,event):null;
+ if(title?.remaining&&title.clinched){
+  const previous=state.results.find(r=>r.season===event.season&&r.slot===event.slot-1&&r.event<event.event);
+  const prior=previous&&storyTitleOutlook(state,previous);
+  if(!prior?.clinched){
+   const {leader,remaining}=title;
+   headline=remaining===1?T(leader.name+' se proclama campeón a falta de una prueba',
+    leader.name+' clinches the title with one round to spare'):
+    T(leader.name+' se proclama campeón a falta de '+remaining+' pruebas',
+     leader.name+' clinches the title with '+remaining+' rounds to spare');
+  }
+ }
+
  return {report,headline,lead,name};
 }
 
@@ -49,7 +62,7 @@ export function storyChronicle(state,event,{venue,language='es',kind='circuit'})
  if(!Array.isArray(event?.rows)||event.rows.some(r=>!r))return null;
  const {lang,T,gap}=languageTools(language);
  const facts=normalizeStoryRaceFacts(event.facts,event.rows.map(row=>({id:row.id,elapsedMs:row.ms})),kind)||{};
- const teaser=storyChronicleTeaser(event,{venue,language,grid:facts.grid});
+ const teaser=storyChronicleTeaser(event,{venue,language,grid:facts.grid,state});
  if(!teaser)return null;
  const {report,headline,lead,name}=teaser;
  const {winner:w,runnerUp:r,leaders,standings,player}=report;
@@ -180,6 +193,43 @@ export function storyChronicle(state,event,{venue,language='es',kind='circuit'})
     T(', con '+(points-runner.points)+' de margen sobre '+runner.name,', '+(points-runner.points)+' clear of '+runner.name):'';
    add(leadersNow+' sigue al frente de la general con '+points+' puntos'+detail+'.',
      leadersNow+' maintains the championship lead with '+points+' points'+detail+'.');
+  }
+ }
+ const title=storyTitleOutlook(state,event);
+ if(title?.remaining){
+  const {leader,rivals,remaining,available,clinched,guarantee}=title;
+  const opponent=rivals[0];
+  const raceCount=remaining===1?T('Queda una prueba','One round remains'):
+   T('Quedan '+remaining+' pruebas',remaining+' rounds remain');
+  if(clinched){
+   const proof=opponent.max<leader.points?
+    T(opponent.row.name+' tiene '+opponent.row.points+' puntos y, aun ganando todo lo que queda, solo llegaría a '+opponent.max+'.',
+     opponent.row.name+' has '+opponent.row.points+' points and can reach only '+opponent.max+' by winning every remaining round.'):
+    T('El mejor rival solo puede igualar sus '+leader.points+' puntos, y tampoco puede remontar en el desempate por mejores puestos.',
+     'The closest challenger can only match their '+leader.points+' points and cannot overturn the countback on best finishes.');
+   paragraphs.unshift(T(leader.name+' ya es campeón matemático con '+leader.points+' puntos. ',
+    leader.name+' has mathematically secured the title on '+leader.points+' points. ')+raceCount+
+    T(' y hay '+available+' puntos en juego. ',' and '+available+' points are still available. ')+proof);
+  }else{
+   const reachable=rivals.filter(rival=>rival.reachable);
+   const closest=reachable[0];
+   let outlook=raceCount+T(' y hay '+available+' puntos en juego. El título sigue abierto.',
+    ' and '+available+' points are still available. The title is still open.');
+   if(closest)outlook+=T(' '+closest.row.name+' puede llegar a '+closest.max+' puntos; '+leader.name+' tiene '+leader.points+'.',
+    ' '+closest.row.name+' can reach '+closest.max+' points; '+leader.name+' has '+leader.points+'.');
+   if(remaining===1&&guarantee)outlook+=guarantee===1?
+    T(' Ganar le garantiza el título a '+leader.name+'.',' A win guarantees the title for '+leader.name+'.'):
+    T(' Si acaba P'+guarantee+' o mejor, '+leader.name+' será campeón con independencia del resultado de sus rivales.',
+     ' P'+guarantee+' or better guarantees the title for '+leader.name+', regardless of the other results.');
+   if(remaining===1&&closest?.needs>=2)outlook+=T(
+    ' Si gana, '+closest.row.name+' necesita que '+leader.name+' acabe P'+closest.needs+' o peor para adelantarle en la general.',
+    ' With a win, '+closest.row.name+' needs '+leader.name+' to finish P'+closest.needs+' or worse to move ahead.');
+   if(remaining===1&&closest&&!closest.canPass)outlook+=T(
+    ' Ni ganando puede superar a '+leader.name+' en el desempate; como mucho, puede compartir el primer puesto.',
+    ' Even a win cannot beat '+leader.name+' on countback; at most they can share the title.');
+   else if(remaining===1&&closest?.max===leader.points)outlook+=T(' Si igualan a puntos, deciden los mejores puestos.',
+    ' If they tie on points, countback on best finishes decides the title.');
+   paragraphs.push(outlook);
   }
  }
  return {report,headline,lead,paragraphs,name};

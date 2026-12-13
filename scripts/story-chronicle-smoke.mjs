@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import {storyChronicle} from '../src/game/story/storyChronicle.js';
+import {storyTitleOutlook} from '../src/game/story/storyLeague.js';
+import {storyChronicle,storyChronicleTeaser} from '../src/game/story/storyChronicle.js';
 
 const human={id:'human',generation:1,name:'Piloto QA'};
 const iris={id:'iris',name:'Iris Sprint'},vera={id:'vera',name:'Vera Cometa'},alex={id:'alex',name:'Álex Falcón'};
@@ -47,4 +48,38 @@ const tie={...gp,rows:tieRows,facts:undefined};
 const equal=storyChronicle({...state,results:[tie]},tie,{venue:'Atlántico'});
 assert.match(equal.headline,/Empate por la victoria/);
 assert.match(equal.lead,/Vera Cometa e Iris Sprint compartieron la victoria/);
+// Match the reported 151–123 gap after nine rounds. This article is
+// generated from the existing save, never by rewriting the old result.
+const kai={id:'kai',name:'Kai Blaze'};
+const withTable=(a,b)=>{
+ const results=a.map((place,slot)=>({event:slot,slot,season:1,generation:1,track:'arafo',
+  rows:[{...human,place,ms:399630},{...kai,place:b[slot],ms:403763}]}));
+ return {...state,human,grid:[kai],eventNumber:results.length,results};
+};
+const played=[1,1,1,1,2,3,4,7,17],kaiPlayed=[4,6,7,8,1,1,1,2,16];
+const locked=withTable(played,kaiPlayed);
+const ninth=locked.results.at(-1),math=storyTitleOutlook(locked,ninth);
+assert.equal(math.leader.points,151);
+assert.equal(math.rivals[0].row.points,123);
+assert.equal(math.rivals[0].max,148);
+assert.equal(math.clinched,true);
+assert.match(storyChronicleTeaser(ninth,{state:locked,venue:'Arafo'}).headline,/campeón a falta de una prueba/);
+assert.match(storyChronicle(locked,ninth,{venue:'Arafo',kind:'rally'}).paragraphs[0],/campeón matemático con 151.*25 puntos.*123.*148/);
+assert.match(storyChronicle(locked,ninth,{venue:'Arafo',language:'en'}).paragraphs[0],/secured the title on 151.*25.*123.*148/);
+const alive=withTable(played,[...kaiPlayed.slice(0,8),3]);
+const open=storyTitleOutlook(alive,alive.results.at(-1));
+assert.equal(open.clinched,false);
+assert.equal(open.guarantee,4,'P4 ties on points but wins the actual countback');
+assert.match(storyChronicle(alive,alive.results.at(-1),{venue:'Arafo'}).paragraphs.at(-1),/título sigue abierto.*P4 o mejor/);
+const exact=withTable(Array(9).fill(1),[...Array(8).fill(1),17]);
+const shared=storyTitleOutlook(exact,exact.results.at(-1));
+assert.equal(shared.clinched,false,'a perfect countback tie remains possible');
+assert.equal(shared.guarantee,16);
+const countback=withTable(played,[1,1,2,3,4,5,6,4,10]);
+const count=storyTitleOutlook(countback,countback.results.at(-1));
+assert.equal(count.rivals[0].max,151);
+assert.equal(count.clinched,true,'equal attainable points cannot undo a superior countback');
+const sparse={...locked,results:locked.results.slice(-2)};
+assert.equal(storyTitleOutlook(sparse,ninth),null,'missing scores cannot certify a champion');
+assert.equal(storyTitleOutlook(locked,{...ninth,slot:9}),null,'cannot certify a missing final round');
 console.log('PASS Campaign chronicle: official race, tie, rally splits/penalty, grid, decisive lap, championship, sparse and malformed history.');
