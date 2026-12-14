@@ -1,3 +1,4 @@
+import {FIELD_TRACK,fieldMode,fieldRoom,selectFieldWorker} from '../online/live4FieldCapture.mjs';
 import {isSoloRallyTrack} from '../tracks/rallyDrivingProfile.js';
 // CraftRace LIVE 4 — default multiplayer lobby on the browser DEV route only.
 // Race start remains server-authorized, unofficial, and isolated from public/native builds.
@@ -21,11 +22,12 @@ import {liveV2ErrorMessage} from './craftraceLiveV2ErrorMessage.js';
 import {unlockedCarIds,STARTER_CAR_ID} from '../cars/carUnlocks.js';
 import './craftraceLiveV2Lobby.css';
 
-export function openCrafRaceLiveV2Lobby(scene,{carId=null,trackId=null,onOpenClassic=null,initialRoom=null,onExit=null,rematchExpectedHumans=1}={}){
+export function openCrafRaceLiveV2Lobby(scene,{carId=null,trackId=null,onOpenClassic=null,initialRoom=null,onExit=null,rematchExpectedHumans=1,fieldTest=null}={}){
   if(document.getElementById('cr-live4'))return;
   const race4Enabled=(window.location.pathname.includes('/dev/')||
     ['localhost','127.0.0.1'].includes(window.location.hostname))&&
     !globalThis.Capacitor?.isNativePlatform?.();
+  const field=fieldTest&&fieldTest===fieldMode()?fieldTest:null;
   const initialCar=String(carId||scene?.selectedCarId||localStorage.getItem('tdr2:carId')||STARTER_CAR_ID);
   const initialTrack=String(trackId||selectedCircuitRaceId(scene?.selectedTrackKey||'track01',localStorage));
   const trackChoices=[...new Map(Object.values(TRACK_REGISTRY)
@@ -200,7 +202,34 @@ export function openCrafRaceLiveV2Lobby(scene,{carId=null,trackId=null,onOpenCla
     if($('[data-edit-ai]').value!=='3')$('[data-edit-guided-g]').checked=false;
   });
   classicButton.hidden=typeof onOpenClassic!=='function';
-  $('[data-director]').hidden=!race4Enabled;
+  $('[data-director]').hidden=!race4Enabled||!!field;
+  if(field){
+    $('[data-select-track]').value=FIELD_TRACK;
+    $('[data-capacity]').value='2';$('[data-laps]').value='5';$('[data-fill]').checked=false;
+    for(const selector of ['[data-select-track]','[data-capacity]','[data-laps]','[data-fill]','[data-ai]'])
+      $(selector).disabled=true;
+    $('[data-g-option]').hidden=true;
+    $('[data-g-howto]').hidden=true;
+    $('[data-director]').closest('.cr4-director-entry').hidden=true;
+    $('[data-apply]').hidden=true;
+    $('.cr4-title h2').textContent='FIELD TEST 001';
+    $('.cr4-header p').textContent='KARTING TENERIFE · 2 PILOTOS · 5 VUELTAS · MODO SOMBRA';
+    $('[data-status]').textContent='Captura local voluntaria. La prueba no cambia el coche visible ni la conexión real.';
+    const label=document.createElement('label');
+    label.textContent='PrediSync v0.9 · Selecciona el archivo privado en este móvil ';
+    const file=document.createElement('input');file.type='file';file.accept='.js,application/javascript,text/javascript';
+    const state=document.createElement('small');state.setAttribute('role','status');
+    state.textContent='Sin archivo: solo telemetría y comparación posterior.';
+    file.onchange=async()=>{
+      state.textContent='Verificando el archivo…';
+      try{
+        const ok=await selectFieldWorker(file.files?.[0]);
+        state.textContent=ok?'PrediSync v0.9 listo en sombra. No se ha subido el archivo.':'Archivo no válido. Solo captura de telemetría.';
+      }catch{state.textContent='No se pudo leer el archivo. Solo captura de telemetría.';}
+    };
+    label.append(file,state);
+    $('[data-status]').after(label);
+  }
   let closed=false,loading=false,room=null,identity=null,monitor=null,hydrated=false,launching=false;
   const aiSelectionsByTrack=new Map();
   const getAiSelection=trackId=>{
@@ -391,6 +420,7 @@ export function openCrafRaceLiveV2Lobby(scene,{carId=null,trackId=null,onOpenCla
     });
   };
   const enter=async result=>{
+    if(field&&!fieldRoom(result))throw Error('La sala no corresponde a Field Test 001.');
     if(isSoloRallyTrack(result?.track_id))throw Error('Este tramo solo admite contrarreloj individual.');
     room=result;identity=await liveIdentity();
     if(closed)return;
@@ -452,7 +482,7 @@ export function openCrafRaceLiveV2Lobby(scene,{carId=null,trackId=null,onOpenCla
     catch{say('Mantén pulsado el código para copiarlo.');}
   });
   $('[data-apply]').addEventListener('click',()=>void action(async()=>{
-    if(!room)return;
+    if(!room||field)return;
     let state=await configureLiveV2Lobby(room.id,{
       capacity:Number($('[data-edit-capacity]').value),
       fillWithAi:$('[data-edit-fill]').checked,
@@ -472,7 +502,8 @@ export function openCrafRaceLiveV2Lobby(scene,{carId=null,trackId=null,onOpenCla
   $('[data-start]').addEventListener('click',()=>void action(async()=>{
     if(!room||!race4Enabled||room.host_id!==identity?.id||
       (initialRoom?.id&&room.members.length<Math.max(1,Number(rematchExpectedHumans)||1)))return;
-    say('Preparando la salida de los cuatro pilotos…');
+    if(field&&(!fieldRoom(room)||room.members.length!==2))throw Error('La prueba necesita dos pilotos humanos.');
+    say(field?'Preparando la salida de los dos pilotos…':'Preparando la salida de los cuatro pilotos…');
     const state=await startLiveV2Lobby(room.id);
     launch(state);
   }));

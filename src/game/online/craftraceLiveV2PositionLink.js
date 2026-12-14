@@ -7,12 +7,12 @@ import {validateLive4Roster} from './craftraceLiveV2RaceModel.js';
 
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 export class CrafRaceLive4PositionLink{
- constructor({roomId,hostId,localId,roster,onPosition=()=>{},onStatus=()=>{}}={}){
+ constructor({roomId,hostId,localId,roster,onPosition=()=>{},onStatus=()=>{},observeSend=null}={}){
   if(!UUID.test(roomId))throw Error('Invalid Live 4 room');
   const {localSeat,racers}=validateLive4Roster(roster,hostId,localId);
   this.roomId=roomId;this.hostId=hostId;this.localId=localId;
   this.localSeat=localSeat;this.roster=racers;
-  this.onPosition=onPosition;this.onStatus=onStatus;
+  this.onPosition=onPosition;this.onStatus=onStatus;this.observeSend=observeSend;
   this.status='OFFLINE';this.ready=false;this.closed=false;
   this.channel=null;this.client=null;this.sent=0;this.errors=0;
   this.seqBySeat=new Map();
@@ -61,6 +61,7 @@ export class CrafRaceLive4PositionLink{
   this.seqBySeat.set(seat,seq);
   const packet={v:1,type:'position',roomId:this.roomId,from:this.localId,
     seat,seq,generation:this.generation,payload};
+  if(this.observeSend)try{this.observeSend(packet,performance.now());}catch{}
   try{
    const result=await this.channel.send({type:'broadcast',event:'position',payload:packet});
    if(result==='ok'){this.sent++;return true;}

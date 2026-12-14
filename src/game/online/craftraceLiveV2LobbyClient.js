@@ -1,5 +1,6 @@
 // LIVE v2: opt-in lobby client. NOT imported by the currently playable 2P mode.
 // No Realtime, renderer, AI or database changes occur on module import.
+import {fieldMode} from './live4FieldCapture.mjs';
 import {liveIdentity} from './craftraceLiveTransport.js';
 import {playerBackendConfig} from './backendConfig.js';
 import {liveConfig,makeLiveCode,parseLiveCode} from './craftraceLiveProtocol.js';
@@ -16,6 +17,7 @@ export function liveV2Options({capacity=2,fillWithAi=false,aiDifficulty=2}={}){
 async function rpc(suffix,args){
   const identity=await liveIdentity();
   const {url,key}=playerBackendConfig();
+  const fieldClock=fieldMode()?performance.now():null;
   const startedAt=Date.now();
   const response=await fetch(url+'/rest/v1/rpc/craftrace_live_v2_'+suffix,{
     method:'POST',headers:{apikey:key,Authorization:'Bearer '+identity.token,
@@ -35,6 +37,10 @@ async function rpc(suffix,args){
   // Date.now is used only for clock alignment; never for lap timing.
   if(body&&typeof body==='object'&&Number.isFinite(body.server_now_ms)){
     const rtt=Date.now()-startedAt;
+    if(fieldClock!==null){
+      const ended=performance.now(),duration=ended-fieldClock;
+      if(duration>=0&&duration<3000)body.clientFieldClock=[fieldClock+duration/2,body.server_now_ms,duration/2+1];
+    }
     if(rtt>=0&&rtt<3000)body.clientClockOffsetMs=body.server_now_ms-(startedAt+rtt/2);
   }
   return body;

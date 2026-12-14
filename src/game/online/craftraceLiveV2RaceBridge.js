@@ -1,3 +1,4 @@
+import {fieldMode,attachFieldRecorder} from './live4FieldCapture.mjs';
 import {dressResultPanel,resultHero,resultPortrait} from '../ui/raceResultsPresentation.js';
 import {AI_ELO_PILOTS} from '../ai/craftraceAiEloLeague.js';
 // CraftRace LIVE 4 EXPERIMENTAL: 1 local car, 0–3 remotely rendered
@@ -51,6 +52,8 @@ export function attachCrafRaceLive4Pilot(scene,roomId){
  if(jinamar)scene._jinamarOnlinePass=0;
  const sprite=scene.carRig.list.find(item=>item?.texture?.key);
  if(!sprite)throw Error('LIVE 4 car sprite unavailable');
+ let field=null;
+ if(!jinamar)try{field=attachFieldRecorder(scene,room,localSeat,fieldMode());}catch{}
  let stopped=false,linkReady=false,startAt=Number(room.start_at_ms)||0;
  let rematchRoomId=room.rematch_room_id||null;
  let gridAckPending=false,gridAckDone=false,lastGridAckAt=-5000;
@@ -164,10 +167,15 @@ export function attachCrafRaceLive4Pilot(scene,roomId){
    if(stopped||link)return;
    const instance=new CrafRaceLive4PositionLink({
      roomId,hostId,localId,roster,
-     onPosition:packet=>{model.accept(packet,performance.now());},
+     observeSend:field?(packet,at)=>field.sent(packet,at):null,
+     onPosition:packet=>{
+       const at=performance.now(),accepted=model.accept(packet,at);
+       if(accepted&&field)try{field.received(packet,at);}catch{}
+     },
      onStatus:(ready,status)=>{
        if(stopped||link!==instance)return;
        linkReady=ready;
+       if(field)try{field.link(performance.now(),status);}catch{}
        if(ready)offlineSince=null;
        else{
          if(offlineSince===null)offlineSince=performance.now();
@@ -201,6 +209,7 @@ export function attachCrafRaceLive4Pilot(scene,roomId){
    snapshotMs:1250,heartbeatMs:5000,
    onSnapshot:s=>{
      if(stopped||s.id!==roomId)return;
+     if(field)try{field.anchor(s.clientFieldClock);}catch{}
      if(Number.isFinite(s.clientClockOffsetMs))
        clockOffset=clockOffset*.75+s.clientClockOffsetMs*.25;
      if(Number.isFinite(s.start_at_ms)&&s.start_at_ms>0)startAt=s.start_at_ms;
@@ -567,6 +576,11 @@ export function attachCrafRaceLive4Pilot(scene,roomId){
    const back=document.createElement('button');back.type='button';
    back.textContent=jinamar?'VOLVER A ONLINE':'VOLVER AL MENÚ';
    back.onclick=()=>jinamar?openOnlineProgram(scene):scene.scene.start('menu');
+   if(field){
+     const download=document.createElement('button');download.type='button';
+     download.textContent='EXPORTAR TELEMETRÍA · FIELD 001';
+     download.onclick=()=>field.download();panel.append(download);
+   }
    panel.append(back);results.append(panel);
    panel.scrollTop=Math.min(savedScrollTop,
      Math.max(0,panel.scrollHeight-panel.clientHeight));
@@ -633,7 +647,9 @@ export function attachCrafRaceLive4Pilot(scene,roomId){
    }
    finishCheck(now);
    // Update only remotely controlled rigs; never mutate local car dynamics.
+   let fieldPose=null,fieldDrawn=null,fieldAge=null,fieldVisible=false;
    for(const item of model.positions(now)){
+     if(field)fieldAge=item.ageMs;
      const visual=paint.get(item.seat);
      if(!visual)continue;
      if(item.disconnected||!item.pose){
@@ -658,7 +674,12 @@ export function attachCrafRaceLive4Pilot(scene,roomId){
        visual.label.setDepth(grade>=2?40:31);
      }
      visual.label.setPosition(x,y-40).setVisible(textured);
+     if(field){fieldPose=pose;fieldDrawn=[x,y,visual.rig.rotation];fieldVisible=textured;}
+
    }
+   if(field&&scene._raceStarted)try{
+     field.frame(now,deltaMs,scene.lapCount||0,linkReady,fieldPose,fieldDrawn,fieldAge,fieldVisible);
+   }catch{}
    if(scene.carBody?.active&&linkReady&&(!localFinish)){
      const body=scene.carBody,v=body.body?.velocity;
      const moving=Math.hypot(v?.x||0,v?.y||0)>1;
@@ -727,7 +748,8 @@ export function attachCrafRaceLive4Pilot(scene,roomId){
  };
  const stop=()=>{
    if(stopped)return;
-   stopped=true;monitor.stop();void link?.close();
+   stopped=true;if(field)try{field.stop();}catch{}
+   monitor.stop();void link?.close();
    director?.destroy();
    for(const v of paint.values()){v.rig.destroy();v.label.destroy();}
    paint.clear();results.remove();perfHud.remove();

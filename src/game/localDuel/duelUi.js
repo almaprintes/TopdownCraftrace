@@ -1,3 +1,4 @@
+import {FIELD_TRACK,fieldMode} from '../online/live4FieldCapture.mjs';
 import {openModeSettings} from '../navigation/gameNavigation.js';
 import {openRallyCatalogue,returnFromRace,normalizedProgramSetup} from '../navigation/gameNavigation.js';
 import {renderWeeklyGp} from '../weeklyGp/weeklyGpUi.js';
@@ -138,6 +139,13 @@ export function mountRaceProgram(scene,lobby,returnFocus,{initial,setup:rawSetup
         if(online.disabled)return;
         online.disabled=true;status.textContent='';
         try{
+          const field=!IS_PROD_BUILD&&fieldMode();
+          if(field){
+            const {openCrafRaceLiveV2Lobby}=await import('../ui/craftraceLiveV2Lobby.js');
+            if(!root.isConnected)return;
+            openCrafRaceLiveV2Lobby(scene,{trackId:FIELD_TRACK,fieldTest:field,onExit:()=>lobbyModes({focusOnline:true})});
+            root.remove();return;
+          }
           const {openJinamarOnlineLobby}=await import('../ui/jinamarOnlineLobby.js');
           if(!root.isConnected)return;
           const opened=openJinamarOnlineLobby(scene,{initialRoom,onBack:()=>lobbyModes({focusOnline:true})});
@@ -150,8 +158,10 @@ export function mountRaceProgram(scene,lobby,returnFocus,{initial,setup:rawSetup
           }
         }
       };
-      const online=tile(grid,'Online','BETA',msg('Jinámar · Duelo en directo','Jinámar · Live duel'),'online',()=>void open());
-      dressCourse(online,JINAMAR_NATIVE_TRACK);
+      const field=!IS_PROD_BUILD&&fieldMode();
+      const online=tile(grid,field?'Field Test 001':'Online','BETA',field?'Karting Tenerife · 2 pilotos · 5 vueltas':
+        msg('Jinámar · Duelo en directo','Jinámar · Live duel'),'online',()=>void open());
+      dressCourse(online,field?FIELD_TRACK:JINAMAR_NATIVE_TRACK);
       const status=el('span','','tdr-online-entry-status');
       status.setAttribute('role','status');
       card.append(status);
