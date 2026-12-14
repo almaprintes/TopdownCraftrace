@@ -76,6 +76,9 @@ function publicAttempt(raw,edition,complete=false,rated=false){
     nextStage:complete?null:edition.stages[stageIndex],...(rated?{rated:true,paceVersion:[2,3,4,RALLY_AI_PACE_VERSION].includes(raw.paceVersion)?raw.paceVersion:1,eloSnapshot:cleanElo(raw.eloSnapshot),repetitions:cleanRepetitions(raw.repetitions,edition)}:{})};
 }
 
+export const rallyCompetitionKey=(ownerId,rallyId,{rated=false,soloTrackId=null}={})=>
+  [RALLY_COMPETITION_STORAGE_KEY,ownerId,rallyId,...(rated?['rated',soloTrackId||'rally']:soloTrackId?['solo',soloTrackId]:[])].join(':');
+
 // One key per account/pilot and rally. Completion writes the immutable result
 // and removes the active run in the same setItem; quota failures cannot
 // silently discard the run. This is continuity for the local PWA, not a way
@@ -91,7 +94,7 @@ export function createRallyCompetition({storage=globalThis.localStorage,ownerId,
     if(!edition)fail('unknown_rally','Rally no disponible.');
     return edition;
   };
-  const key=edition=>[RALLY_COMPETITION_STORAGE_KEY,ownerId,edition.id,...(rated?['rated',soloTrackId||'rally']:soloTrackId?['solo',soloTrackId]:[])].join(':');
+  const key=edition=>rallyCompetitionKey(ownerId,edition.id,{rated,soloTrackId});
   function read(edition){
     try{
       const data=storage.getItem(key(edition));
