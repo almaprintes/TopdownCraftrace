@@ -3,7 +3,7 @@ import {attachWorkshopNotice,settleCurrentWorkshop} from '../ui/competitionWorks
 import {storyFinishReceipt} from './storyFinishReceipt.js';
 import {storyJinamarTile,storyJinamarPanel} from './storyJinamarUi.js';
 import {consumeStoryJinamarReturn} from './storyJinamarRuntime.js';
-import {pendingStoryQualifying,persistStoryQualifying,storyCircuitConfig,storyCircuitQualifying} from './storyCircuitWeekend.js';
+import {consumeStoryQualifyingPress,pendingStoryQualifying,persistStoryQualifying,storyCircuitConfig,storyCircuitQualifying} from './storyCircuitWeekend.js';
 import {GP_QUAL_LAPS} from '../weeklyGp/weeklyGpState.js';
 import {storyHandling} from './storyHandling.js';
 import {currentStory,hydrateStory,mutateStory,sameStoryVersion} from './storyPersistence.js';
@@ -30,6 +30,7 @@ import {createStory,storyRound,storyAge,storySkillLevel,
 import './storyUi.css';
 import {pressShareButton} from './storyPressShare.js';
 import {storyDebutStory} from './storyDebut.js';
+import {storyPreviewJournal,storyPreviewNews} from './storyPreviewNews.js';
 import {campaignPressArticle,campaignDebutArticle,pressMasthead,pressTrackFigure} from './storyPressUi.js';
 
 const T=(es,en)=>getLanguage()==='en'?en:es;
@@ -119,6 +120,7 @@ export function renderStoryDashboard(card,scene){
  const openReport=event=>go({kind:'report',event});
  const openPodium=season=>go({kind:'podium',season});
  const openDebut=()=>go({kind:'debut-article'});
+ const openPreview=entry=>go({kind:'preview-article',entry});
  const render=()=>{
   container.replaceChildren();
   const status=node('p','','tdr-story-status');status.setAttribute('role','status');
@@ -164,6 +166,14 @@ export function renderStoryDashboard(card,scene){
    const event=recent.get(id);
    return event&&storyChronicleTeaser(event,{venue:course(event.track),language:getLanguage(),state:s});
   };
+  const previews=storyPreviewJournal(s);
+  const preview=entry=>entry&&storyPreviewNews(s,entry,{venue:course(entry.track),language:getLanguage()});
+  const opening=previews.find(e=>e.kind==='opening'&&e.season===r.season);
+  const gridNews=previews.find(e=>e.live);
+  const feed=(limit)=>{
+   const order={result:0,qualifying:1,opening:2};
+   return [...storyJournal(s,limit),...previews].sort((a,b)=>b.event-a.event||(order[a.kind]??-1)-(order[b.kind]??-1)).slice(0,limit);
+  };
   const firstVenue=course(STORY_EVENTS[0].key);
   const debutNews=storyDebutStory(s,{venue:firstVenue,language:getLanguage()});
   const editOwn=()=>go({kind:'driver',id:playerId,edit:true});
@@ -183,18 +193,36 @@ export function renderStoryDashboard(card,scene){
   }
   heading.textContent=({league:T('Campaña','Campaign'),driver:T('Ficha de piloto','Driver profile'),
     news:T('Noticias de la parrilla','Grid news'),report:T('Crónica de la prueba','Race report'),recovery:T('Recuperar resultado','Recover result'),archive:T('Archivo deportivo','Race archives'),
+    'preview-article':view.entry?.kind==='opening'?T('Apertura de temporada','Season opener'):T('Crónica de clasificación','Qualifying report'),
     'debut-article':T('El debut','The debut'),season:T('Temporada ','Season ')+view.season})[view.kind]||T('Campaña','Campaign');
   if(view.kind==='news'){
    const panel=node('section','','tdr-press tdr-press-front');
-   const feed=storyJournal(s,36),latest=feed.find(e=>e.kind==='result');
-   if(debutNews)feed.push(debutNews);
+   const newsFeed=feed(36),latest=newsFeed[0];
+   if(debutNews)newsFeed.push(debutNews);
    panel.append(pressMasthead(latest?T('TEMPORADA ','SEASON ')+latest.season:T('TEMPORADA 1 · EDICIÓN INAUGURAL','SEASON 1 · INAUGURAL EDITION')),
-    journalUi(feed,course,openDriver,{openReport,openDebut,openPodium,teaser,frontPage:true,pressTrackFigure,shareNews:pressShareButton}));
+    journalUi(newsFeed,course,openDriver,{openReport,openDebut,openPodium,openPreview,preview,teaser,frontPage:true,pressTrackFigure,shareNews:pressShareButton}));
    container.append(panel);return;
   }
   if(view.kind==='debut-article'&&debutNews){
    container.append(campaignDebutArticle(debutNews,firstVenue,()=>openDriver(storyDriverKey(debutNews.pilot)),
     stack.at(-1)?.view.kind==='league'?()=>back():null));return;
+  }
+  if(view.kind==='preview-article'){
+   const entry=view.entry,editorial=preview(entry);
+   if(!editorial){container.append(node('p',T('No hay clasificación oficial.','No official qualifying result.')));return;}
+   const qualifying=entry.kind==='qualifying',venue=course(entry.track);
+   const label=qualifying?T('CLASIFICACIÓN · PREVIA','QUALIFYING · PREVIEW'):T('NUEVA TEMPORADA','NEW SEASON');
+   const article=node('article');
+   const copy=node('section','','tdr-chronicle-copy');
+   copy.append(node('p',editorial.lead,'tdr-chronicle-lead'));
+   for(const paragraph of editorial.paragraphs)copy.append(node('p',paragraph));
+   article.append(node('p',label+' · '+T('TEMPORADA ','SEASON ')+entry.season,'tdr-chronicle-kicker'),
+    node('h2',editorial.headline),copy);
+   if(entry.live&&stack.at(-1)?.view.kind==='league')
+    article.append(button(T('Ver parrilla y correr','View grid and race'),back,'tdr-story-article-link'));
+   container.append(campaignPressArticle(article,{track:entry.track,venue,edition:label,
+    cover:{...editorial,slug:entry.kind+'-'+entry.event}}));
+   return;
   }
   if(view.kind==='report'){
    const event=s.results.find(x=>x.event+1===view.event);
@@ -398,6 +426,7 @@ export function renderStoryDashboard(card,scene){
   bar.setAttribute('aria-label',T('Progreso de temporada','Season progress'));
   next.append(node('small',T('PRÓXIMA PRUEBA ','NEXT EVENT ')+(r.slot+1)+'/10 · '+(r.kind==='rally'?'RALLY':T('CIRCUITO','CIRCUIT'))),
     node('h2',course(r.key)),node('p',r.rally||T('Gran Premio','Grand Prix')),bar);
+  if(r.slot===0&&opening)next.append(button(T('Leer apertura de temporada','Read season opener'),()=>openPreview(opening)));
   if(s.eventNumber===0&&debutNews)next.append(button(T('Leer la noticia del debut','Read the debut story'),openDebut));
   if(p.careerRaces===0)next.append(node('p',T(
    'Tu debut. Termina la prueba y gana experiencia.',
@@ -438,6 +467,7 @@ export function renderStoryDashboard(card,scene){
     });
     next.append(node('p',T('Gran Premio: ','Grand Prix: ')+r.laps+T(' vueltas. Sales P',' laps. You start P')+place+'.'),
       detail(T('Parrilla de salida','Starting grid'),grid));
+    if(gridNews)next.append(button(T('Leer crónica de clasificación','Read qualifying report'),()=>openPreview(gridNews)));
   }
   const start=button(pendingQualifying?T('Guardar clasificación pendiente','Save pending qualifying'):
    phase==='qualifying'?T('Empezar clasificación','Start qualifying'):
@@ -474,13 +504,21 @@ export function renderStoryDashboard(card,scene){
    next.prepend(button(T('Recuperar resultado pendiente','Recover unsaved result'),()=>go({kind:'recovery'})));
   side.append(next,storyJinamarTile(s,()=>go({kind:'jinamar'})),status);
   const news=node('aside','','tdr-story-news');
-  news.append(node('h2',T('Desde el paddock','From the paddock')),journalUi(storyJournal(s,2),course,openDriver,{compact:true,teaser,openReport}));
+  news.append(node('h2',T('Desde el paddock','From the paddock')),journalUi(feed(2),course,openDriver,{compact:true,teaser,openReport,openPreview,preview}));
   side.append(news);
   const layout=node('div','','tdr-story-columns tdr-story-main');
   layout.append(standingsUi(s,rows,openDriver,{activeCount:1+s.grid.length}),side);container.append(layout);
  };
  container.append(node('p',T('Cargando Campaña…','Loading Campaign…')));
- void hydrateStory(scope).then(s=>{void settleCurrentWorkshop(scope,s?.workshopReceipts);if(card.isConnected)render();});
+ void hydrateStory(scope).then(s=>{
+  void settleCurrentWorkshop(scope,s?.workshopReceipts);
+  if(!card.isConnected)return;
+  if(consumeStoryQualifyingPress(scope,s)){
+   const entry=storyPreviewJournal(s).find(e=>e.live);
+   if(entry){openPreview(entry);return;}
+  }
+  render();
+ });
  return back;
 }
 export function showStoryStageFinish(scene,finish){

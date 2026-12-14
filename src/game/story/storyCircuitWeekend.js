@@ -41,6 +41,17 @@ export function buildStoryQualifying(state,receipt){
  return {...state,circuitQualifying:{token:r.token,generation:state.human.generation,key:r.key,rows}};
 }
 
+// One-shot, account-scoped link from the saved qualifying results to the newspaper.
+let pressReturn=null;
+export function openStoryQualifyingPress(ctx){
+ pressReturn={scope:ctx.scope,token:ctx.round.token};
+}
+export function consumeStoryQualifyingPress(scope,state){
+ const request=pressReturn;
+ pressReturn=null;
+ return scope===request?.scope&&storyCircuitQualifying(state)&&request.token===storyRound(state).token;
+}
+
 const pending=new Map(),storageKey=scope=>'tdr2:campaign-qualifying-pending:v1:'+scope;
 function stash(scope,receipt){
  pending.set(scope,receipt);

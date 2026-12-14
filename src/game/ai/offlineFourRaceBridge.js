@@ -8,7 +8,7 @@ import {gpBestLap,weeklyGpWorkshopReceipt} from '../weeklyGp/weeklyGpState.js';
 import {weeklyGpResultCard} from '../weeklyGp/weeklyGpResultCard.js';
 import {raceChronicle} from '../ui/raceChronicle.js';
 import {completeStoryRace} from '../story/storyRuntime.js';
-import {finishStoryQualifying} from '../story/storyCircuitWeekend.js';
+import {finishStoryQualifying,openStoryQualifyingPress} from '../story/storyCircuitWeekend.js';
 import {AI_ELO_PILOTS} from './craftraceAiEloLeague.js';
 import {storyRivalJudgment} from '../story/storyState.js';
 import {newAiRaceId,saveRatedAiCareerRace,readAiRaceElo,saveAiCareerRace,currentAiPilotRatings,readAiRouteRepetitions} from './aiPilotCareer.js';
@@ -351,6 +351,12 @@ export function attachOfflineFourRace(scene,config){
       repeat.onclick=()=>scene.scene.restart({...scene._raceEntryData,gameMode:'offline-ai',offlineFourRace:config,trackKey:config.trackKey,carId:config.carId});
       if(compactAi){repeat.textContent=tr('Revancha','Rematch');repeat.className='tdr-ai-rematch';}
       actions.append(repeat);
+    }
+    if(storyQualResult){
+      const read=element('button','tdr-story-article-link',tr('Leer crónica de clasificación','Read qualifying report'));
+      read.type='button';
+      read.onclick=()=>{openStoryQualifyingPress(story);returnFromRace(scene);};
+      actions.append(read);
     }
     const back=element('button','',story?(storyQualResult?tr('VER PARRILLA Y CORRER','VIEW GRID AND RACE'):tr('VOLVER A CAMPAÑA','BACK TO CAMPAIGN')):gp?(qual&&gpResult?tr('VER PARRILLA Y CORRER','VIEW GRID AND RACE'):!allFinished?tr('ABANDONAR SIN GUARDAR','LEAVE WITHOUT SAVING'):tr('VOLVER AL GRAN PREMIO','BACK TO GRAND PRIX')):scene._raceEntryData?.raceProgramOrigin==='circuit-ai'?tr('VOLVER A CARRERA IA','BACK TO AI RACE'):tr('VOLVER AL MENÚ','BACK TO MENU'));
     if((story||gp)&&storyError&&saveStoryClassification){
