@@ -56,6 +56,9 @@ jobs:
           rm -rf dist/tool
           node scripts/android-assets-smoke.mjs dist
           node scripts/android-redmi-full-player-smoke.mjs dist
+          # Redmi QA must include the new rally save and its same-run retry.
+          grep -FRl --include="*.js" -- "tdr-rally-competition-saves" dist/assets >/dev/null
+          grep -FRl --include="*.js" -- "Reintentar guardado" dist/assets >/dev/null
           printf 'SOURCE_SHA=%s\nFLAVOR=bridgetest\n' "$GITHUB_SHA" > dist/redmi-build.txt
           npx cap sync android
           node scripts/android-assets-smoke.mjs android/app/src/main/assets/public
