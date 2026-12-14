@@ -159,8 +159,8 @@ export function mountRaceProgram(scene,lobby,returnFocus,{initial,setup:rawSetup
         }
       };
       const field=!IS_PROD_BUILD&&fieldMode();
-      const online=tile(grid,field?'Field Test 001':'Online','BETA',field?'Karting Tenerife · 2 pilotos · 5 vueltas':
-        msg('Jinámar · Duelo en directo','Jinámar · Live duel'),'online',()=>void open());
+      const online=field?tile(grid,'Field Test 001','BETA','Karting Tenerife · 2 pilotos · 5 vueltas','online',()=>void open()):
+        tile(grid,'Online','BETA',msg('Jinámar · Duelo en directo','Jinámar · Live duel'),'online',()=>void open());
       dressCourse(online,field?FIELD_TRACK:JINAMAR_NATIVE_TRACK);
       const status=el('span','','tdr-online-entry-status');
       status.setAttribute('role','status');
