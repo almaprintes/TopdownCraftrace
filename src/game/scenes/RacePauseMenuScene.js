@@ -1,3 +1,4 @@
+import {mountRacePauseUi} from '../ui/racePauseUi.js';
 import {followStoryCircuitCar} from '../story/storyCircuitCamera.js';
 import {returnFromRace} from '../navigation/gameNavigation.js';
 import { RaceScene as CurrentRaceScene } from './RaceWeightTransferScene.js';
@@ -152,42 +153,19 @@ export class RaceScene extends CurrentRaceScene {
     try { this.physics?.world?.pause?.(); } catch (_) {}
     if (this._pauseButton) this._pauseButton.style.display = 'none';
 
-    const root = document.createElement('div');
-    root.dataset.tdrRaceUi = '1';
-    root.innerHTML = `
-      <style>
-        .tdrp-veil{position:fixed;inset:0;z-index:12000;background:rgba(2,5,10,.70);backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);display:flex;align-items:center;justify-content:center;padding:18px}
-        .tdrp-card{width:min(88vw,390px);background:linear-gradient(180deg,#0e1725,#080d16);border:1px solid #263850;border-radius:22px;padding:18px;box-shadow:0 24px 80px rgba(0,0,0,.55);font-family:system-ui,-apple-system,sans-serif;color:#fff}
-        .tdrp-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}.tdrp-head small{font-size:10px;font-weight:900;letter-spacing:.14em;color:#7e91aa}.tdrp-head b{font-size:20px}
-        .tdrp-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}.tdrp-btn{min-height:49px;border-radius:14px;border:1px solid #273a53;background:#111d2d;color:#f5f7fb;font:800 12px system-ui,-apple-system,sans-serif;letter-spacing:.04em;padding:10px}.tdrp-btn.primary{grid-column:1/-1;background:#173452;border-color:#35638e}.tdrp-btn.danger{color:#ff9aa6;border-color:#62313a;background:#241318}.tdrp-btn.full{grid-column:1/-1}.tdrp-note{margin:13px 2px 0;color:#8292a7;font-size:10px;line-height:1.4;text-align:center}
-      </style>
-      <div class="tdrp-veil"><div class="tdrp-card">
-        <div class="tdrp-head"><div><small>SESIÓN EN PAUSA</small><br><b>Menú de carrera</b></div><span>⏸</span></div>
-        <div class="tdrp-grid">
-          <button class="tdrp-btn primary" data-a="continue">CONTINUAR</button>
-          <button class="tdrp-btn" data-a="world">CAPTURA MUNDO</button>
-          <button class="tdrp-btn" data-a="technical">CAPTURA TÉCNICA</button>
-          <button class="tdrp-btn full" data-a="report">FIN DE SESIÓN · INFORME</button>
-          <button class="tdrp-btn danger full" data-a="menu">SALIR AL MENÚ</button>
-        </div>
-        <div class="tdrp-note">La captura se realiza con la pausa cerrada y el HUD oculto.</div>
-      </div></div>`;
-
-    root.querySelector('[data-a="continue"]')?.addEventListener('click', () => this._closePauseMenu(true));
-    root.querySelector('[data-a="world"]')?.addEventListener('click', () => this._captureFromPause('world'));
-    root.querySelector('[data-a="technical"]')?.addEventListener('click', () => this._captureFromPause('technical'));
-    root.querySelector('[data-a="report"]')?.addEventListener('click', () => { this._closePauseMenu(false); this._openSessionReport?.(); });
-    if(this._testMode&&this._returnSceneData?.fromTrackStudioPreview){
-      const backToEditor=root.querySelector('[data-a="menu"]');
-      if(backToEditor)backToEditor.textContent='VOLVER A TRACK STUDIO';
-    }
-    root.querySelector('[data-a="menu"]')?.addEventListener('click', () => {
-      this._closePauseMenu(false);
-      returnFromRace(this);
+    const preview=this._testMode&&this._returnSceneData?.fromTrackStudioPreview;
+    const ui=mountRacePauseUi({
+      legacyActions:true,
+      finishLabel:'FIN DE SESIÓN · INFORME',
+      abandonLabel:preview?'VOLVER A TRACK STUDIO':'SALIR AL MENÚ',
+      onContinue:()=>this._closePauseMenu(true),
+      onCaptureWorld:()=>this._captureFromPause('world'),
+      onCaptureTechnical:()=>this._captureFromPause('technical'),
+      onFinish:()=>{this._closePauseMenu(false);this._openSessionReport?.();},
+      onAbandon:()=>{this._closePauseMenu(false);returnFromRace(this);}
     });
-
-    document.body.appendChild(root);
-    this._pauseModal = root;
+    this._pauseModal=ui?.root||null;
+    return this._pauseModal;
   }
 
   _closePauseMenu(resume = true) {

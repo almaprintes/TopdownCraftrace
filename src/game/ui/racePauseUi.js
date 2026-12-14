@@ -1,11 +1,40 @@
 import './racePauseUi.css';
+import './racingMenu.css';
 
-export function mountRacePauseUi({onContinue=()=>{},onCaptureWorld=()=>{},onCaptureTechnical=()=>{},onFinish=()=>{},onAbandon=()=>{},onTimingAudit=null,carBadge=null}={}){
+export function mountRacePauseUi({onContinue=()=>{},onCaptureWorld=()=>{},onCaptureTechnical=()=>{},onFinish=()=>{},onAbandon=()=>{},onTimingAudit=null,carBadge=null,legacyActions=false,finishLabel=null,abandonLabel=null}={}){
   if(typeof document==='undefined')return null;
   const root=document.createElement('div');
   root.className='tdr-race-pause';
+  root.classList.add('tdr-racing-menu');
   root.dataset.tdrRaceUi='pause';
-  root.innerHTML=`<section class="tdr-race-pause-card"><header class="tdr-race-pause-head"><div><div class="tdr-race-pause-kicker">SESIÓN EN PAUSA</div><div class="tdr-race-pause-title">Menú de carrera</div></div><div class="tdr-race-pause-icon">⏸️</div></header><div class="tdr-race-pause-grid"><button class="primary" data-a="continue">CONTINUAR</button><button data-a="world">CAPTURA MUNDO</button><button data-a="technical">CAPTURA TÉCNICA</button><button class="wide" data-a="finish">FINALIZAR SESIÓN</button><button class="danger" data-a="abandon">ABANDONAR SESIÓN</button>${typeof onTimingAudit==='function'?'<button class="wide" data-a="timing">⏱ INFORME DEL CRONÓMETRO · DEV</button>':''}</div><textarea class="tdr-race-timing-output" data-a="timingOutput" readonly hidden aria-label="Informe técnico de cruce por meta"></textarea><div class="tdr-race-pause-car"></div><div class="tdr-race-pause-note">Las capturas se realizan con la pausa cerrada y el HUD oculto.</div></section>`;
+  const finishKey=legacyActions?'report':'finish',abandonKey=legacyActions?'menu':'abandon';
+  root.innerHTML=`
+    <section class="tdr-race-pause-card" role="dialog" aria-modal="true" aria-labelledby="tdr-race-pause-title">
+      <header class="tdr-race-pause-head">
+        <div><p class="tdr-race-pause-kicker">SESIÓN EN PAUSA</p><h2 class="tdr-race-pause-title" id="tdr-race-pause-title">Menú de carrera</h2></div>
+        <span class="tdr-race-pause-icon" aria-hidden="true"><i></i><i></i></span>
+      </header>
+      <div class="tdr-race-pause-grid">
+        <button type="button" class="primary" data-a="continue">CONTINUAR</button>
+        <button type="button" data-a="${finishKey}">FINALIZAR SESIÓN</button>
+        <button type="button" class="danger" data-a="${abandonKey}">ABANDONAR SESIÓN</button>
+      </div>
+      <div class="tdr-race-pause-body">
+        <details class="tdr-race-pause-tools">
+          <summary>CAPTURAS Y DATOS TÉCNICOS</summary>
+          <div class="tdr-race-pause-toolgrid">
+            <button type="button" data-a="world">CAPTURA MUNDO</button>
+            <button type="button" data-a="technical">CAPTURA TÉCNICA</button>
+            ${typeof onTimingAudit==='function'?'<button type="button" class="wide" data-a="timing">INFORME DEL CRONÓMETRO · DEV</button>':''}
+          </div>
+          <textarea class="tdr-race-timing-output" data-a="timingOutput" readonly hidden aria-label="Informe técnico de cruce por meta"></textarea>
+          <p class="tdr-race-pause-note">Las capturas se realizan con la pausa cerrada y el HUD oculto.</p>
+        </details>
+        <div class="tdr-race-pause-car"></div>
+      </div>
+    </section>`;
+  if(finishLabel)root.querySelector(`[data-a="${finishKey}"]`).textContent=finishLabel;
+  if(abandonLabel)root.querySelector(`[data-a="${abandonKey}"]`).textContent=abandonLabel;
   let closed=false;
   const bind=(key,fn)=>{
     const button=root.querySelector(`[data-a="${key}"]`);
@@ -30,7 +59,7 @@ export function mountRacePauseUi({onContinue=()=>{},onCaptureWorld=()=>{},onCapt
     // Keyboard activation and older WebViews still reach the normal click path.
     button.addEventListener('click',event=>fire(event,'click'));
   };
-  bind('continue',onContinue);bind('world',onCaptureWorld);bind('technical',onCaptureTechnical);bind('finish',onFinish);bind('abandon',onAbandon);
+  bind('continue',onContinue);bind('world',onCaptureWorld);bind('technical',onCaptureTechnical);bind(finishKey,onFinish);bind(abandonKey,onAbandon);
   if(typeof onTimingAudit==='function')bind('timing',()=>{
     const output=root.querySelector('[data-a="timingOutput"]');
     if(!output)return;
@@ -43,7 +72,9 @@ export function mountRacePauseUi({onContinue=()=>{},onCaptureWorld=()=>{},onCapt
       copied?.catch?.(()=>{});
     }catch{}
   });
-  root.addEventListener('touchmove',event=>event.preventDefault(),{passive:false});
+  root.addEventListener('touchmove',event=>{
+    if(!event.target?.closest?.('.tdr-race-pause-body'))event.preventDefault();
+  },{passive:false});
   // Keep the live badge (and its existing mileage/diagnostics handlers).
   // Restore it before disposing of any pause menu, including PNG capture.
   const badgeHome=carBadge?.parentNode,badgeNext=carBadge?.nextSibling;

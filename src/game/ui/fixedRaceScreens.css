@@ -34,9 +34,9 @@
 }
 .tdr-rally-competition-actions:empty{display:none}
 .tdr-ai-setup.tdr-ai-setup,.cr4-panel.cr4-panel,.cr-live-panel.cr-live-panel,.tdr-feedback-panel.tdr-feedback-panel,
-.tdr-jinamar-intro.tdr-jinamar-intro,.tdr-race-pause-card.tdr-race-pause-card{min-height:0;scroll-padding-top:64px}
+.tdr-jinamar-intro.tdr-jinamar-intro{min-height:0;scroll-padding-top:64px}
 .tdr-ai-setup .tdr-ai-header,.cr4-panel .cr4-header,#cr-live-lab .cr-live-panel>.cr-live-head,
-.tdr-feedback-panel .tdr-feedback-head,.tdr-jinamar-intro>header,.tdr-race-pause-card .tdr-race-pause-head{
+.tdr-feedback-panel .tdr-feedback-head,.tdr-jinamar-intro>header{
  position:sticky;top:0;z-index:4;background:#15202b;border-radius:5px;
 }
 .tdr-ai-setup .tdr-ai-header{
@@ -50,8 +50,7 @@
 .tdr-jinamar-intro>header :is(h1,p){margin:0;grid-column:2}
 .tdr-jinamar-intro>header button{grid-row:1/span 2;grid-column:1}
 .tdr-jinamar-intro .tdr-jinamar-intro-actions{display:flex;justify-content:flex-end}
-.tdr-race-pause-card .tdr-race-pause-head,.tdr-feedback-panel .tdr-feedback-head{padding:5px 8px}
-.tdr-race-pause .tdr-race-pause-card{touch-action:pan-y;overscroll-behavior:contain}
+.tdr-feedback-panel .tdr-feedback-head{padding:5px 8px}
 .tdr-jin-result[open]{display:flex;flex-direction:column;overflow:hidden}
 .tdr-jin-result .tdr-jin-result-body{min-height:0;overflow:auto;overscroll-behavior:contain}
 .tdr-jin-result .tdr-jin-result-mast,.tdr-jin-result .tdr-jin-result-footer{flex-shrink:0}
@@ -68,16 +67,7 @@
  #tdr-pilot-dossier .pd-hero{grid-template-columns:clamp(64px,18dvh,96px) minmax(0,1fr);gap:10px}
  .tdr-rally-competition.tdr-rally-competition{padding:7px 10px}
  .tdr-rally-competition .tdr-rally-competition-actions{gap:5px;margin-top:5px}
- .tdr-race-pause .tdr-race-pause-card{padding:8px 12px;max-height:calc(100dvh - 26px)}
- .tdr-race-pause .tdr-race-pause-head{margin-bottom:6px}
- .tdr-race-pause .tdr-race-pause-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
- .tdr-race-pause .tdr-race-pause-grid>button{min-height:44px;font-size:clamp(9px,1.7vw,12px);border-radius:8px;padding:5px}
- .tdr-race-pause .tdr-race-pause-grid>.primary{grid-column:1/-1}
- .tdr-race-pause .tdr-race-pause-grid>.wide,.tdr-race-pause .tdr-race-pause-grid>.danger{grid-column:auto}
- .tdr-race-pause .tdr-race-pause-grid>[data-a="timing"]{grid-column:1/-1}
 }
-/* The overlay itself must allow the inner panel to pan on touch hardware. */
-.tdr-race-pause.tdr-race-pause{touch-action:pan-y}
 #tdr-cloud-account-modal:not([data-inline="1"]) .tdr-cloud-panel .tdr-cloud-head{
  position:sticky;top:0;z-index:3;background:#15202b;padding:3px 6px;border-radius:4px;
 }

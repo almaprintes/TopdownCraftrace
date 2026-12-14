@@ -18,6 +18,7 @@ const raceTelemetry=read('src/game/scenes/RaceTelemetryHudScene.js');
 const raceInstrumentHud=read('src/game/ui/raceInstrumentHud.js');
 const raceInstrumentCss=read('src/game/ui/raceInstrumentHud.css');
 const racePauseUi=read('src/game/ui/racePauseUi.js');
+const legacyPause=read('src/game/scenes/RacePauseMenuScene.js');
 const raceVisibility=read('src/game/ui/raceUiVisibility.js');
 const raceSessionUi=read('src/game/ui/raceSessionUi.js');
 const mileage=read('src/game/scenes/RaceMileageStatsScene.js');
@@ -85,6 +86,10 @@ requireText(racePauseUi,"className='tdr-race-pause'",'pause menu must be a DOM c
 requireText(racePauseUi,'CAPTURA MUNDO','pause menu must preserve world capture action');
 requireText(racePauseUi,'CAPTURA TÉCNICA','pause menu must preserve technical capture action');
 requireText(racePauseUi,'FINALIZAR SESIÓN','pause menu must preserve session finish action');
+requireText(legacyPause,'mountRacePauseUi({','the legacy scene must use the same pause presentation');
+forbid(legacyPause,'tdrp-veil','do not resurrect a parallel pause layout');
+requireText(racePauseUi,'<details class="tdr-race-pause-tools">','technical actions must stay in the optional drawer');
+
 requireText(raceVisibility,"document.querySelector('.tdr-race-hud')",'UI visibility utility must explicitly own DOM instrument HUD');
 requireText(raceVisibility,"document.querySelectorAll('[data-tdr-race-ui=\"1\"]')",'UI visibility utility must own other race DOM controls');
 requireText(raceVisibility,'cam.setVisible?.(false);','UI visibility utility must own Phaser UI camera hiding');

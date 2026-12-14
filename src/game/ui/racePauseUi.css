@@ -1,4 +1,47 @@
-.tdr-race-pause{position:fixed;inset:0;z-index:2147483500;display:grid;place-items:center;padding:14px;background:rgba(3,7,12,.82);font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#fff;touch-action:none;overscroll-behavior:none}.tdr-race-pause *{box-sizing:border-box}.tdr-race-pause-card{width:min(92vw,810px);max-height:94vh;overflow:auto;padding:28px 34px 24px;border:1px solid #31536b;border-radius:24px;background:#0b1726;box-shadow:0 22px 58px rgba(0,0,0,.52)}.tdr-race-pause-head{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;margin-bottom:24px}.tdr-race-pause-kicker{font-size:11px;letter-spacing:.18em;font-weight:950;color:#8299b5}.tdr-race-pause-title{margin-top:5px;font-size:30px;line-height:1;font-weight:1000}.tdr-race-pause-icon{font-size:28px;line-height:1}.tdr-race-pause-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.tdr-race-pause button{min-height:84px;border:1px solid #304d68;border-radius:20px;background:#101e30;color:#fff;font:950 17px system-ui,-apple-system,sans-serif;letter-spacing:.04em}.tdr-race-pause button:active{transform:scale(.985)}.tdr-race-pause .primary{grid-column:1/-1;background:#193c60;border-color:#4a89b8}.tdr-race-pause .wide{grid-column:1/-1}.tdr-race-pause .danger{grid-column:1/-1;background:#31161d;border-color:#904350;color:#ff9bad}.tdr-race-pause-note{margin-top:18px;text-align:center;font-size:10px;color:#63788c}@media(max-height:540px){.tdr-race-pause-card{padding:16px 26px 14px;border-radius:18px}.tdr-race-pause-head{margin-bottom:14px}.tdr-race-pause-title{font-size:25px}.tdr-race-pause-grid{gap:10px}.tdr-race-pause button{min-height:62px;font-size:14px}.tdr-race-pause-note{margin-top:10px}}
+.tdr-race-pause{
+ position:fixed;inset:0;z-index:2147483500;display:grid;place-items:center;
+ padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right))
+  max(10px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
+ background:#04080cb8;color:#f5f7fa;font-family:system-ui,-apple-system,sans-serif;
+ box-sizing:border-box;touch-action:pan-y;overscroll-behavior:none;
+}
+.tdr-race-pause *{box-sizing:border-box}
+.tdr-race-pause-card{
+ width:min(100%,520px);max-height:100%;min-height:0;overflow:hidden;
+ display:flex;flex-direction:column;gap:10px;padding:clamp(10px,3.8dvh,18px);
+ border:1px solid var(--tdr-race-line);border-top:2px solid var(--tdr-race-accent);border-radius:13px;
+ background:linear-gradient(155deg,var(--tdr-race-panel),var(--tdr-race-bg) 75%);box-shadow:0 20px 70px #000b;
+}
+.tdr-race-pause-head{
+ display:flex;align-items:center;justify-content:space-between;gap:10px;flex-shrink:0;
+ padding:1px 2px 9px;border-bottom:1px solid var(--tdr-race-line);
+}
+.tdr-race-pause-kicker{margin:0;color:var(--tdr-race-accent);font-size:10px;letter-spacing:.18em;font-weight:900}
+.tdr-race-pause-title{margin:3px 0 0;font-size:clamp(21px,6dvh,30px);line-height:1.04;font-weight:950}
+.tdr-race-pause-icon{
+ display:flex;justify-content:center;align-items:center;gap:5px;width:32px;height:32px;
+ border:1px solid var(--tdr-race-line);border-radius:7px;background:#1f2933;color:var(--tdr-race-accent);
+}
+.tdr-race-pause-icon i{width:3px;height:13px;border-radius:1px;background:currentColor}
+.tdr-race-pause-grid,.tdr-race-pause-toolgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.tdr-race-pause-grid{flex-shrink:0}
+.tdr-race-pause button,.tdr-race-pause-tools summary{
+ min-height:44px;padding:6px;border:1px solid var(--tdr-race-line);border-radius:var(--tdr-race-round);background:var(--tdr-race-button);
+ color:#f5f7fa;font:850 clamp(10px,2.9dvh,13px)/1.2 system-ui,-apple-system,sans-serif;cursor:pointer;touch-action:manipulation;
+}
+.tdr-race-pause button:active{transform:scale(.985)}
+.tdr-race-pause .primary{grid-column:1/-1;background:var(--tdr-race-primary);border-color:#ffdaa4;color:#24160c;font-size:clamp(13px,3.5dvh,16px)}
+.tdr-race-pause .wide{grid-column:1/-1}
+.tdr-race-pause .danger{background:#231a20;border-color:#82434e;color:#ffc1cb}
+.tdr-race-pause-body{min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
+.tdr-race-pause-tools summary{display:list-item;padding:14px 10px;color:var(--tdr-race-muted)}
+.tdr-race-pause-tools summary:focus-visible{outline:2px solid #fff3da;outline-offset:-3px}
+.tdr-race-pause-toolgrid{margin-top:7px}
+.tdr-race-pause-note{margin:8px 0 2px;color:var(--tdr-race-muted);font-size:11px}
+@media(min-width:640px) and (orientation:landscape){
+ .tdr-race-pause-grid{grid-template-columns:1.35fr 1fr 1fr}
+ .tdr-race-pause-grid .primary{grid-column:auto}
+}
 /* DEV-only timing report: never blocks the existing CONTINUAR action. */
 .tdr-race-timing-output{display:block;width:100%;height:min(24vh,210px);min-height:108px;
  margin-top:12px;padding:12px;background:#04101c;border:1px solid #3b6982;border-radius:12px;
