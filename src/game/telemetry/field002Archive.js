@@ -20,8 +20,8 @@ export async function openField002Archive(host,T){
   for(const s of sessions){
    const row=el('article');
    const label=el('span',s.trackId+' · '+s.carId);
-   const detail=el('small',new Date(s.startedAt).toLocaleString()+' · '+s.samples.toLocaleString()+
-    T(' muestras',' samples')+(s.endedReason?'':T(' · recuperación',' · recovery')));
+   const detail=el('small',new Date(s.startedAt).toLocaleString()+
+    (s.endedReason?' · '+s.samples.toLocaleString()+T(' muestras',' samples'):T(' · recuperación',' · recovery')));
    const actions=el('div');
    const save=button(T('Preparar archivo','Prepare file'),async()=>{
     save.disabled=true;
