@@ -83,7 +83,7 @@ function inEdgeRecoveryCorridor(point,gate){
       (a.width+(b.width-a.width)*t)/2+toPx(edgeRecoveryM);
   });
 }
-export function stepJinamarClock(state,point,at,dt,maxSpeed,motionDtMs=0){
+export function stepJinamarClock(state,point,at,dt,maxSpeed,motionDtMs=0,observeGate=null){
   if(state.elapsedMs!==null||state.invalid||!point||![point.x,point.y,at,dt,maxSpeed].every(Number.isFinite))return;
   const a=state.px===null?state.seat.spawn:{x:state.px,y:state.py};
   const prevAt=state.at??Math.max(0,at-dt);
@@ -108,6 +108,7 @@ export function stepJinamarClock(state,point,at,dt,maxSpeed,motionDtMs=0){
     const confirmation=gateIntersection(a,point,state.seat.gates[state.next+1]);
     if(!confirmation||confirmation.outside>0||confirmation.t<=last)return;
     state.recoveredGates.push({id:g.id,at:pending.at,confirmedAt:prevAt+confirmation.t*(at-prevAt)});
+    observeGate?.(g,pending.at,true,null,state.passes);
     state.pendingRecovery=null;state.missedGate=null;++state.next;
   }
   recoverWithSuccessor();
@@ -128,6 +129,7 @@ export function stepJinamarClock(state,point,at,dt,maxSpeed,motionDtMs=0){
       break;
     }
     const stamp=prevAt+hit.t*(at-prevAt);
+    observeGate?.(g,stamp,true,hit.t,state.passes);
     ++state.next;last=hit.t;state.pendingRecovery=null;
     if(state.missedGate&&state.missedGate.index<state.next)state.missedGate=null;
     if(g.id==='split'){state.passes=1;state.splitMs=stamp;}
@@ -141,6 +143,7 @@ export function stepJinamarClock(state,point,at,dt,maxSpeed,motionDtMs=0){
     const terminal=state.seat.gates[terminalIndex];
     const hit=gateIntersection(a,point,terminal);
     if(hit&&hit.span>=0&&hit.span<=1){
+      observeGate?.(terminal,prevAt+hit.t*(at-prevAt),false,hit.t,state.passes);
       const issue={reason:'missed-checkpoint',at:prevAt+hit.t*(at-prevAt),
         terminal:terminal.id,gateId:state.seat.gates[state.next].id};
       // The first terminal changes lanes, it is not the final finish. A

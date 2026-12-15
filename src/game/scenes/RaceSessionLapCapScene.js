@@ -20,7 +20,7 @@ export class RaceScene extends ReplayRealSectorsScene {
     const history = Array.isArray(this.ttHistory) ? this.ttHistory : [];
     const after = history.length;
 
-    if(this._hotlapSessionCapReached || after <= before) return;
+    if(this._field002Entry || this._hotlapSessionCapReached || after <= before) return;
     if(this._tdrGameMode !== 'ghost' && this._tdrGameMode !== 'timeattack') return;
 
     const completed = Math.max(0, after - this._hotlapSessionBaseline);

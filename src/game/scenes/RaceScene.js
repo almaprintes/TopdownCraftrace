@@ -1,3 +1,4 @@
+import {field002Enabled,mountField002} from '../telemetry/field002Capture.mjs';
 import {returnFromRace} from '../navigation/gameNavigation.js';
 import {weeklyGpContext} from '../weeklyGp/weeklyGpRuntime.js';
 import {storyRaceContext} from '../story/storyRuntime.js';
@@ -563,6 +564,8 @@ init(data) {
     this._practiceSession=!IS_PROD_BUILD&&data?.practiceSession===true&&
       data.gameMode==='timeattack'&&!storyToken&&!data?.localDuelTurn&&!data?.rallyCompetitionEntry&&
       !data?.testMode&&!data?.lapChallenge&&!data?.factorySpec;
+    this._field002=null;
+    this._field002Entry=this._practiceSession&&data?.predisyncField002===true&&field002Enabled();
     const gpToken=!IS_PROD_BUILD&&typeof data?.weeklyGpToken==='string';
     this._weeklyGpContext=gpToken?weeklyGpContext(data):null;
     if(gpToken&&!this._weeklyGpContext)throw Error('La sesión del Gran Premio ya no está disponible.');
@@ -662,7 +665,7 @@ this.trackKey =
 this._arafoBrakePilot=useArafoBrakePilot(this.trackKey,IS_PROD_BUILD,window.location.search) &&
   !this._useFactorySpec && (!this._testMode || !!this._isoraStudioTrack || !!this._storyRaceContext || this._practiceSession) && (!data?.gameMode || data.gameMode==='timeattack');
 this._sharedRallyScale=sharedRallyWorldScale(this.trackKey,this._arafoBrakePilot);
-if(!this._recalviProcedureSetup&&!IS_PROD_BUILD&&isSoloRallyTrack(this.trackKey)&&
+if(!this._field002Entry&&!this._recalviProcedureSetup&&!IS_PROD_BUILD&&isSoloRallyTrack(this.trackKey)&&
    (!data?.gameMode||data.gameMode==='timeattack')&&!data?.lapChallenge&&!this._useFactorySpec&&
    !this._isoraStudioTrack&&!this._physicsABPractice&&(!this._testMode||this._practiceSession)){
  const stage=getEditionForStage(this.trackKey)?.stages.find(stage=>stage.trackId===this.trackKey);
@@ -1496,8 +1499,9 @@ const aiSkinPool = Object.values(CAR_SPECS).filter((s) =>
 );
   this.gridCars = [];
 const MAX_GRID_CARS = this._offlineFourRace?0:(onlineGrid||this._crafRaceDirectorPreview)?0:isStage?0:gridSpawns.length;
+const soloGridCars=this._field002Entry?0:MAX_GRID_CARS;
 
-for (let i = 1; i < MAX_GRID_CARS; i++) {
+for (let i = 1; i < soloGridCars; i++) {
   const aiSpawn0 = gridSpawns[i];
   if (!aiSpawn0) continue;
 
@@ -3722,6 +3726,11 @@ try { this.cameras.main.ignore(this._touchDbg); } catch (e) {}
   }
 
   update(time, deltaMs) {
+    if(this._field002Entry&&!this._field002&&this.carBody?.body&&this.track?.geom&&this.timing){
+      try{this._field002=mountField002(this);}catch(error){
+        this._field002Entry=false;console.warn('[Field 002] local capture could not start',error);
+      }
+    }
     this._crafRaceDirectorBridge?.update(performance.now(),deltaMs);
     this._crafRaceLiveBridge?.update(performance.now(),deltaMs);
     this._offlineFourBridge?.update(performance.now(),deltaMs);
@@ -3923,7 +3932,10 @@ if (!this._crafRaceLiveOnlineIntent && !this._crafRaceDirectorPreview && !this._
       this.timing.s1 = null;
       this.timing.s2 = null;
       this.timing.s3 = null;
-      if (!stageUsesStartGate) this.lapStartTick = this.simTick;
+      if (!stageUsesStartGate) {
+        this.lapStartTick = this.simTick;
+        if(!this._jinamarDuel)this._field002?.event('start',{gateId:'green',cross:false,officialMonoMs:this.timing.lapStart});
+      }
     }
 
     this.time.delayedCall(350, () => {
@@ -4056,6 +4068,7 @@ if (onTrack) {
 this._onTrack = onTrack;
 this._surface = surface;
 // Params (por si init no llegó a setearlos aún)
+this._field002?.controls(t,up,down,left,right,this.turnRate,freezeStart);
 stepPlayerDrivetrain.call(this, body, dt, up, down, left, right, t, dirX, dirY, speed);
 
 // === Track culling render (solo celdas cercanas) ===
@@ -4344,7 +4357,7 @@ const _crossGate = (gate) => {
 // El coche aparece antes de esta línea. El semáforo solo lo libera; el crono
 // empieza al cruzar SALIDA en sentido correcto.
 if(this._recalviProcedure)tickRecalviProcedure(this,body);
-if(this._raceStarted&&this._stageWaitingForStart&&!this._recalviProcedureSetup&&!this._rallyRoadTrafficTried){
+if(!this._field002Entry&&this._raceStarted&&this._stageWaitingForStart&&!this._recalviProcedureSetup&&!this._rallyRoadTrafficTried){
   startRegularRallyRoadTraffic(this);
   if(this._rallyRoadTraffic){
    this._raceStarted=false;this._startModal?.setVisible(false);
@@ -4363,6 +4376,7 @@ if (!this._recalviProcedureSetup && this._stageWaitingForStart && this._raceStar
     this.timing.s3 = null;
   }
   this.lapStartTick = this.simTick;
+  this._field002?.event('start',{gate:this.startLine,gateId:'start',officialMonoMs:this.timing?.lapStart});
   beginRallyBroadcastRun(this);
   this._setTTHudColor('#F2F2F2');
 }
@@ -4396,6 +4410,7 @@ if (!this._offlineFourRace && !this._stageWaitingForStart && cp1 && this._cpCool
     if (this.timing?.lapStart != null) {
       this.timing.s1 = performance.now() - this.timing.lapStart;
 this.timing.s1Tick = (this.lapStartTick != null) ? (this.simTick - this.lapStartTick) : null;
+      this._field002?.event('checkpoint',{gate:cp1,gateId:'cp1',elapsedMs:this.timing.s1,officialMonoMs:this.timing.lapStart+this.timing.s1});
 
       // Color SOLO al cruzar CP1
       if (this.ttBest?.s1 != null) {
@@ -4405,6 +4420,8 @@ this.timing.s1Tick = (this.lapStartTick != null) ? (this.simTick - this.lapStart
       }
     }
   } else {
+    this._field002?.event('checkpoint',{gate:cp1,gateId:'cp1',
+      elapsedMs:this.timing?.lapStart==null?null:performance.now()-this.timing.lapStart,valid:false});
     // Si lo pisa fuera de orden, reiniciamos
     this._cpState = 0;
     this._setTTHudColor('#F2F2F2');
@@ -4419,6 +4436,7 @@ if (!this._offlineFourRace && !this._stageWaitingForStart && cp2 && this._cpCool
     if (this.timing?.lapStart != null) {
       this.timing.s2 = performance.now() - this.timing.lapStart;
 this.timing.s2Tick = (this.lapStartTick != null) ? (this.simTick - this.lapStartTick) : null;
+      this._field002?.event('checkpoint',{gate:cp2,gateId:'cp2',elapsedMs:this.timing.s2,officialMonoMs:this.timing.lapStart+this.timing.s2});
 
       // Color SOLO al cruzar CP2
       if (this.ttBest?.s2 != null) {
@@ -4428,6 +4446,8 @@ this.timing.s2Tick = (this.lapStartTick != null) ? (this.simTick - this.lapStart
       }
     }
   } else {
+    this._field002?.event('checkpoint',{gate:cp2,gateId:'cp2',
+      elapsedMs:this.timing?.lapStart==null?null:performance.now()-this.timing.lapStart,valid:false});
     this._cpState = 0;
     this._setTTHudColor('#F2F2F2');
   }
@@ -4454,6 +4474,9 @@ const campaignDirectedFinish=campaignRallyFinish&&crossesDirectedFinishGate(
   this.finishLine,{x:x0,y:y0},{x:x1,y:y1},body.velocity
 )&&(x1-x0)*n.x+(y1-y0)*n.y>0;
 const validFinishCrossing = campaignRallyFinish?campaignDirectedFinish:(within && crossed && forward) || paddockFinishCrossed;
+if(this._field002&&this.track.closed&&!this._jinamarDuel&&this._raceStarted&&validFinishCrossing&&!this.lapCount)
+  this._field002.event('start_line',{gate:paddockFinishCrossed?paddockFinish:this.finishLine,gateId:'finish'});
+
 // The shared kart/tramo gates still decide the result. A guest turn does not
 // enter lap history, rally records, ghosts, season missions or garage payouts.
 if(this._localDuelIsolation&&!this._recalviProcedureSetup&&!this._jinamarDuel&&duelCrossing(this,{
@@ -4466,6 +4489,8 @@ if (this.timing) {
   const lapTime = now - this.timing.lapStart;
   const chicanePenaltyMs=this._virtualStageChicane?.penaltyMs??0;
   const resultLapTime=lapTime+chicanePenaltyMs;
+  this._field002?.event('finish',{gate:paddockFinishCrossed?paddockFinish:this.finishLine,
+    gateId:'finish',elapsedMs:lapTime,officialMonoMs:now});
   if(this._practiceSession&&resultLapTime>1000&&(!this._freePracticeBest||resultLapTime<this._freePracticeBest))
     this._freePracticeBest=Math.round(resultLapTime);
   // Stop the clock at the gate. Campaign saves its own receipt only at
@@ -4523,7 +4548,7 @@ const prevBestMs = (this.ttBest && Number.isFinite(this.ttBest.lapMs)) ? this.tt
 // ========================================
 // Time Trial: guardar vuelta en histórico
 // ========================================
-if (this.ttHistory && (this.ttHistKey || this._arafoBrakePilot)) {
+if (!this._field002Entry && this.ttHistory && (this.ttHistKey || this._arafoBrakePilot)) {
   const rec = {
     t: Date.now(),
     carId: this.carId || this._carId || localStorage.getItem('tdr2:carId') || 'stock',
@@ -4607,6 +4632,7 @@ if (this.ttHistory && (this.ttHistKey || this._arafoBrakePilot)) {
     });
   }else{
   // Reset de vuelta: arranca nueva vuelta desde ahora
+  this._field002?.event('lap_start',{gateId:'finish',cross:false,lap:(this.lapCount??0)+2,officialMonoMs:now});
   this.timing.lapStart = now;
 this.lapStartTick = this.simTick;
   this.timing.s1 = null;
@@ -4686,11 +4712,13 @@ if (shouldShow) {
     this._lapCooldownMs = 700;
     this._cpState = 0; // nueva vuelta, reinicia combo
   } else {
+    this._field002?.event('finish',{gate:paddockFinishCrossed?paddockFinish:this.finishLine,
+      gateId:'finish',elapsedMs:this.timing?.lapStart==null?null:performance.now()-this.timing.lapStart,valid:false});
     // cruzó meta sin checkpoints correctos: no cuenta
     this._lapCooldownMs = 300; // pequeño “anti rebote”
     this._cpState = 0;
     // Signal a REJECTED, non-recorded crossing to the clean streak system.
-    this._tdrRejectedLapCount=(this._tdrRejectedLapCount||0)+1;
+    if(!this._field002Entry)this._tdrRejectedLapCount=(this._tdrRejectedLapCount||0)+1;
   }
 }
       }

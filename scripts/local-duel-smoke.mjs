@@ -88,6 +88,7 @@ assert.match(race,/duelCrossing\(this,[\s\S]{0,300}if \(!this\._offlineFourRace 
 console.log('Duelo local: stock, checkpoint y salida, sin doble llegada, reanudación, empate, margen exacto y almacenamiento independiente.');
 
 await import('./race-program-choices-smoke.mjs');
+await import('./predisync-field002-smoke.mjs');
 
 await import('./local-duel-driver-label-smoke.mjs');
 await import('./local-duel-workshop-smoke.mjs');

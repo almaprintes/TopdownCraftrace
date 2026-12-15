@@ -1,3 +1,5 @@
+import {field002Enabled} from '../telemetry/field002Capture.mjs';
+import '../telemetry/field002.css';
 import {FIELD_TRACK,fieldMode} from '../online/live4FieldCapture.mjs';
 import {openModeSettings} from '../navigation/gameNavigation.js';
 import {openRallyCatalogue,returnFromRace,normalizedProgramSetup} from '../navigation/gameNavigation.js';
@@ -234,6 +236,7 @@ export function mountRaceProgram(scene,lobby,returnFocus,{initial,setup:rawSetup
     const selection=initial==='practice'?{...remembered,...normalizedProgramSetup(rawSetup)}:remembered;
     const venue=mountDuelVenueCard({name:course,photo:trackArt,english:en()});
     const options=el('section','','tdr-program-practice-controls');
+    const field=field002Enabled();
     const label=el('label',msg('Pista','Track'));
     const select=el('select');select.setAttribute('aria-label',msg('Pista','Track'));
     const available=id=>hasTrack(id)&&isDuelCourse(id);
@@ -266,11 +269,14 @@ export function mountRaceProgram(scene,lobby,returnFocus,{initial,setup:rawSetup
     select.addEventListener('change',()=>venue.update(select.value));
     const issue=el('p','','tdr-duel-error');issue.setAttribute('role','status');
     if(!cars.size)issue.textContent=msg('No hay coches disponibles en tu garaje.','No cars are available in your garage.');
-    const go=button(msg('Entrar en pista','Start driving'),async()=>{
+    const fieldChoice=field?el('input'):null;
+    const launchCopy=()=>fieldChoice?.checked?msg('Entrar y grabar','Drive and record'):msg('Entrar en pista','Start driving');
+    const go=button(launchCopy(),async()=>{
       const id=select.value;
       const practiceCarId=carSelect.value;
       if(go.disabled||!cars.has(practiceCarId)||!available(id))return;
       go.disabled=true;select.disabled=true;carSelect.disabled=true;
+      if(fieldChoice)fieldChoice.disabled=true;
       go.textContent=msg('Cargando pista…','Loading track…');
       issue.textContent=msg('Preparando la pista seleccionada.','Preparing the selected track.');
       try{
@@ -281,7 +287,7 @@ export function mountRaceProgram(scene,lobby,returnFocus,{initial,setup:rawSetup
         if(ready!==true)throw Error('race bundle unavailable');
         if(!card.isConnected||scene.sys?.isActive?.()===false)return;
         rememberPracticeSelection(globalThis.localStorage,{trackKey:id,carId:practiceCarId});
-        scene.scene.start('race',{gameMode:'timeattack',trackKey:id,carId:practiceCarId,practiceSession:true});
+        scene.scene.start('race',{gameMode:'timeattack',trackKey:id,carId:practiceCarId,practiceSession:true,...(fieldChoice?.checked?{predisyncField002:true}:{})});
       }catch(error){
         if(!card.isConnected)return;
         if(globalThis.__tdrRaceResourceFailed===true){
@@ -294,13 +300,26 @@ export function mountRaceProgram(scene,lobby,returnFocus,{initial,setup:rawSetup
         console.warn('[practice] Could not start',error);
         issue.textContent=msg('No se pudo cargar la pista. Reintenta o vuelve a abrir el juego.','Could not load the track. Retry or reopen the game.');
         go.disabled=false;select.disabled=false;carSelect.disabled=false;
-        go.textContent=msg('Entrar en pista','Start driving');go.focus({preventScroll:true});
+        if(fieldChoice)fieldChoice.disabled=false;
+        go.textContent=launchCopy();go.focus({preventScroll:true});
       }
     },'is-primary');
     go.disabled=!cars.size||!select.value;
     label.append(select);carLabel.append(carSelect);
     const picks=el('div','','tdr-program-practice-picks');picks.append(label,carLabel);
-    options.append(picks,el('p',msg('Coches de serie. Sin premios, Elo ni récords.','Stock cars. No rewards, Elo or records.')),go);
+    options.append(picks);
+    if(fieldChoice){
+      const row=el('div','','tdr-ft002-practice'),choice=el('label',msg('Grabar telemetría · 002','Record telemetry · 002'));
+      fieldChoice.type='checkbox';fieldChoice.checked=true;choice.prepend(fieldChoice);
+      fieldChoice.addEventListener('change',()=>{go.textContent=launchCopy();});
+      row.append(choice,button(msg('Grabaciones','Recordings'),async()=>{
+        try{const {openField002Archive}=await import('../telemetry/field002Archive.js');
+          if(card.isConnected)await openField002Archive(card,msg);
+        }catch{issue.textContent=msg('No se pudieron abrir las grabaciones.','Could not open recordings.');}
+      }));
+      options.append(row);go.textContent=launchCopy();
+    }else options.append(el('p',msg('Coches de serie. Sin premios, Elo ni récords.','Stock cars. No rewards, Elo or records.')));
+    options.append(go);
     options.append(issue);
     layout.append(venue.root,options);card.append(layout);
     go.focus({preventScroll:true});

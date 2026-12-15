@@ -181,7 +181,10 @@ export class RaceScene extends EmbeddedReplayRaceScene{
     if(this._startHint)this._startHint.setText('Mantente listo...');if(this._startStatus){this._startStatus.setText('RED LIGHTS');this._startStatus.setColor('#ffffff');}
     if(this._startAsset)this._startAsset.setTexture('start_base');const stepMs=600;
     for(let i=1;i<=6;i++)this.time.delayedCall(stepMs*i,()=>{if(this._startAsset)this._startAsset.setTexture(`start_l${i}`);});
-    const randMs=800+Math.floor(Math.random()*700);this.time.delayedCall(stepMs*6+randMs,()=>{this._startState='GO';if(this._startAsset)this._startAsset.setTexture('start_base');if(this._startStatus){this._startStatus.setText('GO!');this._startStatus.setColor('#2bff88');}if(this.timing){const stageWaiting=this._sharedRallyScale&&this._stageWaitingForStart;this.timing.lapStart=stageWaiting?null:performance.now();this.timing.started=!stageWaiting;this.timing.s1=null;this.timing.s2=null;this.timing.s3=null;}this._raceStarted=true;this._tdrClutchReleaseAt=performance.now();this.time.delayedCall(350,()=>{this._startState='RACING';if(this._startModal)this._startModal.setVisible(false);});});
+    const randMs=800+Math.floor(Math.random()*700);this.time.delayedCall(stepMs*6+randMs,()=>{this._startState='GO';if(this._startAsset)this._startAsset.setTexture('start_base');if(this._startStatus){this._startStatus.setText('GO!');this._startStatus.setColor('#2bff88');}if(this.timing){const stageWaiting=this._sharedRallyScale&&this._stageWaitingForStart;this.timing.lapStart=stageWaiting?null:performance.now();this.timing.started=!stageWaiting;this.timing.s1=null;this.timing.s2=null;this.timing.s3=null;
+    if(this.timing.started&&!this._stageWaitingForStart&&!this._jinamarDuel)
+      this._field002?.event('start',{gateId:'green',cross:false,officialMonoMs:this.timing.lapStart});
+    }this._raceStarted=true;this._tdrClutchReleaseAt=performance.now();this.time.delayedCall(350,()=>{this._startState='RACING';if(this._startModal)this._startModal.setVisible(false);});});
   }
 
   _tdrHideEmbeddedLoadingPhaserResidue(){

@@ -275,7 +275,7 @@ export class RaceScene extends CurrentRaceScene {
         this._cleanLapSeenHistory=hist.length;
         const sessionBase=Math.max(0,Number(this._sessionLapBaseline)||0);
         const completed=Math.max(0,hist.length-sessionBase);
-        if(!this._survivalMode&&!this._sessionLapCapTriggered&&completed>=this._sessionLapCap){
+        if(!this._field002Entry&&!this._survivalMode&&!this._sessionLapCapTriggered&&completed>=this._sessionLapCap){
           this._sessionLapCapTriggered=true;
           this.time?.delayedCall?.(180,()=>this._finishSessionWithRewards());
         }

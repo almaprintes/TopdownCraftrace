@@ -46,6 +46,7 @@ export function finishFreePractice(scene,ms){
  body.append(details);
  const footer=node('footer','','tdr-practice-footer');
  footer.append(node('p',T('Solo práctica. Sin récords, Elo ni progreso.','Practice only. No records, Elo or progress.')),retry);
+ scene._field002?.finishInto(body);
  dialog.append(header,body,footer);
  scene._raceStarted=false;scene.carBody?.setVelocity?.(0,0);
  scene._stopRaceAudioNow?.();scene.physics?.world?.pause?.();

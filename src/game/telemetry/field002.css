@@ -1,0 +1,20 @@
+.tdr-ft002{position:fixed;left:50%;bottom:max(7px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:680;
+ display:flex;align-items:center;gap:6px;max-width:min(360px,44vw);padding:3px 6px;border:1px solid #536173;border-radius:8px;
+ background:#111926f2;color:#fff;font:700 11px/1.1 system-ui}
+.tdr-ft002[data-active=true]>span{color:#ff858d;white-space:nowrap}
+.tdr-ft002 button,.tdr-ft002-archive button{background:#242f40;border:1px solid #677b94;color:#fff;
+ border-radius:6px;min-height:36px;padding:3px 9px;font:700 11px system-ui;cursor:pointer}
+.tdr-ft002 button:disabled,.tdr-ft002-archive button:disabled{opacity:.55}
+.tdr-ft002 button[hidden]{display:none}
+.tdr-ft002[data-result=true]{position:static;transform:none;width:max-content;max-width:100%;margin-top:5px}
+.tdr-ft002-practice{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:2px 0}
+.tdr-ft002-practice label{display:flex;flex-direction:row;align-items:center;gap:6px;font-size:12px}
+.tdr-ft002-practice input{width:18px;height:18px;accent-color:#ffc260}
+.tdr-ft002-archive{width:min(570px,88vw);max-height:85dvh;border:1px solid #647991;border-radius:12px;
+ background:#142030;color:white;font:14px system-ui;padding:12px}
+.tdr-ft002-archive::backdrop{background:#080b13aa}
+.tdr-ft002-archive header,.tdr-ft002-list article>div{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.tdr-ft002-archive h2{color:#ffc260;font-size:20px;margin:0}
+.tdr-ft002-list{display:grid;gap:6px;max-height:53dvh;overflow:auto}
+.tdr-ft002-list article{background:#0e1624;border:1px solid #394d66;border-radius:6px;padding:6px 9px}
+.tdr-ft002-list small{display:block;color:#a8bed6}

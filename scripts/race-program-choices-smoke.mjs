@@ -37,7 +37,7 @@ const loadOnlineModule=async()=>({openJinamarOnlineLobby:(_scene,options)=>{
   openedOnline=options;return ()=>{};
 }});
 const launch=runInNewContext(src+'\nmountRaceProgram;',{
-  IS_PROD_BUILD:false,fieldMode,FIELD_TRACK,canOpenJinamarOnline:()=>betaOpen,loadOnlineModule,
+  IS_PROD_BUILD:false,field002Enabled:()=>false,fieldMode,FIELD_TRACK,canOpenJinamarOnline:()=>betaOpen,loadOnlineModule,
   normalizedProgramSetup,openRallyCatalogue,readPracticeSelection,rememberPracticeSelection,__tdrWarmRaceScene:async()=>warmReady,hasTrack:()=>true,renderStoryDashboard:card=>card.append(Object.assign(new Node('p'),{textContent:'CAMPAIGN QA'})),
   renderWeeklyGp:card=>card.append(Object.assign(new Node('p'),{textContent:'WEEKLY GP QA'})),
   env:{},document:{body,createElement:t=>new Node(t)},localStorage,getLanguage:()=>'es',

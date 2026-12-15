@@ -386,7 +386,11 @@ export class RaceScene extends CurrentRaceScene {
     if(cpu)runners.push(['cpu',cpu,bot.sprite]);
     for(const [id,obj,visual] of runners){
       const p=c[id];
-      stepJinamarClock(p,duelTimingPoint(obj,world),c.elapsed,dt,maxFwd,motionMs);
+      const field=id==='player'?this._field002:null;
+      const observedAt=field?performance.now():null;
+      stepJinamarClock(p,duelTimingPoint(obj,world),c.elapsed,dt,maxFwd,motionMs,field?
+        (gate,elapsed,valid,fraction,pass)=>field.event(gate===p.seat.gates[0]?'start':gate.id==='finish'?'finish':'checkpoint',
+          {gateId:gate.id,elapsedMs:elapsed,valid,lap:pass+1,cross:false,fraction,officialMonoMs:observedAt-(c.elapsed-elapsed)}):null);
       const above=routeGrade(v,p,obj)>=2;
       if(visual?.setDepth){
         if(p.baseDepth==null)p.baseDepth=visual.depth;
