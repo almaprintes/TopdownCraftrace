@@ -1,4 +1,4 @@
-.tdr-ft002{position:fixed;left:50%;bottom:max(7px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:680;
+.tdr-ft002{position:fixed;left:50%;bottom:calc(47px + env(safe-area-inset-bottom, 0px));transform:translateX(-50%);z-index:680;
  display:flex;align-items:center;gap:6px;max-width:min(360px,44vw);padding:3px 6px;border:1px solid #536173;border-radius:8px;
  background:#111926f2;color:#fff;font:700 11px/1.1 system-ui}
 .tdr-ft002[data-active=true]>span{color:#ff858d;white-space:nowrap}
