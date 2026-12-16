@@ -7,6 +7,7 @@ import {gateRoadCrossings,roadGateEdges} from '../src/game/tracks/raceGateWidth.
 import {raceCameraZoomTarget} from '../src/game/tracks/raceCameraZoom.js';
 import {pxToMeters} from '../src/game/cars/speedUnits.js';
 import {makeLive4StartingGrid} from '../src/game/online/craftraceLiveV2GridGeometry.js';
+import {raceLoadingSelection} from '../src/game/ui/raceLoadingSelection.js';
 import {friendlyCourse} from '../src/game/online/friendlyRoomCourse.js';
 
 const server=await createServer({appType:'custom',server:{middlewareMode:true},optimizeDeps:{noDiscovery:true,include:[]}});
@@ -46,6 +47,10 @@ try{
     assert.ok(duelTrackGroups().circuits.includes(key));
     assert.equal(makeOfflineFourRace({trackKey:key,carId:'helix_spark',capacity:17,humanSeat:0}).trackKey,key);
     assert.equal(friendlyCourse(key,3,'forward')?.trackId,key);
+    for(const entry of [{practiceSession:true},{gameMode:'offline-ai',offlineFourRace:{}},
+      {gameMode:'online',liveV2RoomId:'room'}]){
+      assert.equal(raceLoadingSelection({trackKey:'circuito-atlantico',_raceEntryData:{...entry,trackKey:key}})?.key,key);
+    }
     assert.ok(existsSync('public/'+selectorPhotoPath(key)));
   }
   assert.ok(raceCameraZoomTarget(id,1.5)>raceCameraZoomTarget('speed-ring',1.5));

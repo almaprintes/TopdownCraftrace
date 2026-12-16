@@ -1,3 +1,4 @@
+import {raceLoadingSelection} from './raceLoadingSelection.js';
 import {trackPreviewSvgPath} from '../tracks/trackPreviewPath.js';
 import { installRaceLoadingExperience as installV5 } from './raceLoadingExperienceV5.js';
 import { getLanguage } from '../i18n/index.js';
@@ -16,6 +17,8 @@ function selectedKey(scene){
   if(duelKey)return duelKey;
   const rallyKey=scene?._raceEntryData?.rallyCompetitionEntry?.trackId;
   if(rallyKey)return rallyKey;
+  const picked=raceLoadingSelection(scene)?.key;
+  if(picked&&TRACK_REGISTRY?.[picked])return picked;
   if(scene?._raceEntryData?.trackKey===JINAMAR_NATIVE_TRACK&&scene._raceEntryData?.gameMode==='duel')return JINAMAR_NATIVE_TRACK;
   if(scene?._tdrTrackStudioTest===true)return String(scene?.trackKey||scene?.track?.key||scene?.track?.id||'track01').trim();
   return persistedTrackKey()||String(scene?.trackKey||scene?.selectedTrackKey||scene?.track?.key||scene?.track?.id||'track01').trim();

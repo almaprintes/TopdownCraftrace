@@ -1,3 +1,4 @@
+import {raceLoadingSelection} from './raceLoadingSelection.js';
 import {duelDriverLabel} from './localDuelDriverLabel.js';
 import {trackPreviewSvgPath} from '../tracks/trackPreviewPath.js';
 import { CAR_SPECS } from '../cars/carSpecs.js';
@@ -67,17 +68,17 @@ const TIPS=[
 ['track-05','CIRCUITO','TRACK','Salirte cuesta velocidad y tiempo.','Leaving the track costs speed and time.']
 ].map(([id,catEs,catEn,es,en,mode=null])=>({id,catEs,catEn,es,en,mode}));
 
-const MODES={timeattack:{es:'CONTRARRELOJ',en:'TIME ATTACK'},ghost:{es:'FANTASMA',en:'GHOST'},survival:{es:'SUPERVIVENCIA',en:'SURVIVAL'},duel:{es:'DUELO',en:'DUEL'},practice:{es:'ÁREA DE PRUEBAS',en:'TEST AREA'}};
+const MODES={timeattack:{es:'CONTRARRELOJ',en:'TIME ATTACK'},ghost:{es:'FANTASMA',en:'GHOST'},survival:{es:'SUPERVIVENCIA',en:'SURVIVAL'},duel:{es:'DUELO',en:'DUEL'},practice:{es:'PRÁCTICA',en:'PRACTICE'},'offline-ai':{es:'CARRERA IA',en:'AI RACE'},online:{es:'ONLINE',en:'ONLINE'}};
 function lang(){return getLanguage()==='en'?'en':'es';}
 function ls(key,fallback=''){try{return localStorage.getItem(key)||fallback;}catch{return fallback;}}
 function quality(){try{return String(JSON.parse(localStorage.getItem('tdr2:settings')||'{}')?.video?.quality||'high').toUpperCase();}catch{return'HIGH';}}
-function mode(scene){if(scene?._raceEntryData?.rallyCompetitionEntry?.rated)return 'local-ai-rally';if(scene?._localDuelIsolation)return 'local-duel';return ls('tdr2:gameMode','timeattack');}
-function trackKey(scene){return String(scene?._raceEntryData?.rallyCompetitionEntry?.trackId||(scene?._localDuelIsolation?scene?._raceEntryData?.trackKey:'')||scene?.trackKey||ls('tdr2:trackKey','track01')||'track01');}
+function mode(scene){if(scene?._raceEntryData?.rallyCompetitionEntry?.rated)return 'local-ai-rally';if(scene?._localDuelIsolation)return 'local-duel';return raceLoadingSelection(scene)?.mode||ls('tdr2:gameMode','timeattack');}
+function trackKey(scene){return String(scene?._raceEntryData?.rallyCompetitionEntry?.trackId||(scene?._localDuelIsolation?scene?._raceEntryData?.trackKey:'')||raceLoadingSelection(scene)?.key||scene?.trackKey||ls('tdr2:trackKey','track01')||'track01');}
 function carId(scene){return String(scene?.carId||ls('tdr2:carId','avenir_gripline')||'avenir_gripline');}
 function modeName(value,l){if(value==='local-ai-rally')return l==='en'?'RATED · AI':'PUNTUABLE · IA';if(value==='local-duel')return l==='en'?'PASS-AND-PLAY':'DUELO POR TURNOS';return MODES[value]?.[l]||String(value||'').toUpperCase();}
-function trackName(scene,key,l){try{const selected=(scene?._raceEntryData?.rallyCompetitionEntry||scene?._localDuelIsolation)?TRACK_REGISTRY?.[key]||key:scene?.track||TRACK_REGISTRY?.[key]||key;return getTrackPublicName(selected,l)||String(key).replace(/[-_]+/g,' ').toUpperCase();}catch{return String(key).replace(/[-_]+/g,' ').toUpperCase();}}
+function trackName(scene,key,l){try{const selected=(scene?._raceEntryData?.rallyCompetitionEntry||scene?._localDuelIsolation||raceLoadingSelection(scene))?TRACK_REGISTRY?.[key]||key:scene?.track||TRACK_REGISTRY?.[key]||key;return getTrackPublicName(selected,l)||String(key).replace(/[-_]+/g,' ').toUpperCase();}catch{return String(key).replace(/[-_]+/g,' ').toUpperCase();}}
 function carName(scene,id){return String(CAR_SPECS?.[id]?.name||scene?.carName||id).replace(/_/g,' ').toUpperCase();}
-function trackDef(scene,key){return scene?.track||TRACK_REGISTRY?.[key]||null;}
+function trackDef(scene,key){return (raceLoadingSelection(scene)?TRACK_REGISTRY?.[key]:scene?.track)||TRACK_REGISTRY?.[key]||null;}
 function surfaceName(scene,key,l){const t=trackDef(scene,key),raw=String(t?.surface||t?.meta?.surface||t?.meta?.trackSurface||'asphalt');const dirt=/dirt|tierra|gravel|grava|offroad/i.test(raw);return dirt?(l==='en'?'DIRT':'TIERRA'):(l==='en'?'ASPHALT':'ASFALTO');}
 function points(scene,key){const t=trackDef(scene,key);const raw=t?.raceCenterline||t?.centerline||t?.meta?.centerline||[];return(Array.isArray(raw)?raw:[]).map(p=>Array.isArray(p)?{x:Number(p[0]),y:Number(p[1])}:{x:Number(p?.x),y:Number(p?.y)}).filter(p=>Number.isFinite(p.x)&&Number.isFinite(p.y));}
 function svg(list,closed=true){if(list.length<2)return'<div class="tdr-rload-map-empty">TDR</div>';const xs=list.map(p=>p.x),ys=list.map(p=>p.y),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys),bw=Math.max(1,maxX-minX),bh=Math.max(1,maxY-minY),sw=420,sh=250,pad=20,s=Math.min((sw-pad*2)/bw,(sh-pad*2)/bh),ox=(sw-bw*s)/2-minX*s,oy=(sh-bh*s)/2-minY*s,d=trackPreviewSvgPath(list,{closed,scale:s,offsetX:ox,offsetY:oy});return`<svg viewBox="0 0 ${sw} ${sh}" aria-hidden="true"><path class="tdr-rload-track-glow" d="${d}"/><path class="tdr-rload-track-road" d="${d}"/><path class="tdr-rload-track-line" d="${d}"/></svg>`;}

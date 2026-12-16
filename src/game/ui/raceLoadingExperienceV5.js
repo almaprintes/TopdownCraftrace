@@ -1,3 +1,4 @@
+import {raceLoadingSelection} from './raceLoadingSelection.js';
 import {trackPreviewSvgPath} from '../tracks/trackPreviewPath.js';
 import { installRaceLoadingExperience as installV4 } from './raceLoadingExperienceV4.js';
 import { getLanguage } from '../i18n/index.js';
@@ -15,6 +16,8 @@ function selectedTrackKey(scene){
   if(duelKey)return duelKey;
   const rallyKey=scene?._raceEntryData?.rallyCompetitionEntry?.trackId;
   if(rallyKey)return rallyKey;
+  const picked=raceLoadingSelection(scene)?.key;
+  if(picked&&TRACK_REGISTRY?.[picked])return picked;
   const runtime=String(scene?.trackKey||'').trim();
   const persisted=String(ls('tdr2:trackKey','')).trim();
   // Track Studio can launch a temporary/custom circuit that must stay authoritative.
