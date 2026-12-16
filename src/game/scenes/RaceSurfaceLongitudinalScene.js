@@ -79,8 +79,7 @@ export class RaceScene extends MaterialRaceScene {
     this._materialEdgeWear = null;
     if(!IS_PROD_BUILD&&isLegacyCircuit(this.trackKey)){
       paintLegacyCircuitMarkings(this);
-      // Classic illustrated backgrounds already contain their own decor.
-      if(!this._legacySimpleGround)addCircuitEnvironment(this,this.track.geom.center,this.track.meta.trackWidth);
+      addCircuitEnvironment(this,this.track.geom.center,this.track.meta.trackWidth);
       return;
     }
 
