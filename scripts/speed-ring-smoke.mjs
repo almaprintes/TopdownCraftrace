@@ -4,6 +4,7 @@ import {createServer} from 'vite';
 import {RING as ring,SPEED_RING_ID as id,speedRingOutline} from '../src/game/tracks/speedRingScenery.js';
 import {buildTrackRibbon} from '../src/game/tracks/TrackBuilder.js';
 import {gateRoadCrossings,roadGateEdges} from '../src/game/tracks/raceGateWidth.js';
+import {raceCameraZoomTarget} from '../src/game/tracks/raceCameraZoom.js';
 import {pxToMeters} from '../src/game/cars/speedUnits.js';
 
 const server=await createServer({appType:'custom',server:{middlewareMode:true},optimizeDeps:{noDiscovery:true,include:[]}});
@@ -35,6 +36,8 @@ try{
     assert.ok(match.positive.t-match.negative.t>348,'Every lane crosses every timing gate');
     assert.ok(Math.hypot(gate.b.x-gate.a.x,gate.b.y-gate.a.y)>ring.w);
   }
+  assert.equal(raceCameraZoomTarget(id,1.5),.96);
+  assert.equal(raceCameraZoomTarget('santa-cruz',1.5),1.5);
   const [wall]=createTrackEnvironment(id).linearBarriers;
   const outer=speedRingOutline(ring.r+ring.w/2+61);
   assert.deepEqual(wall.points.at(-1),wall.points[0]);

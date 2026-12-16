@@ -2332,6 +2332,9 @@ if(this._sharedRallyScale||(!IS_PROD_BUILD&&isImageNativeTrackScene(this))){
   this.zoom=arafoRaceCameraZoom(this.trackKey,this.track,0,true,!!this._sharedRallyScale) ??
     raceCameraZoomTarget(this.trackKey,this.zoom,true);
   this._zoomCurrent=this.zoom;
+} else if(this.trackKey===SPEED_RING_ID) {
+  this.zoom=raceCameraZoomTarget(this.trackKey,this._zoomGameplayMax);
+  this._zoomCurrent=this.zoom;
 }
 this.cameras.main.stopFollow();
 if(this._sharedRallyScale)this.cameras.main.centerOn(this.carBody.x,this.carBody.y);
