@@ -54,12 +54,13 @@ export function openJinamarOnlineLobby(scene,{initialRoom=null,inviteCode:incomi
  const courseSave=element('button',t('Guardar','Save'),'cr4-primary');courseSave.type='submit';
  const courseCancel=element('button',t('Cancelar','Cancel'));courseCancel.type='button';
  const option=(select,value,label)=>{const node=element('option',label);node.value=value;select.append(node);};
- const trackName=id=>id===JINAMAR_ONLINE_FORMAT.trackId?'Jinámar':getTrackPublicName(id,en?'en':'es');
+ const trackName=id=>id===JINAMAR_ONLINE_FORMAT.trackId?'Jinámar':
+  getTrackPublicName(friendlyCourse(id,1,'forward')?.trackId??id,en?'en':'es');
  for(const id of FRIENDLY_COURSES)option(trackChoice,id,trackName(id));
  for(const laps of FRIENDLY_LAPS)option(lapChoice,String(laps),String(laps));
  option(directionChoice,'forward',t('Normal','Normal'));
  option(directionChoice,'reverse',t('Inverso','Reverse'));
- function field(label,select){const node=element('label',label);node.append(select);return node;}
+ function field(label,select){const node=element('label',label);select.setAttribute('aria-label',label);node.append(select);return node;}
  const courseActions=element('div','','cr4-actions');courseActions.append(courseCancel,courseSave);
  courseForm.append(field(t('Circuito','Track'),trackChoice),field(t('Vueltas','Laps'),lapChoice),
   field(t('Sentido','Direction'),directionChoice),courseActions);
