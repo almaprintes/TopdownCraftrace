@@ -45,7 +45,7 @@ export class RaceScene extends CurrentRaceScene {
     this._cleanMissionSessionId=globalThis.crypto?.randomUUID?.()||
       Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
     this._cleanMissionRejectedSeen=Number(this._tdrRejectedLapCount)||0;
-    if(!this._localDuelIsolation&&!this._practiceSession)beginCleanLapMissionSession(this._cleanMissionSessionId);
+    if(!this._localDuelIsolation&&!this._practiceSession&&!this._offlineFourRace?.draftTest)beginCleanLapMissionSession(this._cleanMissionSessionId);
     this._currentLapClean=true;
     this._cleanLapAccum=CLEAN_SAMPLE_MS;
     this._liveHudClosedForSessionEnd=false;
@@ -72,7 +72,7 @@ export class RaceScene extends CurrentRaceScene {
     }catch{}
     try{window.__tdrPerfRaceActive=true;}catch{}
     this.events?.once?.('shutdown',()=>{
-      if(!this._localDuelIsolation&&!this._practiceSession)endCleanLapMissionSession(this._cleanMissionSessionId);
+      if(!this._localDuelIsolation&&!this._practiceSession&&!this._offlineFourRace?.draftTest)endCleanLapMissionSession(this._cleanMissionSessionId);
       try{window.__tdrPerfRaceActive=false;}catch{}
     });
     this.events?.once?.('destroy',()=>{try{window.__tdrPerfRaceActive=false;}catch{}});

@@ -77,4 +77,8 @@ draft.destroy();assert.ok(fakeGraphics.destroyed);
 const bridge=readFileSync(new URL('../src/game/ai/offlineFourRaceBridge.js',import.meta.url),'utf8');
 assert.match(bridge,/if\(!careerSaved&&!draftTest\)/);
 assert.match(bridge,/!story&&!gp&&!scene\._crafRaceLiveV2RoomId/);
+for(const file of ['RaceMileageStatsScene.js','RaceCleanLapScene.js']){
+  const source=readFileSync(new URL('../src/game/scenes/'+file,import.meta.url),'utf8');
+  assert.ok(source.includes('_offlineFourRace?.draftTest'),'experimental laps cannot advance '+file);
+}
 console.log('PASS Speed Ring drafting: close-only gray/cyan, progressive longitudinal benefit, shared AI rule, session and save isolation');
