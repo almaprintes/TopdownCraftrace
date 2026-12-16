@@ -146,7 +146,7 @@ export function attachOfflineFourRace(scene,config){
       id:r.human?'human':r.aiId,elapsedMs:Math.round(r.elapsedMs)
     }))):null;
     const gpCard=gpReport?weeklyGpResultCard(gpReport,id=>rows.find(r=>(r.human?'human':r.aiId)===id)?.name||id):null;
-    if(allFinished)director.cornerLearner?.save();
+    if(allFinished)director.saveOfflineLearning();
     results.style.display='flex';
     results.classList.toggle('cr4-results-waiting',!allFinished);
     results.replaceChildren();

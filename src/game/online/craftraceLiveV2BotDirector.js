@@ -1,3 +1,4 @@
+import {buildSpeedRingGpInsideLine,GP_INSIDE_LEVELS,speedRingGpInsideLevel} from '../ai/speedRingGpInsideLine.js';
 import {aiRouteFamiliarity} from '../ai/aiPilotCareer.js';
 import {matchesAtlanticoAuthorWorld} from './craftraceAtlanticoAuthorBezier.js';
 // DEV-only physical AI pilot director. ONLY the room host owns bot physics.
@@ -249,20 +250,33 @@ export class CrafRaceLive4BotDirector{
   this.aiLabLayout=this.live4GuidedGTrial?makeAiLabLayout(this.previewGuidedProfile?.samples):null;
   this.profile=this.profiles.get(3);this.spacing=Number(line.spacing||10);
   if(this.offlineRated){
-    this.profile.offlineTraceOffsets=buildOfflineRatedTraceOffsets(
-      this.profile.samples,scene.track.meta,this.lapGates.gates,this.standardExpertLine.centerline);
-    this.profile.offlineRacecraftSafe=offlineRacecraftFitsGates(
-      this.profile.samples,this.lapGates.gates,scene.track.meta?.carScale);
-  }
-  if(this.offlineRated&&offlineLearningScope&&this.profile.offlineRacecraftSafe){
-    const config=scene._offlineFourRace;
-    const recipe=offlineLapLearningRecipe(scene.trackKey,config,this.offlineVehicle);
-    const calibration=cornerLearningCalibration(scene.track.meta,this.profile.samples,
-      this.standardExpertLine.centerline,this.lapGates.gates,this.spacing,{lap:recipe==='broad'});
-    const options={scope:offlineLearningScope,trackKey:scene.trackKey,carId:config.carId,
-      vehicle:this.offlineVehicle,calibration,trace:this.profile.offlineTraceOffsets,
-      storage:offlineLearningStorage,contact:config.contact,capacity:config.capacity};
-    this.cornerLearner=recipe?createOfflineLapLearner(options):createOfflineCornerLearner(options);
+    const attachRatedLine=(profile,racingLine)=>{
+      profile.offlineTraceOffsets=buildOfflineRatedTraceOffsets(
+        profile.samples,scene.track.meta,this.lapGates.gates,racingLine.centerline);
+      profile.offlineRacecraftSafe=offlineRacecraftFitsGates(
+        profile.samples,this.lapGates.gates,scene.track.meta?.carScale);
+      if(!offlineLearningScope||!profile.offlineRacecraftSafe)return null;
+      const config=scene._offlineFourRace;
+      const recipe=offlineLapLearningRecipe(scene.trackKey,config,this.offlineVehicle);
+      const calibration=cornerLearningCalibration(scene.track.meta,profile.samples,
+        racingLine.centerline,this.lapGates.gates,this.spacing,{lap:recipe==='broad'});
+      const options={scope:offlineLearningScope,trackKey:scene.trackKey,carId:config.carId,
+        vehicle:this.offlineVehicle,calibration,trace:profile.offlineTraceOffsets,
+        storage:offlineLearningStorage,contact:config.contact,capacity:config.capacity};
+      return recipe?createOfflineLapLearner(options):createOfflineCornerLearner(options);
+    };
+    this.cornerLearner=attachRatedLine(this.profile,this.standardExpertLine);
+    if(scene.trackKey==='speed-ring-gp'&&!scene._storyRaceContext&&!scene._weeklyGpContext){
+      this.gpInsideProfiles=new Map();
+      for(const level of Object.keys(GP_INSIDE_LEVELS)){
+        const line=buildSpeedRingGpInsideLine(this.standardExpertLine,level);
+        const profile=buildTrackManeuverPlan(buildTrackSpeedProfile(line,this._bezierSpeedOptions));
+        if(!profile.valid)continue;
+        profile.live4CurveComplexity=line.metrics.meanAbsCurvature;
+        const learner=attachRatedLine(profile,line);
+        if(profile.offlineRacecraftSafe)this.gpInsideProfiles.set(level,{line,profile,learner});
+      }
+    }
   }
   const sprite=scene.carRig?.list?.find?.(item=>item?.texture?.key);
   if(!sprite)throw Error('Player car visuals unavailable');
@@ -295,6 +309,7 @@ export class CrafRaceLive4BotDirector{
    const careerElo=this.offlineRated?offlineCareerRatings[identity?.id]:null;
    const bot={seat:item.seat,difficulty:item.difficulty,
      aiPilot:Number.isFinite(careerElo)?{...identity,elo:careerElo}:identity,
+     gpInside:this.gpInsideProfiles?.get(speedRingGpInsideLevel(careerElo??identity?.elo)),
      plannerBody:body,rig,visual,style:(item.seat*2+1)%3,
      _plannerSampleIndex:best,
      _live4GDriverSkill:null,
@@ -410,7 +425,8 @@ export class CrafRaceLive4BotDirector{
   for(const bot of this.bots){
    if(bot.finished)continue;
    const settings=LIVE4_AI_LEVELS[bot.difficulty];
-   const profile=bot._bezierProfile||this.profiles.get(bot.difficulty);
+   const profile=bot.gpInside?.profile||bot._bezierProfile||this.profiles.get(bot.difficulty);
+   const learner=bot.gpInside?bot.gpInside.learner:this.cornerLearner;
    const bezierActive=(this.preview||this.live4GuidedGTrial)&&this.previewMode==='G'&&
      bot.difficulty===3&&this.previewBezierActive;
    const guidedActive=(this.preview||this.live4GuidedGTrial)&&this.previewMode==='G'&&
@@ -426,7 +442,7 @@ export class CrafRaceLive4BotDirector{
      live4GuidedApex:guidedActive?{
        guides:this.previewGuideTargets,tolerancePx:this.offlineRated?12:bot.guidedTolerancePx}:
        bezierActive?{continuousOnly:true,guides:[]}:null,
-     cornerLearning:this.cornerLearner?.drive,cornerLearningNow:now,
+     cornerLearning:learner?.drive,cornerLearningNow:now,
      cornerLearningDtMs:Number(deltaMs),
      cornerRisk:settings.cornerRisk,
      accel:Number(this.offlineVehicle?.accel||scene.accel||scene.carParams?.accel||520),
@@ -456,7 +472,7 @@ export class CrafRaceLive4BotDirector{
      d.lastAimSteps=control.precisionAimSteps;
      // Compare physical cars to the CURRENT CENTERLINE, independent of their
      // chosen race line. This is how we detect centerline hugging in practice.
-     const candidate=guidedActive?this.previewGuidedLine:this.previewActiveLine();
+     const candidate=bot.gpInside?.line||(guidedActive?this.previewGuidedLine:this.previewActiveLine());
      const occupied=measureLateralUse(candidate,body.x,body.y,control.nearestIndex);
      if(occupied){
        d.lateralCount++;
@@ -481,7 +497,7 @@ export class CrafRaceLive4BotDirector{
    // Sample progress remains telemetry only. Require swept physical crossings
    // of both checkpoints and the REAL finish gate, in race direction.
    const lapPassed=advanceLive4PhysicalLap(bot,this.lapGates,now,this.laps,localFrameMs);
-   if(lapPassed)this.cornerLearner?.finishLap(bot);
+   if(lapPassed)learner?.finishLap(bot);
    if((guidedActive||bezierActive)&&lapPassed){
      if(bezierActive){
        const lapMeasure=summarizeLive4GPhysicalLap(bot._bezierLapTelemetry,bot.completedLaps);
@@ -555,8 +571,12 @@ export class CrafRaceLive4BotDirector{
      ?Math.round(b.cornerDiagnostics.lateralNearEdge/b.cornerDiagnostics.lateralCount*100):0
   }))
  };}
+ saveOfflineLearning(){
+  this.cornerLearner?.save();
+  for(const {learner} of this.gpInsideProfiles?.values()??[])learner?.save();
+ }
  destroy(){
   for(const bot of this.bots){bot.rig?.destroy?.();bot.plannerBody?.destroy?.();}
-  this.bots=[];this.profiles.clear();this.scene=null;
+  this.bots=[];this.profiles.clear();this.gpInsideProfiles?.clear();this.scene=null;
  }
 }

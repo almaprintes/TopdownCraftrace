@@ -7,6 +7,9 @@ import {gateRoadCrossings,roadGateEdges} from '../src/game/tracks/raceGateWidth.
 import {raceCameraZoomTarget} from '../src/game/tracks/raceCameraZoom.js';
 import {pxToMeters} from '../src/game/cars/speedUnits.js';
 import {makeLive4StartingGrid} from '../src/game/online/craftraceLiveV2GridGeometry.js';
+import {buildSpeedRingGpInsideLine,GP_INSIDE_LEVELS,speedRingGpInsideLevel} from '../src/game/ai/speedRingGpInsideLine.js';
+import {buildTrackRacingLineModel} from '../src/game/ai/trackRacingLinePlanner.js';
+import {offlineRacecraftFitsGates} from '../src/game/ai/offlineRatedTrace.js';
 import {raceLoadingSelection} from '../src/game/ui/raceLoadingSelection.js';
 import {friendlyCourse} from '../src/game/online/friendlyRoomCourse.js';
 
@@ -53,6 +56,21 @@ try{
     }
     assert.ok(existsSync('public/'+selectorPhotoPath(key)));
   }
+  const baseline=buildTrackRacingLineModel(t,{apexCommitment:.22});
+  const baseDistance=length(baseline.racingLine);
+  const routes=Object.keys(GP_INSIDE_LEVELS).map(level=>buildSpeedRingGpInsideLine(baseline,level));
+  const lead=routes[2],leadDistance=length(lead.racingLine);
+  assert.deepEqual([950,1350,1750].map(speedRingGpInsideLevel),['steady','quick','lead']);
+  for(const candidate of routes){
+    assert.ok(candidate.valid);
+    assert.ok(candidate.metrics.minBoundaryClearance>=43);
+    assert.ok(offlineRacecraftFitsGates(candidate.racingLine,[t.finishLine,...t.checkpoints],t.carScale));
+  }
+  assert.ok(lead.metrics.maxAbsOffset>110);
+  assert.ok(Math.max(...lead.offsets)>60&&Math.min(...lead.offsets)<-60,'Both directions of infield turn use the inside');
+  assert.ok(baseDistance-leadDistance>25,'The faster line shortens the route, not the clock');
+  assert.ok(routes.every((line,i)=>i===0||length(line.racingLine)<length(routes[i-1].racingLine)));
+  console.log(`Speed Ring GP: leading rivals’ line is ${(baseDistance-leadDistance).toFixed(1)} m shorter, with physical gates and tyre clearance.`);
   assert.ok(raceCameraZoomTarget(id,1.5)>raceCameraZoomTarget('speed-ring',1.5));
   console.log(`Speed Ring GP: ${gpLength.toFixed(1)} m × ${pxToMeters(t.trackWidth).toFixed(1)} m, gates, infield, closed bypass, four-driver grid and modes OK.`);
 }finally{await server.close();}
