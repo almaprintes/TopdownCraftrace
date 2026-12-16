@@ -1287,15 +1287,17 @@ this._legacySimpleGround=!IS_PROD_BUILD&&!imageNativeVisual&&isLegacyCircuit(thi
 // Procedural grass/off/asphalt and its wear overlays are invisible here.
 // Building them anyway allocates extra canvases/textures and warms WebKit up
 // for no visual benefit. Classic circuits keep their exact previous path.
-if (!imageNativeVisual&&!this._legacySimpleGround) {
-  try { this.ensureBgTexture(); } catch (e) {}
-  try { this.ensureOffTexture(); } catch (e) {}
-  try {
-    this.ensureAsphaltTexture();
-    this.ensureAsphaltOverlayTexture();
-    this._dbg('asphalt OK');
-  } catch (e) {
-    this._dbg('asphalt ERROR');
+if (!imageNativeVisual) {
+  if(!this._legacySimpleGround){
+    try { this.ensureBgTexture(); } catch (e) {}
+    try { this.ensureOffTexture(); } catch (e) {}
+    try {
+      this.ensureAsphaltTexture();
+      this.ensureAsphaltOverlayTexture();
+      this._dbg('asphalt OK');
+    } catch (e) {
+      this._dbg('asphalt ERROR');
+    }
   }
 }
 try { this.ensureCarTexture(); } catch (e) {}
@@ -4108,7 +4110,7 @@ try {
   const geom = this.track?.geom;
   const cells = geom?.cells;
 
-  if (!this._legacySimpleGround && !isImageNativeTrackScene(this) && cells && this.car && !this._jinamarSceneryActive && !isPhotoRallyStage(this.trackKey) && (this._rallyBroadcastFocus||!this._iosStaticTrackRender || !this._iosStaticTrackPrepared)) {
+  if (!isImageNativeTrackScene(this) && cells && this.car && !this._legacySimpleGround && !this._jinamarSceneryActive && !isPhotoRallyStage(this.trackKey) && (this._rallyBroadcastFocus||!this._iosStaticTrackRender || !this._iosStaticTrackPrepared)) {
     const cellSize = geom.cellSize;
     const anchor=this._rallyBroadcastFocus||this.car;
     const cx = Math.floor(anchor.x / cellSize);
