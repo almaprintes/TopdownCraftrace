@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { buildTrackRibbon } from '../src/game/tracks/TrackBuilder.js';
+import {isLegacyCircuit,paintLegacyCircuitMarkings} from '../src/game/tracks/legacyCircuitPresentation.js';
 import { isImageNativeTrackScene } from '../src/game/tracks/imageNativeTrackIdentity.js';
 
 // Execute the real decorative pass with a recording Graphics sink. No copied
@@ -8,9 +9,9 @@ import { isImageNativeTrackScene } from '../src/game/tracks/imageNativeTrackIden
 const sourcePath = process.env.TDR_SURFACE_SOURCE || 'src/game/scenes/RaceSurfaceLongitudinalScene.js';
 const source = fs.readFileSync(sourcePath, 'utf8').replace(/^import .*;\n/gm, '')
   .replace('export class RaceScene', 'class RaceScene');
-const Scene = new Function('MaterialRaceScene', 'addCircuitEnvironment', 'isImageNativeTrackScene', 'console', `${source}\nreturn RaceScene;`)(
+const Scene = new Function('MaterialRaceScene', 'addCircuitEnvironment', 'isImageNativeTrackScene', 'IS_PROD_BUILD', 'isLegacyCircuit', 'paintLegacyCircuitMarkings', 'console', `${source}\nreturn RaceScene;`)(
   class { create() {} }, () => {},
-  isImageNativeTrackScene,
+  isImageNativeTrackScene,false,isLegacyCircuit,paintLegacyCircuitMarkings,
   { warn(...args) { throw new Error(args.join(' ')); } }
 );
 function render(meta, Renderer = Scene) {

@@ -259,7 +259,9 @@ export class MenuScene extends CurrentMenuScene {
         b.disabled=legacy&&b.dataset.capacity==='17';
         b.setAttribute('aria-pressed',String(b.dataset.capacity===capacity.value));
       });
-      note.textContent=legacy?tr('Circuito clásico: hasta 4 pilotos mientras se valida la parrilla grande.','Classic circuit: up to 4 drivers while the full grid is tested.'):'';
+      panel.classList.toggle('legacy-layout',legacy);
+      const fullCaption=modeButtons.find(b=>b.dataset.capacity==='17')?.querySelector('small');
+      if(fullCaption)fullCaption.textContent=legacy?tr('Clásicos: hasta 4 pilotos','Classics: up to 4 drivers'):tr('17 pilotos en pista','17 drivers on track');
       lapPills.sync();diffPills.sync();
 
     };

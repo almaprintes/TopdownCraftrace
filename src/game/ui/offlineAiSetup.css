@@ -35,3 +35,8 @@
 .tdr-ai-actions .tdr-ai-draft[hidden],.tdr-ai-actions .tdr-ai-start[hidden]{display:none}
 .tdr-ai-setup .tdr-ai-actions.draft-only{grid-template-columns:1fr}
 @media (max-width:380px) and (orientation:portrait){.tdr-ai-setup .tdr-ai-actions.has-draft{grid-template-columns:1fr}}
+@media(max-height:400px) and (orientation:landscape){
+ .tdr-racing-menu .tdr-ai-setup.legacy-layout{gap:4px;padding-block:4px}
+ .tdr-racing-menu .tdr-ai-setup.legacy-layout .tdr-ai-mode img{height:clamp(48px,16vh,64px)}
+ .tdr-racing-menu .tdr-ai-setup.legacy-layout .tdr-ai-extra summary{min-height:34px;padding-block:7px}
+}

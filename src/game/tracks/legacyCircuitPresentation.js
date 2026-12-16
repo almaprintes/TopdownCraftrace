@@ -88,3 +88,32 @@ export function paintLegacyCircuitMarkings(scene){
   for(const s of lines)graphics.lineBetween(s.a.x,s.a.y,s.b.x,s.b.y);
   scene._edgeProbe=graphics;
 }
+
+// Rasterizing world-sized masked TileSprites on old tracks is costlier than
+// the whole track's topology. Paint the asphalt quads once into one Graphics
+// buffer, with no masks, textures or per-frame culling work. Physics still
+// reads the original indexed quads.
+export function mountLegacyCircuitGround(scene){
+  const geom=scene.track?.geom;
+  if(!geom?.cells?.size||!scene.worldW||!scene.worldH)return false;
+  const dirt=dirtTrack(scene.trackKey),forest=scene.trackKey==='forest-endurance';
+  const field=scene.add.graphics().setScrollFactor(1).setDepth(-90);
+  field.fillStyle(dirt?0x4c5937:forest?0x365743:0x426847,1);
+  field.fillRect(0,0,scene.worldW,scene.worldH);
+  if(!dirt){
+    field.fillStyle(forest?0x3c5c46:0x496e4d,1);
+    for(let y=72;y<scene.worldH;y+=144)
+      field.fillRect(0,y,scene.worldW,Math.min(72,scene.worldH-y));
+  }
+  const road=scene.add.graphics().setScrollFactor(1).setDepth(10);
+  road.fillStyle(dirt?0x8b6b4d:0x434b56,1);
+  const seen=new Set();
+  for(const cell of geom.cells.values())for(const poly of cell.polys){
+    if(seen.has(poly))continue;
+    seen.add(poly);
+    road.fillPoints(poly.map(xy),true);
+  }
+  scene._legacyGroundObjects=[field,road];
+  scene.uiCam?.ignore?.(scene._legacyGroundObjects);
+  return true;
+}

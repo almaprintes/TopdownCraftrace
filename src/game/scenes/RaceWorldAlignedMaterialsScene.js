@@ -1,3 +1,5 @@
+import {IS_PROD_BUILD} from '../buildTarget.js';
+import {isLegacyCircuit} from '../tracks/legacyCircuitPresentation.js';
 import { RaceScene as RealSurfaceRaceScene } from './RaceRealSurfaceAssetsScene.js';
 import { getTrackBeautyLayerConfig } from '../tracks/trackBeautyLayers.js';
 import { isImageNativeTrackScene } from '../tracks/imageNativeTrackIdentity.js';
@@ -52,7 +54,7 @@ export class RaceScene extends RealSurfaceRaceScene {
   preload() {
     super.preload?.();
     const trackId = trackIdFrom(this._beautyInitData, this);
-    const cfg = isImageNativeTrackScene(this) ? null : getTrackBeautyLayerConfig(trackId);
+    const cfg = isImageNativeTrackScene(this)||!IS_PROD_BUILD&&isLegacyCircuit(trackId) ? null : getTrackBeautyLayerConfig(trackId);
     this._beautyPreloadConfig = cfg;
     if (cfg?.useBeautyLayer && cfg?.assetsAvailable) {
       for (const tile of cfg.tiles || []) {
@@ -81,7 +83,7 @@ export class RaceScene extends RealSurfaceRaceScene {
       mountKartingVectorTrackOutline(this);
     }
     const trackId = trackIdFrom(data, this);
-    const cfg = isImageNativeTrackScene(this) ? null : getTrackBeautyLayerConfig(trackId);
+    const cfg = isImageNativeTrackScene(this)||!IS_PROD_BUILD&&isLegacyCircuit(trackId) ? null : getTrackBeautyLayerConfig(trackId);
     this._beautyConfig = cfg;
     if (isImageNativeTrackScene(this)) {
       // The common loader has already decoded the photograph.

@@ -38,6 +38,7 @@ import { queueJinamarScenery } from '../jinamar/nativeScenery.mjs';
 import {SPEED_RING_ID,mountSpeedRingScenery} from '../tracks/speedRingScenery.js';
 import {SPEED_RING_GP_ID,mountSpeedRingGpScenery} from '../tracks/speedRingGpScenery.js';
 import {VOLCANO_TRI_OVAL_ID,mountVolcanoTriOvalScenery} from '../tracks/volcanoTriOvalScenery.js';
+import {isLegacyCircuit,mountLegacyCircuitGround} from '../tracks/legacyCircuitPresentation.js';
 import {isStockCarCircuit} from '../tracks/stockCarCircuitIds.js';
 import { buildTrackRibbon } from '../tracks/TrackBuilder.js';
 import { prepareRallyCurveTrack } from '../tracks/rallyCurveContinuity.js';
@@ -1280,11 +1281,13 @@ if (this.physics.world.debugGraphic) {
 }
 const isoraPilot = !IS_PROD_BUILD && isPhotoRallyStage(this.trackKey);
 const imageNativeVisual = isImageNativeTrackScene(this)||isoraPilot||this._jinamarSceneryActive===true;
+this._legacyGroundObjects=[];
+this._legacySimpleGround=!IS_PROD_BUILD&&!imageNativeVisual&&isLegacyCircuit(this.trackKey)&&mountLegacyCircuitGround(this);
 // A published/photo-authored road is already rendered by GPU WebP tiles.
 // Procedural grass/off/asphalt and its wear overlays are invisible here.
 // Building them anyway allocates extra canvases/textures and warms WebKit up
 // for no visual benefit. Classic circuits keep their exact previous path.
-if (!imageNativeVisual) {
+if (!imageNativeVisual&&!this._legacySimpleGround) {
   try { this.ensureBgTexture(); } catch (e) {}
   try { this.ensureOffTexture(); } catch (e) {}
   try {
@@ -1677,6 +1680,8 @@ if (isStockCarCircuit(this.trackKey)) {
  if(this.trackKey===SPEED_RING_GP_ID)mountSpeedRingGpScenery(this);
  else if(this.trackKey===VOLCANO_TRI_OVAL_ID)mountVolcanoTriOvalScenery(this);
  else if(this.trackKey===SPEED_RING_ID)mountSpeedRingScenery(this);
+} else if (this._legacySimpleGround) {
+ this.bgOff=null;this.bgGrass=null;this._grassMaskGfx=null;this._grassMask=null;
 } else if (!imageNativeVisual && this._compactJinamarOnlineArt) {
  // Keep the road and collisions if the small baked overview cannot load.
  // Never allocate world-sized procedural tiles or masks on this iOS path.
@@ -2041,6 +2046,7 @@ this._isInBand = (band, x, y) => {
     if (isStage && isIOSRaceDevice()) this._iosStaticTrackPrepared = true;
     this._iosStaticTrackPrepared = !!(isStage && isIOSRaceDevice());
     this._iosStaticTrackInitialReady = !this._iosStaticTrackRender;
+    if(this._legacySimpleGround){this._iosStaticTrackPrepared=true;this._iosStaticTrackInitialReady=true;}
 this._hudLog(`[track geom] cells=${this.track.geom?.cells?.size ?? 'null'} cull=${this._cullEnabled?'ON':'OFF'}`);
  this._trackCells = this.track.geom?.cells?.size ?? null;
 this._trackDiag = `cells=${this._trackCells}`;
@@ -3193,6 +3199,7 @@ if (!IS_PROD_BUILD && isIOSRaceDevice()) {
 // UI cam: ignorar fondos del mundo y máscaras
 if (this.bgOff) this.uiCam.ignore(this.bgOff);
 if (this.bgGrass) this.uiCam.ignore(this.bgGrass);
+if(this._legacyGroundObjects?.length)this.uiCam.ignore(this._legacyGroundObjects);
 if (this._grassMaskGfx) this.uiCam.ignore(this._grassMaskGfx);
 
 // =================================================
@@ -4101,7 +4108,7 @@ try {
   const geom = this.track?.geom;
   const cells = geom?.cells;
 
-  if (!isImageNativeTrackScene(this) && cells && this.car && !this._jinamarSceneryActive && !isPhotoRallyStage(this.trackKey) && (this._rallyBroadcastFocus||!this._iosStaticTrackRender || !this._iosStaticTrackPrepared)) {
+  if (!this._legacySimpleGround && !isImageNativeTrackScene(this) && cells && this.car && !this._jinamarSceneryActive && !isPhotoRallyStage(this.trackKey) && (this._rallyBroadcastFocus||!this._iosStaticTrackRender || !this._iosStaticTrackPrepared)) {
     const cellSize = geom.cellSize;
     const anchor=this._rallyBroadcastFocus||this.car;
     const cx = Math.floor(anchor.x / cellSize);
