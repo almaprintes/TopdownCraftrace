@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {draftOpportunity,reducedDraftDrag,createSpeedRingDraft,isSpeedRingDraftTest} from '../src/game/ai/speedRingDraft.js';
+import {draftOpportunity,reducedDraftDrag,createSpeedRingDraft,isSpeedRingDraftTest,speedRingWakeOpacity,SPEED_RING_WAKE_ART} from '../src/game/ai/speedRingDraft.js';
 import {makeOfflineFourRace,prepareOfflineFourLaunch} from '../src/game/ai/offlineFourRace.js';
 import {createSpeedRingRacecraft,speedRingPassStraight,speedRingTrafficPose} from '../src/game/ai/speedRingRacecraft.js';
 import {kmhToPxps,metersToPx} from '../src/game/cars/speedUnits.js';
@@ -22,7 +22,14 @@ assert.equal(draftOpportunity({...follower(10),fx:-1},[leader]),null);
 assert.equal(draftOpportunity(follower(10),[leader],()=>false),null);
 assert.equal(wake(22).strength,0,'local preview before the wake');
 assert.ok(wake(9).strength>.9);
-assert.ok(wake(9,1).strength<wake(9).strength);
+assert.ok(wake(9,1.3).strength<wake(9).strength);
+assert.ok(wake(9,1.3).strength>.2,'a slightly offset driver still catches the wake');
+assert.ok(wake(9,1.55).strength>0,'wider capture beyond the old edge');
+assert.ok(SPEED_RING_WAKE_ART.length<metersToPx(16.8)&&SPEED_RING_WAKE_ART.width>metersToPx(3.28));
+assert.ok(SPEED_RING_WAKE_ART.activeAlpha<.18);
+assert.equal(speedRingWakeOpacity(0,.5),0);assert.equal(speedRingWakeOpacity(.55,0),0);
+assert.ok(speedRingWakeOpacity(.55,.18)<speedRingWakeOpacity(.55,.43));
+assert.equal(speedRingWakeOpacity(1,.5),0);
 assert.ok(wake(19).strength<wake(14).strength);
 const second={...leader,x:metersToPx(8)};
 assert.equal(draftOpportunity(follower(9),[second,leader]).lead,leader);
@@ -54,27 +61,40 @@ assert.ok(botStep(1,305)>botStep(0,305));
 assert.equal(botStep(1,560),botStep(0,560),'same hard cap and braking');
 const sprite=(d,l=0,v=fast)=>({x:metersToPx(d),y:metersToPx(l),rotation:0,body:{velocity:{x:v,y:0}}});
 const lead={plannerBody:sprite(0)};
-const fakeGraphics={visible:false,paints:0,color:0,setDepth(){return this;},setVisible(v){this.visible=v;return this;},
- clear(){this.paints=0;return this;},fillStyle(c){this.color=c;return this;},fillPoints(){this.paints++;return this;},
- lineStyle(){return this;},lineBetween(){return this;},destroy(){this.destroyed=true;}};
-const scene={carBody:sprite(-30),_isOnTrack:()=>true,add:{graphics:()=>fakeGraphics}};
+const fakeImage={visible:false,color:0,width:0,length:0,setDepth(){return this;},setOrigin(){return this;},
+ setVisible(v){this.visible=v;return this;},setPosition(){return this;},setRotation(){return this;},
+ setDisplaySize(l,w){this.length=l;this.width=w;return this;},setTint(c){this.color=c;return this;},
+ setAlpha(a){this.alpha=a;return this;},destroy(){this.destroyed=true;}};
+let textureUploads=0;
+const textures={exists:()=>textureUploads>0,createCanvas:()=>({getContext:()=>({
+ createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData(image){assert.ok(image.data.some(x=>x>0));}
+}),refresh(){textureUploads++;}})};
+const scene={carBody:sprite(-30),_isOnTrack:()=>true,textures,add:{image:()=>fakeImage}};
 const draft=createSpeedRingDraft(scene,[lead]);
 draft.step(true,false);
-assert.equal(fakeGraphics.visible,false);
+assert.equal(fakeImage.visible,false);
 scene.carBody=sprite(-22);draft.step(true,false);
-assert.ok(fakeGraphics.visible&&fakeGraphics.paints===6&&fakeGraphics.color===0xcedce8);
+assert.ok(fakeImage.visible&&fakeImage.color===0xc9d8e2&&fakeImage.alpha===SPEED_RING_WAKE_ART.previewAlpha);
 assert.equal(draft.playerStrength,0);
 scene.carBody=sprite(-9);draft.step(true,false);
-assert.ok(fakeGraphics.color===0x60dcff&&draft.playerStrength>.9);
+assert.ok(fakeImage.color===0x66d7f0&&draft.playerStrength>.9);
+assert.equal(fakeImage.length,SPEED_RING_WAKE_ART.length);
+assert.equal(fakeImage.width,SPEED_RING_WAKE_ART.width);
+scene.carBody=sprite(-9,2.1);draft.step(true,false);
+assert.ok(draft.playerStrength>.8,'small movement cannot drop the effect in a single frame');
+for(let i=0;i<20;i++)draft.step(true,false);
+assert.equal(draft.playerStrength,0,'no stored boost after leaving the physical wake');
 scene.carBody=sprite(-9,4);draft.step(true,false);
-assert.ok(!fakeGraphics.visible&&!draft.playerStrength);
+assert.ok(!fakeImage.visible&&!draft.playerStrength);
 scene.carBody=sprite(9);draft.step(true,false);
 assert.ok(draft.forBot(lead)>.9,'AI can draft behind the human under the same conditions');
 scene.carBody=sprite(-9,0,-fast);draft.step(true,false);
-assert.ok(!fakeGraphics.visible&&!draft.playerStrength,'no benefit in reverse');
+assert.ok(!fakeImage.visible&&!draft.playerStrength,'no benefit in reverse');
 scene._pauseModal={isConnected:true};draft.step(true,false);
-assert.ok(!fakeGraphics.visible&&!draft.playerStrength&&!draft.forBot(lead));
-draft.destroy();assert.ok(fakeGraphics.destroyed);
+assert.ok(!fakeImage.visible&&!draft.playerStrength&&!draft.forBot(lead));
+draft.destroy();assert.ok(fakeImage.destroyed);
+const another=createSpeedRingDraft(scene,[]);another.destroy();
+assert.equal(textureUploads,1,'fade texture uploads once per game');
 const bridge=readFileSync(new URL('../src/game/ai/offlineFourRaceBridge.js',import.meta.url),'utf8');
 assert.match(bridge,/if\(!careerSaved&&!draftTest\)/);
 assert.match(bridge,/!story&&!gp&&!scene\._crafRaceLiveV2RoomId/);
@@ -87,26 +107,32 @@ console.log('PASS Speed Ring drafting: close-only gray/cyan, progressive longitu
 const racer=(key,seat,x,y,speed)=>({key,seat,x:metersToPx(x),y:metersToPx(y),fx:1,fy:0,speed,vx:speed,vy:0});
 const trailing=racer('me',1,0,0,330),ahead=racer('lead',0,8,0,300);
 const left=racer('left',2,2,-3.35,320),right=racer('right',3,2,3.35,320);
-const context={dt:1/60,now:1,onTrack:()=>true,straight:true,wake:.8};
+const context={dt:1/60,now:1,onTrack:()=>true,straight:true,wake:.8,wakeLead:'lead'};
 const racecraft=createSpeedRingRacecraft();
-const blocked=racecraft.command(trailing,[trailing,ahead,left,right],context);
+const distant=racer('lead',0,14,0,300);
+for(let i=0;i<90;i++)assert.equal(racecraft.command(trailing,[trailing,distant],
+ {...context,now:1+i/60}).phase,'follow','stay in the long draft rather than dodging it');
+const equal=racer('lead',0,7,0,330);
+assert.equal(racecraft.command(trailing,[trailing,equal],{...context,now:2.55}).phase,'follow',
+ 'do not pull out at equal pace without a clean-air margin');
+const blocked=racecraft.command(trailing,[trailing,ahead,left,right],{...context,now:2.6});
 assert.equal(blocked.phase,'follow','no turn into an occupied lane');
 assert.equal(blocked.offset,0);
 const slower=racer('me',1,4,0,330);
-assert.ok(racecraft.command(slower,[slower,ahead,left,right],context).speedLimit<330,'lift behind traffic');
-const makesPass=racecraft.command(trailing,[trailing,ahead,left],context);
+assert.ok(racecraft.command(slower,[slower,ahead,left,right],{...context,now:2.65}).speedLimit<330,'lift behind traffic');
+const makesPass=racecraft.command(trailing,[trailing,ahead,left],{...context,now:2.7});
 assert.equal(makesPass.phase,'pass');
 assert.ok(makesPass.offset>0&&makesPass.offset<metersToPx(.2),'take the free side, progressively');
 
 let choice;
 for(let i=1;i<=100;i++){
- choice=racecraft.command(trailing,[trailing,ahead,left],{...context,now:1+i/60});
+ choice=racecraft.command(trailing,[trailing,ahead,left],{...context,now:2.7+i/60});
 }
 assert.ok(choice.offset>metersToPx(3));
 const alongside=racer('me',1,8,3.35,330);
-assert.equal(racecraft.command(alongside,[alongside,ahead],{...context,now:3}).phase,'pass','hold line while alongside');
+assert.equal(racecraft.command(alongside,[alongside,ahead],{...context,now:4.5}).phase,'pass','hold line while alongside');
 const clear=racer('me',1,16,3.35,330);
-assert.equal(racecraft.command(clear,[clear,ahead],{...context,now:4}).phase,'return','only merge when clear');
+assert.equal(racecraft.command(clear,[clear,ahead],{...context,now:4.6}).phase,'return','only merge when clear');
 assert.equal(createSpeedRingRacecraft().command(trailing,[trailing,ahead],
  {...context,straight:false}).phase,'follow','no new pass into a bend');
 assert.equal(speedRingPassStraight(profile.samples,170,10,330),true);

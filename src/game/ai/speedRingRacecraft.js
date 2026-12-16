@@ -17,7 +17,7 @@ export function speedRingTrafficPose(car,samples,index){
   const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);
   if(len<1)return car;
   const fx=dx/len,fy=dy/len;
-  return {...car,fx,fy,speed:Math.max(0,dot(car.vx,car.vy,fx,fy))};
+  return {...car,noseX:car.fx,noseY:car.fy,fx,fy,speed:Math.max(0,dot(car.vx,car.vy,fx,fy))};
 }
 
 export function speedRingPassStraight(samples,index,spacing,speed){
@@ -68,14 +68,18 @@ function nearestAhead(car,field){
 export function createSpeedRingRacecraft(){
   const states=new Map();
   return {
-    command(car,field,{dt,now,onTrack,straight,wake}){
+    command(car,field,{dt,now,onTrack,straight,wake,wakeLead}){
       let state=states.get(car.key);
       if(!state){
-        state={phase:'follow',offset:0,goal:0,until:0,target:null,wakeAt:-Infinity};
+        state={phase:'follow',offset:0,goal:0,until:0,target:null,wakeTarget:null,wakeSeconds:0};
         states.set(car.key,state);
       }
       const front=nearestAhead(car,field);
-      if(wake>.035)state.wakeAt=now;
+      const drafting=!!front&&wake>.055&&(wakeLead==null||wakeLead===front.key);
+      if(state.wakeTarget!==front?.key){
+        state.wakeTarget=front?.key;state.wakeSeconds=0;
+      }
+      state.wakeSeconds=drafting?Math.min(1.3,state.wakeSeconds+dt):Math.max(0,state.wakeSeconds-dt*1.6);
       const merge=()=>laneFree(car,-state.offset,m(7),field,onTrack,states);
       if(state.phase==='pass'){
         const target=field.find(other=>other.key===state.target);
@@ -94,10 +98,21 @@ export function createSpeedRingRacecraft(){
         state.phase='follow';state.until=now+.65;
       }
       const gain=front?car.speed-front.speed:0;
-      const hadDraft=now-state.wakeAt<1.6;
-      const obstruction=front&&front.speed<kmhToPxps(16)&&front.ahead<m(8);
-      if(state.phase==='follow'&&now>=state.until&&front&&front.ahead<m(15)&&
-         straight&&(obstruction||car.speed>kmhToPxps(28)&&(gain>8||hadDraft&&gain>-9))){
+      // Only pull out after closing into a short passing window. Being in
+      // the wake is not itself a reason to dodge: the follower needs a
+      // sustained draft and positive closing speed before it commits.
+      const window=clamp(m(8.4)+Math.max(0,gain-9)*.58,m(8.4),m(9.8));
+      const cleanAirMargin=(car.cleanAirSpeed??0)-(front?.speed??0);
+      const measuredRun=state.wakeSeconds>=.50&&gain>=7;
+      // The safety headway can hold the pair at equal speed before the move.
+      // Permit a late pass only if the chassis can actually pull clear in
+      // clean air, not because a wake happened to be present a moment ago.
+      const closeRun=state.wakeSeconds>=.85&&gain>=-3&&cleanAirMargin>=14&&front?.ahead<=m(7.6);
+      const draftPass=drafting&&(measuredRun||closeRun);
+      const openPass=!drafting&&gain>=19&&front?.ahead<=m(8);
+      const obstruction=front&&front.speed<kmhToPxps(16)&&front.ahead<m(11.7);
+      if(state.phase==='follow'&&now>=state.until&&front&&(obstruction||front.ahead<window)&&
+         straight&&(obstruction||car.speed>kmhToPxps(28)&&(draftPass||openPass))){
         const sign=car.seat%2===0?1:-1;
         const range=Math.max(m(10),Math.min(m(20),front.ahead+m(4)));
         const side=[sign,-sign].find(s=>laneFree(car,s*LANE,range,field,onTrack,states));
@@ -116,10 +131,17 @@ export function createSpeedRingRacecraft(){
         // A safety target applies until the car is physically clear laterally,
         // not just because its AI selected 'pass'. No nose-to-tail pushing.
         speedLimit=Math.max(0,front.speed+(front.ahead-safe)*1.45);
+        // A nearly stopped car needs a little rolling speed for real
+        // steering to work. Only allow it during an already selected pass,
+        // pointing away from the obstruction with a full nose clearance.
+        const yawAway=dot(car.noseX??car.fx,car.noseY??car.fy,-car.fy,car.fx);
+        if(state.phase==='pass'&&front.speed<kmhToPxps(12)&&front.ahead>m(3.2)&&
+          yawAway*Math.sign(state.goal)>.42&&yawAway*front.side<=0)
+          speedLimit=Math.max(speedLimit,kmhToPxps(8));
       }
       // Drivers use different pedal pressure in clean air; a passing driver
       // commits normal full throttle. Never increase engine output or maxFwd.
-      const throttle=state.phase==='pass'?1:[.86,.94,.88,1,.92,.89,.97][car.seat%7];
+      const throttle=state.phase==='pass'||drafting?1:[.86,.94,.88,1,.92,.89,.97][car.seat%7];
       return {offset:state.offset,speedLimit,throttle,phase:state.phase};
     },
     clear(){states.clear();}

@@ -1,14 +1,14 @@
 import {createSpeedRingRacecraft,speedRingPassStraight,speedRingTrafficPose} from './speedRingRacecraft.js';
-import {kmhToPxps,metersToPx} from '../cars/speedUnits.js';
+import {attainableTopSpeedPxps,kmhToPxps,metersToPx} from '../cars/speedUnits.js';
 
 export const DRAFT_TEST_TRACK='speed-ring';
 const MAX_DRAG_REDUCTION=.20;
 const NEAR=metersToPx(3.2),FAR=metersToPx(20),PREVIEW=metersToPx(23.5);
-const START_SPEED=kmhToPxps(34),FULL_SPEED=kmhToPxps(62);
+const START_SPEED=kmhToPxps(31),FULL_SPEED=kmhToPxps(62);
 const clamp01=n=>Math.max(0,Math.min(1,n));
 const smooth=n=>{const x=clamp01(n);return x*x*(3-2*x);};
 const band=(x,low,high)=>smooth((x-low)/(high-low));
-const widthAt=d=>metersToPx(.86+.78*clamp01((d-NEAR)/(FAR-NEAR)));
+const widthAt=d=>metersToPx(1.20+1.04*clamp01((d-NEAR)/(FAR-NEAR)));
 
 export function isSpeedRingDraftTest(config){
   return config?.draftTest===true&&config?.trackKey===DRAFT_TEST_TRACK&&config?.rated===false;
@@ -31,11 +31,11 @@ export function draftOpportunity(follower,leaders,onTrack=()=>true){
     const dx=follower.x-lead.x,dy=follower.y-lead.y;
     const gap=-(dx*lead.fx+dy*lead.fy),lateral=Math.abs(-dx*lead.fy+dy*lead.fx);
     const heading=follower.fx*lead.fx+follower.fy*lead.fy;
-    if(gap<NEAR||gap>PREVIEW||heading<.92||lateral>widthAt(gap)+metersToPx(1.05)||
+    if(gap<NEAR||gap>PREVIEW||heading<.875||lateral>widthAt(gap)+metersToPx(1.10)||
       !onTrack((follower.x+lead.x)/2,(follower.y+lead.y)/2))continue;
     const strength=band(gap,NEAR,metersToPx(6))*(1-band(gap,metersToPx(12),FAR))*
-      (1-band(lateral,widthAt(gap)*.44,widthAt(gap)))*
-      band(Math.min(follower.speed,lead.speed),START_SPEED,FULL_SPEED)*band(heading,.92,.99);
+      (1-band(lateral,widthAt(gap)*.51,widthAt(gap)))*
+      band(Math.min(follower.speed,lead.speed),START_SPEED,FULL_SPEED)*band(heading,.875,.985);
     // Prefer a usable wake. When neither is usable, only preview the closest.
     const score=(strength>.001?2+strength:0)-gap/PREVIEW*.20;
     if(score>priority){priority=score;best={lead,gap,strength};}
@@ -53,35 +53,81 @@ export function reducedDraftDrag(body,dirX,dirY,exponent,strength){
   body.velocity.x+=dirX*retained;body.velocity.y+=dirY*retained;
 }
 
-function paintWake(graphics,wake,onTrack){
-  graphics.clear();
-  if(!wake)return;
-  const {lead,strength}=wake,{x,y,fx,fy}=lead,nx=-fy,ny=fx;
-  const active=strength>.001;
-  const color=active?0x60dcff:0xcedce8,length=FAR-NEAR;
-  const edge=(distance,side)=>{
-    const w=widthAt(distance)*side;
-    return {x:x-fx*distance+nx*w,y:y-fy*distance+ny*w};
-  };
-  // Six tapered, fading sections read as a soft strip, not another lane.
-  for(let i=0;i<6;i++){
-    const a=NEAR+length*i/6,b=NEAR+length*(i+1)/6;
-    const points=[edge(a,-1),edge(a,1),edge(b,1),edge(b,-1)];
-    if(!points.every(p=>onTrack(p.x,p.y)))continue;
-    const alpha=(active?.18+.10*strength:.12)*(1-i*.135);
-    graphics.fillStyle(color,alpha).fillPoints(points,true);
-    if(active)graphics.lineStyle(2,color,alpha*1.35).lineBetween(points[0].x,points[0].y,points[3].x,points[3].y)
-      .lineBetween(points[1].x,points[1].y,points[2].x,points[2].y);
+// Visual only: a shorter, broader footprint than the physics box, with one
+// feathered stamp reused by every race. No strokes or layered polygons.
+export const SPEED_RING_WAKE_ART=Object.freeze({
+  length:metersToPx(12.4),width:metersToPx(4.0),previewAlpha:.075,activeAlpha:.155
+});
+const WAKE_TEXTURE='tdr-speed-ring-wake-soft-v2';
+const WAKE_PIXELS_X=128,WAKE_PIXELS_Y=52;
+export function speedRingWakeOpacity(u,v){
+  const halfWidth=.68+.32*(1-u);
+  const lateral=Math.abs(v*2-1)/halfWidth;
+  return band(u,0,.40)*(1-band(u,.82,1))*(1-band(lateral,.40,1));
+}
+function makeWakeVisual(scene){
+  if(!scene.add?.image||!scene.textures?.createCanvas)return null;
+  if(!scene.textures.exists(WAKE_TEXTURE)){
+    const tex=scene.textures.createCanvas(WAKE_TEXTURE,WAKE_PIXELS_X,WAKE_PIXELS_Y);
+    if(!tex)return null;
+    const ctx=tex.getContext(),image=ctx.createImageData(WAKE_PIXELS_X,WAKE_PIXELS_Y);
+    for(let y=0;y<WAKE_PIXELS_Y;y++)for(let x=0;x<WAKE_PIXELS_X;x++){
+      const i=(y*WAKE_PIXELS_X+x)*4;
+      image.data[i]=image.data[i+1]=image.data[i+2]=255;
+      image.data[i+3]=Math.round(255*speedRingWakeOpacity(x/(WAKE_PIXELS_X-1),y/(WAKE_PIXELS_Y-1)));
+    }
+    ctx.putImageData(image,0,0);tex.refresh();
   }
+  const image=scene.add.image(0,0,WAKE_TEXTURE).setOrigin(1,.5).setDepth(17).setVisible(false);
+  scene.uiCam?.ignore?.(image);
+  return image;
+}
+function paintWake(image,wake,onTrack){
+  if(!image)return;
+  if(!wake){image.setVisible(false);return;}
+  const {lead,strength}=wake,{x,y,fx,fy}=lead;
+  const px=x-fx*NEAR,py=y-fy*NEAR;
+  let length=SPEED_RING_WAKE_ART.length;
+  const edge=SPEED_RING_WAKE_ART.width*.40;
+  // Bend or road edge: shorten the decorative footprint, never move the
+  // aero zone. Test across the footprint, not just down its centre.
+  for(const fraction of [.33,.67,1]){
+    const distance=SPEED_RING_WAKE_ART.length*fraction,cx=px-fx*distance,cy=py-fy*distance;
+    if(!onTrack(cx-fy*edge,cy+fx*edge)||!onTrack(cx+fy*edge,cy-fx*edge)){
+      length=distance-SPEED_RING_WAKE_ART.length*.24;break;
+    }
+  }
+  if(length<SPEED_RING_WAKE_ART.length*.28){image.setVisible(false);return;}
+  const active=strength>.001;
+  const {previewAlpha,activeAlpha,width}=SPEED_RING_WAKE_ART;
+  image.setPosition(px,py).setRotation(Math.atan2(fy,fx)).setDisplaySize(length,width)
+    .setTint(active?0x66d7f0:0xc9d8e2)
+    .setAlpha(active?previewAlpha+(activeAlpha-previewAlpha)*strength:previewAlpha).setVisible(true);
 }
 
 export function createSpeedRingDraft(scene,bots,{profileFor,spacing=10}={}){
   const onTrack=(x,y)=>scene._isOnTrack?.(x,y)===true;
-  const graphics=scene.add.graphics().setDepth(17).setVisible(false);
-  scene.uiCam?.ignore?.(graphics);
+  const visual=makeWakeVisual(scene);
   let playerStrength=0;
-  const botDraft=new Map(),commands=new Map();
+  const botDraft=new Map(),commands=new Map(),hold=new Map(),potentials=new Map();
+  const PLAYER=Symbol('draft-player');
+  const strengthFor=(key,wake,dt)=>{
+    if(!wake){hold.delete(key);return 0;}
+    const old=hold.get(key),target=wake.lead.key;
+    // Keep a brief, decaying effect on a small weave within the local
+    // envelope. Leaving the envelope, reversing or going off track clears it.
+    const residual=old?.target===target?Math.max(0,old.strength-dt/.30):0;
+    const strength=Math.max(wake.strength,residual);
+    if(strength>0)hold.set(key,{target,strength});else hold.delete(key);
+    return strength;
+  };
   const racecraft=profileFor?createSpeedRingRacecraft():null;
+  if(racecraft)for(const bot of bots){
+    const params=scene.carParams??scene;
+    const pace=[0,.70,.86,1][bot.difficulty]??1,style=[1,.985,.97][bot.style]??1;
+    potentials.set(bot,attainableTopSpeedPxps({...params,
+      maxFwd:Number(params.maxFwd)*pace*style,longitudinalResponse:1},8));
+  }
   let now=0;
   return {
     get playerStrength(){return playerStrength;},
@@ -90,32 +136,33 @@ export function createSpeedRingDraft(scene,bots,{profileFor,spacing=10}={}){
     step(racing,playerFinished,dt=1/60){
       playerStrength=0;botDraft.clear();commands.clear();
       if(!racing||scene.physics?.world?.isPaused||scene._pauseModal?.isConnected){
-        graphics.setVisible(false);return;
+        hold.clear();visual?.setVisible(false);return;
       }
       dt=Math.max(.001,Math.min(.05,dt));now+=dt;
       const player=playerFinished?null:pose(scene.carBody,onTrack,scene.carBody,-1);
       const positions=bots.map(bot=>bot.finished?null:pose(bot.plannerBody,onTrack,bot,bot.seat));
       const wake=draftOpportunity(player,positions,onTrack);
-      playerStrength=wake?.strength||0;
-      graphics.setVisible(!!wake);
-      if(wake)paintWake(graphics,wake,onTrack);
+      playerStrength=strengthFor(PLAYER,wake,dt);
+      paintWake(visual,wake?{...wake,strength:playerStrength}:null,onTrack);
       // The trailing car, human or AI, gets the same drag reduction on gas.
       if(player)positions.push(player);
       const traffic=racecraft?positions.map((car,i)=>car&&i<bots.length?
-        speedRingTrafficPose(car,profileFor(bots[i])?.samples,bots[i]._plannerSampleIndex):car):null;
+        {...speedRingTrafficPose(car,profileFor(bots[i])?.samples,bots[i]._plannerSampleIndex),
+          cleanAirSpeed:potentials.get(bots[i])}:car):null;
       const field=traffic?.filter(Boolean);
       for(let i=0;i<bots.length;i++){
         const car=positions[i];
-        if(!car)continue;
-        const bot=bots[i],wake=draftOpportunity(car,positions,onTrack)?.strength||0;
+        const bot=bots[i];
+        if(!car){hold.delete(bot);continue;}
+        const opportunity=draftOpportunity(car,positions,onTrack),wake=strengthFor(bot,opportunity,dt);
         if(wake>0)botDraft.set(bot,wake);
         if(racecraft){
           const pilot=traffic[i];
           const straight=speedRingPassStraight(profileFor(bot)?.samples,bot._plannerSampleIndex,spacing,pilot.speed);
-          commands.set(bot,racecraft.command(pilot,field,{dt,now,onTrack,straight,wake}));
+          commands.set(bot,racecraft.command(pilot,field,{dt,now,onTrack,straight,wake,wakeLead:opportunity?.lead?.key}));
         }
       }
     },
-    destroy(){botDraft.clear();commands.clear();racecraft?.clear();graphics.destroy();}
+    destroy(){botDraft.clear();commands.clear();racecraft?.clear();hold.clear();visual?.destroy();}
   };
 }

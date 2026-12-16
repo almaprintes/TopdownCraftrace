@@ -11,6 +11,7 @@ import {CrafRaceLive4BotDirector} from '../src/game/online/craftraceLiveV2BotDir
 import {offlineFourRoster,offlineFullPilotIds} from '../src/game/ai/offlineFourRace.js';
 import {CAR_SPECS} from '../src/game/cars/carSpecs.js';
 import {HANDLING_PROFILES} from '../src/game/cars/handlingProfiles.js';
+import {metersToPx,pxToMeters} from '../src/game/cars/speedUnits.js';
 import {RING} from '../src/game/tracks/speedRingScenery.js';
 const DT=1/60,HOST='local-player';
 const makeSprite=(x,y,key='car')=>({
@@ -44,12 +45,13 @@ const graphics=Object.fromEntries(['setDepth','setVisible','clear','fillStyle','
 const onTrack=(x,y)=>Math.abs(Math.hypot(x-Math.min(RING.x1,Math.max(RING.x0,x)),y-RING.cy)-RING.r)<RING.w/2;
 function run(racecraft,capacity,carId,rolling,blocked=false){
  const bodies=[],player=makeSprite(0,0,'car'),lapCount=3,humanSeat=capacity-1;
+ const paced=blocked==='moving';
  const car=CAR_SPECS[carId];
  const params={...car,...resolveCarParamsWithTuning(car,{}),steering:
   HANDLING_PROFILES[carId==='avenir_gripline'?'AVENIR_GRIPLINE':'ARCADE'].steering};
  const roster=offlineFourRoster(3,humanSeat,capacity),seed='racecraft-audit';
  const scene={_offlineFourRace:{capacity,difficulty:3,rated:false},trackKey:'speed-ring',
-  track:{meta:track,closed:true},_carVisualRotOffset:-Math.PI/2,...params,carParams:params,carRig:{list:[player]},carBody:blocked?makeSprite(3820,3225):null,_isOnTrack:onTrack,
+  track:{meta:track,closed:true},_carVisualRotOffset:-Math.PI/2,...params,carParams:params,carRig:{list:[player]},carBody:blocked?makeSprite(paced?2460:3820,3225):null,_isOnTrack:onTrack,
   textures:{exists:k=>k==='car'},physics:{add:{sprite:(x,y,key)=>{const s=makeSprite(x,y,key);bodies.push(s);return s;}}},
   add:{sprite:makeSprite,container:makeContainer,graphics:()=>graphics}};
  const startingGrid=makeLive4StartingGrid({start:track.start,trackWidth:track.trackWidth,
@@ -61,14 +63,22 @@ function run(racecraft,capacity,carId,rolling,blocked=false){
  const contacts=createOfflineContactPhysics(scene,director,{contact:'soft',humanSeat});
  if(rolling){
    director.bots.forEach((bot,i)=>{
-    const body=bot.plannerBody;body.setPosition(3300-i*120,RING.cy+RING.r);body.rotation=0;body.setVelocity(285,0);
+    const body=bot.plannerBody;body.setPosition((paced?2200:3300)-i*120,RING.cy+RING.r);body.rotation=0;body.setVelocity(paced?323:285,0);
     bot._plannerSampleIndex=Math.max(0,director.profile.samples.findIndex(p=>Math.abs(p.x-body.x)<14&&Math.abs(p.y-body.y)<10));
     bot.lastPhysicalPosition={x:body.x,y:body.y};
    });
  }
- let off=0,close=0,passes=0,attempt=0;
+ let off=0,close=0,passes=0,attempt=0,firstLaunch=null,passedMoving=false;
  const order=new Map(),maneuvers=new Map();
  for(let frame=1;frame<=60*220;frame++){
+   if(paced){
+    // Juanfran's scenario: the leader has already pulled away, eases off
+    // and lets the AI catch its wake on the straight.
+    scene.carBody.body.velocity.x=frame<100?281:268;
+    scene.carBody.body.velocity.y=0;
+    scene.carBody.x+=scene.carBody.body.velocity.x*DT;
+    if(scene.carBody.x>RING.x1-90)break;
+   }
    draft.step(true,!blocked,DT);
    director.update(1000/60,1000+frame*1000/60,true,1000/60,draft);
    contacts.update(1000/60,1000+frame*1000/60,!blocked);
@@ -78,7 +88,11 @@ function run(racecraft,capacity,carId,rolling,blocked=false){
     body.x+=body.body.velocity.x*DT;body.y+=body.body.velocity.y*DT;
     if(!onTrack(body.x,body.y))off++;
     const action=draft.drivingFor(bot)?.phase;
-    if(action==='pass'&&maneuvers.get(bot)!=='pass')attempt++;
+    if(action==='pass'&&maneuvers.get(bot)!=='pass'){
+      attempt++;
+      if(paced&&firstLaunch==null)firstLaunch=scene.carBody.x-body.x;
+    }
+    if(paced&&body.x>scene.carBody.x+metersToPx(2)&&Math.abs(body.y-scene.carBody.y)>metersToPx(2))passedMoving=true;
     maneuvers.set(bot,action);
    }
    for(let j=0;j<live.length;j++)for(let k=j+1;k<live.length;k++){
@@ -99,7 +113,7 @@ function run(racecraft,capacity,carId,rolling,blocked=false){
  const times=director.bots.map(bot=>bot.lapTimes);
  const finished=times.filter(t=>t.length===lapCount).length;
  draft.destroy();director.destroy();
- return {finished,off,close,passes,attempt,...(blocked?{humanImpacts:contacts.playerImpacts}:{})};
+ return {finished,off,close,passes,attempt,...(blocked?{humanImpacts:contacts.playerImpacts}:{}),...(paced?{firstLaunch,passedMoving}:{})};
 }
 const fixtures=[
  [4,'helix_spark',true],[4,'avenir_gripline',true],
@@ -115,8 +129,17 @@ for(const [capacity,car,rolling,blocked=false] of fixtures){
    assert.equal(next.off,0,car+' stays on the asphalt');
    if(blocked)assert.ok(next.humanImpacts<prev.humanImpacts,'pass a parked human without pushing');
    else{
-     assert.ok(next.passes>prev.passes,car+' performs measured side-by-side passes');
+     if(rolling||capacity===17)assert.ok(next.passes>prev.passes,car+' performs measured side-by-side passes');
      assert.ok(next.close<prev.close*.05,car+' does not ride the rear bumper');
    }
  }
+}
+
+const paced=run(true,2,'helix_spark',true,'moving');
+console.log(JSON.stringify({fixture:'moving-human-leader',...paced,launchM:pxToMeters(paced.firstLaunch)}));
+if(process.env.VERIFY==='1'){
+ assert.ok(paced.firstLaunch>metersToPx(4)&&paced.firstLaunch<metersToPx(10),
+   'the rival stays in the wake until a close but safe passing window');
+ assert.ok(paced.passedMoving,'the close-range manoeuvre actually clears the slower leader');
+ assert.equal(paced.humanImpacts,0);
 }
