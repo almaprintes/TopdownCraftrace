@@ -70,3 +70,12 @@
  background:#322923;color:#ffdd9b;font-size:12px;
 }
 #cr-live4[data-jinamar-online] .jinamar-proposal .cr4-actions{margin-top:5px}
+#cr-live4[data-jinamar-online] .jinamar-fill-ai{
+ grid-column:1/-1;display:flex;flex-direction:row;align-items:center;
+ gap:8px;min-height:44px;padding:4px 7px;background:#0a1f2c;border-radius:5px;font-size:12px;
+}
+#cr-live4[data-jinamar-online] .jinamar-fill-ai input{flex:0 0 17px}
+#cr-live4[data-jinamar-online] .cr4-seat{min-height:44px;padding:5px 8px;gap:3px}
+#cr-live4[data-jinamar-online] .jinamar-chat{grid-template-rows:auto minmax(72px,1fr) auto auto}
+#cr-live4[data-jinamar-online] .jinamar-proposal{max-height:106px;overflow:auto;touch-action:pan-y;overscroll-behavior:contain}
+#cr-live4[data-jinamar-online] .jinamar-proposal-row+.jinamar-proposal-row{border-top:1px solid #8e713f;padding-top:5px;margin-top:5px}

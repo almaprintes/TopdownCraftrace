@@ -149,7 +149,7 @@ export function attachCrafRaceLive4Pilot(scene,roomId){
  };
  raceEntries.forEach(createVisual);
  let director=null,aiError=null;
- if(isHost&&!friendlyRoom){
+ if(isHost&&!jinamar&&(!friendlyRoom||raceEntries.some(x=>x.kind==='ai'))){
    try{
      director=new CrafRaceLive4BotDirector(scene,{
        roster:raceEntries,hostId,localId,

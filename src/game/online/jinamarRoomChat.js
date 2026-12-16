@@ -18,11 +18,11 @@ async function realtimeClient(token){
 // Only the established private LIVE4 room topic is used; its existing RLS checks
 // authenticated membership. The lobby never publishes or receives race state here.
 export class JinamarRoomChat{
- constructor({roomId,token,onMessage,onProposal=()=>{},onStatus,makeClient=realtimeClient,now=()=>performance.now()}){
+ constructor({roomId,token,sender=null,resolveSender=()=>null,onMessage,onProposal=()=>{},onStatus,makeClient=realtimeClient,now=()=>performance.now()}){
   this.roomId=roomId;this.token=token;this.onMessage=onMessage;this.onProposal=onProposal;this.onStatus=onStatus;
-  this.makeClient=makeClient;this.now=now;
+  this.makeClient=makeClient;this.now=now;this.sender=sender;this.resolveSender=resolveSender;
   this.client=null;this.channel=null;this.connected=false;this.closed=false;this.busy=false;
-  this.lastSent=-Infinity;this.lastReceived=-Infinity;this.seen=new Set();
+  this.lastSent=-Infinity;this.lastReceived=new Map();this.seen=new Set();
  }
  async connect(){
   if(this.closed||this.channel)return;
@@ -34,11 +34,13 @@ export class JinamarRoomChat{
    this.channel=channel;
    channel.on('broadcast',{event:ROOM_CHAT_EVENT},({payload}={})=>{
     if(this.closed||!payload||!MESSAGE_ID.test(payload.id??'')||this.seen.has(payload.id))return;
+    const from=this.resolveSender(payload.from);
+    if(this.sender&&!from)return;
     const message=roomChatText(payload.message),proposal=normalizeCourseProposal(payload.proposal),now=this.now();
-    if((!proposal&&(!message||message.length>ROOM_CHAT_MAX))||now-this.lastReceived<500)return;
-    this.lastReceived=now;this.seen.add(payload.id);
+    if((!proposal&&(!message||message.length>ROOM_CHAT_MAX))||now-(this.lastReceived.get(from)??-Infinity)<500)return;
+    this.lastReceived.set(from,now);this.seen.add(payload.id);
     if(this.seen.size>80)this.seen.delete(this.seen.values().next().value);
-    if(proposal)this.onProposal(proposal);else this.onMessage(message);
+    if(proposal)this.onProposal(proposal,from);else this.onMessage(message,from);
    });
    channel.subscribe(status=>{
     if(this.closed)return;
@@ -61,7 +63,7 @@ export class JinamarRoomChat{
   this.busy=true;
   this.lastSent=now;
   try{
-   const result=await this.channel.send({type:'broadcast',event:ROOM_CHAT_EVENT,payload:{id:crypto.randomUUID(),...body}});
+   const result=await this.channel.send({type:'broadcast',event:ROOM_CHAT_EVENT,payload:{id:crypto.randomUUID(),...(this.sender?{from:this.sender}:{}),...body}});
    return result==='ok'&&!this.closed?'ok':'offline';
   }catch{return 'offline';}
   finally{this.busy=false;}
@@ -70,6 +72,6 @@ export class JinamarRoomChat{
   if(this.closed)return;
   this.closed=true;this.connected=false;
   if(this.channel&&this.client)void this.client.removeChannel(this.channel).catch(()=>{});
-  this.channel=null;this.client=null;this.seen.clear();this.token=null;
+  this.channel=null;this.client=null;this.seen.clear();this.lastReceived.clear();this.token=null;
  }
 }

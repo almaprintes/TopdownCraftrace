@@ -113,6 +113,14 @@ export async function setFriendlyLiveV2Course(roomId,course,ready=null){
   return rpc('friendly_course',{p_room:verifyId(roomId),p_track:course.trackId,
     p_laps:course.laps,p_direction:course.direction,p_ready:ready});
 }
+export async function changeFriendlyLiveV2Grid(roomId,course,fillAi,ready=null){
+  return rpc('friendly_grid_course',{p_room:verifyId(roomId),p_track:course.trackId,
+    p_laps:course.laps,p_direction:course.direction,p_fill_ai:fillAi,p_ready:ready});
+}
+export async function startFriendlyLiveV2Grid(roomId,course,fillAi){
+  return rpc('friendly_grid_start',{p_room:verifyId(roomId),p_track:course.trackId,
+    p_laps:course.laps,p_direction:course.direction,p_fill_ai:fillAi});
+}
 export async function leaveLiveV2Lobby(roomId){
   return rpc('leave',{p_room:verifyId(roomId)});
 }

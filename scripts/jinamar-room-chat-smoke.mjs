@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {webcrypto} from 'node:crypto';
-import {friendlyCourse,friendlyCourseFromRoom,FRIENDLY_COURSES} from '../src/game/online/friendlyRoomCourse.js';
+import {friendlyCourse,friendlyCourseFromRoom,FRIENDLY_COURSES,DEFAULT_FRIENDLY_CIRCUIT,friendlyGridCanStart,friendlyGridSeat} from '../src/game/online/friendlyRoomCourse.js';
 import {ROOM_CHAT_DELAY,ROOM_CHAT_EVENT,JinamarRoomChat} from '../src/game/online/jinamarRoomChat.js';
+import {liveV2Grid} from '../src/game/online/craftraceLiveV2Roster.js';
 import {takeJinamarInvite,jinamarInviteUrl,jinamarWhatsAppInvite,rememberJinamarInvite} from '../src/game/online/jinamarRoomInvite.js';
 if(!globalThis.crypto)globalThis.crypto=webcrypto;
 const canonical='https://almaprintes.github.io/TopdownCraftrace/dev/#sala=ABC2345';
@@ -33,6 +34,24 @@ assert.deepEqual(friendlyCourseFromRoom(room),sample);
 assert.equal(friendlyCourseFromRoom({...room,physics_version:1}),null);
 assert.equal(friendlyCourseFromRoom({...room,fill_ai:true}),null);
 assert.equal(friendlyCourseFromRoom({...room,car_id:'another-car'}),null);
+assert.equal(DEFAULT_FRIENDLY_CIRCUIT.capacity,4);
+assert.equal(DEFAULT_FRIENDLY_CIRCUIT.fillWithAi,false);
+const members=Array.from({length:4},(_,seat)=>({
+ player_id:'d56a7880-20a0-4795-9168-e1fc135a8b0'+seat,seat,ready:true,online:true
+}));
+const four={...room,capacity:4,state:'waiting',host_id:members[0].player_id,ai_difficulty:2};
+for(const fill_ai of [false,true])for(const people of [1,2,3,4]){
+ const current={...four,fill_ai,members:members.slice(0,people)};
+ const grid=liveV2Grid(current);
+ assert.equal(grid.aiCount,fill_ai?4-people:0);
+ assert.equal(friendlyGridCanStart(current,grid),people>=2);
+ const set={...current,members:current.members.map((m,i)=>({...m,ready:i!==people-1}))};
+ assert.equal(friendlyGridCanStart(set,liveV2Grid(set)),false);
+ const locked_roster=current.members.map(m=>({...m,kind:'human'}));
+ if(fill_ai)for(let seat=people;seat<4;seat++)locked_roster.push({kind:'ai',seat});
+ const started={...current,state:'countdown',locked_roster};
+ assert.equal(friendlyGridSeat(started,members[0].player_id)?.seat??null,people>=2?0:null);
+}
 const inbox=[],proposals=[],notices=[],packets=[];
 let handler,status,removed=0,now=0;
 const channel={on(type,filter,fn){assert.equal(type,'broadcast');assert.equal(filter.event,ROOM_CHAT_EVENT);handler=fn;},
@@ -74,5 +93,20 @@ assert.deepEqual(notices.map(([v])=>v),[true,false,true]);
 const lobby=readFileSync(new URL('../src/game/ui/jinamarOnlineLobby.js',import.meta.url),'utf8');
 assert.doesNotMatch(lobby,/innerHTML|localStorage|craftraceLiveV2PositionLink/);
 assert.match(lobby,/closeChat\(\);root\.remove\(\)/);
-assert.match(lobby,/startLiveV2Lobby\(room\.id\)/);
-console.log('PASS Jinámar invite, chat isolation, bounds, reconnect and disposal');
+assert.match(lobby,/startFriendlyLiveV2Grid\(room\.id,cfg,fill\)/);
+const allMessages=[],allProposals=[];
+const group=new JinamarRoomChat({roomId:'room',token:'auth',sender:'host',
+ resolveSender:value=>['guest1','guest2','guest3'].includes(value)?value:null,
+ now:()=>now,onStatus:()=>{},onMessage:(value,from)=>allMessages.push([value,from]),
+ onProposal:(value,from)=>allProposals.push([value,from]),makeClient:async()=>client});
+await group.connect();status('SUBSCRIBED');
+handler({payload:{id:crypto.randomUUID(),from:'guest1',message:'Primero'}});
+handler({payload:{id:crypto.randomUUID(),from:'guest2',message:'Segundo'}});
+handler({payload:{id:crypto.randomUUID(),from:'other',message:'Fuera'}});
+handler({payload:{id:crypto.randomUUID(),from:'guest3',proposal:sample}});
+assert.deepEqual(allMessages,[['Primero','guest1'],['Segundo','guest2']]);
+assert.deepEqual(allProposals,[[sample,'guest3']]);
+assert.equal(await group.send('Listo'),'ok');
+assert.equal(packets.at(-1).payload.from,'host');
+group.close();
+console.log('PASS friendly 2–4 human grids, optional AI, group chat, proposals, invite and Jinámar isolation');

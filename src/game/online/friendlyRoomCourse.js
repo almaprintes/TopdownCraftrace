@@ -23,8 +23,8 @@ export function normalizeCourseProposal(value){return friendlyCourse(value?.trac
 export function canReverseFriendlyCourse(track){return variants.has(track)&&FRIENDLY_COURSES.includes(track);}
 export function friendlyCourseFromRoom(room){
  if(isJinamarOnlineRoom(room))return friendlyCourse(room.track_id,1,'forward');
- if(room?.physics_version!==FRIENDLY_CIRCUIT_FORMAT||room?.capacity!==2||
-  room?.fill_ai!==false||room?.car_id!==JINAMAR_ONLINE_FORMAT.carId||
+ if(room?.physics_version!==FRIENDLY_CIRCUIT_FORMAT||![2,4].includes(room?.capacity)||
+  typeof room?.fill_ai!=='boolean'||(room.capacity===2&&room.fill_ai)||room?.car_id!==JINAMAR_ONLINE_FORMAT.carId||
   !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(room.id??''))return null;
  for(const track of bases){
   const cfg=friendlyCourse(track,room.laps,room.direction);
@@ -34,4 +34,23 @@ export function friendlyCourseFromRoom(room){
 }
 export function sameFriendlyCourse(a,b){
  return !!a&&!!b&&a.trackId===b.trackId&&a.laps===b.laps&&a.direction===b.direction;
+}
+
+
+export const DEFAULT_FRIENDLY_CIRCUIT=Object.freeze({
+ ...friendlyCourse('speed-ring',3,'forward'),carId:JINAMAR_ONLINE_FORMAT.carId,capacity:4,fillWithAi:false,aiDifficulty:2
+});
+
+export function friendlyGridCanStart(room,grid){
+ return !!friendlyCourseFromRoom(room)&&room.state==='waiting'&&grid?.canStart===true&&
+  grid.humanCount>=2&&(!isJinamarOnlineRoom(room)||grid.humanCount===2);
+}
+
+export function friendlyGridSeat(room,pilotId){
+ const course=friendlyCourseFromRoom(room),roster=room?.locked_roster;
+ if(!course||!['countdown','racing'].includes(room.state)||!Array.isArray(roster)||
+  roster.length<2||roster.length>room.capacity||(room.fill_ai&&roster.length!==room.capacity))return null;
+ const human=roster.filter(x=>x?.kind==='human');
+ if(human.length<2||(!room.fill_ai&&human.length!==roster.length))return null;
+ return human.find(x=>x.player_id===pilotId)??null;
 }

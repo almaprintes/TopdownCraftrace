@@ -63,14 +63,14 @@ assert.match(read('localDuel/duelUi.js'),/onBack:\(\)=>lobbyModes\(\{focusOnline
 assert.doesNotMatch(read('ui/jinamarOnlineLobby.js'),/rallyFromCatalog/);
 assert.match(read('online/craftraceLiveV2RaceBridge.js'),/if\(friendlyCourseFromRoom\(next\)\)return openOnlineProgram\(scene,next\);/);
 assert.match(read('online/craftraceLiveV2RaceBridge.js'),/back.onclick=\(\)=>friendlyRoom\?openOnlineProgram\(scene\)/);
-assert.match(read('ui/jinamarOnlineLobby.js'),/latestGrid.humanCount!==2/);
+assert.match(read('ui/jinamarOnlineLobby.js'),/friendlyGridCanStart\(room,latestGrid\)/);
 assert.match(read('ui/jinamarOnlineLobby.js'),/makeJinamarOnlineHandoff[\s\S]+stageLive4RaceSession\(snapshot,identity\)/);
 assert.match(read('scenes/RaceScene.js'),/spawnSlot=this._jinamarOnline\?\.seat\.spawn/);
 assert.match(read('online/craftraceLiveV2RaceBridge.js'),/makeJinamarOnlineLocalClock\(venue,jinamar\)/);
 assert.match(read('online/craftraceLiveV2RaceBridge.js'),/localFinish&&!localFinish.invalid&&!localFinishPosted\)saveResult/);
 assert.doesNotMatch(read('ui/jinamarOnlineLobby.js'),/Workshop|saveAiCareerRace|trackRecords/);
 console.log('PASS Jinámar DEV beta UI/race wiring, invalid race not posted and no rewards.');
-assert.match(read('ui/jinamarOnlineLobby.js'),/await prepareTrack\(\);\s*if\(!closed\)update\(await startLiveV2Lobby/);
+assert.match(read('ui/jinamarOnlineLobby.js'),/await prepareTrack\(\);\s*if\(!closed\)update\(await startFriendlyLiveV2Grid/);
 assert.match(read('ui/jinamarOnlineLobby.js'),/await prepareTrack\(\);[\s\S]+stageLive4RaceSession\(snapshot,identity\);[\s\S]+scene\.scene\.start\('race'/);
 assert.match(read('ui/jinamarOnlineLobby.js'),/launching=false;retry\.hidden=false/);
 assert.doesNotMatch(read('ui/jinamarOnlineLobby.js'),/dispose\(\);\s*scene\.scene\.start\('race'/);
