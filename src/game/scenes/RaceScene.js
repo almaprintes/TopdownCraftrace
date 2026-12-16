@@ -36,6 +36,9 @@ import { JINAMAR_NATIVE_TRACK } from '../jinamar/nativeVenue.mjs';
 import { jinamarSceneryPlan } from '../jinamar/nativeSceneryManifest.js';
 import { queueJinamarScenery } from '../jinamar/nativeScenery.mjs';
 import {SPEED_RING_ID,mountSpeedRingScenery} from '../tracks/speedRingScenery.js';
+import {SPEED_RING_GP_ID,mountSpeedRingGpScenery} from '../tracks/speedRingGpScenery.js';
+import {VOLCANO_TRI_OVAL_ID,mountVolcanoTriOvalScenery} from '../tracks/volcanoTriOvalScenery.js';
+import {isStockCarCircuit} from '../tracks/stockCarCircuitIds.js';
 import { buildTrackRibbon } from '../tracks/TrackBuilder.js';
 import { prepareRallyCurveTrack } from '../tracks/rallyCurveContinuity.js';
 import { getLocalKartingPreview, LOCAL_KARTING_PREVIEW_KEY, LOCAL_STUDIO_VECTOR_PREVIEW_KEY } from '../tracks/localKartingPreview.js';
@@ -1667,9 +1670,11 @@ this.time.delayedCall(500, () => {
 // 3) Fondo del mundo: OFF + GRASS BAND
 // =========================
 
-if (this.trackKey===SPEED_RING_ID) {
+if (isStockCarCircuit(this.trackKey)) {
  this.bgOff=null;this.bgGrass=null;this._grassMaskGfx=null;this._grassMask=null;
- mountSpeedRingScenery(this);
+ if(this.trackKey===SPEED_RING_GP_ID)mountSpeedRingGpScenery(this);
+ else if(this.trackKey===VOLCANO_TRI_OVAL_ID)mountVolcanoTriOvalScenery(this);
+ else if(this.trackKey===SPEED_RING_ID)mountSpeedRingScenery(this);
 } else if (!imageNativeVisual && this._compactJinamarOnlineArt) {
  // Keep the road and collisions if the small baked overview cannot load.
  // Never allocate world-sized procedural tiles or masks on this iOS path.

@@ -1,3 +1,4 @@
+import {isStockCarCircuit} from './stockCarCircuitIds.js';
 import {ARAFO_RALLY_TRACK_ID,isPhotoRallyStage,photoRallyAssetTrackId} from './rallyDrivingProfile.js';
 
 // UI-only assets: each thumbnail is cropped from that exact circuit's
@@ -16,7 +17,7 @@ export const TRACK_SELECTOR_PHOTO_PATHS=Object.freeze({
 export function selectorPhotoPath(track,locked=false){
   if(locked)return null;
   const id=typeof track==='string'?track:String(track?.key||track?.id||'');
-  if(id==='speed-ring')return 'assets/tracks/selector/speed-ring.webp';
+  if(isStockCarCircuit(id))return 'assets/tracks/selector/'+id+'.webp';
   // Photo stages have baked cover artwork. The production-only Arafo
   // selector still uses its original licensed owner image.
   const prod=typeof __TDR_PROD_BUILD__!=='undefined'&&__TDR_PROD_BUILD__;

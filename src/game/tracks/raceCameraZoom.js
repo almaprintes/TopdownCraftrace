@@ -8,6 +8,8 @@ export const KARTING_CANARIAS_ZOOM_FACTOR = 1;
 export function raceCameraZoomFactor(trackKey) {
   // The wide, fast oval needs both edges and more look-ahead. Keep car scale.
   if(trackKey===SPEED_RING_ID)return .64;
+  if(trackKey==='speed-ring-gp')return .70;
+  if(trackKey==='volcano-tri-oval')return .62;
   return KARTING_CANARIAS_ZOOM_FACTOR;
 }
 // DEV camera trial for published/photo-native tracks only.

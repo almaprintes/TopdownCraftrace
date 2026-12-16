@@ -9,7 +9,7 @@ import {spawnUpstreamOfFinish} from './imageNativeDriving.js';
 import {widenAllRaceGates} from './raceGateWidth.js';
 import {makeTenerifeClockwiseTrack,TENERIFE_LEGACY_ID,TENERIFE_CLOCKWISE_ID,CLOSED_CIRCUIT_VARIANTS,makeInvertedClosedTrack} from './trackReverseVariant.js';
 
-import {SPEED_RING_ID} from './speedRingScenery.js';
+import {isStockCarCircuit} from './stockCarCircuitIds.js';
 
 const trackModules = import.meta.glob('./library/*/track.json', { eager: true });
 const HAS_REBUILT_CANARIAS=Object.hasOwn(trackModules,'./library/karting-canarias-4096/track.json');
@@ -51,7 +51,7 @@ function buildRegistry(){
     const json=mod?.default??mod;if(!json||typeof json!=='object')continue;
     const m=path.match(/\/library\/([^/]+)\/track\.json$/);if(!m)continue;
     const sourceSlug=m[1],slug=CANONICAL_SLUGS[sourceSlug]||sourceSlug;
-    if(IS_PROD_BUILD && (slug===SPEED_RING_ID||slug==='karting-canarias-narrow70'||isPhotoRallyStage(slug)))continue;
+    if(IS_PROD_BUILD && (isStockCarCircuit(slug)||slug==='karting-canarias-narrow70'||isPhotoRallyStage(slug)))continue;
     const fallbackWidth=Number(json.trackWidth)||80,isClosed=json.closed!==false;
     const direction=normalizeDirection(json.raceDirection),directionSign=direction==='reverse'?-1:1;
     const widthMultiplier=1; // Los proyectos .tdrtrack exportan su anchura definitiva.

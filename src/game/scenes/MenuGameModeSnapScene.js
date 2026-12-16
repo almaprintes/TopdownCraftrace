@@ -203,7 +203,7 @@ export class MenuScene extends CurrentMenuScene {
     const settings=node('div','tdr-ai-settings');panel.append(settings);
     const field=(label,cls='')=>{const wrap=node('div','tdr-ai-field '+cls);wrap.append(node('div','tdr-ai-label',label));settings.append(wrap);return wrap;};
     const trackField=field(tr('Circuito','Circuit'));
-    const trackNames={'speed-ring':'Speed Ring','santa-cruz':'Santa Cruz','santa-cruz-inverso':tr('Santa Cruz · Inverso','Santa Cruz · Reverse'),
+    const trackNames={'speed-ring':'Speed Ring','speed-ring-gp':'Speed Ring GP','volcano-tri-oval':'Volcano Tri-Oval','santa-cruz':'Santa Cruz','santa-cruz-inverso':tr('Santa Cruz · Inverso','Santa Cruz · Reverse'),
       'karting-canarias-4096':'Karting Canarias','karting-canarias-4096-inverso':tr('Karting Canarias · Inverso','Karting Canarias · Reverse'),
       'karting-canarias':'Karting Canarias','karting-canarias-inverso':tr('Karting Canarias · Inverso','Karting Canarias · Reverse'),
       'karting-tenerife-horario':'Karting Tenerife','karting-tenerife':tr('Karting Tenerife · Inverso','Karting Tenerife · Reverse'),
