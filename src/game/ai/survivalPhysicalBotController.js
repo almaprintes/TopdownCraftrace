@@ -8,6 +8,27 @@ const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const wrapAngle=(a)=>{while(a>Math.PI)a-=Math.PI*2;while(a<-Math.PI)a+=Math.PI*2;return a;};
 const forwardSteps=(from,to,n)=>((to-from)%n+n)%n;
 
+// A pointwise curvature spike can come from the resampling or from a small
+// offset in the planned line, not a real bend. Compare consecutive chords
+// across both the current road and turn-in distance (including both S lobes).
+const corridorCache=new WeakMap();
+function hasStraightCorridor(samples,index){
+  const n=samples.length;
+  let cache=corridorCache.get(samples);
+  if(!cache){cache=new Uint8Array(n);corridorCache.set(samples,cache);}
+  if(cache[index])return cache[index]===2;
+  const at=step=>samples[(index+step+n)%n];
+  const a=at(-3),b=at(0),c=at(4),d=at(7),e=at(12);
+  const bearing=(p,q)=>Math.atan2(q.y-p.y,q.x-p.x);
+  const axis=bearing(a,d);
+  const straight=Math.abs(wrapAngle(bearing(a,b)-axis))<.115&&
+    Math.abs(wrapAngle(bearing(b,c)-axis))<.115&&
+    Math.abs(wrapAngle(bearing(c,d)-axis))<.115&&
+    Math.abs(wrapAngle(bearing(d,e)-axis))<.20;
+  cache[index]=straight?2:1;
+  return straight;
+}
+
 function nearestSample(samples,x,y,lastIndex){
   const n=samples.length;
   let best=Number.isInteger(lastIndex)?((lastIndex%n)+n)%n:0,bestD=Infinity;
@@ -244,25 +265,42 @@ export function updateSurvivalPhysicalBot(bot,profile,params={}){
   // On a confirmed straight, follow the chord of the planned line, not
   // a moving waypoint (or a residual learned offset). Damp lateral velocity
   // before the car overshoots. Keep the existing turn-in and off-line recovery.
-  let straightGuidance=false;
+  let straightGuidance=false,shortCorrection=0;
   let railError=headingError;
-  if(params.stableStraightSteering===true&&straightLock&&
-    speed>45&&nearest.distance<Math.max(28,spacing*3)){
+  const nearStraight=params.stableStraightSteering===true&&speed>45&&
+    nearest.distance<Math.max(28,spacing*3);
+  const eligible=nearStraight&&!straightLock&&hasStraightCorridor(samples,nearest.index);
+  if(params.stableStraightSteering===true){
+    const was=Number(bot._plannerCorridorBlend||0);
+    bot._plannerCorridorBlend=eligible?Math.min(1,was+dt*5):Math.max(0,was-dt*12);
+    shortCorrection=eligible?bot._plannerCorridorBlend:0;
+  }
+  if(nearStraight&&(straightLock||shortCorrection>0)){
     const from=samples[(nearest.index-3+samples.length)%samples.length];
     const to=samples[(nearest.index+7)%samples.length];
     const dx=to.x-from.x,dy=to.y-from.y,length=Math.hypot(dx,dy);
     if(length>spacing){
-      straightGuidance=true;
+      straightGuidance=straightLock;
       const nx=-dy/length,ny=dx/length;
       const crossTrack=(body.x-from.x)*nx+(body.y-from.y)*ny;
       const lateralSpeed=velocity.x*nx+velocity.y*ny;
       const correction=clamp(Math.atan2(crossTrack+.42*lateralSpeed,
         Math.max(100,speed*.46)),-.25,.25);
       railError=wrapAngle(Math.atan2(dy,dx)-correction-body.rotation);
-    }
+    }else shortCorrection=0;
   }
   let rawSteer=clamp((straightGuidance?railError:headingError)/(precisionCornering
     ?(straightLock?.50:(ratedCircuit?.27:.33)):(straightLock?.62:.48)),-1,1);
+  if(shortCorrection>0){
+    // Avoid brisk countersteer from a waypoint hand-off. Near the line the
+    // tangent is enough; an actual climb out of the lane still keeps authority.
+    const calm=clamp(railError/.70,-1,1);
+    rawSteer+=(calm-rawSteer)*shortCorrection*.90;
+    const deadband=.025+shortCorrection*.045;
+    // Remove sub-threshold alternating corrections continuously, rather
+    // than snapping to a large command exactly when leaving the deadzone.
+    rawSteer=Math.sign(rawSteer)*Math.max(0,Math.abs(rawSteer)-deadband);
+  }
   const previousSteer=Number(bot._plannerSteerCommand||0);
   const oppositeDuringRelease=!precisionCornering&&maneuverRelease&&
     Math.sign(rawSteer)!==Math.sign(previousSteer)&&
@@ -429,6 +467,7 @@ export function updateSurvivalPhysicalBot(bot,profile,params={}){
     straightLock,
     straightDeadband,
     straightGuidance,
+    shortStraightBlend:shortCorrection,
     straightLocalCurvature:localStraightPeak,
     straightApproachCurvature:approachPeak,
     maneuverId:maneuver?.id||0,

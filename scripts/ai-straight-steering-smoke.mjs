@@ -40,3 +40,24 @@ for(const [road,spawn] of [[{...profile,samples:curved},[0,7,.1]],[profile,[55,4
   assert.deepEqual(a.plannerBody,b.plannerBody);
 }
 console.log('PASS AI straight-line steering: stable, both correction directions, unchanged turns and recovery');
+
+// A clipped reference can mark each sample as curvy despite a geometrically
+// straight sector. The short-straight guard must then arm without the old lock.
+const fineRipple=samples.map((p,i)=>({...p,y:.75*Math.sin(i*Math.PI/2),
+  curvature:.045*Math.sin(i*Math.PI/2)}));
+const rippleProfile={...profile,samples:fineRipple};
+const short=makeBot(2,5,-.05);
+let control;
+for(let i=0;i<16;i++){
+  control=drive(short,rippleProfile,{...params,stableStraightSteering:true});
+  short.plannerBody.x+=short.plannerBody.body.velocity.x/60;
+  short.plannerBody.y+=short.plannerBody.body.velocity.y/60;
+}
+assert.equal(control.straightLock,false);
+assert.ok(control.shortStraightBlend>.90,'short geometric straight should still be detected');
+
+// Real changes of bearing must not inherit the short-straight correction.
+const strict=drive(short,{...profile,samples:curved},
+  {...params,stableStraightSteering:true});
+assert.equal(strict.shortStraightBlend,0);
+console.log('PASS short straights ignore tiny reference ripples without weakening turn-in');
