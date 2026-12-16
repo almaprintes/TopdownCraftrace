@@ -16,6 +16,7 @@ export const TRACK_SELECTOR_PHOTO_PATHS=Object.freeze({
 export function selectorPhotoPath(track,locked=false){
   if(locked)return null;
   const id=typeof track==='string'?track:String(track?.key||track?.id||'');
+  if(id==='speed-ring')return 'assets/tracks/selector/speed-ring.webp';
   // Photo stages have baked cover artwork. The production-only Arafo
   // selector still uses its original licensed owner image.
   const prod=typeof __TDR_PROD_BUILD__!=='undefined'&&__TDR_PROD_BUILD__;

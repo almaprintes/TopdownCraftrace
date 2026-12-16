@@ -33,6 +33,7 @@ import { createTrack } from '../tracks/trackRegistry.js';
 import { JINAMAR_NATIVE_TRACK } from '../jinamar/nativeVenue.mjs';
 import { jinamarSceneryPlan } from '../jinamar/nativeSceneryManifest.js';
 import { queueJinamarScenery } from '../jinamar/nativeScenery.mjs';
+import {SPEED_RING_ID,mountSpeedRingScenery} from '../tracks/speedRingScenery.js';
 import { buildTrackRibbon } from '../tracks/TrackBuilder.js';
 import { prepareRallyCurveTrack } from '../tracks/rallyCurveContinuity.js';
 import { getLocalKartingPreview, LOCAL_KARTING_PREVIEW_KEY, LOCAL_STUDIO_VECTOR_PREVIEW_KEY } from '../tracks/localKartingPreview.js';
@@ -1661,7 +1662,10 @@ this.time.delayedCall(500, () => {
 // 3) Fondo del mundo: OFF + GRASS BAND
 // =========================
 
-if (!imageNativeVisual && this._compactJinamarOnlineArt) {
+if (this.trackKey===SPEED_RING_ID) {
+ this.bgOff=null;this.bgGrass=null;this._grassMaskGfx=null;this._grassMask=null;
+ mountSpeedRingScenery(this);
+} else if (!imageNativeVisual && this._compactJinamarOnlineArt) {
  // Keep the road and collisions if the small baked overview cannot load.
  // Never allocate world-sized procedural tiles or masks on this iOS path.
  this.bgOff=null;
