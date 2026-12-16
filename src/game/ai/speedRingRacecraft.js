@@ -95,8 +95,9 @@ export function createSpeedRingRacecraft(){
       }
       const gain=front?car.speed-front.speed:0;
       const hadDraft=now-state.wakeAt<1.6;
+      const obstruction=front&&front.speed<kmhToPxps(16)&&front.ahead<m(8);
       if(state.phase==='follow'&&now>=state.until&&front&&front.ahead<m(15)&&
-         straight&&car.speed>kmhToPxps(28)&&(gain>8||hadDraft&&gain>-9)){
+         straight&&(obstruction||car.speed>kmhToPxps(28)&&(gain>8||hadDraft&&gain>-9))){
         const sign=car.seat%2===0?1:-1;
         const range=Math.max(m(10),Math.min(m(20),front.ahead+m(4)));
         const side=[sign,-sign].find(s=>laneFree(car,s*LANE,range,field,onTrack,states));

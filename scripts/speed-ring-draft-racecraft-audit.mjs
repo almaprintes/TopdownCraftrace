@@ -14,7 +14,7 @@ import {HANDLING_PROFILES} from '../src/game/cars/handlingProfiles.js';
 import {RING} from '../src/game/tracks/speedRingScenery.js';
 const DT=1/60,HOST='local-player';
 const makeSprite=(x,y,key='car')=>({
- x,y,rotation:0,displayWidth:29,displayHeight:59,texture:{key},originX:.5,originY:.5,scaleX:1,scaleY:1,
+ x,y,rotation:0,displayWidth:29,displayHeight:59,texture:{key},frame:{},originX:.5,originY:.5,scaleX:1,scaleY:1,
  alpha:1,visible:true,body:{velocity:{x:0,y:0}},
  setVisible(v){this.visible=v;return this;},
  setTexture(k){this.texture.key=k;return this;},
@@ -42,14 +42,14 @@ await vite.close();
 const graphics=Object.fromEntries(['setDepth','setVisible','clear','fillStyle','fillPoints',
  'lineStyle','lineBetween','destroy'].map(m=>[m,function(){return this;}]));
 const onTrack=(x,y)=>Math.abs(Math.hypot(x-Math.min(RING.x1,Math.max(RING.x0,x)),y-RING.cy)-RING.r)<RING.w/2;
-function run(racecraft,capacity,carId,rolling){
+function run(racecraft,capacity,carId,rolling,blocked=false){
  const bodies=[],player=makeSprite(0,0,'car'),lapCount=3,humanSeat=capacity-1;
  const car=CAR_SPECS[carId];
  const params={...car,...resolveCarParamsWithTuning(car,{}),steering:
   HANDLING_PROFILES[carId==='avenir_gripline'?'AVENIR_GRIPLINE':'ARCADE'].steering};
  const roster=offlineFourRoster(3,humanSeat,capacity),seed='racecraft-audit';
  const scene={_offlineFourRace:{capacity,difficulty:3,rated:false},trackKey:'speed-ring',
-  track:{meta:track,closed:true},...params,carParams:params,carRig:{list:[player]},_isOnTrack:onTrack,
+  track:{meta:track,closed:true},_carVisualRotOffset:-Math.PI/2,...params,carParams:params,carRig:{list:[player]},carBody:blocked?makeSprite(3820,3225):null,_isOnTrack:onTrack,
   textures:{exists:k=>k==='car'},physics:{add:{sprite:(x,y,key)=>{const s=makeSprite(x,y,key);bodies.push(s);return s;}}},
   add:{sprite:makeSprite,container:makeContainer,graphics:()=>graphics}};
  const startingGrid=makeLive4StartingGrid({start:track.start,trackWidth:track.trackWidth,
@@ -58,7 +58,7 @@ function run(racecraft,capacity,carId,rolling){
  const director=new CrafRaceLive4BotDirector(scene,{roster,hostId:HOST,localId:HOST,startingGrid,laps:lapCount,
   aiIdentitySeed:seed,aiPilotIds:capacity===17?offlineFullPilotIds(roster,seed):null});
  const draft=createSpeedRingDraft(scene,director.bots,racecraft?{spacing:director.spacing,profileFor:bot=>director.profiles.get(bot.difficulty)}:{});
- const contacts=createOfflineContactPhysics(scene,director,{contact:'soft'});
+ const contacts=createOfflineContactPhysics(scene,director,{contact:'soft',humanSeat});
  if(rolling){
    director.bots.forEach((bot,i)=>{
     const body=bot.plannerBody;body.setPosition(3300-i*120,RING.cy+RING.r);body.rotation=0;body.setVelocity(285,0);
@@ -69,9 +69,9 @@ function run(racecraft,capacity,carId,rolling){
  let off=0,close=0,passes=0,attempt=0;
  const order=new Map(),maneuvers=new Map();
  for(let frame=1;frame<=60*220;frame++){
-   draft.step(true,true,DT);
+   draft.step(true,!blocked,DT);
    director.update(1000/60,1000+frame*1000/60,true,1000/60,draft);
-   contacts.update(1000/60,1000+frame*1000/60,true);
+   contacts.update(1000/60,1000+frame*1000/60,!blocked);
    const live=director.bots.filter(b=>!b.finished);
    for(const bot of live){
     const body=bot.plannerBody;
@@ -99,20 +99,24 @@ function run(racecraft,capacity,carId,rolling){
  const times=director.bots.map(bot=>bot.lapTimes);
  const finished=times.filter(t=>t.length===lapCount).length;
  draft.destroy();director.destroy();
- return {finished,off,close,passes,attempt};
+ return {finished,off,close,passes,attempt,...(blocked?{humanImpacts:contacts.playerImpacts}:{})};
 }
 const fixtures=[
  [4,'helix_spark',true],[4,'avenir_gripline',true],
  [4,'helix_spark',false],[4,'avenir_gripline',false],
- [17,'helix_spark',false],[17,'avenir_gripline',false]
+ [17,'helix_spark',false],[17,'avenir_gripline',false],
+ [4,'helix_spark',true,true]
 ];
-for(const [capacity,car,rolling] of fixtures){
- const prev=run(false,capacity,car,rolling),next=run(true,capacity,car,rolling);
- console.log(JSON.stringify({capacity,car,rolling,prev,next}));
+for(const [capacity,car,rolling,blocked=false] of fixtures){
+ const prev=run(false,capacity,car,rolling,blocked),next=run(true,capacity,car,rolling,blocked);
+ console.log(JSON.stringify({capacity,car,rolling,blocked,prev,next}));
  if(process.env.VERIFY==='1'){
    assert.equal(next.finished,capacity-1,car+' finishes the same real gates');
    assert.equal(next.off,0,car+' stays on the asphalt');
-   assert.ok(next.passes>prev.passes,car+' performs measured side-by-side passes');
-   assert.ok(next.close<prev.close*.05,car+' does not ride the rear bumper');
+   if(blocked)assert.ok(next.humanImpacts<prev.humanImpacts,'pass a parked human without pushing');
+   else{
+     assert.ok(next.passes>prev.passes,car+' performs measured side-by-side passes');
+     assert.ok(next.close<prev.close*.05,car+' does not ride the rear bumper');
+   }
  }
 }
