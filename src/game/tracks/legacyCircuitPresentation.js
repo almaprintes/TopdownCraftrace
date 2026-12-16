@@ -1,3 +1,5 @@
+import {paintClassicScenery} from './classicCircuitScenery.js';
+
 // The original procedural catalogue, not the current photographic or stock-car
 // venues. Explicit while old layouts are being restored; no effect on future art.
 export const LEGACY_CIRCUIT_IDS=Object.freeze([
@@ -96,14 +98,12 @@ export function paintLegacyCircuitMarkings(scene){
 export function mountLegacyCircuitGround(scene){
   const geom=scene.track?.geom;
   if(!geom?.cells?.size||!scene.worldW||!scene.worldH)return false;
-  const dirt=dirtTrack(scene.trackKey),forest=scene.trackKey==='forest-endurance';
+  const dirt=dirtTrack(scene.trackKey);
   const field=scene.add.graphics().setScrollFactor(1).setDepth(-90);
-  field.fillStyle(dirt?0x4c5937:forest?0x365743:0x426847,1);
-  field.fillRect(0,0,scene.worldW,scene.worldH);
-  if(!dirt){
-    field.fillStyle(forest?0x3c5c46:0x496e4d,1);
-    for(let y=72;y<scene.worldH;y+=144)
-      field.fillRect(0,y,scene.worldW,Math.min(72,scene.worldH-y));
+  const backdrop=paintClassicScenery(field,scene.trackKey,geom,scene.worldW,scene.worldH,scene.track.meta.start);
+  if(!backdrop){
+    field.fillStyle(dirt?0x4c5937:0x426847,1);
+    field.fillRect(0,0,scene.worldW,scene.worldH);
   }
   const road=scene.add.graphics().setScrollFactor(1).setDepth(10);
   road.fillStyle(dirt?0x8b6b4d:0x434b56,1);
