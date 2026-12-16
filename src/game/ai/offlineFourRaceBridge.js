@@ -1,4 +1,4 @@
-import {createSpeedRingDraft,isSpeedRingDraftTest} from './speedRingDraft.js';
+import {createSpeedRingDraft,isCircuitDraftTest} from './speedRingDraft.js';
 import {campaignWorkshopId} from '../story/storyResultRecovery.js';
 import {attachWorkshopNotice} from '../ui/competitionWorkshopNotice.js';
 import {compactRaceReceipt,storyFinishReceipt} from '../story/storyFinishReceipt.js';
@@ -36,7 +36,7 @@ import {formatRaceResultTime as fmt,formatRaceResultGap as gapFmt} from '../ui/r
 export function attachOfflineFourRace(scene,config){
   const roster=offlineFourRoster(config.difficulty,config.humanSeat,config.capacity),hostId='local-player';
   const story=scene._storyRaceContext,gp=scene._weeklyGpContext,qual=(story?.phase??gp?.phase)==='qualifying';
-  const draftTest=isSpeedRingDraftTest(config)&&scene.trackKey===config.trackKey&&!story&&!gp&&!scene._crafRaceLiveV2RoomId&&scene._raceEntryData?.raceProgramOrigin==='circuit-ai';
+  const draftTest=isCircuitDraftTest(config,scene.track?.meta)&&scene.trackKey===config.trackKey&&!story&&!gp&&!scene._crafRaceLiveV2RoomId&&scene._raceEntryData?.raceProgramOrigin==='circuit-ai';
   const seed=config.seed,careerScope=story||gp?null:currentAiCareerScope(),careerId=newAiRaceId();
   let careerSaved=false,careerRecorded=false,careerElo=null,storyResult=null,storyError=null;
   let workshop=null,workshopSaving=false,saveWorkshop=null;

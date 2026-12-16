@@ -31,7 +31,7 @@ import {IS_PROD_BUILD} from '../buildTarget.js';
 import {estimateDirectedGateCrossing} from '../timing/subframeGateClock.js';
 import {raceCarLookTexture} from '../visual/raceCarLook.js';
 import Phaser from 'phaser';
-import { createTrack } from '../tracks/trackRegistry.js';
+import { createTrack,TRACK_REGISTRY } from '../tracks/trackRegistry.js';
 import { JINAMAR_NATIVE_TRACK } from '../jinamar/nativeVenue.mjs';
 import { jinamarSceneryPlan } from '../jinamar/nativeSceneryManifest.js';
 import { queueJinamarScenery } from '../jinamar/nativeScenery.mjs';
@@ -579,8 +579,10 @@ init(data) {
     this._usesRallyCompetitionSpec=!!this._storyJinamarContext||!!this._weeklyGpContext||!!this._storyRaceContext||!!this._recalviProcedureSetup||this._localDuelIsolation||!IS_PROD_BUILD&&data?.gameMode==='timeattack'&&!!rallyEntry?.entryId&&
       rallyEntry.trackId===data.trackKey&&rallyEntry.carId===data.carId&&
       isPhotoRallyStage(data.trackKey)&&!data.testMode&&!data.factorySpec&&!data.isoraStudioTrack&&!data.lapChallenge;
+    const draftVenue=data?.offlineFourRace?.draftTest===true&&data?.raceProgramOrigin==='circuit-ai'&&
+      !storyToken&&!gpToken&&data.trackKey===data.offlineFourRace.trackKey?TRACK_REGISTRY[data.trackKey]:null;
     this._offlineFourRace=!IS_PROD_BUILD&&data?.gameMode==='offline-ai'?
-      makeOfflineFourRace(data.offlineFourRace):null;
+      makeOfflineFourRace(data.offlineFourRace,draftVenue):null;
     const ratedWorkshopCircuit=this._offlineFourRace?.rated===true&&data?.raceProgramOrigin==='circuit-ai';
     const ratedWorkshopJinamar=!IS_PROD_BUILD&&data?.gameMode==='duel'&&data.trackKey===JINAMAR_NATIVE_TRACK&&data.rallyFromCatalog===true;
     const friendlyRoom=!IS_PROD_BUILD&&data?.gameMode==='online'&&data?.liveV2RoomId

@@ -1,16 +1,25 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {draftOpportunity,reducedDraftDrag,createSpeedRingDraft,isSpeedRingDraftTest,speedRingWakeOpacity,SPEED_RING_WAKE_ART} from '../src/game/ai/speedRingDraft.js';
+import {draftOpportunity,reducedDraftDrag,createSpeedRingDraft,isCircuitDraftTest,speedRingWakeOpacity,SPEED_RING_WAKE_ART} from '../src/game/ai/speedRingDraft.js';
 import {makeOfflineFourRace,prepareOfflineFourLaunch} from '../src/game/ai/offlineFourRace.js';
 import {createSpeedRingRacecraft,speedRingPassStraight,speedRingTrafficPose} from '../src/game/ai/speedRingRacecraft.js';
-import {kmhToPxps,metersToPx} from '../src/game/cars/speedUnits.js';
+import {attainableTopSpeedPxps,kmhToPxps,metersToPx,pxpsToKmh} from '../src/game/cars/speedUnits.js';
 import {updateRacePhysicalBot} from '../src/game/ai/raceAiController.js';
+import {CAR_SPECS} from '../src/game/cars/carSpecs.js';
+import {resolveCarParams} from '../src/game/cars/resolveCarParams.js';
 import {stepPlayerDrivetrain} from '../src/game/cars/playerDrivetrain.js';
 
 const config={trackKey:'speed-ring',carId:'helix_spark',draftTest:true};
-assert.ok(isSpeedRingDraftTest((await prepareOfflineFourLaunch(config,async()=>true)).offlineFourRace));
-for(const overrides of [{trackKey:'speed-ring-gp'},{rated:true},{draftTest:false}])
-  assert.equal(isSpeedRingDraftTest(makeOfflineFourRace({...config,...overrides})),false);
+const venue=key=>({key,closed:true,raceType:'circuit'});
+for(const key of ['speed-ring','speed-ring-gp','karting-tenerife','future-oval']){
+ const input={...config,trackKey:key},track=venue(key);
+ assert.ok(isCircuitDraftTest((await prepareOfflineFourLaunch(input,async()=>true,track)).offlineFourRace,track));
+}
+assert.equal(isCircuitDraftTest(makeOfflineFourRace({...config,rated:true},venue(config.trackKey)),venue(config.trackKey)),false);
+assert.throws(()=>makeOfflineFourRace(config));
+for(const track of [{...venue(config.trackKey),closed:false},{...venue(config.trackKey),raceType:'stage'},
+  {...venue(config.trackKey),meta:{hiddenFromTrackSelect:true}},venue('wrong-track')])
+ assert.throws(()=>makeOfflineFourRace(config,track));
 const fast=kmhToPxps(67);
 const leader={x:0,y:0,fx:1,fy:0,speed:fast};
 const follower=(d,l=0)=>({x:-metersToPx(d),y:metersToPx(l),fx:1,fy:0,speed:fast});
@@ -20,6 +29,8 @@ assert.equal(wake(10,4),null);
 assert.equal(wake(1),null);
 assert.equal(draftOpportunity({...follower(10),fx:-1},[leader]),null);
 assert.equal(draftOpportunity(follower(10),[leader],()=>false),null);
+assert.equal(draftOpportunity(follower(10),[leader],x=>Math.abs(x+metersToPx(2.5))>1),null,
+ 'no air shortcut across an off-track strip between separate turns');
 assert.equal(wake(22).strength,0,'local preview before the wake');
 assert.ok(wake(9).strength>.9);
 assert.ok(wake(9,1.3).strength<wake(9).strength);
@@ -59,6 +70,30 @@ function botStep(strength,speed){
 }
 assert.ok(botStep(1,305)>botStep(0,305));
 assert.equal(botStep(1,560),botStep(0,560),'same hard cap and braking');
+
+// First start both from the actual full-throttle clean-air equilibrium (not
+// the higher numerical safety ceiling). Release the wake without resetting
+// speed, then check it settles back to the same clean-air equilibrium.
+for(const id of ['helix_spark','avenir_gripline']){
+ const p=resolveCarParams(CAR_SPECS[id],{});
+ const baseline=attainableTopSpeedPxps(p,30);
+ const vehicle={...p,carParams:p,car:{rotation:0},_surface:'TRACK',_offlineFourBridge:{drafting:{playerStrength:1}}};
+ const body={velocity:{x:baseline,y:0}};
+ const step=()=>stepPlayerDrivetrain.call(vehicle,body,1/60,true,false,false,false,{},1,0,body.velocity.x);
+ step();
+ assert.ok(body.velocity.x>baseline&&pxpsToKmh(body.velocity.x-baseline)<1,'no instant turbo');
+ for(let i=1;i<60;i++)step();
+ const gain1=pxpsToKmh(body.velocity.x-baseline);
+ for(let i=0;i<60;i++)step();
+ const gain2=pxpsToKmh(body.velocity.x-baseline);
+ assert.ok(gain1>=2&&gain2>=gain1&&gain2<15,id+' gains usable speed without an arcade turbo');
+ const before=body.velocity.x;
+ vehicle._offlineFourBridge.drafting.playerStrength=0;step();
+ assert.ok(body.velocity.x>baseline&&body.velocity.x<before&&pxpsToKmh(before-body.velocity.x)<1,'gradual return to clean-air pace');
+ for(let i=0;i<600;i++)step();
+ assert.ok(Math.abs(body.velocity.x-baseline)<.05,id+' same steady state after wake');
+ console.log(id,JSON.stringify({cleanKmh:pxpsToKmh(baseline),gain1,gain2}));
+}
 const sprite=(d,l=0,v=fast)=>({x:metersToPx(d),y:metersToPx(l),rotation:0,body:{velocity:{x:v,y:0}}});
 const lead={plannerBody:sprite(0)};
 const fakeImage={visible:false,color:0,width:0,length:0,setDepth(){return this;},setOrigin(){return this;},

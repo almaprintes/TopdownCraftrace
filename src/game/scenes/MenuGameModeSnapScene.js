@@ -8,7 +8,7 @@ import { ISORA_RALLY_TRACK_ID, isSoloRallyTrack } from '../tracks/rallyDrivingPr
 import '../ui/offlineAiSetup.css';
 import '../ui/racingMenu.css';
 import '../ui/app-header.css';
-import {createTrack,hasTrack} from '../tracks/trackRegistry.js';
+import {createTrack,hasTrack,TRACK_REGISTRY} from '../tracks/trackRegistry.js';
 import {PUBLISHED_TRACK_IDS} from '../tracks/trackUnlocks.js';
 import {CAR_SPECS} from '../cars/carSpecs.js';
 import {makeLive4StartingGrid,live4CompactGridTrack} from '../online/craftraceLiveV2GridGeometry.js';
@@ -16,6 +16,7 @@ import { MenuScene as CurrentMenuScene } from './MenuSeasonScene.js';
 import { t, getLanguage } from '../i18n/index.js';
 import {IS_PROD_BUILD} from '../buildTarget.js';
 import {makeOfflineFourRace,prepareOfflineFourLaunch,OFFLINE_FOUR_TRACKS,OFFLINE_FOUR_LAPS,OFFLINE_DEFAULT_CONTACT,OFFLINE_FULL_TRACKS} from '../ai/offlineFourRace.js';
+import {isCircuitDraftVenue} from '../ai/speedRingDraft.js';
 import {selectedCircuitRaceId} from '../tracks/trackReverseVariant.js';
 
 const MODE_KEY='tdr2:gameMode';
@@ -211,11 +212,19 @@ export class MenuScene extends CurrentMenuScene {
       'circuito-atlantico':tr('Circuito Atlántico','Atlantic Circuit'),'circuito-atlantico-inverso':tr('Circuito Atlántico · Inverso','Atlantic Circuit · Reverse'),
       'siete-picos':tr('7 Picos','7 Picos'),'siete-picos-inverso':tr('7 Picos · Inverso','7 Picos · Reverse')};
     const installed=OFFLINE_FOUR_TRACKS.filter(id=>PUBLISHED_TRACK_IDS.includes(id)&&hasTrack(id)&&createTrack(id).closed!==false);
-    const tracks=makeSelect(installed.map(id=>[id,trackNames[id]||id]));
+    const draftMenu=rated&&!!onBack;
+    const official=new Set(installed);
+    // The test follows the authored catalogue, not a list of hardcoded ovals.
+    // Extra test venues do not become rated/reward-bearing circuits.
+    const extraDrafts=draftMenu?Object.values(TRACK_REGISTRY)
+      .filter(track=>isCircuitDraftVenue(track)&&!official.has(track.key))
+      .sort((a,b)=>a.name.localeCompare(b.name)).map(track=>track.key):[];
+    const selectable=[...installed,...extraDrafts];
+    const tracks=makeSelect(selectable.map(id=>[id,trackNames[id]||TRACK_REGISTRY[id]?.name||id]));
     tracks.setAttribute('aria-label',tr('Circuito','Circuit'));trackField.append(tracks);
     try{const chosen=selectedCircuitRaceId(this.selectedTrackKey,localStorage);if(installed.includes(chosen))tracks.value=chosen;}catch{}
     if(!rated&&installed.includes(practiceTrackKey))tracks.value=practiceTrackKey;
-    if(installed.includes(restored.trackKey))tracks.value=restored.trackKey;
+    if(selectable.includes(restored.trackKey))tracks.value=restored.trackKey;
     let carId=(restored.carId&&CAR_SPECS[restored.carId]?restored.carId:null)||(!rated&&practiceCarId)||this.selectedCarId;if(!carId)try{carId=localStorage.getItem('tdr2:carId');}catch{}
     const carField=field(tr('Tu coche','Your car'));carField.append(node('div','tdr-ai-car',CAR_SPECS[carId]?.name||carId||tr('Selecciona un coche en el garaje','Choose a car in the garage')));
     const pills=(label,options,cls)=>{const wrap=field(label,cls),select=makeSelect(options),group=node('div','tdr-ai-pills');select.hidden=true;wrap.append(select,group);const buttons=options.map(([value,name])=>{const b=node('button','',name);b.type='button';b.dataset.value=String(value);b.onclick=()=>{select.value=String(value);select.dispatchEvent(new Event('change'));};group.append(b);return b;});const sync=()=>buttons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.value===select.value)));select.addEventListener('change',sync);return {select,sync,buttons,wrap};};
@@ -241,8 +250,8 @@ export class MenuScene extends CurrentMenuScene {
       if(full&&previousCapacity!==17){shortLaps=laps.value;laps.value='5';}
       else if(!full&&previousCapacity===17)laps.value=shortLaps;
       previousCapacity=Number(capacity.value);
-      for(const option of tracks.options)option.disabled=full&&!OFFLINE_FULL_TRACKS.includes(option.value);
-      if(full&&!OFFLINE_FULL_TRACKS.includes(tracks.value))tracks.value='santa-cruz';
+      for(const option of tracks.options)option.disabled=full&&!OFFLINE_FULL_TRACKS.includes(option.value)&&!(draftMenu&&isCircuitDraftVenue(TRACK_REGISTRY[option.value]));
+      if(full&&!OFFLINE_FULL_TRACKS.includes(tracks.value)&&!(draftMenu&&isCircuitDraftVenue(TRACK_REGISTRY[tracks.value])))tracks.value='santa-cruz';
       modeButtons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.capacity===capacity.value)));
       lapPills.sync();diffPills.sync();
 
@@ -260,16 +269,22 @@ export class MenuScene extends CurrentMenuScene {
     const start=button(tr('COMENZAR CARRERA','START RACE'),true);
     const draft=node('button','tdr-ai-draft',tr('PROBAR REBUFO · SIN ELO','TRY DRAFTING · UNRATED'));
     draft.type='button';actions.prepend(draft);
-    const syncDraft=()=>{draft.hidden=!(rated&&onBack&&tracks.value==='speed-ring');actions.classList.toggle('has-draft',!draft.hidden);};
+    const syncDraft=()=>{
+      draft.hidden=!(draftMenu&&isCircuitDraftVenue(TRACK_REGISTRY[tracks.value]));
+      start.hidden=draftMenu&&!official.has(tracks.value);
+      actions.classList.toggle('has-draft',!draft.hidden);
+      actions.classList.toggle('draft-only',start.hidden);
+    };
     tracks.addEventListener('change',syncDraft);syncDraft();
     const launch=async(useDraft=false)=>{
-      if(start.disabled||useDraft&&draft.hidden)return;
+      if(start.disabled||(useDraft?draft.hidden:start.hidden))return;
       start.disabled=true;back.disabled=true;
       const controls=[...panel.querySelectorAll('button,select')].filter(el=>el!==start&&el!==back);const oldDisabled=controls.map(el=>el.disabled);controls.forEach(el=>el.disabled=true);
       note.textContent=tr('Preparando circuito y rivales…','Preparing circuit and rivals…');
       try{
         // Use the garage car shown above, including the temporary practice selection.
-        const config=makeOfflineFourRace({trackKey:tracks.value,carId,laps:Number(laps.value),difficulty:Number(difficulty.value),rated:rated&&!useDraft,draftTest:useDraft,capacity:Number(capacity.value),contact:contact.value});
+        const venue=useDraft?TRACK_REGISTRY[tracks.value]:null;
+        const config=makeOfflineFourRace({trackKey:tracks.value,carId,laps:Number(laps.value),difficulty:Number(difficulty.value),rated:rated&&!useDraft,draftTest:useDraft,capacity:Number(capacity.value),contact:contact.value},venue);
         // Validate actual geometry while the setup is still visible, for every circuit.
         const track=createTrack(config.trackKey),full=config.capacity===17;
         if(track.closed===false)throw Error(tr('La IA por vueltas requiere un circuito cerrado','AI lap racing requires a closed circuit'));
@@ -285,7 +300,7 @@ export class MenuScene extends CurrentMenuScene {
           if(await globalThis.__tdrWarmRaceScene()!==true)return false;
           const module=await import('../ai/offlineFourRaceBridge.js');
           return typeof module.attachOfflineFourRace==='function';
-        });
+        },venue);
         if(!root.isConnected||this._gameModeDom!==root||this.sys?.isActive?.()===false)return;
         try{localStorage.setItem(MODE_KEY,'offline-ai');}catch{}
         // Keep configuration visible until Phaser actually shuts down the lobby.

@@ -1,8 +1,9 @@
 import {createSpeedRingRacecraft,speedRingPassStraight,speedRingTrafficPose} from './speedRingRacecraft.js';
 import {attainableTopSpeedPxps,kmhToPxps,metersToPx} from '../cars/speedUnits.js';
 
-export const DRAFT_TEST_TRACK='speed-ring';
-const MAX_DRAG_REDUCTION=.20;
+// Arcade calibration, not a universal NASCAR coefficient. The clean-air
+// motor, safety ceiling and chassis stay untouched.
+export const MAX_DRAFT_DRAG_REDUCTION=.24;
 const NEAR=metersToPx(3.2),FAR=metersToPx(20),PREVIEW=metersToPx(23.5);
 const START_SPEED=kmhToPxps(31),FULL_SPEED=kmhToPxps(62);
 const clamp01=n=>Math.max(0,Math.min(1,n));
@@ -10,8 +11,11 @@ const smooth=n=>{const x=clamp01(n);return x*x*(3-2*x);};
 const band=(x,low,high)=>smooth((x-low)/(high-low));
 const widthAt=d=>metersToPx(1.20+1.04*clamp01((d-NEAR)/(FAR-NEAR)));
 
-export function isSpeedRingDraftTest(config){
-  return config?.draftTest===true&&config?.trackKey===DRAFT_TEST_TRACK&&config?.rated===false;
+export function isCircuitDraftVenue(track){
+  return track?.closed===true&&track.raceType==='circuit'&&track.meta?.hiddenFromTrackSelect!==true;
+}
+export function isCircuitDraftTest(config,track){
+  return config?.draftTest===true&&config.rated===false&&config.trackKey===track?.key&&isCircuitDraftVenue(track);
 }
 function pose(sprite,onTrack,key,seat){
   const x=sprite?.x,y=sprite?.y,r=sprite?.rotation,v=sprite?.body?.velocity;
@@ -33,6 +37,9 @@ export function draftOpportunity(follower,leaders,onTrack=()=>true){
     const heading=follower.fx*lead.fx+follower.fy*lead.fy;
     if(gap<NEAR||gap>PREVIEW||heading<.875||lateral>widthAt(gap)+metersToPx(1.10)||
       !onTrack((follower.x+lead.x)/2,(follower.y+lead.y)/2))continue;
+    // Do not create a wake across an infield or an adjacent switchback.
+    if(!onTrack(follower.x-dx*.25,follower.y-dy*.25)||
+       !onTrack(follower.x-dx*.75,follower.y-dy*.75))continue;
     const strength=band(gap,NEAR,metersToPx(6))*(1-band(gap,metersToPx(12),FAR))*
       (1-band(lateral,widthAt(gap)*.51,widthAt(gap)))*
       band(Math.min(follower.speed,lead.speed),START_SPEED,FULL_SPEED)*band(heading,.875,.985);
@@ -45,11 +52,14 @@ export function draftOpportunity(follower,leaders,onTrack=()=>true){
 
 export function reducedDraftDrag(body,dirX,dirY,exponent,strength){
   if(!(strength>0)||!(exponent>0))return;
-  // This is the difference to normal *longitudinal* drag, applied just before
-  // the existing speed cap. It cannot change tyre grip, engine power or yaw.
+  // Restore only the part of forward resistance saved in the wake. At low
+  // speeds this scales approximately with v² (linear baseline times v/ref).
+  // Existing drag naturally bleeds off any gained speed on exit: no clipping
+  // to a lower 'clean-air limit', no stored boost and no extra engine power.
   const forward=body.velocity.x*dirX+body.velocity.y*dirY;
   if(forward<=0)return;
-  const retained=forward*Math.expm1(exponent*MAX_DRAG_REDUCTION*clamp01(strength));
+  const speedFactor=clamp01(forward/FULL_SPEED);
+  const retained=forward*Math.expm1(exponent*MAX_DRAFT_DRAG_REDUCTION*clamp01(strength)*speedFactor);
   body.velocity.x+=dirX*retained;body.velocity.y+=dirY*retained;
 }
 
@@ -117,7 +127,7 @@ export function createSpeedRingDraft(scene,bots,{profileFor,spacing=10}={}){
     // Keep a brief, decaying effect on a small weave within the local
     // envelope. Leaving the envelope, reversing or going off track clears it.
     const residual=old?.target===target?Math.max(0,old.strength-dt/.30):0;
-    const strength=Math.max(wake.strength,residual);
+    const strength=Math.max(wake.strength,residual*band(wake.gap,NEAR,metersToPx(5.5)));
     if(strength>0)hold.set(key,{target,strength});else hold.delete(key);
     return strength;
   };
@@ -139,7 +149,7 @@ export function createSpeedRingDraft(scene,bots,{profileFor,spacing=10}={}){
         hold.clear();visual?.setVisible(false);return;
       }
       dt=Math.max(.001,Math.min(.05,dt));now+=dt;
-      const player=playerFinished?null:pose(scene.carBody,onTrack,scene.carBody,-1);
+      const player=playerFinished||scene._surface&&scene._surface!=='TRACK'?null:pose(scene.carBody,onTrack,scene.carBody,-1);
       const positions=bots.map(bot=>bot.finished?null:pose(bot.plannerBody,onTrack,bot,bot.seat));
       const wake=draftOpportunity(player,positions,onTrack);
       playerStrength=strengthFor(PLAYER,wake,dt);

@@ -32,5 +32,6 @@
 
 .tdr-ai-setup .tdr-ai-actions.has-draft{grid-template-columns:repeat(2,minmax(0,1fr))}
 .tdr-ai-actions .tdr-ai-draft{background:#102735;color:#baf1ff;border-color:#528d9f;font-size:clamp(10px,1.8vw,15px)}
-.tdr-ai-actions .tdr-ai-draft[hidden]{display:none}
+.tdr-ai-actions .tdr-ai-draft[hidden],.tdr-ai-actions .tdr-ai-start[hidden]{display:none}
+.tdr-ai-setup .tdr-ai-actions.draft-only{grid-template-columns:1fr}
 @media (max-width:380px) and (orientation:portrait){.tdr-ai-setup .tdr-ai-actions.has-draft{grid-template-columns:1fr}}
