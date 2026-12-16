@@ -6,6 +6,7 @@ import {installAdFreePromoControl} from './game/monetization/adFreeNovember.js';
 import {completeGoogleWebSignIn} from './game/online/googleWebAuth.js';
 import {completeAppleWebSignIn,APPLE_PENDING} from './game/online/appleWebAuth.js';
 import {openCloudAccountUi} from './game/social/cloudAccountUi.js';
+import {stashJinamarInviteFromUrl} from './game/online/jinamarRoomInvite.js';
 import {requiresDriverWelcome,mountDriverWelcome} from './game/social/driverWelcome.js';
 import {installCloudAutoSync} from './game/social/cloudAutoSync.js';
 import { createGame } from './game/game.js';
@@ -52,6 +53,7 @@ let __game = null;
 let googleAuthReady=false;
 const driverWelcomeRequired=requiresDriverWelcome();
 if(driverWelcomeRequired){
+  stashJinamarInviteFromUrl(location.href);
   document.documentElement.setAttribute('data-tdr-welcome-required','1');
   window.dispatchEvent(new Event('tdr:entry-wait'));
 }

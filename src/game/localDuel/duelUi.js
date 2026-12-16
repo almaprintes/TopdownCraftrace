@@ -95,7 +95,7 @@ function tile(parent,title,kicker,description,kind,action){
   return b;
 }
 
-export function mountRaceProgram(scene,lobby,returnFocus,{initial,setup:rawSetup,focusSettings=false,onlineRoom=null}={}){
+export function mountRaceProgram(scene,lobby,returnFocus,{initial,setup:rawSetup,focusSettings=false,onlineRoom=null,onlineInvite=null}={}){
   if(!lobby?.isConnected||lobby.inert)return;
   lobby.inert=true;lobby.dataset.modeChooserOpen='true';
   const host=el('div');document.body.append(host);
@@ -150,7 +150,7 @@ export function mountRaceProgram(scene,lobby,returnFocus,{initial,setup:rawSetup
           }
           const {openJinamarOnlineLobby}=await import('../ui/jinamarOnlineLobby.js');
           if(!root.isConnected)return;
-          const opened=openJinamarOnlineLobby(scene,{initialRoom,onBack:()=>lobbyModes({focusOnline:true})});
+          const opened=openJinamarOnlineLobby(scene,{initialRoom,inviteCode:autoOnline?onlineInvite:null,onBack:()=>lobbyModes({focusOnline:true})});
           if(!opened)throw Error('Online unavailable');
           root.remove();
         }catch{

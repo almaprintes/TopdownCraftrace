@@ -1,0 +1,56 @@
+#cr-live4[data-jinamar-online] .cr4-panel{
+ width:min(820px,100%);padding:0 12px 12px;max-height:100%;overflow:auto;
+ clip-path:none;overscroll-behavior:contain;border-radius:12px;
+}
+#cr-live4[data-jinamar-online] .cr4-header{
+ position:sticky;z-index:1;top:0;justify-content:flex-start;gap:12px;
+ padding:8px 0;background:#0e2230;
+}
+#cr-live4[data-jinamar-online] .cr4-title{margin:0}
+#cr-live4[data-jinamar-online] h2{font-size:clamp(17px,3vw,26px)}
+#cr-live4[data-jinamar-online] .cr4-beta{font-size:clamp(13px,2vw,17px)}
+#cr-live4[data-jinamar-online] :is(button,input:not([type=checkbox])){min-height:44px;border-radius:6px}
+#cr-live4[data-jinamar-online] input:not([type=checkbox]){width:100%;min-width:0;font-size:16px}
+#cr-live4[data-jinamar-online] .jinamar-entry{
+ display:grid;grid-template-columns: minmax(0, .8fr) minmax(0,1.3fr);gap:10px;padding:14px 0 0;
+}
+#cr-live4[data-jinamar-online] .jinamar-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;min-width:0}
+#cr-live4[data-jinamar-online] .jinamar-room{
+ display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;padding-top:10px;
+}
+#cr-live4[data-jinamar-online] .jinamar-setup{min-width:0}
+#cr-live4[data-jinamar-online] .cr4-code{
+ justify-content:flex-start;gap:5px;margin:0;padding:5px 6px;flex-wrap:wrap;
+}
+#cr-live4[data-jinamar-online] .jinamar-code-value{
+ margin-right:auto;color:#ffdb93;letter-spacing:.13em;font:900 clamp(15px,2.4vw,25px) ui-monospace,monospace;
+ user-select:all;-webkit-user-select:all;
+}
+#cr-live4[data-jinamar-online] .jinamar-whatsapp{
+ display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 7px;
+ border:1px solid #65be9c;border-radius:6px;background:#113a31;color:#c0f6da;
+ text-decoration:none;font-size:12px;font-weight:850;
+}
+#cr-live4[data-jinamar-online] .jinamar-whatsapp:focus-visible{outline:2px solid #f4ca74}
+#cr-live4[data-jinamar-online] .cr4-seats{grid-template-columns:repeat(2,minmax(0,1fr));margin:6px 0}
+#cr-live4[data-jinamar-online] .cr4-seat{min-height:54px}
+#cr-live4[data-jinamar-online] .cr4-actions{flex-wrap:wrap;gap:6px}
+#cr-live4[data-jinamar-online] .cr4-actions button{flex:1}
+#cr-live4[data-jinamar-online] button[aria-pressed=true]{color:#ccf7df;background:#173d35;border-color:#78c9ad}
+#cr-live4[data-jinamar-online] .jinamar-chat{
+ min-width:0;padding:7px;display:grid;grid-template-rows:auto minmax(72px, 1fr) auto;gap:5px;
+ border:1px solid #36566e;border-radius:8px;background:#091a27;
+}
+#cr-live4[data-jinamar-online] .jinamar-chat-header{display:flex;align-items:center;justify-content:space-between;gap:6px}
+#cr-live4[data-jinamar-online] .jinamar-chat h3{margin:0;font-size:14px}
+#cr-live4[data-jinamar-online] .jinamar-chat-header span{color:#b4cbd7;font-size:11px;text-align:right}
+#cr-live4[data-jinamar-online] .jinamar-chat-log{height:92px;overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
+#cr-live4[data-jinamar-online] .jinamar-message{
+ display:grid;gap:1px;margin:0 12px 4px 0;padding:4px 7px;background:#133044;border-radius:5px;
+ font-size:12px;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text;
+}
+#cr-live4[data-jinamar-online] .jinamar-message--mine{margin:0 0 4px 12px;background:#193a36}
+#cr-live4[data-jinamar-online] .jinamar-message b{color:#c1def0;font-size:10px}
+@media(max-width:590px){
+ #cr-live4[data-jinamar-online] .jinamar-entry,#cr-live4[data-jinamar-online] .jinamar-room{grid-template-columns:minmax(0,1fr)}
+}

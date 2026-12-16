@@ -1,3 +1,5 @@
+import {takeJinamarInvite} from '../online/jinamarRoomInvite.js';
+import {canOpenJinamarOnline} from '../online/jinamarOnlineRace.mjs';
 import {recoverCircuitWorkshop} from '../ai/circuitWorkshopRuntime.js';
 import {currentAiCareerScope} from '../ai/aiPilotCareerScope.js';
 import {consumeMenuEntry,normalizedProgramSetup} from '../navigation/gameNavigation.js';
@@ -30,7 +32,10 @@ const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 
 export class MenuScene extends CurrentMenuScene {
   create(data){
-    this._entryGameProgram=consumeMenuEntry(this.sys.settings,data);
+    const invite=canOpenJinamarOnline(IS_PROD_BUILD)?takeJinamarInvite():null;
+    this._entryOnlineInvite=invite;
+    const program=consumeMenuEntry(this.sys.settings,data);
+    this._entryGameProgram=invite?'online':program;
     this._entryOnlineRoom=this._entryGameProgram==='online'?data?.onlineRoom:null;
     this._focusModeSettings=this._entryGameProgram==='modes'&&data?.focusModeSettings===true;
     this._entryGameProgramSetup=normalizedProgramSetup(data?.programSetup);
