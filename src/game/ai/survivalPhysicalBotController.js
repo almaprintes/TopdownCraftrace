@@ -30,6 +30,12 @@ function hasStraightCorridor(samples,index){
   return straight;
 }
 
+function offsetRacingPoint(samples,point,index,offset){
+  const n=samples.length,a=samples[(index-2+n)%n],b=samples[(index+2)%n];
+  const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy)||1;
+  return {x:point.x-offset*dy/len,y:point.y+offset*dx/len};
+}
+
 function nearestSample(samples,x,y,lastIndex){
   const n=samples.length;
   let best=Number.isInteger(lastIndex)?((lastIndex%n)+n)%n:0,bestD=Infinity;
@@ -86,6 +92,10 @@ export function updateSurvivalPhysicalBot(bot,profile,params={}){
     Number(body.y),bot._plannerSampleIndex);
   bot._plannerSampleIndex=nearest.index;
 
+  const racecraft=params.draftingRacecraft;
+  const laneOffset=Number(racecraft?.offset)||0;
+  const lanePoint=laneOffset?offsetRacingPoint(samples,samples[nearest.index],nearest.index,laneOffset):null;
+  const trackingDistance=lanePoint?Math.hypot(body.x-lanePoint.x,body.y-lanePoint.y):nearest.distance;
   const spacing=Math.max(1,Number(params.spacing||10));
   // Una chicane real necesita dos lóbulos opuestos de entidad parecida. Exigir
   // energía a ambos lados evita interpretar una sucesión larga de curvas como
@@ -228,7 +238,7 @@ export function updateSurvivalPhysicalBot(bot,profile,params={}){
     speed*(.11+.04*adaptiveHorizon+anticipation)-curveSeverity*26,
     22,ratedCircuit?135+75*roomToLookAhead:110)*gDecisions.aimFactor;
   const precisionSteps=clamp(Math.round(precisionAimPx/spacing),2,ratedCircuit?20:8);
-  const recoverySteps=nearest.distance>(ratedCircuit?30:45)?Math.min(3,precisionSteps):precisionSteps;
+  const recoverySteps=trackingDistance>(ratedCircuit?30:45)?Math.min(3,precisionSteps):precisionSteps;
   // Only the experimental G Realizador provides a die and authored apexes.
   // Use the ordered guide only for local horizon and speed planning, NEVER
   // as a direct steering destination across another bend or a straight.
@@ -249,7 +259,7 @@ export function updateSurvivalPhysicalBot(bot,profile,params={}){
   // hairpin. In rated races a poor die can widen this local steering aim.
   const traceBlend=precisionCornering&&!straightLock
     ?offlineRatedTraceBlend(params.live4GDriverSkill,ratedDemand,guidedSteps,nearest.distance):0;
-  let target=samples[targetIndex];
+  let target=laneOffset?offsetRacingPoint(samples,samples[targetIndex],targetIndex,laneOffset):samples[targetIndex];
   if(traceBlend>0){
     const sample=profile.offlineTraceOffsets?.[targetIndex];
     if(sample)target={x:target.x+sample.x*traceBlend,y:target.y+sample.y*traceBlend};
@@ -269,7 +279,7 @@ export function updateSurvivalPhysicalBot(bot,profile,params={}){
   let straightGuidance=false,shortCorrection=0;
   let railError=headingError;
   const nearStraight=params.stableStraightSteering===true&&speed>45&&
-    nearest.distance<Math.max(28,spacing*3);
+    trackingDistance<Math.max(28,spacing*3);
   const eligible=nearStraight&&!straightLock&&hasStraightCorridor(samples,nearest.index);
   if(params.stableStraightSteering===true){
     const was=Number(bot._plannerCorridorBlend||0);
@@ -283,7 +293,7 @@ export function updateSurvivalPhysicalBot(bot,profile,params={}){
     if(length>spacing){
       straightGuidance=straightLock;
       const nx=-dy/length,ny=dx/length;
-      const crossTrack=(body.x-from.x)*nx+(body.y-from.y)*ny;
+      const crossTrack=(body.x-from.x)*nx+(body.y-from.y)*ny-laneOffset;
       const lateralSpeed=velocity.x*nx+velocity.y*ny;
       const correction=clamp(Math.atan2(crossTrack+.42*lateralSpeed,
         Math.max(100,speed*.46)),-.25,.25);
@@ -352,7 +362,7 @@ export function updateSurvivalPhysicalBot(bot,profile,params={}){
     maneuverActive?Number(plannedSample?.maneuverRisk||0):0
   ),0,.35);
   const riskConfidence=clamp(
-    1-Math.abs(headingError)/.42-Math.max(0,nearest.distance-10)/34,
+    1-Math.abs(headingError)/.42-Math.max(0,trackingDistance-10)/34,
     0,1
   );
   const riskScale=1+(1-profileRatio)*cornerRisk*riskConfidence;
@@ -362,7 +372,7 @@ export function updateSurvivalPhysicalBot(bot,profile,params={}){
   // por circuito: entrar algo más lento conserva agarre y evita cortar bordes.
   const controlScale=clamp(
     1-Math.abs(headingError)*.25-
-      Math.max(0,nearest.distance-((maneuverActive||maneuverRelease)?28:12))*.003,
+      Math.max(0,trackingDistance-((maneuverActive||maneuverRelease)?28:12))*.003,
     .58,1
   );
   // No preset braking for a guide. Only shed speed if steering error
@@ -375,12 +385,12 @@ export function updateSurvivalPhysicalBot(bot,profile,params={}){
   // maximum speed integrate the resulting controls; no timed penalty.
   const controlledTargetSpeed=targetSpeed*controlScale*(1-.28*missRisk)*
     gDecisions.cornerSpeedFactor*(cornerTrial?.speedFactor??1);
-  const speedError=controlledTargetSpeed-speed;
+  const speedError=Math.min(controlledTargetSpeed,racecraft?.speedLimit??Infinity)-speed;
   // DEV G pilot judgment: a less confident driver deliberately eases off
   // the gas in a bend even when a high-power car cannot reach the planner's
   // nominal speed. The actual motor/grip/drag remain exactly the same.
   const throttle=clamp((speedError-2)/34,0,1)*
-    gDecisions.throttleFactor*gTiming.throttleFactor;
+    gDecisions.throttleFactor*gTiming.throttleFactor*(racecraft?.throttle??1);
   // More cautious pilots can brake a fraction earlier IF the speed plan
   // genuinely calls for deceleration; never force unnecessary braking.
   const brake=speedError<0?clamp(

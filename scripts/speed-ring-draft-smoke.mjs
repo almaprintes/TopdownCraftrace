@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {draftOpportunity,reducedDraftDrag,createSpeedRingDraft,isSpeedRingDraftTest} from '../src/game/ai/speedRingDraft.js';
 import {makeOfflineFourRace,prepareOfflineFourLaunch} from '../src/game/ai/offlineFourRace.js';
+import {createSpeedRingRacecraft,speedRingPassStraight,speedRingTrafficPose} from '../src/game/ai/speedRingRacecraft.js';
 import {kmhToPxps,metersToPx} from '../src/game/cars/speedUnits.js';
 import {updateRacePhysicalBot} from '../src/game/ai/raceAiController.js';
 import {stepPlayerDrivetrain} from '../src/game/cars/playerDrivetrain.js';
@@ -82,3 +83,33 @@ for(const file of ['RaceMileageStatsScene.js','RaceCleanLapScene.js']){
   assert.ok(source.includes('_offlineFourRace?.draftTest'),'experimental laps cannot advance '+file);
 }
 console.log('PASS Speed Ring drafting: close-only gray/cyan, progressive longitudinal benefit, shared AI rule, session and save isolation');
+
+const racer=(key,seat,x,y,speed)=>({key,seat,x:metersToPx(x),y:metersToPx(y),fx:1,fy:0,speed,vx:speed,vy:0});
+const trailing=racer('me',1,0,0,330),ahead=racer('lead',0,8,0,300);
+const left=racer('left',2,2,-3.35,320),right=racer('right',3,2,3.35,320);
+const context={dt:1/60,now:1,onTrack:()=>true,straight:true,wake:.8};
+const racecraft=createSpeedRingRacecraft();
+const blocked=racecraft.command(trailing,[trailing,ahead,left,right],context);
+assert.equal(blocked.phase,'follow','no turn into an occupied lane');
+assert.equal(blocked.offset,0);
+const slower=racer('me',1,4,0,330);
+assert.ok(racecraft.command(slower,[slower,ahead,left,right],context).speedLimit<330,'lift behind traffic');
+const makesPass=racecraft.command(trailing,[trailing,ahead,left],context);
+assert.equal(makesPass.phase,'pass');
+assert.ok(makesPass.offset>0&&makesPass.offset<metersToPx(.2),'take the free side, progressively');
+
+let choice;
+for(let i=1;i<=100;i++){
+ choice=racecraft.command(trailing,[trailing,ahead,left],{...context,now:1+i/60});
+}
+assert.ok(choice.offset>metersToPx(3));
+const alongside=racer('me',1,8,3.35,330);
+assert.equal(racecraft.command(alongside,[alongside,ahead],{...context,now:3}).phase,'pass','hold line while alongside');
+const clear=racer('me',1,16,3.35,330);
+assert.equal(racecraft.command(clear,[clear,ahead],{...context,now:4}).phase,'return','only merge when clear');
+assert.equal(createSpeedRingRacecraft().command(trailing,[trailing,ahead],
+ {...context,straight:false}).phase,'follow','no new pass into a bend');
+assert.equal(speedRingPassStraight(profile.samples,170,10,330),true);
+assert.equal(speedRingTrafficPose({...trailing,fx:.3,fy:.9},profile.samples,170).fx,1,
+ 'traffic projects onto the road, not the changing heading as a car merges from the grid');
+console.log('PASS Speed Ring AI pass: free side, lift if blocked, hold alongside, merge safely');

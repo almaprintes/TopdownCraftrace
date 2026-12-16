@@ -71,7 +71,9 @@ export function attachOfflineFourRace(scene,config){
   const route=makeOfflineStandingsRoute(centerline,director.lapGates,scene._crafRaceLiveV2Grid?.gridBackDistance);
   const element=(tag,cls,copy)=>{const node=document.createElement(tag);if(cls)node.className=cls;if(copy!=null)node.textContent=copy;return node;};
   const hud=element('aside','tdr-offline-hud');hud.style.display='none';hud.dataset.tdrRaceUi='1';
-  const drafting=draftTest?createSpeedRingDraft(scene,director.bots):null;
+  const drafting=draftTest?createSpeedRingDraft(scene,director.bots,{
+    spacing:director.spacing,profileFor:bot=>bot._bezierProfile||director.profiles.get(bot.difficulty)
+  }):null;
   const hudHead=element('div','tdr-offline-hud-head'),position=element('b','','—/'+config.capacity),lap=element('small');
   hudHead.append(position,lap);hud.append(hudHead);
   const hudRows=roster.slice(0,4).map(()=>{const row=element('div','tdr-offline-hud-row');const cells=[element('span'),element('span'),element('span')];row.append(...cells);hud.append(row);return {row,cells};});
@@ -407,7 +409,7 @@ export function attachOfflineFourRace(scene,config){
         scene._raceStarted=false;scene.carBody?.body?.setVelocity?.(0,0);scene.carBody?.body?.setAngularVelocity?.(0);
       }
     }
-    drafting?.step(started,Boolean(playerFinish));
+    drafting?.step(started,Boolean(playerFinish),(Number(deltaMs)||16.667)/1000);
     if(drafting)director.update(deltaMs,clock,started,frameMs,drafting);
     else director.update(deltaMs,clock,started,frameMs);
     if(contacts&&started&&!scene.physics?.world?.isPaused)contacts.update(deltaMs,clock,Boolean(playerFinish));

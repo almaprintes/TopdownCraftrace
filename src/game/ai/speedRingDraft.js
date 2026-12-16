@@ -1,3 +1,4 @@
+import {createSpeedRingRacecraft,speedRingPassStraight,speedRingTrafficPose} from './speedRingRacecraft.js';
 import {kmhToPxps,metersToPx} from '../cars/speedUnits.js';
 
 export const DRAFT_TEST_TRACK='speed-ring';
@@ -12,21 +13,21 @@ const widthAt=d=>metersToPx(.86+.78*clamp01((d-NEAR)/(FAR-NEAR)));
 export function isSpeedRingDraftTest(config){
   return config?.draftTest===true&&config?.trackKey===DRAFT_TEST_TRACK&&config?.rated===false;
 }
-function pose(sprite,onTrack){
+function pose(sprite,onTrack,key,seat){
   const x=sprite?.x,y=sprite?.y,r=sprite?.rotation,v=sprite?.body?.velocity;
   if(![x,y,r,v?.x,v?.y].every(Number.isFinite)||!onTrack(x,y))return null;
   const fx=Math.cos(r),fy=Math.sin(r),speed=v.x*fx+v.y*fy;
-  if(speed<START_SPEED||Math.abs(-v.x*fy+v.y*fx)>speed*.32)return null;
-  return {x,y,fx,fy,speed};
+  return {x,y,fx,fy,speed,vx:v.x,vy:v.y,key,seat,
+    wakeReady:speed>=START_SPEED&&Math.abs(-v.x*fy+v.y*fx)<=speed*.32};
 }
 
 // Both the physics and the rendering query exactly the same wake. No best
 // speed boost is stacked across multiple cars, and no global physics is set.
 export function draftOpportunity(follower,leaders,onTrack=()=>true){
-  if(!follower)return null;
+  if(!follower||follower.wakeReady===false)return null;
   let best=null,priority=-Infinity;
   for(const lead of leaders){
-    if(!lead||lead===follower)continue;
+    if(!lead||lead===follower||lead.wakeReady===false)continue;
     const dx=follower.x-lead.x,dy=follower.y-lead.y;
     const gap=-(dx*lead.fx+dy*lead.fy),lateral=Math.abs(-dx*lead.fy+dy*lead.fx);
     const heading=follower.fx*lead.fx+follower.fy*lead.fy;
@@ -74,33 +75,47 @@ function paintWake(graphics,wake,onTrack){
   }
 }
 
-export function createSpeedRingDraft(scene,bots){
+export function createSpeedRingDraft(scene,bots,{profileFor,spacing=10}={}){
   const onTrack=(x,y)=>scene._isOnTrack?.(x,y)===true;
   const graphics=scene.add.graphics().setDepth(17).setVisible(false);
   scene.uiCam?.ignore?.(graphics);
   let playerStrength=0;
-  const botDraft=new Map();
+  const botDraft=new Map(),commands=new Map();
+  const racecraft=profileFor?createSpeedRingRacecraft():null;
+  let now=0;
   return {
     get playerStrength(){return playerStrength;},
     forBot:bot=>botDraft.get(bot)||0,
-    step(racing,playerFinished){
-      playerStrength=0;botDraft.clear();
+    drivingFor:bot=>commands.get(bot),
+    step(racing,playerFinished,dt=1/60){
+      playerStrength=0;botDraft.clear();commands.clear();
       if(!racing||scene.physics?.world?.isPaused||scene._pauseModal?.isConnected){
         graphics.setVisible(false);return;
       }
-      const player=playerFinished?null:pose(scene.carBody,onTrack);
-      const positions=bots.map(bot=>bot.finished?null:pose(bot.plannerBody,onTrack));
+      dt=Math.max(.001,Math.min(.05,dt));now+=dt;
+      const player=playerFinished?null:pose(scene.carBody,onTrack,scene.carBody,-1);
+      const positions=bots.map(bot=>bot.finished?null:pose(bot.plannerBody,onTrack,bot,bot.seat));
       const wake=draftOpportunity(player,positions,onTrack);
       playerStrength=wake?.strength||0;
       graphics.setVisible(!!wake);
       if(wake)paintWake(graphics,wake,onTrack);
       // The trailing car, human or AI, gets the same drag reduction on gas.
       if(player)positions.push(player);
+      const traffic=racecraft?positions.map((car,i)=>car&&i<bots.length?
+        speedRingTrafficPose(car,profileFor(bots[i])?.samples,bots[i]._plannerSampleIndex):car):null;
+      const field=traffic?.filter(Boolean);
       for(let i=0;i<bots.length;i++){
-        const s=draftOpportunity(positions[i],positions,onTrack)?.strength;
-        if(s>0)botDraft.set(bots[i],s);
+        const car=positions[i];
+        if(!car)continue;
+        const bot=bots[i],wake=draftOpportunity(car,positions,onTrack)?.strength||0;
+        if(wake>0)botDraft.set(bot,wake);
+        if(racecraft){
+          const pilot=traffic[i];
+          const straight=speedRingPassStraight(profileFor(bot)?.samples,bot._plannerSampleIndex,spacing,pilot.speed);
+          commands.set(bot,racecraft.command(pilot,field,{dt,now,onTrack,straight,wake}));
+        }
       }
     },
-    destroy(){botDraft.clear();graphics.destroy();}
+    destroy(){botDraft.clear();commands.clear();racecraft?.clear();graphics.destroy();}
   };
 }
