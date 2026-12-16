@@ -1,3 +1,4 @@
+import {isLegacyCircuit} from '../tracks/legacyCircuitPresentation.js';
 import {STOCK_CAR_CIRCUIT_IDS} from '../tracks/stockCarCircuitIds.js';
 import {isCircuitDraftTest} from './speedRingDraft.js';
 import {AI_ELO_PILOTS} from './craftraceAiEloLeague.js';
@@ -18,6 +19,7 @@ export const OFFLINE_DEFAULT_CONTACT='soft';
 export function makeOfflineFourRace({trackKey,carId,laps=3,difficulty=2,capacity=4,rated=false,draftTest=false,contact=OFFLINE_DEFAULT_CONTACT,humanSeat=Math.floor(Math.random()*capacity),seed='local-'+Date.now()+'-'+Math.random()}={},draftVenue=null){
   rated=rated===true;
   const eligibleDraft=isCircuitDraftTest({trackKey,draftTest,rated},draftVenue);
+  if(eligibleDraft&&capacity===17&&isLegacyCircuit(trackKey))throw Error('Los circuitos clásicos admiten hasta 4 pilotos en esta prueba.');
   if(rated)difficulty=3; // same competition baseline, never the practice slider
   if(draftTest===true&&!rated&&!eligibleDraft||!eligibleDraft&&!OFFLINE_FOUR_TRACKS.includes(trackKey)||typeof carId!=='string'||!carId.trim()||
      !OFFLINE_FOUR_LAPS.includes(laps)||![1,2,3].includes(difficulty)||

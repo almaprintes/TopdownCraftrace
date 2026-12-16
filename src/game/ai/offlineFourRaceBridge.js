@@ -31,7 +31,7 @@ import {getLanguage} from '../i18n/index.js';
 import {CrafRaceLive4BotDirector} from '../online/craftraceLiveV2BotDirector.js';
 import {live4SeatName} from '../online/craftraceLiveV2PilotNames.js';
 import {isLive4GuidedGSupported} from '../online/craftraceLive4GuidedGExperiment.js';
-import {offlineFourRoster,rankOfflineFour,offlineFullPilotIds,offlineHudEntries} from './offlineFourRace.js';
+import {OFFLINE_FOUR_TRACKS,offlineFourRoster,rankOfflineFour,offlineFullPilotIds,offlineHudEntries} from './offlineFourRace.js';
 import {formatRaceResultTime as fmt,formatRaceResultGap as gapFmt} from '../ui/raceResultTime.js';
 export function attachOfflineFourRace(scene,config){
   const roster=offlineFourRoster(config.difficulty,config.humanSeat,config.capacity),hostId='local-player';
@@ -71,7 +71,11 @@ export function attachOfflineFourRace(scene,config){
   const route=makeOfflineStandingsRoute(centerline,director.lapGates,scene._crafRaceLiveV2Grid?.gridBackDistance);
   const element=(tag,cls,copy)=>{const node=document.createElement(tag);if(cls)node.className=cls;if(copy!=null)node.textContent=copy;return node;};
   const hud=element('aside','tdr-offline-hud');hud.style.display='none';hud.dataset.tdrRaceUi='1';
-  const drafting=draftTest?createSpeedRingDraft(scene,director.bots,{
+  // The legacy prototype ribbons were not homologated for the lateral
+  // passes tuned on Speed Ring. Keep aero, but preserve their proven line
+  // planner instead of steering them across tighter adjacent bends.
+  const legacyGrid=draftTest&&!OFFLINE_FOUR_TRACKS.includes(config.trackKey);
+  const drafting=draftTest?createSpeedRingDraft(scene,director.bots,legacyGrid?{}:{
     spacing:director.spacing,profileFor:bot=>bot._bezierProfile||director.profiles.get(bot.difficulty)
   }):null;
   const hudHead=element('div','tdr-offline-hud-head'),position=element('b','','—/'+config.capacity),lap=element('small');

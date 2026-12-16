@@ -1,3 +1,5 @@
+import {IS_PROD_BUILD} from '../buildTarget.js';
+import {isLegacyCircuit,paintLegacyCircuitMarkings} from '../tracks/legacyCircuitPresentation.js';
 import { RaceScene as MaterialRaceScene } from './RaceMaterialScene.js';
 import { addCircuitEnvironment } from './RaceEnvironmentLayer.js';
 import { isImageNativeTrackScene } from '../tracks/imageNativeTrackIdentity.js';
@@ -75,6 +77,11 @@ export class RaceScene extends MaterialRaceScene {
     if(this._jinamarSceneryActive)return; // Jinámar supplies authored surface art.
     this._materialEdgeWear?.destroy?.();
     this._materialEdgeWear = null;
+    if(!IS_PROD_BUILD&&isLegacyCircuit(this.trackKey)){
+      paintLegacyCircuitMarkings(this);
+      addCircuitEnvironment(this,this.track.geom.center,this.track.meta.trackWidth);
+      return;
+    }
 
     try {
       const defaultTrackW = Number(this.track?.meta?.trackWidth || 160);

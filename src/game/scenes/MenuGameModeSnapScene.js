@@ -16,6 +16,7 @@ import { MenuScene as CurrentMenuScene } from './MenuSeasonScene.js';
 import { t, getLanguage } from '../i18n/index.js';
 import {IS_PROD_BUILD} from '../buildTarget.js';
 import {makeOfflineFourRace,prepareOfflineFourLaunch,OFFLINE_FOUR_TRACKS,OFFLINE_FOUR_LAPS,OFFLINE_DEFAULT_CONTACT,OFFLINE_FULL_TRACKS} from '../ai/offlineFourRace.js';
+import {isLegacyCircuit} from '../tracks/legacyCircuitPresentation.js';
 import {isCircuitDraftVenue} from '../ai/speedRingDraft.js';
 import {selectedCircuitRaceId} from '../tracks/trackReverseVariant.js';
 
@@ -246,13 +247,19 @@ export class MenuScene extends CurrentMenuScene {
     const note=node('small','tdr-ai-note');note.setAttribute('role','status');panel.append(note);
     let previousCapacity=initialCapacity,shortLaps='3';
     const syncCapacity=()=>{
+      const legacy=draftMenu&&isLegacyCircuit(tracks.value);
+      if(legacy&&capacity.value==='17')capacity.value='4';
       const full=capacity.value==='17';
       if(full&&previousCapacity!==17){shortLaps=laps.value;laps.value='5';}
       else if(!full&&previousCapacity===17)laps.value=shortLaps;
       previousCapacity=Number(capacity.value);
       for(const option of tracks.options)option.disabled=full&&!OFFLINE_FULL_TRACKS.includes(option.value)&&!(draftMenu&&isCircuitDraftVenue(TRACK_REGISTRY[option.value]));
       if(full&&!OFFLINE_FULL_TRACKS.includes(tracks.value)&&!(draftMenu&&isCircuitDraftVenue(TRACK_REGISTRY[tracks.value])))tracks.value='santa-cruz';
-      modeButtons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.capacity===capacity.value)));
+      modeButtons.forEach(b=>{
+        b.disabled=legacy&&b.dataset.capacity==='17';
+        b.setAttribute('aria-pressed',String(b.dataset.capacity===capacity.value));
+      });
+      note.textContent=legacy?tr('Circuito clásico: hasta 4 pilotos mientras se valida la parrilla grande.','Classic circuit: up to 4 drivers while the full grid is tested.'):'';
       lapPills.sync();diffPills.sync();
 
     };
@@ -275,7 +282,7 @@ export class MenuScene extends CurrentMenuScene {
       actions.classList.toggle('has-draft',!draft.hidden);
       actions.classList.toggle('draft-only',start.hidden);
     };
-    tracks.addEventListener('change',syncDraft);syncDraft();
+    tracks.addEventListener('change',()=>{syncCapacity();syncDraft();});syncDraft();
     const launch=async(useDraft=false)=>{
       if(start.disabled||(useDraft?draft.hidden:start.hidden))return;
       start.disabled=true;back.disabled=true;
