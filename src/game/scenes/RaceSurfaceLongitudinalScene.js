@@ -79,7 +79,9 @@ export class RaceScene extends MaterialRaceScene {
     this._materialEdgeWear = null;
     if(!IS_PROD_BUILD&&isLegacyCircuit(this.trackKey)){
       paintLegacyCircuitMarkings(this);
-      addCircuitEnvironment(this,this.track.geom.center,this.track.meta.trackWidth);
+      // A custom painted world owns the decor; avoid stamping legacy props on it.
+      if(!this._legacyGroundObjects?.[0]?.texture?.key?.startsWith('classic-world-art:'))
+        addCircuitEnvironment(this,this.track.geom.center,this.track.meta.trackWidth);
       return;
     }
 

@@ -1,3 +1,4 @@
+import {mountClassicIllustratedBackdrop} from './classicIllustratedBackdrop.js';
 // The original procedural catalogue, not the current photographic or stock-car
 // venues. Explicit while old layouts are being restored; no effect on future art.
 export const LEGACY_CIRCUIT_IDS=Object.freeze([
@@ -97,13 +98,16 @@ export function mountLegacyCircuitGround(scene){
   const geom=scene.track?.geom;
   if(!geom?.cells?.size||!scene.worldW||!scene.worldH)return false;
   const dirt=dirtTrack(scene.trackKey),forest=scene.trackKey==='forest-endurance';
-  const field=scene.add.graphics().setScrollFactor(1).setDepth(-90);
-  field.fillStyle(dirt?0x4c5937:forest?0x365743:0x426847,1);
-  field.fillRect(0,0,scene.worldW,scene.worldH);
-  if(!dirt){
-    field.fillStyle(forest?0x3c5c46:0x496e4d,1);
-    for(let y=72;y<scene.worldH;y+=144)
-      field.fillRect(0,y,scene.worldW,Math.min(72,scene.worldH-y));
+  const art=mountClassicIllustratedBackdrop(scene);
+  const field=art||scene.add.graphics().setScrollFactor(1).setDepth(-90);
+  if(!art){
+    field.fillStyle(dirt?0x4c5937:forest?0x365743:0x426847,1);
+    field.fillRect(0,0,scene.worldW,scene.worldH);
+    if(!dirt){
+      field.fillStyle(forest?0x3c5c46:0x496e4d,1);
+      for(let y=72;y<scene.worldH;y+=144)
+        field.fillRect(0,y,scene.worldW,Math.min(72,scene.worldH-y));
+    }
   }
   const road=scene.add.graphics().setScrollFactor(1).setDepth(10);
   road.fillStyle(dirt?0x8b6b4d:0x434b56,1);

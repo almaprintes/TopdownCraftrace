@@ -1,3 +1,4 @@
+import {queueClassicIllustratedBackdrop} from '../tracks/classicIllustratedBackdrop.js';
 import {IS_PROD_BUILD} from '../buildTarget.js';
 import {ensureLegacyMaterial,isLegacyCircuit} from '../tracks/legacyCircuitPresentation.js';
 import { RaceScene as BakedRaceScene } from './RaceBakedAsphaltScene.js';
@@ -40,6 +41,7 @@ export class RaceScene extends BakedRaceScene {
     }
     if(!IS_PROD_BUILD&&isLegacyCircuit(trackKey)){
       window.__tdrLowSurfaceMode=window.__tdrIosSafeMode===true||lowSurfaceMode;
+      queueClassicIllustratedBackdrop(this,trackKey);
       return; // Local matte tiles; no oversized rocky grass images on classical circuits.
     }
     if(window.__tdrIosSafeMode===true||lowSurfaceMode){try{window.__tdrLowSurfaceMode=true;}catch{}return;}try{window.__tdrLowSurfaceMode=false;}catch{}if(trackKey===ATLANTICO_TRACK_KEY){const plan=surfacePlan(prefs),grassDiff=polyhaven('sparse_grass','diff','jpg',plan.diff),dirtDiff=polyhaven('rocky_trail_02','diff','jpg',plan.diff),grassNormal=polyhaven('sparse_grass','nor_gl','png',plan.normal),dirtNormal=polyhaven('rocky_trail_02','nor_gl','png',plan.normal);this.load.image('grass',prefs.lighting?[grassDiff,grassNormal]:grassDiff);this.load.image('off',prefs.lighting?[dirtDiff,dirtNormal]:dirtDiff);this.load.image('asphalt',polyhaven('asphalt_02','diff','jpg',plan.asphalt));return;}this.load.image('grass','assets/materials/grass/rocky_terrain_02_diff_2k.jpg?v=20260824-grass-rocky2k-v1');const offPath=trackKey==='offroad-raven-hollow'?'assets/materials/dirt-road/road_damaged_2_diff_2k.jpg?v=20260824-raven-dirt-v1':'assets/materials/offroad/rocky_terrain_diff_2k.jpg?v=20260824-rocky-offroad-2k-v1';this.load.image('off',offPath);this.load.image('asphalt','assets/materials/asphalt-pbr/clean_asphalt_diff_2k.jpg?v=20260824-polyhaven-clean-v1');}
