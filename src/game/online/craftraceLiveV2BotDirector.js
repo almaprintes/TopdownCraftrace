@@ -411,7 +411,7 @@ export class CrafRaceLive4BotDirector{
   const line=this.previewActiveLine();
   return{centerline:line?.centerline||[],target:line?.racingLine||[]};
  }
- update(deltaMs,now,started,localFrameMs=null){
+ update(deltaMs,now,started,localFrameMs=null,drafting=null){
   if(!this.bots.length)return [];
   const scene=this.scene;
   // Refresh even during countdown, after the host's skin promise resolves.
@@ -439,6 +439,7 @@ export class CrafRaceLive4BotDirector{
      dt,spacing:this.spacing,maxFwd:maxSpeed*settings.pace*paceBias,
      live4PrecisionCornering:bot.difficulty===3,
      stableStraightSteering:Boolean(this.offlineVehicle),
+     draftingStrength:this.offlineVehicle?drafting?.forBot(bot):undefined,
      live4GDriverSkill:(bezierActive||this.offlineRated)?bot._live4GDriverSkill:null,
      live4GuidedApex:guidedActive?{
        guides:this.previewGuideTargets,tolerancePx:this.offlineRated?12:bot.guidedTolerancePx}:

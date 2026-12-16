@@ -1,6 +1,7 @@
 // src/game/ai/survivalPhysicalBotController.js
 // Fase 3: controlador físico de un único bot experimental.
 // Produce dirección, gas y freno; nunca teletransporta el cuerpo durante la marcha.
+import {reducedDraftDrag} from './speedRingDraft.js';
 import {nextGuidedApex,nearestContinuousGuidedSample} from '../online/craftraceGuidedDie.js';
 import {live4GCornerDecisions,live4GCornerTiming,offlineRatedTraceBlend} from './craftraceLive4GDriverSkill.js';
 
@@ -414,8 +415,9 @@ export function updateSurvivalPhysicalBot(bot,profile,params={}){
     velocity.x+=fx*dv;velocity.y+=fy*dv;
   }
 
-  const drag=Math.exp(-linearDrag*dt*60);
+  const exponent=linearDrag*dt*60,drag=Math.exp(-exponent);
   velocity.x*=drag;velocity.y*=drag;
+  if(throttle>.05&&brake<=0)reducedDraftDrag(body.body,fx,fy,exponent,params.draftingStrength);
 
   // El agarre reduce deriva lateral de forma continua, igual que el concepto
   // FRONT-STEER del coche del jugador, pero proporcional al mando aplicado.

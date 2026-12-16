@@ -258,14 +258,18 @@ export class MenuScene extends CurrentMenuScene {
     };
     header.prepend(back);
     const start=button(tr('COMENZAR CARRERA','START RACE'),true);
-    start.onclick=async()=>{
-      if(start.disabled)return;
+    const draft=node('button','tdr-ai-draft',tr('PROBAR REBUFO · SIN ELO','TRY DRAFTING · UNRATED'));
+    draft.type='button';actions.prepend(draft);
+    const syncDraft=()=>{draft.hidden=!(rated&&onBack&&tracks.value==='speed-ring');actions.classList.toggle('has-draft',!draft.hidden);};
+    tracks.addEventListener('change',syncDraft);syncDraft();
+    const launch=async(useDraft=false)=>{
+      if(start.disabled||useDraft&&draft.hidden)return;
       start.disabled=true;back.disabled=true;
       const controls=[...panel.querySelectorAll('button,select')].filter(el=>el!==start&&el!==back);const oldDisabled=controls.map(el=>el.disabled);controls.forEach(el=>el.disabled=true);
       note.textContent=tr('Preparando circuito y rivales…','Preparing circuit and rivals…');
       try{
         // Use the garage car shown above, including the temporary practice selection.
-        const config=makeOfflineFourRace({trackKey:tracks.value,carId,laps:Number(laps.value),difficulty:Number(difficulty.value),rated,capacity:Number(capacity.value),contact:contact.value});
+        const config=makeOfflineFourRace({trackKey:tracks.value,carId,laps:Number(laps.value),difficulty:Number(difficulty.value),rated:rated&&!useDraft,draftTest:useDraft,capacity:Number(capacity.value),contact:contact.value});
         // Validate actual geometry while the setup is still visible, for every circuit.
         const track=createTrack(config.trackKey),full=config.capacity===17;
         if(track.closed===false)throw Error(tr('La IA por vueltas requiere un circuito cerrado','AI lap racing requires a closed circuit'));
@@ -291,6 +295,7 @@ export class MenuScene extends CurrentMenuScene {
         if(root.isConnected){note.textContent=tr('No se pudo iniciar: ','Could not start: ')+String(error?.message||error);start.disabled=false;back.disabled=false;controls.forEach((el,i)=>el.disabled=oldDisabled[i]);}
       }
     };
+    start.onclick=()=>void launch();draft.onclick=()=>void launch(true);
     panel.append(actions);root.append(panel);document.body.append(root);this._gameModeDom=root;this._gameModeModal=root;
   }
 

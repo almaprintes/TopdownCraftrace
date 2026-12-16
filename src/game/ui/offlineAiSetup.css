@@ -29,3 +29,8 @@
 @media(max-height:460px) and (orientation:landscape){.tdr-ai-setup{gap:5px;padding:7px 12px}.tdr-ai-mode img{height:clamp(65px,22vh,105px)}.tdr-ai-mode-copy{min-height:31px;padding:2px}.tdr-ai-field{padding:3px 5px;gap:2px}.tdr-ai-pills button,.tdr-ai-field select,.tdr-ai-car{height:29px;min-height:29px}.tdr-ai-contact select{height:26px;min-height:26px}.tdr-ai-actions button{min-height:33px}.tdr-ai-header h2{font-size:20px}.tdr-ai-header p{font-size:10px}}
 @media(max-width:600px) and (orientation:portrait){.tdr-ai-setup{max-height:96%;padding:10px;gap:7px}.tdr-ai-brand{position:static;display:block;margin-bottom:4px}.tdr-ai-settings{grid-template-columns:1fr 1fr}.tdr-ai-mode img{height:90px}.tdr-ai-mode-copy strong{font-size:12px}.tdr-ai-mode-copy small{font-size:9px}.tdr-ai-mode-copy{min-height:46px}.tdr-ai-modes{gap:4px}}
 @media(prefers-reduced-motion:reduce){.tdr-ai-mode{transition:none}}
+
+.tdr-ai-setup .tdr-ai-actions.has-draft{grid-template-columns:repeat(2,minmax(0,1fr))}
+.tdr-ai-actions .tdr-ai-draft{background:#102735;color:#baf1ff;border-color:#528d9f;font-size:clamp(10px,1.8vw,15px)}
+.tdr-ai-actions .tdr-ai-draft[hidden]{display:none}
+@media (max-width:380px) and (orientation:portrait){.tdr-ai-setup .tdr-ai-actions.has-draft{grid-template-columns:1fr}}

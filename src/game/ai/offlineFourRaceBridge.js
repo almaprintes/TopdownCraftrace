@@ -1,3 +1,4 @@
+import {createSpeedRingDraft,isSpeedRingDraftTest} from './speedRingDraft.js';
 import {campaignWorkshopId} from '../story/storyResultRecovery.js';
 import {attachWorkshopNotice} from '../ui/competitionWorkshopNotice.js';
 import {compactRaceReceipt,storyFinishReceipt} from '../story/storyFinishReceipt.js';
@@ -35,6 +36,7 @@ import {formatRaceResultTime as fmt,formatRaceResultGap as gapFmt} from '../ui/r
 export function attachOfflineFourRace(scene,config){
   const roster=offlineFourRoster(config.difficulty,config.humanSeat,config.capacity),hostId='local-player';
   const story=scene._storyRaceContext,gp=scene._weeklyGpContext,qual=(story?.phase??gp?.phase)==='qualifying';
+  const draftTest=isSpeedRingDraftTest(config)&&scene.trackKey===config.trackKey&&!story&&!gp&&!scene._crafRaceLiveV2RoomId&&scene._raceEntryData?.raceProgramOrigin==='circuit-ai';
   const seed=config.seed,careerScope=story||gp?null:currentAiCareerScope(),careerId=newAiRaceId();
   let careerSaved=false,careerRecorded=false,careerElo=null,storyResult=null,storyError=null;
   let workshop=null,workshopSaving=false,saveWorkshop=null;
@@ -69,11 +71,13 @@ export function attachOfflineFourRace(scene,config){
   const route=makeOfflineStandingsRoute(centerline,director.lapGates,scene._crafRaceLiveV2Grid?.gridBackDistance);
   const element=(tag,cls,copy)=>{const node=document.createElement(tag);if(cls)node.className=cls;if(copy!=null)node.textContent=copy;return node;};
   const hud=element('aside','tdr-offline-hud');hud.style.display='none';hud.dataset.tdrRaceUi='1';
+  const drafting=draftTest?createSpeedRingDraft(scene,director.bots):null;
   const hudHead=element('div','tdr-offline-hud-head'),position=element('b','','—/'+config.capacity),lap=element('small');
   hudHead.append(position,lap);hud.append(hudHead);
   const hudRows=roster.slice(0,4).map(()=>{const row=element('div','tdr-offline-hud-row');const cells=[element('span'),element('span'),element('span')];row.append(...cells);hud.append(row);return {row,cells};});
   const contactLabel=config.contact==='soft'?tr('CONTACTO SUAVE','SOFT CONTACT'):config.contact==='full'?tr('CONTACTO COMPLETO','FULL CONTACT'):tr('FANTASMA','GHOST');
   const foot=element('div','tdr-offline-hud-foot',qual?tr('Mejor vuelta lanzada','Best flying lap'):tr('Posición en pista · Δ última vuelta común','On-track position · Δ last common lap'));hud.append(foot);const perf=full?element('div','tdr-offline-hud-foot','17 · EXP'):null;if(perf)hud.append(perf);const contactHud=contacts?element('div','tdr-offline-hud-foot',contactLabel+' · EXP'):null;if(contactHud)hud.append(contactHud);document.body.append(hud);
+  if(draftTest)hud.append(element('div','tdr-offline-hud-foot',tr('REBUFO · SIN ELO','DRAFTING · UNRATED')));
   const labels=director.bots.map(bot=>({bot,label:scene.add.text(0,0,name(roster.find(r=>r.seat===bot.seat)),{
     fontFamily:'system-ui,sans-serif',fontSize:'11px',fontStyle:'bold',color:'#ffffff',stroke:'#07111d',strokeThickness:3
   }).setOrigin(.5,1).setDepth(75).setVisible(false)}));
@@ -195,7 +199,7 @@ export function attachOfflineFourRace(scene,config){
       ' ('+rows.filter(r=>r.elapsedMs!==null).length+'/'+config.capacity+')'));
     if(contacts)technical.append(element('p','tdr-offline-hud-foot',contactLabel+' · '+contacts.playerImpacts+' '+tr('contactos del jugador','player contacts')));
     if(allFinished){
-      if(!careerSaved){
+      if(!careerSaved&&!draftTest){
         careerSaved=true;
         const record={id:careerId,at:Date.now(),track:getTrackPublicName(config.trackKey),routes:[config.trackKey],
           finishers:rows.map(r=>({id:r.human?'human':r.aiId,elapsedMs:Math.round(r.elapsedMs)}))};
@@ -276,7 +280,8 @@ export function attachOfflineFourRace(scene,config){
           tr('Ganó ','Winner: ')+winner.name+(gap>0?' · '+gapFmt(gap):' · '+tr('mismo crono','same time'));
         const elo=careerElo?.get('human'),signed=n=>n>0?'+'+n:n<0?'−'+Math.abs(n):'0';
         const card=compactRaceReceipt({place:index+1,ms:player.elapsedMs,verdict,saved:careerRecorded,
-          metricLabel:elo?'ELO':tr('CARRERA','RACE'),metric:elo?signed(elo.delta):!config.rated?tr('Sin Elo','Unrated'):null,
+          saveLabel:draftTest?tr('Prueba sin premios ni récords','Test with no rewards or records'):null,
+          metricLabel:draftTest?tr('REBUFO','DRAFTING'):elo?'ELO':tr('CARRERA','RACE'),metric:elo?signed(elo.delta):!config.rated?tr('Sin Elo','Unrated'):null,
           metricDetail:elo?elo.before+' → '+elo.after:null});
         card.classList.add('tdr-ai-finish-receipt');
         body.append(card);
@@ -296,7 +301,7 @@ export function attachOfflineFourRace(scene,config){
             retry.type='button';retry.onclick=()=>{void saveWorkshop();lastSnapshot='';show();};body.append(retry);
           }
         }
-        if(!careerRecorded&&!workshopSaving){
+        if(!draftTest&&!careerRecorded&&!workshopSaving){
           const retry=element('button','tdr-ai-save-retry',tr('Reintentar guardado','Retry save'));
           retry.type='button';
           retry.onclick=()=>{careerSaved=false;lastSnapshot='';show();};
@@ -402,12 +407,14 @@ export function attachOfflineFourRace(scene,config){
         scene._raceStarted=false;scene.carBody?.body?.setVelocity?.(0,0);scene.carBody?.body?.setAngularVelocity?.(0);
       }
     }
-    director.update(deltaMs,clock,started,frameMs);
+    drafting?.step(started,Boolean(playerFinish));
+    if(drafting)director.update(deltaMs,clock,started,frameMs,drafting);
+    else director.update(deltaMs,clock,started,frameMs);
     if(contacts&&started&&!scene.physics?.world?.isPaused)contacts.update(deltaMs,clock,Boolean(playerFinish));
     paintLabels();renderHud();
     if(playerFinish)show();
   };
-  const stop=()=>{if(stopped)return;stopped=true;for(const {label} of labels)label.destroy();hud.remove();director.destroy();results.remove();};
+  const stop=()=>{if(stopped)return;stopped=true;for(const {label} of labels)label.destroy();hud.remove();drafting?.destroy();director.destroy();results.remove();};
   scene.events.once('shutdown',stop);
-  return {update,stop,ready:true};
+  return {update,stop,ready:true,drafting};
 }

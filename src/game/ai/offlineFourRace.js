@@ -1,4 +1,5 @@
 import {STOCK_CAR_CIRCUIT_IDS} from '../tracks/stockCarCircuitIds.js';
+import {DRAFT_TEST_TRACK} from './speedRingDraft.js';
 import {AI_ELO_PILOTS} from './craftraceAiEloLeague.js';
 // Local-only four-car race setup. No account, server ID, room, or network transport.
 // Official closed circuits, including independent reverse timing identities.
@@ -14,7 +15,7 @@ export const OFFLINE_RACE_CAPACITIES=Object.freeze([2,4,17]);
 export const OFFLINE_FULL_TRACKS=OFFLINE_FOUR_TRACKS;
 export const OFFLINE_CONTACT_MODES=Object.freeze(['ghost','soft','full']);
 export const OFFLINE_DEFAULT_CONTACT='soft';
-export function makeOfflineFourRace({trackKey,carId,laps=3,difficulty=2,capacity=4,rated=false,contact=OFFLINE_DEFAULT_CONTACT,humanSeat=Math.floor(Math.random()*capacity),seed='local-'+Date.now()+'-'+Math.random()}={}){
+export function makeOfflineFourRace({trackKey,carId,laps=3,difficulty=2,capacity=4,rated=false,draftTest=false,contact=OFFLINE_DEFAULT_CONTACT,humanSeat=Math.floor(Math.random()*capacity),seed='local-'+Date.now()+'-'+Math.random()}={}){
   rated=rated===true;
   if(rated)difficulty=3; // same competition baseline, never the practice slider
   if(!OFFLINE_FOUR_TRACKS.includes(trackKey)||typeof carId!=='string'||!carId.trim()||
@@ -22,7 +23,7 @@ export function makeOfflineFourRace({trackKey,carId,laps=3,difficulty=2,capacity
      !OFFLINE_RACE_CAPACITIES.includes(capacity)||!OFFLINE_CONTACT_MODES.includes(contact)||(capacity===17&&!OFFLINE_FULL_TRACKS.includes(trackKey))||
      !Number.isInteger(humanSeat)||humanSeat<0||humanSeat>=capacity||typeof seed!=='string'||!seed||seed.length>100)
     throw Error('Invalid offline four-car configuration');
-  return Object.freeze({trackKey,carId,laps,difficulty,capacity,rated,contact,humanSeat,seed});
+  return Object.freeze({trackKey,carId,laps,difficulty,capacity,rated,contact,humanSeat,seed,...(draftTest===true&&!rated&&trackKey===DRAFT_TEST_TRACK?{draftTest:true}:{})});
 }
 export function offlineFourRoster(difficulty,humanSeat=0,capacity=4){
   if(![1,2,3].includes(difficulty)||!OFFLINE_RACE_CAPACITIES.includes(capacity)||!Number.isInteger(humanSeat)||humanSeat<0||humanSeat>=capacity)throw Error('Invalid AI roster');

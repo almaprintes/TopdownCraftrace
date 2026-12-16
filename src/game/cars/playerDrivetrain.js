@@ -1,3 +1,4 @@
+import { reducedDraftDrag } from '../ai/speedRingDraft.js';
 import { brakeArafoForwardSpeed, arafoBrakeLongitudinalDragScale } from '../tracks/arafoBrakeAndFx.js';
 import { getRallyDrivingProfile, nextRallyThrottleHeld, applyRallyDriveProfile } from '../tracks/rallyDrivingProfile.js';
 
@@ -147,9 +148,12 @@ if (!up && !down && engineBrake > 0) {
 }
   // Drag base (exponencial = estable y suave)
   // Nota: linearDrag sigue mandando, pero ahora se aplica “bien”
-  const drag = Math.exp(-linearDrag * dt * 60);
+  const exponent=linearDrag*dt*60;
+  const drag = Math.exp(-exponent);
   body.velocity.x *= drag;
   body.velocity.y *= drag;
+  if(up&&!down&&this._surface==='TRACK')
+    reducedDraftDrag(body,dirX,dirY,exponent,this._offlineFourBridge?.drafting?.playerStrength);
   if(arafoForwardBrake&&this._surface==='TRACK'){
     // Retain lateral drag but avoid stacking full longitudinal drag on top
     // of the light pedal. This is before collisions, not a velocity restore.

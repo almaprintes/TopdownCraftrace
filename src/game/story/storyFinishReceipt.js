@@ -5,7 +5,7 @@ import './storyFinishReceipt.css';
 
 const tr=(es,en)=>getLanguage()==='en'?en:es;
 
-export function compactRaceReceipt({place,ms,metricLabel,metric,metricDetail,verdict,saved}){
+export function compactRaceReceipt({place,ms,metricLabel,metric,metricDetail,verdict,saved,saveLabel}){
  const make=(tag,copy,cls)=>{const n=document.createElement(tag);if(copy!=null)n.textContent=copy;if(cls)n.className=cls;return n;};
  const root=make('section',null,'tdr-campaign-receipt');
  root.dataset.saved=String(saved);
@@ -22,8 +22,8 @@ export function compactRaceReceipt({place,ms,metricLabel,metric,metricDetail,ver
   race.append(stats);
  }
  const line=make('div',null,'tdr-campaign-verdict');
- line.append(make('strong',verdict),make('span',saved?tr('✓ Resultado guardado','✓ Result saved'):
-  tr('Resultado sin guardar','Result not saved'),'tdr-campaign-saved'));
+ line.append(make('strong',verdict),make('span',saveLabel??(saved?tr('✓ Resultado guardado','✓ Result saved'):
+  tr('Resultado sin guardar','Result not saved')),'tdr-campaign-saved'));
  root.append(race,line);return root;
 }
 
