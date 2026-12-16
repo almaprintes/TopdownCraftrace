@@ -33,7 +33,7 @@ assert.equal(mountClassicIllustratedBackdrop(mock),null,'missing art leaves the 
 assert.equal(queueClassicIllustratedBackdrop(mock,'f1-imola'),true);
 assert.equal(keys.has('classic-world-art:f1-jeddah'),false);
 assert.ok(keys.has('camera-shared'));
-assert.deepEqual(loaded,[['classic-world-art:f1-imola','assets/tracks/illustrated-classics/f1-imola-apennine-park.webp']]);
+assert.deepEqual(loaded,[['classic-world-art:f1-imola','assets/tracks/illustrated-classics/f1-imola-apennine-park-verge.webp']]);
 assert.equal(mountClassicIllustratedBackdrop(mock),image);
 assert.deepEqual(objects,[[0,0,'classic-world-art:f1-imola']]);
 assert.deepEqual(image.bounds,[5000,3900]);assert.equal(image.depth,-90);

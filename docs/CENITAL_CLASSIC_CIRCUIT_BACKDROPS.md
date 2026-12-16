@@ -9,3 +9,7 @@ Canarias, Tenerife, Américas, Atlántico, Santa Cruz y 7 Picos, con sus respect
 En DEV se carga un WebP local por clásico, solo al entrar en carrera. No se suben las texturas al backend ni se cargan todas a la vez. Si una ilustración falta, se mantiene el fondo mate anterior. No se modifican las físicas, el cronometraje, los resultados, la parrilla, el modo online ni las builds nativas.
 
 Validación: `node scripts/classic-illustrated-backdrop-smoke.mjs`, `node scripts/legacy-circuit-presentation-smoke.mjs`, `node scripts/stage-surface-topology-smoke.mjs` y revisión de composiciones superpuestas con el trazado exacto.
+
+## Revisión a pie de pista
+
+Las nuevas composiciones dejan un arcén estrecho y trasladan los motivos distintivos al encuadre del coche: por ejemplo, la grada y los jardines en Miami, los patios en Bakú y la cantera en Technical Ridge. Se cotejan las capas con los polígonos de la calzada original y en recortes cercanos al coche. La integración conserva una textura por circuito y no altera el zoom ni añade objetos, físicas o colisiones en tiempo de juego.

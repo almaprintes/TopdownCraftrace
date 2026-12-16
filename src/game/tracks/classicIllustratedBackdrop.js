@@ -2,19 +2,19 @@
 // rectangle. Only approved classical circuits have entries. World art never
 // supplies the collision, drivable ribbon, checkpoints, grid or timing.
 export const CLASSIC_BACKDROP_REVISIONS=Object.freeze({
-  'f1-imola':'apennine-park',
-  'f1-baku':'old-town-waterfront',
-  'f1-jeddah':'red-sea-corniche',
-  'f1-melbourne':'eucalyptus-park',
-  'f1-miami':'tropical-club',
-  'f1-monte-carlo':'riviera-marina',
-  'f1-sakhir':'desert-courtyard',
-  'f1-shanghai':'water-garden',
-  'chicane-vale':'pastures-and-barns',
-  'forest-endurance':'evergreen-passage',
-  'offroad-raven-hollow':'sandstone-gorge',
-  'switchback-park':'alpine-foothills',
-  'technical-ridge':'slate-quarry'
+  'f1-imola':'apennine-park-verge',
+  'f1-baku':'old-town-waterfront-verge',
+  'f1-jeddah':'red-sea-corniche-verge',
+  'f1-melbourne':'eucalyptus-park-verge',
+  'f1-miami':'tropical-club-verge',
+  'f1-monte-carlo':'riviera-marina-verge',
+  'f1-sakhir':'desert-courtyard-verge',
+  'f1-shanghai':'water-garden-verge',
+  'chicane-vale':'pastures-and-barns-verge',
+  'forest-endurance':'evergreen-passage-verge',
+  'offroad-raven-hollow':'sandstone-gorge-verge',
+  'switchback-park':'alpine-foothills-verge',
+  'technical-ridge':'slate-quarry-verge'
 });
 const hasBackdrop=id=>Object.hasOwn(CLASSIC_BACKDROP_REVISIONS,id);
 const textureKey=id=>'classic-world-art:'+id;
