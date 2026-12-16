@@ -241,16 +241,37 @@ export function updateSurvivalPhysicalBot(bot,profile,params={}){
   const desiredHeading=Math.atan2(Number(target.y)-Number(body.y),
     Number(target.x)-Number(body.x));
   const headingError=wrapAngle(desiredHeading-Number(body.rotation||0));
-  let rawSteer=clamp(headingError/(precisionCornering
+  // On a confirmed straight, follow the chord of the planned line, not
+  // a moving waypoint (or a residual learned offset). Damp lateral velocity
+  // before the car overshoots. Keep the existing turn-in and off-line recovery.
+  let straightGuidance=false;
+  let railError=headingError;
+  if(params.stableStraightSteering===true&&straightLock&&
+    speed>45&&nearest.distance<Math.max(28,spacing*3)){
+    const from=samples[(nearest.index-3+samples.length)%samples.length];
+    const to=samples[(nearest.index+7)%samples.length];
+    const dx=to.x-from.x,dy=to.y-from.y,length=Math.hypot(dx,dy);
+    if(length>spacing){
+      straightGuidance=true;
+      const nx=-dy/length,ny=dx/length;
+      const crossTrack=(body.x-from.x)*nx+(body.y-from.y)*ny;
+      const lateralSpeed=velocity.x*nx+velocity.y*ny;
+      const correction=clamp(Math.atan2(crossTrack+.42*lateralSpeed,
+        Math.max(100,speed*.46)),-.25,.25);
+      railError=wrapAngle(Math.atan2(dy,dx)-correction-body.rotation);
+    }
+  }
+  let rawSteer=clamp((straightGuidance?railError:headingError)/(precisionCornering
     ?(straightLock?.50:(ratedCircuit?.27:.33)):(straightLock?.62:.48)),-1,1);
   const previousSteer=Number(bot._plannerSteerCommand||0);
   const oppositeDuringRelease=!precisionCornering&&maneuverRelease&&
     Math.sign(rawSteer)!==Math.sign(previousSteer)&&
     Math.abs(previousSteer)>.04;
-  // En una recta estable hay zona muerta y no se acepta un cambio de signo por
-  // errores minúsculos. El volante converge a cero en lugar de serpentear.
-  const straightDeadband=straightLock&&Math.abs(headingError)<.035;
-  const straightOppositeSuppressed=straightLock&&
+  // Use the damped error's deadband. Keep legacy sign hysteresis only
+  // for waypoint tracking: it would delay the rail's counter-correction.
+  const straightDeadband=straightLock&&Math.abs(straightGuidance?railError:headingError)<
+    (straightGuidance?.012:.035);
+  const straightOppositeSuppressed=straightLock&&!straightGuidance&&
     Math.sign(rawSteer)!==Math.sign(previousSteer)&&
     Math.abs(headingError)<.12;
   // Al descargar el recorte se permite volver a volante neutro, pero no cruzar
@@ -407,6 +428,7 @@ export function updateSurvivalPhysicalBot(bot,profile,params={}){
     releaseOppositeSuppressed,
     straightLock,
     straightDeadband,
+    straightGuidance,
     straightLocalCurvature:localStraightPeak,
     straightApproachCurvature:approachPeak,
     maneuverId:maneuver?.id||0,
