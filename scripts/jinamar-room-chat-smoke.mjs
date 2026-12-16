@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {webcrypto} from 'node:crypto';
+import {friendlyCourse,friendlyCourseFromRoom,FRIENDLY_COURSES} from '../src/game/online/friendlyRoomCourse.js';
 import {ROOM_CHAT_DELAY,ROOM_CHAT_EVENT,JinamarRoomChat} from '../src/game/online/jinamarRoomChat.js';
 import {takeJinamarInvite,jinamarInviteUrl,jinamarWhatsAppInvite,rememberJinamarInvite} from '../src/game/online/jinamarRoomInvite.js';
 if(!globalThis.crypto)globalThis.crypto=webcrypto;
@@ -18,13 +19,27 @@ assert.equal(takeJinamarInvite({location:{href:newAddress},storage,now:10}),null
 rememberJinamarInvite('ABC2345',{storage,now:1});
 assert.equal(takeJinamarInvite({location:{href:newAddress},storage,now:1800002}),null);
 
-const inbox=[],notices=[],packets=[];
+const sample=friendlyCourse('karting-tenerife',5,'reverse');
+assert.equal(sample.trackId,'karting-tenerife');
+assert.equal(friendlyCourse('karting-tenerife',5,'forward').trackId,'karting-tenerife-horario');
+assert.equal(friendlyCourse('karting-americas',3,'reverse').trackId,'karting-americas-inverso');
+assert.equal(friendlyCourse('speed-ring',3,'reverse'),null);
+assert.equal(friendlyCourse('jinamar-historico-v1',3,'forward'),null);
+assert.equal(friendlyCourse('arbitrary-track',3,'forward'),null);
+for(const track of FRIENDLY_COURSES)assert.ok(friendlyCourse(track,1,'forward'));
+const room={id:'d56a7880-20a0-4795-9168-e1fc135a8bef',track_id:sample.trackId,
+ laps:sample.laps,direction:sample.direction,car_id:'helix_spark',capacity:2,fill_ai:false,physics_version:2};
+assert.deepEqual(friendlyCourseFromRoom(room),sample);
+assert.equal(friendlyCourseFromRoom({...room,physics_version:1}),null);
+assert.equal(friendlyCourseFromRoom({...room,fill_ai:true}),null);
+assert.equal(friendlyCourseFromRoom({...room,car_id:'another-car'}),null);
+const inbox=[],proposals=[],notices=[],packets=[];
 let handler,status,removed=0,now=0;
 const channel={on(type,filter,fn){assert.equal(type,'broadcast');assert.equal(filter.event,ROOM_CHAT_EVENT);handler=fn;},
  subscribe(fn){status=fn;},async send(packet){packets.push(packet);return 'ok';}};
 const client={channel(topic,opts){assert.equal(topic,'craftrace-live4:room');assert.deepEqual(opts,{config:{private:true,broadcast:{self:false,ack:true}}});return channel;},async removeChannel(c){assert.equal(c,channel);removed++;}};
 const chat=new JinamarRoomChat({roomId:'room',token:'auth',now:()=>now,onStatus:(...args)=>notices.push(args),
- onMessage:text=>inbox.push(text),makeClient:async token=>{assert.equal(token,'auth');return client;}});
+ onMessage:text=>inbox.push(text),onProposal:cfg=>proposals.push(cfg),makeClient:async token=>{assert.equal(token,'auth');return client;}});
 await chat.connect();
 assert.equal(await chat.send('Hola'),'offline');
 status('SUBSCRIBED');
@@ -42,6 +57,12 @@ handler({payload:packets[0].payload});
 handler({payload:{id:crypto.randomUUID(),message:'a'.repeat(161)}});
 handler({payload:{id:crypto.randomUUID(),message:'<b>Texto literal</b>'}});
 assert.deepEqual(inbox,['Hola','<b>Texto literal</b>']);
+now+=ROOM_CHAT_DELAY;
+assert.equal(await chat.propose(sample),'ok');
+handler({payload:packets.at(-1).payload});
+assert.deepEqual(proposals,[sample]);
+handler({payload:{id:crypto.randomUUID(),proposal:{track:'unknown',laps:5,direction:'forward'}}});
+assert.deepEqual(proposals,[sample]);
 status('TIMED_OUT');
 assert.equal(await chat.send('No conexión'),'offline');
 status('SUBSCRIBED');

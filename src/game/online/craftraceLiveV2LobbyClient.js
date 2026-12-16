@@ -107,6 +107,12 @@ export async function startLiveV2Lobby(roomId){
 export async function acknowledgeLiveV2GridLoaded(roomId){
   return rpc('grid_loaded',{p_room:verifyId(roomId)});
 }
+// Send the displayed race config with READY so a stale screen cannot
+// silently confirm a new race after the host has changed it.
+export async function setFriendlyLiveV2Course(roomId,course,ready=null){
+  return rpc('friendly_course',{p_room:verifyId(roomId),p_track:course.trackId,
+    p_laps:course.laps,p_direction:course.direction,p_ready:ready});
+}
 export async function leaveLiveV2Lobby(roomId){
   return rpc('leave',{p_room:verifyId(roomId)});
 }

@@ -63,7 +63,7 @@ export function returnFromRace(scene,{afterDuel=false}={}){
  // Keep editor/vehicle test routes on their established destinations.
  if(scene._testMode&&scene._returnSceneKey)
   return scene.scene.start(scene._returnSceneKey,scene._returnSceneData||{});
- if(scene._jinamarOnline)return openOnlineProgram(scene);
+ if(scene._jinamarOnline||scene._friendlyOnlineCircuit)return openOnlineProgram(scene);
  if(scene._weeklyGpContext)return menu('weekly-gp');
  if(scene._storyJinamarContext&&scene._returnToStoryJinamar)return scene._returnToStoryJinamar();
  if(scene._storyRaceContext)return menu('story');

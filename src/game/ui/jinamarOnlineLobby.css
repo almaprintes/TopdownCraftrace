@@ -54,3 +54,19 @@
 @media(max-width:590px){
  #cr-live4[data-jinamar-online] .jinamar-entry,#cr-live4[data-jinamar-online] .jinamar-room{grid-template-columns:minmax(0,1fr)}
 }
+#cr-live4[data-jinamar-online] .jinamar-course-line{
+ display:flex;gap:6px;align-items:center;justify-content:space-between;margin-top:6px;
+ color:#f0e2bc;font-size:12px;
+}
+#cr-live4[data-jinamar-online] .jinamar-course-line button{flex-shrink:0}
+#cr-live4[data-jinamar-online] .jinamar-course-form{
+ display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,.52fr) minmax(0,.9fr);
+ padding:7px;gap:5px;margin-top:5px;background:#102839;border:1px solid #467084;border-radius:6px;
+}
+#cr-live4[data-jinamar-online] .jinamar-course-form select{min-width:0;width:100%;height:44px;font-size:16px;border-radius:6px}
+#cr-live4[data-jinamar-online] .jinamar-course-form>.cr4-actions{grid-column:1/-1}
+#cr-live4[data-jinamar-online] .jinamar-proposal{
+ border:1px solid #9a7941;border-radius:6px;padding:6px;margin-top:6px;
+ background:#322923;color:#ffdd9b;font-size:12px;
+}
+#cr-live4[data-jinamar-online] .jinamar-proposal .cr4-actions{margin-top:5px}

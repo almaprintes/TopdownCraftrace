@@ -1,3 +1,4 @@
+import {normalizeCourseProposal} from './friendlyRoomCourse.js';
 import {playerBackendConfig} from './backendConfig.js';
 
 export const ROOM_CHAT_EVENT='jinamar_lobby_chat_v1';
@@ -17,8 +18,8 @@ async function realtimeClient(token){
 // Only the established private LIVE4 room topic is used; its existing RLS checks
 // authenticated membership. The lobby never publishes or receives race state here.
 export class JinamarRoomChat{
- constructor({roomId,token,onMessage,onStatus,makeClient=realtimeClient,now=()=>performance.now()}){
-  this.roomId=roomId;this.token=token;this.onMessage=onMessage;this.onStatus=onStatus;
+ constructor({roomId,token,onMessage,onProposal=()=>{},onStatus,makeClient=realtimeClient,now=()=>performance.now()}){
+  this.roomId=roomId;this.token=token;this.onMessage=onMessage;this.onProposal=onProposal;this.onStatus=onStatus;
   this.makeClient=makeClient;this.now=now;
   this.client=null;this.channel=null;this.connected=false;this.closed=false;this.busy=false;
   this.lastSent=-Infinity;this.lastReceived=-Infinity;this.seen=new Set();
@@ -33,11 +34,11 @@ export class JinamarRoomChat{
    this.channel=channel;
    channel.on('broadcast',{event:ROOM_CHAT_EVENT},({payload}={})=>{
     if(this.closed||!payload||!MESSAGE_ID.test(payload.id??'')||this.seen.has(payload.id))return;
-    const message=roomChatText(payload.message),now=this.now();
-    if(!message||message.length>ROOM_CHAT_MAX||now-this.lastReceived<500)return;
+    const message=roomChatText(payload.message),proposal=normalizeCourseProposal(payload.proposal),now=this.now();
+    if((!proposal&&(!message||message.length>ROOM_CHAT_MAX))||now-this.lastReceived<500)return;
     this.lastReceived=now;this.seen.add(payload.id);
     if(this.seen.size>80)this.seen.delete(this.seen.values().next().value);
-    this.onMessage(message);
+    if(proposal)this.onProposal(proposal);else this.onMessage(message);
    });
    channel.subscribe(status=>{
     if(this.closed)return;
@@ -46,14 +47,21 @@ export class JinamarRoomChat{
   }catch{if(!this.closed)this.onStatus(false,'CHANNEL_ERROR');}
  }
  async send(value){
-  const message=roomChatText(value),now=this.now();
-  if(!message||message.length>ROOM_CHAT_MAX)return 'invalid';
+  const message=roomChatText(value);
+  return message&&message.length<=ROOM_CHAT_MAX?this.sendPayload({message}):'invalid';
+ }
+ async propose(value){
+  const proposal=normalizeCourseProposal(value);
+  return proposal?this.sendPayload({proposal}):'invalid';
+ }
+ async sendPayload(body){
+  const now=this.now();
   if(!this.connected||this.closed)return 'offline';
   if(this.busy||now-this.lastSent<ROOM_CHAT_DELAY)return 'wait';
   this.busy=true;
   this.lastSent=now;
   try{
-   const result=await this.channel.send({type:'broadcast',event:ROOM_CHAT_EVENT,payload:{id:crypto.randomUUID(),message}});
+   const result=await this.channel.send({type:'broadcast',event:ROOM_CHAT_EVENT,payload:{id:crypto.randomUUID(),...body}});
    return result==='ok'&&!this.closed?'ok':'offline';
   }catch{return 'offline';}
   finally{this.busy=false;}

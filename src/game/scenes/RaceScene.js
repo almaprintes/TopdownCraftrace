@@ -1,3 +1,5 @@
+import {friendlyCourseFromRoom} from '../online/friendlyRoomCourse.js';
+import {peekLive4RaceSession} from '../online/craftraceLiveV2RaceSession.js';
 import {field002Enabled,mountField002} from '../telemetry/field002Capture.mjs';
 import {returnFromRace} from '../navigation/gameNavigation.js';
 import {weeklyGpContext} from '../weeklyGp/weeklyGpRuntime.js';
@@ -578,7 +580,10 @@ init(data) {
       makeOfflineFourRace(data.offlineFourRace):null;
     const ratedWorkshopCircuit=this._offlineFourRace?.rated===true&&data?.raceProgramOrigin==='circuit-ai';
     const ratedWorkshopJinamar=!IS_PROD_BUILD&&data?.gameMode==='duel'&&data.trackKey===JINAMAR_NATIVE_TRACK&&data.rallyFromCatalog===true;
-    const stockCarSetup=!!this._jinamarOnline||this._practiceSession||this._usesRallyCompetitionSpec||ratedWorkshopCircuit||ratedWorkshopJinamar;
+    const friendlyRoom=!IS_PROD_BUILD&&data?.gameMode==='online'&&data?.liveV2RoomId
+      ?peekLive4RaceSession(data.liveV2RoomId)?.room:null;
+    this._friendlyOnlineCircuit=!!friendlyCourseFromRoom(friendlyRoom)&&friendlyRoom.track_id===data?.trackKey&&friendlyRoom.car_id===data?.carId;
+    const stockCarSetup=this._friendlyOnlineCircuit||!!this._jinamarOnline||this._practiceSession||this._usesRallyCompetitionSpec||ratedWorkshopCircuit||ratedWorkshopJinamar;
     this._offlineFourBridge=null;this._offlineFourError=null;
     // Local DEV camera producer. No player seat, server state or real-time channel.
     this._crafRaceDirectorPreview=!IS_PROD_BUILD&&data?.directorPreview===true&&

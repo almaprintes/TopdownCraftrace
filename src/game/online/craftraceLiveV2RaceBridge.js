@@ -1,3 +1,4 @@
+import {friendlyCourseFromRoom} from './friendlyRoomCourse.js';
 import {fieldMode,attachFieldRecorder} from './live4FieldCapture.mjs';
 import {dressResultPanel,resultHero,resultPortrait} from '../ui/raceResultsPresentation.js';
 import {AI_ELO_PILOTS} from '../ai/craftraceAiEloLeague.js';
@@ -45,6 +46,7 @@ export function attachCrafRaceLive4Pilot(scene,roomId){
  const model=new CrafRaceLive4RemoteModel({roomId,hostId,localId,roster});
  const localSeat=model.localSeat;
  const jinamar=scene._jinamarOnline;
+ const friendlyRoom=!!friendlyCourseFromRoom(room);
  const venue=scene._jinamarDuel;
  if(jinamar&&(!isJinamarOnlineRoom(room)||jinamar.localIndex!==localSeat||!venue))return null;
  const jinamarClock=jinamar?makeJinamarOnlineLocalClock(venue,jinamar):null;
@@ -53,7 +55,7 @@ export function attachCrafRaceLive4Pilot(scene,roomId){
  const sprite=scene.carRig.list.find(item=>item?.texture?.key);
  if(!sprite)throw Error('LIVE 4 car sprite unavailable');
  let field=null;
- if(!jinamar)try{field=attachFieldRecorder(scene,room,localSeat,fieldMode());}catch{}
+ if(!friendlyRoom)try{field=attachFieldRecorder(scene,room,localSeat,fieldMode());}catch{}
  let stopped=false,linkReady=false,startAt=Number(room.start_at_ms)||0;
  let rematchRoomId=room.rematch_room_id||null;
  let gridAckPending=false,gridAckDone=false,lastGridAckAt=-5000;
@@ -147,7 +149,7 @@ export function attachCrafRaceLive4Pilot(scene,roomId){
  };
  raceEntries.forEach(createVisual);
  let director=null,aiError=null;
- if(isHost&&!jinamar){
+ if(isHost&&!friendlyRoom){
    try{
      director=new CrafRaceLive4BotDirector(scene,{
        roster:raceEntries,hostId,localId,
@@ -272,7 +274,7 @@ export function attachCrafRaceLive4Pilot(scene,roomId){
  const openRematchLobby=next=>{
    if(!next?.id||!Array.isArray(next?.members))throw Error('Revancha sin sala autorizada');
    // Never reuse an existing room or its saved result rows.
-   if(isJinamarOnlineRoom(next))return openOnlineProgram(scene,next);
+   if(friendlyCourseFromRoom(next))return openOnlineProgram(scene,next);
    // StatsScene is a lazily registered Phaser key; lowercase 'stats' is
    // NOT an alias. Starting an unknown key closed the race into a black screen.
    scene.scene.start('StatsScene',{
@@ -575,7 +577,7 @@ export function attachCrafRaceLive4Pilot(scene,roomId){
    }
    const back=document.createElement('button');back.type='button';
    back.textContent=jinamar?'VOLVER A ONLINE':'VOLVER AL MENÚ';
-   back.onclick=()=>jinamar?openOnlineProgram(scene):scene.scene.start('menu');
+   back.onclick=()=>friendlyRoom?openOnlineProgram(scene):scene.scene.start('menu');
    if(field){
      const download=document.createElement('button');download.type='button';
      download.textContent='EXPORTAR TELEMETRÍA · FIELD 001';

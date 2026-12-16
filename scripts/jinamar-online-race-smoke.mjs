@@ -61,8 +61,8 @@ assert.match(read('scenes/TrackGarageProgressionScene.js'),/dataset.jinamarDuel=
 assert.match(read('localDuel/duelUi.js'),/if\(canOpenJinamarOnline\(IS_PROD_BUILD\)\)[\s\S]+tile\(grid,'Online','BETA'/);
 assert.match(read('localDuel/duelUi.js'),/onBack:\(\)=>lobbyModes\(\{focusOnline:true\}\)/);
 assert.doesNotMatch(read('ui/jinamarOnlineLobby.js'),/rallyFromCatalog/);
-assert.match(read('online/craftraceLiveV2RaceBridge.js'),/if\(isJinamarOnlineRoom\(next\)\)return openOnlineProgram\(scene,next\);/);
-assert.match(read('online/craftraceLiveV2RaceBridge.js'),/back.onclick=\(\)=>jinamar\?openOnlineProgram\(scene\)/);
+assert.match(read('online/craftraceLiveV2RaceBridge.js'),/if\(friendlyCourseFromRoom\(next\)\)return openOnlineProgram\(scene,next\);/);
+assert.match(read('online/craftraceLiveV2RaceBridge.js'),/back.onclick=\(\)=>friendlyRoom\?openOnlineProgram\(scene\)/);
 assert.match(read('ui/jinamarOnlineLobby.js'),/latestGrid.humanCount!==2/);
 assert.match(read('ui/jinamarOnlineLobby.js'),/makeJinamarOnlineHandoff[\s\S]+stageLive4RaceSession\(snapshot,identity\)/);
 assert.match(read('scenes/RaceScene.js'),/spawnSlot=this._jinamarOnline\?\.seat\.spawn/);
