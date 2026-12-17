@@ -119,7 +119,7 @@ export function attachCrafRaceLive4Pilot(scene,roomId){
  let perfExpanded=false;
  let perfCompact='FPS · —',perfDetails='LIVE 4 · conectando…';
  const renderPerfHud=()=>{
-   const preview=fieldVisual?(field.visualStatus==='beta'?' · PREDISYNC BETA':' · CRAFTRACE'):'';
+   const preview=fieldVisual?(field.visualStatus==='beta'?' · PREDISYNC '+field.workerVersion:' · CRAFTRACE'):'';
    perfHud.textContent=(perfExpanded?perfDetails:perfCompact)+preview;
    perfHud.setAttribute('aria-expanded',String(perfExpanded));
    perfHud.setAttribute('aria-label',perfExpanded
@@ -624,7 +624,8 @@ export function attachCrafRaceLive4Pilot(scene,roomId){
      if(fieldVisual){
        const measurement=document.createElement('p');
        measurement.textContent=field.visualBeta
-         ?'PrediSync v0.9 · Fotogramas con corrección visual: '+field.visualFrames
+         ?'PrediSync '+field.workerVersion+' · Fotogramas con corrección visual: '+field.visualFrames+
+           (field.workerVersion==='v0.23'?' · Con memoria de carrera: '+field.memoryVisualFrames:'')
          :'PrediSync no se activó · Interpolación de CraftRace';
        panel.append(measurement);
      }

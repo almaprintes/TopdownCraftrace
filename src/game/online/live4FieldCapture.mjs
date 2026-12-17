@@ -1,20 +1,25 @@
 // Field Test 001 diagnostics and bounded visual adapter. No private predictor is bundled.
 import {METERS_PER_PX} from '../cars/speedUnits.js';
+import {pickGate} from '../telemetry/field002Geometry.mjs';
 
 export const FIELD_TRACK='karting-tenerife-horario';
 export const FIELD_CUTS=Object.freeze([300,600,1200]);
 // Only the audited, locally selected worker may run. No fetch, upload, or unverified code.
-const WORKER_SHA='56270f9d75d0da435ddce0a1605a80ce768532224f7df797be81f0e838246fd2';
+const WORKERS=new Map([
+ ['56270f9d75d0da435ddce0a1605a80ce768532224f7df797be81f0e838246fd2','v0.9'],
+ ['19e328efd8a8637702401d6433889436f03ea2470bf0a76f3b2e536c3ba75756','v0.23']
+]);
 let privateWorker=null,selection=0;
-export const hasFieldWorker=()=>privateWorker!==null;
+export const fieldWorkerVersion=()=>privateWorker?.version??null;
 export async function selectFieldWorker(file){
  const request=++selection;privateWorker=null;
  if(!file?.size||file.size>128000||!globalThis.crypto?.subtle)return false;
  const bytes=await file.arrayBuffer();
  const digest=await crypto.subtle.digest('SHA-256',bytes);
  const hash=Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');
- if(hash!==WORKER_SHA||request!==selection)return false;
- privateWorker=new Blob([bytes],{type:'text/javascript'});return true;
+ const version=WORKERS.get(hash);
+ if(!version||request!==selection)return false;
+ privateWorker={blob:new Blob([bytes],{type:'text/javascript'}),version};return true;
 }
 export const FIELD_VISUAL='visual';
 const modes=new Set(['stable','mixed','cuts',FIELD_VISUAL]);
@@ -115,14 +120,15 @@ export function attachFieldRecorder(scene,room,seat,mode){
  const points=line.slice(0,12000).map(p=>[compact(p.x??p[0]),compact(p.y??p[1])]);
  const trace=createFieldTrace({mode,seat,track:FIELD_TRACK,physics:room.physics_version??1,
   car:scene.carId,build:globalThis.__tdrDevVersion??null,renderAngleOffset:scene._carVisualRotOffset||0,line:points});
- let key=null,dead=false,started=false,worker=null,workerUrl=null,waiting=null,sequence=0,shadowMiss=0,suppressed=0,receivedCount=0,correction=null,visualFrames=0,beta=false;
+ let key=null,dead=false,started=false,worker=null,workerUrl=null,waiting=null,sequence=0,shadowMiss=0,suppressed=0,receivedCount=0,correction=null,visualFrames=0,memoryVisualFrames=0,beta=false;
+ const workerVersion=fieldWorkerVersion();
  const wantsVisual=mode===FIELD_VISUAL;
  const endsWorker=()=>{
   worker?.terminate();worker=null;waiting=null;correction=null;
   if(workerUrl)URL.revokeObjectURL(workerUrl);workerUrl=null;
  };
  if(privateWorker)try{
-  workerUrl=URL.createObjectURL(privateWorker);
+  workerUrl=URL.createObjectURL(privateWorker.blob);
   worker=new Worker(workerUrl);
   worker.onmessage=({data})=>{
    if(dead||!waiting||data?.id!==waiting.id)return;
@@ -136,10 +142,13 @@ export function attachFieldRecorder(scene,room,seat,mode){
     // Ignore out-of-order work from a previous packet or a suspended tab.
     correction=clean&&sample.rx===receivedCount&&data.t===at&&workerMs>=0&&workerMs<=VISUAL_MAX_AGE
      ?fieldVisualCorrection(sample.baseline,poses[1],at):null;
+    if(correction)correction.memory=workerVersion==='v0.23'&&data.model===workerVersion&&data.memory===true;
    }
   };
   worker.onerror=()=>{trace.marker(performance.now(),'shadow-worker-error');endsWorker();};
-  worker.postMessage({kind:'init',line:points,metresPerPx:METERS_PER_PX});
+  const checkpoints=workerVersion==='v0.23'?Object.values(scene.checkpoints??{}).map(pickGate)
+   .filter(g=>g?.a.every(finite)&&g?.b.every(finite)&&g?.normal?.every(finite)):undefined;
+  worker.postMessage({kind:'init',line:points,metresPerPx:METERS_PER_PX,checkpoints});
   beta=wantsVisual;
   trace.marker(performance.now(),beta?'visual-worker-on':'shadow-worker-on');
  }catch{endsWorker();trace.marker(performance.now(),'shadow-worker-error');}
@@ -166,12 +175,14 @@ export function attachFieldRecorder(scene,room,seat,mode){
  trace.anchor(room.clientFieldClock);
  return {...trace,
  get visualBeta(){return beta;},
+ get workerVersion(){return workerVersion;},
  get visualStatus(){return !beta?'control':worker?'beta':'fallback';},
  get visualFrames(){return visualFrames;},
+ get memoryVisualFrames(){return memoryVisualFrames;},
  renderPose(t,baseline,age){
   if(!worker||!beta||document.hidden)return baseline;
   const displayed=fieldVisualPose(baseline,correction,t,age);
-  if(displayed!==baseline)visualFrames++;
+  if(displayed!==baseline){visualFrames++;if(correction?.memory)memoryVisualFrames++;}
   return displayed;
  },
  received(p,t){
@@ -197,7 +208,11 @@ export function attachFieldRecorder(scene,room,seat,mode){
  },
  download(){
   const data=trace.export(key);if(!data)return;
-  if(wantsVisual){data.visualPreview={worker:beta?'v0.9':null,framesUsed:visualFrames};}
+  if(workerVersion==='v0.23'){
+   data.columns.shadow='t,[velocity,mem_v023,velocity] metres and rad,workerSampleCpuMs';
+   data.predictorVersion=workerVersion;
+  }
+  if(wantsVisual){data.visualPreview={worker:beta?workerVersion:null,framesUsed:visualFrames,memoryFrames:memoryVisualFrames};}
   data.shadowMiss=shadowMiss;data.shadowSuppressed=suppressed;
   const blob=new Blob([JSON.stringify(data)],{type:'application/json'});
   const name='field001-'+mode+'-'+key+'-P'+(seat+1)+'.json';
