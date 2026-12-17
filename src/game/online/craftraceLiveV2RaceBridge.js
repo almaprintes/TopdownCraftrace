@@ -1,6 +1,7 @@
 import {createSpeedRingDraft,isCircuitDraftVenue} from '../ai/speedRingDraft.js';
 import {mountPitRadio,pitRadioConfig} from '../ui/pitRadioUi.js';
 import {friendlyCourseFromRoom} from './friendlyRoomCourse.js';
+import {makePrediSyncOnline,prediSyncDevEnabled} from './prediSyncOnline.mjs';
 import {FIELD_VISUAL,fieldMode,attachFieldRecorder} from './live4FieldCapture.mjs';
 import {dressResultPanel,resultHero,resultPortrait} from '../ui/raceResultsPresentation.js';
 import {AI_ELO_PILOTS} from '../ai/craftraceAiEloLeague.js';
@@ -56,6 +57,7 @@ export function attachCrafRaceLive4Pilot(scene,roomId){
  if(jinamar)scene._jinamarOnlinePass=0;
  const sprite=scene.carRig.list.find(item=>item?.texture?.key);
  if(!sprite)throw Error('LIVE 4 car sprite unavailable');
+ const prediSync=friendlyRoom&&!jinamar&&prediSyncDevEnabled()?makePrediSyncOnline(scene,roster,localSeat):null;
  let radioView=null,radioReturn=null;
  if(friendlyRoom){
    const cfg=pitRadioConfig(room,identity,{locked:true});
@@ -119,7 +121,8 @@ export function attachCrafRaceLive4Pilot(scene,roomId){
  let perfExpanded=false;
  let perfCompact='FPS · —',perfDetails='LIVE 4 · conectando…';
  const renderPerfHud=()=>{
-   const preview=fieldVisual?(field.visualStatus==='beta'?' · PREDISYNC '+field.workerVersion:' · CRAFTRACE'):'';
+   const preview=prediSync?.active?' · PREDISYNC v0.23':
+     fieldVisual?(field.visualStatus==='beta'?' · PREDISYNC '+field.workerVersion:' · CRAFTRACE'):'';
    perfHud.textContent=(perfExpanded?perfDetails:perfCompact)+preview;
    perfHud.setAttribute('aria-expanded',String(perfExpanded));
    perfHud.setAttribute('aria-label',perfExpanded
@@ -186,9 +189,11 @@ export function attachCrafRaceLive4Pilot(scene,roomId){
    if(stopped||link)return;
    const instance=new CrafRaceLive4PositionLink({
      roomId,hostId,localId,roster,
+     prediSync:!!prediSync,codecReady:now=>model.codecReady(now),
      observeSend:field?(packet,at)=>field.sent(packet,at):null,
      onPosition:packet=>{
        const at=performance.now(),accepted=model.accept(packet,at);
+       if(accepted&&prediSync)prediSync.received(packet,at);
        if(accepted&&field)try{field.received(packet,at);}catch{}
      },
      onStatus:(ready,status)=>{
@@ -711,8 +716,10 @@ export function attachCrafRaceLive4Pilot(scene,roomId){
      const baseline=item.pose;
      // This pose may drive only the visual rig and name label. Transport,
      // drafting, race timing and scoring still consume the original model.
-     const pose=fieldVisual&&scene._raceStarted&&!localFinish&&item.kind==='human'
-       ?field.renderPose(now,baseline,item.ageMs):baseline;
+     const pose=scene._raceStarted&&!localFinish&&item.kind==='human'&&prediSync
+       ?prediSync.render(item,now)
+       :fieldVisual&&scene._raceStarted&&!localFinish&&item.kind==='human'
+         ?field.renderPose(now,baseline,item.ageMs):baseline;
      const textured=syncLive4CarVisual(scene,visual.visual,visual.tint);
      const dt=visual.lastDrawn?Math.max(0,Math.min(80,now-visual.lastDrawn)):16.667;
      visual.lastDrawn=now;
@@ -746,6 +753,7 @@ export function attachCrafRaceLive4Pilot(scene,roomId){
          speed:Math.hypot(v?.x||0,v?.y||0),
          tick:Math.max(0,Math.floor(scene.simTick||0)),
          lap:jinamar?scene._jinamarOnlinePass:Math.max(0,Math.floor(scene.lapCount||0)),
+         ...(prediSync?{psWire:1}:{}),
          ...(drafting?{draftV:1,draftAck:model.draftReady(now,false,states)?1:0}:{})});
      }
    }
@@ -800,6 +808,7 @@ export function attachCrafRaceLive4Pilot(scene,roomId){
          ' · IA '+ai.count+' ('+record.botCpuMeanMs.toFixed(2)+' ms)'+
          ' · RIVALES '+stats.remoteCount+
          ' · RED '+(linkReady?'OK':'SIN ENLACE')+
+         (prediSync?' · PS '+prediSync.applied+' visual / '+(link?.compressed||0)+' compactos':'')+
          (director?' · IA HITCH '+(ai.timing?.hitches||0)+
            ' · Δ '+(ai.timing?.droppedSeconds||0).toFixed(1)+'s':
            '');
@@ -812,7 +821,7 @@ export function attachCrafRaceLive4Pilot(scene,roomId){
  const stop=()=>{
    if(stopped)return;
    stopped=true;if(field)try{field.stop();}catch{}
-   monitor.stop();void link?.close();
+   prediSync?.stop();monitor.stop();void link?.close();
    radioView?.unmount({keep:!!radioReturn});scene._pitRadioDuck=1;
    drafting?.destroy();director?.destroy();
    for(const v of paint.values()){v.rig.destroy();v.label.destroy();}
