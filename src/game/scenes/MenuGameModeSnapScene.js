@@ -15,8 +15,7 @@ import {makeLive4StartingGrid,live4CompactGridTrack} from '../online/craftraceLi
 import { MenuScene as CurrentMenuScene } from './MenuSeasonScene.js';
 import { t, getLanguage } from '../i18n/index.js';
 import {IS_PROD_BUILD} from '../buildTarget.js';
-import {makeOfflineFourRace,prepareOfflineFourLaunch,OFFLINE_FOUR_TRACKS,OFFLINE_FOUR_LAPS,OFFLINE_DEFAULT_CONTACT,OFFLINE_FULL_TRACKS} from '../ai/offlineFourRace.js';
-import {isLegacyCircuit} from '../tracks/legacyCircuitPresentation.js';
+import {makeOfflineFourRace,prepareOfflineFourLaunch,OFFLINE_FOUR_TRACKS,OFFLINE_FOUR_LAPS,OFFLINE_DEFAULT_CONTACT,OFFLINE_FULL_TRACKS,offlineFourUsesClassicGhost} from '../ai/offlineFourRace.js';
 import {isCircuitDraftVenue} from '../ai/speedRingDraft.js';
 import {selectedCircuitRaceId} from '../tracks/trackReverseVariant.js';
 
@@ -246,22 +245,21 @@ export class MenuScene extends CurrentMenuScene {
     panel.append(extra);
     const note=node('small','tdr-ai-note');note.setAttribute('role','status');panel.append(note);
     let previousCapacity=initialCapacity,shortLaps='3';
+    let contactChoice=contact.value||OFFLINE_DEFAULT_CONTACT,forcedGhost=false;
+    contact.addEventListener('change',()=>{if(!forcedGhost)contactChoice=contact.value;});
     const syncCapacity=()=>{
-      const legacy=draftMenu&&isLegacyCircuit(tracks.value);
-      if(legacy&&capacity.value==='17')capacity.value='4';
       const full=capacity.value==='17';
       if(full&&previousCapacity!==17){shortLaps=laps.value;laps.value='5';}
       else if(!full&&previousCapacity===17)laps.value=shortLaps;
       previousCapacity=Number(capacity.value);
       for(const option of tracks.options)option.disabled=full&&!OFFLINE_FULL_TRACKS.includes(option.value)&&!(draftMenu&&isCircuitDraftVenue(TRACK_REGISTRY[option.value]));
       if(full&&!OFFLINE_FULL_TRACKS.includes(tracks.value)&&!(draftMenu&&isCircuitDraftVenue(TRACK_REGISTRY[tracks.value])))tracks.value='santa-cruz';
-      modeButtons.forEach(b=>{
-        b.disabled=legacy&&b.dataset.capacity==='17';
-        b.setAttribute('aria-pressed',String(b.dataset.capacity===capacity.value));
-      });
-      panel.classList.toggle('legacy-layout',legacy);
+      modeButtons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.capacity===capacity.value)));
+      forcedGhost=offlineFourUsesClassicGhost(tracks.value,Number(capacity.value),draftMenu);
+      contact.value=forcedGhost?'ghost':contactChoice;
+      contact.disabled=forcedGhost;
       const fullCaption=modeButtons.find(b=>b.dataset.capacity==='17')?.querySelector('small');
-      if(fullCaption)fullCaption.textContent=legacy?tr('Clásicos: hasta 4 pilotos','Classics: up to 4 drivers'):tr('17 pilotos en pista','17 drivers on track');
+      if(fullCaption)fullCaption.textContent=forcedGhost?tr('17 pilotos · Sin contacto','17 drivers · No contact'):tr('17 pilotos en pista','17 drivers on track');
       lapPills.sync();diffPills.sync();
 
     };
@@ -270,7 +268,7 @@ export class MenuScene extends CurrentMenuScene {
     const button=(text,primary)=>{const b=node('button',primary?'tdr-ai-start':'tdr-ai-back tdr-app-back',text);b.type='button';actions.append(b);return b;};
     const back=button(tr('Volver','Back'),false);back.onclick=()=>{
       const snapshot={trackKey:tracks.value,carId,laps:Number(laps.value),capacity:Number(capacity.value),
-        difficulty:Number(difficulty.value),contact:contact.value,rated,fromClock};
+        difficulty:Number(difficulty.value),contact:contactChoice,rated,fromClock};
       this._closeGameModeModal();
       if(onBack)onBack(snapshot);else this._openGameModeModal();
     };
@@ -329,3 +327,4 @@ export class MenuScene extends CurrentMenuScene {
     this._gameModeModal=null;
   }
 }
+

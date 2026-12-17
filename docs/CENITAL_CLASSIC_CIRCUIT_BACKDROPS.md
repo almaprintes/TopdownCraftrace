@@ -13,3 +13,8 @@ Validación: `node scripts/classic-illustrated-backdrop-smoke.mjs`, `node script
 ## Revisión a pie de pista
 
 Las nuevas composiciones dejan un arcén estrecho y trasladan los motivos distintivos al encuadre del coche: por ejemplo, la grada y los jardines en Miami, los patios en Bakú y la cantera en Technical Ridge. Se cotejan las capas con los polígonos de la calzada original y en recortes cercanos al coche. La integración conserva una textura por circuito y no altera el zoom ni añade objetos, físicas o colisiones en tiempo de juego.
+
+## Encuadre y parrilla de 17
+
+A petición del jugador, solo en DEV los 13 clásicos tienen un 12 % más de ancho de calzada y un zoom de carrera un 13 % menor. Se conservan el recorrido, sus puntos de cronometraje longitudinales, la escala del coche y las pistas excluidas. La grada de Miami mira a la recta. En Circuito → Contra la IA, el modo de rebufo sin Elo permite 2, 4 y 17 pilotos; el de 17 usa salida real sin contacto entre coches. Volver de cualquier prueba conserva el circuito y vuelve al selector completo. El ensayo reproducible `node scripts/classic-full-grid-audit.mjs` usa 13 circuitos, dos coches y dos vueltas válidas por rival.
+

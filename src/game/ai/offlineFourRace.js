@@ -16,10 +16,13 @@ export const OFFLINE_RACE_CAPACITIES=Object.freeze([2,4,17]);
 export const OFFLINE_FULL_TRACKS=OFFLINE_FOUR_TRACKS;
 export const OFFLINE_CONTACT_MODES=Object.freeze(['ghost','soft','full']);
 export const OFFLINE_DEFAULT_CONTACT='soft';
+// Full classic grids share the same driving model but skip car collisions.
+// This keeps the narrowest legacy ribbons playable with all sixteen rivals.
+export const offlineFourUsesClassicGhost=(trackKey,capacity,draft)=>draft===true&&capacity===17&&isLegacyCircuit(trackKey);
 export function makeOfflineFourRace({trackKey,carId,laps=3,difficulty=2,capacity=4,rated=false,draftTest=false,contact=OFFLINE_DEFAULT_CONTACT,humanSeat=Math.floor(Math.random()*capacity),seed='local-'+Date.now()+'-'+Math.random()}={},draftVenue=null){
   rated=rated===true;
   const eligibleDraft=isCircuitDraftTest({trackKey,draftTest,rated},draftVenue);
-  if(eligibleDraft&&capacity===17&&isLegacyCircuit(trackKey))throw Error('Los circuitos clásicos admiten hasta 4 pilotos en esta prueba.');
+  if(offlineFourUsesClassicGhost(trackKey,capacity,eligibleDraft)&&OFFLINE_CONTACT_MODES.includes(contact))contact='ghost';
   if(rated)difficulty=3; // same competition baseline, never the practice slider
   if(draftTest===true&&!rated&&!eligibleDraft||!eligibleDraft&&!OFFLINE_FOUR_TRACKS.includes(trackKey)||typeof carId!=='string'||!carId.trim()||
      !OFFLINE_FOUR_LAPS.includes(laps)||![1,2,3].includes(difficulty)||
@@ -57,3 +60,4 @@ export function offlineHudEntries(rows,capacity){
   const index=rows.findIndex(r=>r.human),indices=new Set([0,index-1,index,index+1]);
   return [...indices].filter(i=>i>=0&&i<rows.length).sort((a,b)=>a-b).map(i=>({row:rows[i],rank:i+1}));
 }
+

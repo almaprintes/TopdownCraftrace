@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {draftOpportunity,reducedDraftDrag,createSpeedRingDraft,isCircuitDraftTest,speedRingWakeOpacity,SPEED_RING_WAKE_ART} from '../src/game/ai/speedRingDraft.js';
-import {makeOfflineFourRace,prepareOfflineFourLaunch} from '../src/game/ai/offlineFourRace.js';
+import {makeOfflineFourRace,prepareOfflineFourLaunch,offlineFourUsesClassicGhost} from '../src/game/ai/offlineFourRace.js';
+import {LEGACY_CIRCUIT_IDS} from '../src/game/tracks/legacyCircuitPresentation.js';
+import {returnFromRace} from '../src/game/navigation/gameNavigation.js';
+import {classicTrackWidthMultiplier,classicRaceZoomFactor} from '../src/game/tracks/classicRaceFraming.js';
 import {createSpeedRingRacecraft,speedRingPassStraight,speedRingTrafficPose} from '../src/game/ai/speedRingRacecraft.js';
 import {attainableTopSpeedPxps,kmhToPxps,metersToPx,pxpsToKmh} from '../src/game/cars/speedUnits.js';
 import {updateRacePhysicalBot} from '../src/game/ai/raceAiController.js';
@@ -17,6 +20,37 @@ for(const key of ['speed-ring','speed-ring-gp','karting-tenerife','future-oval']
 }
 assert.equal(isCircuitDraftTest(makeOfflineFourRace({...config,rated:true},venue(config.trackKey)),venue(config.trackKey)),false);
 assert.throws(()=>makeOfflineFourRace(config));
+for(const trackKey of LEGACY_CIRCUIT_IDS){
+ const input={...config,trackKey,contact:'soft'},track=venue(trackKey);
+ for(const capacity of [2,4,17]){
+   const launch=await prepareOfflineFourLaunch({...input,capacity},async()=>true,track);
+   const race=launch.offlineFourRace;
+   assert.equal(race.capacity,capacity);
+   assert.equal(race.contact,capacity===17?'ghost':'soft');
+   assert.equal(race.rated,false,'a classic drafting run stays unrated');
+   assert.equal(offlineFourUsesClassicGhost(trackKey,capacity,true),capacity===17);
+   let restored;
+   returnFromRace({_raceEntryData:{raceProgramOrigin:'circuit-ai'},_offlineFourRace:race,
+     scene:{start(key,data){assert.equal(key,'menu');restored=data;}}});
+   assert.equal(restored.openProgram,'circuit-ai');
+   assert.equal(restored.programSetup.rated,true,'reopen the complete circuit menu, not the practice-only menu');
+   assert.equal(restored.programSetup.trackKey,trackKey);
+   assert.equal(restored.programSetup.capacity,capacity);
+   assert.equal(makeOfflineFourRace(race,track).trackKey,trackKey,'same-grid rematch is valid');
+ }
+ assert.equal(classicTrackWidthMultiplier(trackKey,true),1.12);
+ assert.equal(classicRaceZoomFactor(trackKey,true),.87);
+ assert.equal(classicTrackWidthMultiplier(trackKey,false),1);
+ assert.equal(classicRaceZoomFactor(trackKey,false),1);
+}
+for(const key of ['santa-cruz','santa-cruz-inverso','karting-canarias-4096','karting-tenerife','karting-americas',
+ 'circuito-atlantico','siete-picos','speed-ring','rally-isla-arafo-los-loros']){
+ assert.equal(classicTrackWidthMultiplier(key,true),1);
+ assert.equal(classicRaceZoomFactor(key,true),1);
+ assert.equal(offlineFourUsesClassicGhost(key,17,true),false);
+}
+assert.equal(makeOfflineFourRace({...config,capacity:17,contact:'soft'},venue(config.trackKey)).contact,'soft');
+
 for(const track of [{...venue(config.trackKey),closed:false},{...venue(config.trackKey),raceType:'stage'},
   {...venue(config.trackKey),meta:{hiddenFromTrackSelect:true}},venue('wrong-track')])
  assert.throws(()=>makeOfflineFourRace(config,track));

@@ -92,7 +92,8 @@ assert.deepEqual(notices.map(([v])=>v),[true,false,true]);
 
 const lobby=readFileSync(new URL('../src/game/ui/jinamarOnlineLobby.js',import.meta.url),'utf8');
 assert.doesNotMatch(lobby,/innerHTML|localStorage|craftraceLiveV2PositionLink/);
-assert.match(lobby,/closeChat\(\);root\.remove\(\)/);
+assert.match(lobby,/root\.remove\(\);document\.removeEventListener[\s\S]+monitor\?\.stop\(\);closeChat\(\)/);
+assert.match(lobby,/document\.body\.append\(root\)[\s\S]+catch\(error\)\{dispose\(\);throw error;\}/);
 assert.match(lobby,/startFriendlyLiveV2Grid\(room\.id,cfg,fill\)/);
 const allMessages=[],allProposals=[];
 const group=new JinamarRoomChat({roomId:'room',token:'auth',sender:'host',
@@ -110,3 +111,4 @@ assert.equal(await group.send('Listo'),'ok');
 assert.equal(packets.at(-1).payload.from,'host');
 group.close();
 console.log('PASS friendly 2–4 human grids, optional AI, group chat, proposals, invite and Jinámar isolation');
+

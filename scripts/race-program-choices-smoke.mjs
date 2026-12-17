@@ -8,7 +8,7 @@ import {normalizedProgramSetup,openRallyCatalogue} from '../src/game/navigation/
 // Evaluate the actual menu handlers with a minimal document. Heavy game
 // imports (Phaser and Vite asset pipelines) are replaced with known stubs.
 const src=readFileSync(new URL('../src/game/localDuel/duelUi.js',import.meta.url),'utf8')
-  .replace(/^import .*$/gm,'').replace("import('../ui/jinamarOnlineLobby.js')","loadOnlineModule()").replace(/import\.meta\.env/g,'env').replace(/^export /gm,'');
+  .replace(/^import .*$/gm,'').replace(/import\.meta\.env/g,'env').replace(/^export /gm,'');
 class Node {
   constructor(tag='div'){
     this.tag=tag;this.children=[];this.dataset={};this.handlers={};this.isConnected=true;
@@ -32,12 +32,14 @@ const tree=n=>[n,...n.children.flatMap(tree)];
 const body=new Node('body');
 const storage=new Map();
 const localStorage={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)};
-let previewCar,warmReady=true,betaOpen=false,openedOnline;
-const loadOnlineModule=async()=>({openJinamarOnlineLobby:(_scene,options)=>{
+let previewCar,warmReady=true,betaOpen=false,openedOnline,failOnlineOnce=false;
+const openJinamarOnlineLobby=(_scene,options)=>{
+  if(failOnlineOnce){failOnlineOnce=false;throw Error('interrupted mount');}
   openedOnline=options;return ()=>{};
-}});
+};
 const launch=runInNewContext(src+'\nmountRaceProgram;',{
-  IS_PROD_BUILD:false,field002Enabled:()=>false,fieldMode,FIELD_TRACK,canOpenJinamarOnline:()=>betaOpen,loadOnlineModule,
+  IS_PROD_BUILD:false,field002Enabled:()=>false,fieldMode,FIELD_TRACK,canOpenJinamarOnline:()=>betaOpen,openJinamarOnlineLobby,
+  console:{...console,warn(){}},
   normalizedProgramSetup,openRallyCatalogue,readPracticeSelection,rememberPracticeSelection,__tdrWarmRaceScene:async()=>warmReady,hasTrack:()=>true,renderStoryDashboard:card=>card.append(Object.assign(new Node('p'),{textContent:'CAMPAIGN QA'})),
   renderWeeklyGp:card=>card.append(Object.assign(new Node('p'),{textContent:'WEEKLY GP QA'})),
   env:{},document:{body,createElement:t=>new Node(t)},localStorage,getLanguage:()=>'es',
@@ -124,6 +126,9 @@ assert.ok(tree(body).some(n=>n.textContent==='+2s'));byLabel('Volver').click();
 assert.ok(tree(body).find(n=>n.textContent==='Mis carreras IA'));
 shutdown?.();betaOpen=true;open('modes');
 assert.deepEqual(tree(body).filter(n=>n.dataset.kind).map(n=>n.dataset.kind),['progression','story','circuit','rally','practice','online']);
+failOnlineOnce=true;
+kind('online').click();await new Promise(setImmediate);
+assert.equal(kind('online').disabled,false,'a failed mount keeps a retry available');
 kind('online').click();await new Promise(setImmediate);
 assert.equal(kind('online'),undefined);
 assert.equal(openedOnline.initialRoom,null);
@@ -163,3 +168,4 @@ const practiceRace=Object.create(Wide.prototype);
 practiceRace.init({carId:'helix_spark',trackKey:'back'});
 assert.equal(practiceRace.ttCarBestKey,'tdr2:ttBestCar:back:helix_spark');
 console.log('PASS five-mode programme: independent career, lap racing, rallies incl. Jinámar, isolated free practice and duel filters.');
+

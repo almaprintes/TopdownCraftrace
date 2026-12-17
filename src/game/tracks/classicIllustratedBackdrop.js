@@ -6,7 +6,7 @@ export const CLASSIC_BACKDROP_REVISIONS=Object.freeze({
   'f1-baku':'old-town-waterfront-verge',
   'f1-jeddah':'red-sea-corniche-verge',
   'f1-melbourne':'eucalyptus-park-verge',
-  'f1-miami':'tropical-club-verge',
+  'f1-miami':'tropical-club-verge-grada',
   'f1-monte-carlo':'riviera-marina-verge',
   'f1-sakhir':'desert-courtyard-verge',
   'f1-shanghai':'water-garden-verge',
@@ -38,3 +38,4 @@ export function mountClassicIllustratedBackdrop(scene){
   scene.uiCam?.ignore?.(art);
   return art;
 }
+

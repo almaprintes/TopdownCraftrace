@@ -10,6 +10,7 @@ import {widenAllRaceGates} from './raceGateWidth.js';
 import {makeTenerifeClockwiseTrack,TENERIFE_LEGACY_ID,TENERIFE_CLOCKWISE_ID,CLOSED_CIRCUIT_VARIANTS,makeInvertedClosedTrack} from './trackReverseVariant.js';
 
 import {isStockCarCircuit} from './stockCarCircuitIds.js';
+import {classicTrackWidthMultiplier} from './classicRaceFraming.js';
 
 const trackModules = import.meta.glob('./library/*/track.json', { eager: true });
 const HAS_REBUILT_CANARIAS=Object.hasOwn(trackModules,'./library/karting-canarias-4096/track.json');
@@ -54,7 +55,7 @@ function buildRegistry(){
     if(IS_PROD_BUILD && (isStockCarCircuit(slug)||slug==='karting-canarias-narrow70'||isPhotoRallyStage(slug)))continue;
     const fallbackWidth=Number(json.trackWidth)||80,isClosed=json.closed!==false;
     const direction=normalizeDirection(json.raceDirection),directionSign=direction==='reverse'?-1:1;
-    const widthMultiplier=1; // Los proyectos .tdrtrack exportan su anchura definitiva.
+    const widthMultiplier=classicTrackWidthMultiplier(slug,!IS_PROD_BUILD&&isClosed);
     const normalized=normalizeCenterline(json.centerline,fallbackWidth).map(p=>({...p,width:(Number(p.width)||fallbackWidth)*widthMultiplier}));
     const authored=scaleTrackAuthoring(slug,json,normalized,fallbackWidth*widthMultiplier),scaledFallbackWidth=authored.trackWidth,centerline=ensureClosedCenterline(authored.centerline,isClosed,scaledFallbackWidth);
     const geom=buildTrackRibbon({centerline,trackWidth:scaledFallbackWidth,grassMargin:authored.grassMargin,sampleStepPx:authored.sampleStepPx,cellSize:authored.cellSize,closed:isClosed});
@@ -96,7 +97,7 @@ function buildRegistry(){
     }
     const raceCenterline=direction==='reverse'?smooth.slice().reverse():smooth.slice();
     const finishGate=((!isClosed||json.meta?.renderMode==='image-native')&&authoredFinishLine?.a&&authoredFinishLine?.b)?authoredFinishLine:makeFinishLineFromAnchor(finishAnchor,scaledFallbackWidth);
-    const nearFinishPx=Math.max(32,Math.min(100,scaledFallbackWidth*.60));
+    const nearFinishPx=Math.max(32,Math.min(100,scaledFallbackWidth/widthMultiplier*.60));
     const near=isClosed?spawnUpstreamOfFinish(raceCenterline,finishGate,nearFinishPx):null;
     const back=isClosed&&anchorProjection?pointAtLoopDistance(smooth,metrics,finishDist-directionSign*nearFinishPx):null;
     const raceStart=isClosed
@@ -121,3 +122,4 @@ export const TRACK_REGISTRY=buildRegistry();
 export function createTrack(trackId){if(!IS_PROD_BUILD&&trackId===JINAMAR_NATIVE_TRACK)return makeJinamarTrack(getJinamarVenue());const track=TRACK_REGISTRY[trackId];if(!track)throw new Error(`Track no encontrado: ${trackId}`);return clone(track);}
 export function getTrackKeys(){return Object.keys(TRACK_REGISTRY);}
 export function hasTrack(trackId){return (!IS_PROD_BUILD&&trackId===JINAMAR_NATIVE_TRACK)||!!TRACK_REGISTRY[trackId];}
+

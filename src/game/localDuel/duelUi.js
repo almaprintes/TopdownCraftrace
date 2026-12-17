@@ -11,6 +11,9 @@ import {getTrackPublicName} from '../tracks/trackPublicNames.js';
 import {isCircuitAlternate,selectedCircuitRaceId} from '../tracks/trackReverseVariant.js';
 import {selectorPhotoPath} from '../tracks/trackSelectorPhotos.js';
 import {JINAMAR_NATIVE_TRACK} from '../jinamar/nativeVenue.mjs';
+// Bundle the ordinary Online shell with this menu so a resumed installed PWA
+// can open it without fetching a possibly superseded entry chunk.
+import {openJinamarOnlineLobby} from '../ui/jinamarOnlineLobby.js';
 import {canOpenJinamarOnline} from '../online/jinamarOnlineRace.mjs';
 import {IS_PROD_BUILD} from '../buildTarget.js';
 import {practiceGarageCars} from '../cars/practiceCars.js';
@@ -148,15 +151,16 @@ export function mountRaceProgram(scene,lobby,returnFocus,{initial,setup:rawSetup
             openCrafRaceLiveV2Lobby(scene,{trackId:FIELD_TRACK,fieldTest:field,onExit:()=>lobbyModes({focusOnline:true})});
             root.remove();return;
           }
-          const {openJinamarOnlineLobby}=await import('../ui/jinamarOnlineLobby.js');
           if(!root.isConnected)return;
           const opened=openJinamarOnlineLobby(scene,{initialRoom,inviteCode:autoOnline?onlineInvite:null,onBack:()=>lobbyModes({focusOnline:true})});
           if(!opened)throw Error('Online unavailable');
           root.remove();
-        }catch{
+        }catch(error){
+          console.warn('[CraftRace Online] could not mount',error?.name||'Error');
           if(root.isConnected){
             status.textContent=msg('No se pudo abrir Online. Vuelve a pulsar.','Could not open Online. Try again.');
-            online.disabled=false;online.focus({preventScroll:true});
+            online.disabled=false;
+            try{online.focus({preventScroll:true});}catch{}
           }
         }
       };
@@ -603,3 +607,4 @@ export function presentDuelFinish(scene,ms,defer){
   };
   if(defer)defer(show);else show();
 }
+

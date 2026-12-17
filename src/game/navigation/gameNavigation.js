@@ -79,7 +79,11 @@ export function returnFromRace(scene,{afterDuel=false}={}){
  }
  if(data.rallyFromCatalog)return openRallyCatalogue(scene);
  if(cfg&&data.raceProgramOrigin==='circuit-ai')
-  return menu('circuit-ai',{...cfg,fromClock:data.offlineFromClock===true});
+  return menu('circuit-ai',{...cfg,
+    // Draft runs are unrated, but were opened from the rated setup. Restore
+    // that menu (and its full venue list), not an unrelated practice setup.
+    rated:cfg.draftTest===true||cfg.rated===true,fromClock:data.offlineFromClock===true});
  // Explicit empty data clears Phaser's previous menu entry (e.g. boot's mode picker).
  return scene.scene.start('menu',{});
 }
+

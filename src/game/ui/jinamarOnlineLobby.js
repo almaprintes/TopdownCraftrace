@@ -96,7 +96,7 @@ export function openJinamarOnlineLobby(scene,{initialRoom=null,inviteCode:incomi
  const send=element('button',t('Enviar','Send'),'cr4-secondary');send.type='submit';
  chatForm.append(chatInput,send);chatView.append(chatHeader,chatLog,chatForm,proposal);
  roomView.append(setup,chatView);
- panel.append(status,entry,roomView);root.append(panel);document.body.append(root);
+ panel.append(status,entry,roomView);root.append(panel);
  for(const b of [create,copy,signIn,ready,start,retry])b.type='button';
  let room=null,identity=null,monitor=null,closed=false,busy=false,launching=false,latestGrid=null,launchTimer=null;
  let chat=null,chatSending=false,chatTimer=null;
@@ -213,8 +213,9 @@ export function openJinamarOnlineLobby(scene,{initialRoom=null,inviteCode:incomi
  });
  function dispose(){
   if(closed)return;
-  closed=true;clearTimeout(launchTimer);monitor?.stop();closeChat();root.remove();scene.events?.off('shutdown',dispose);
-  document.removeEventListener('keydown',escape);
+  closed=true;clearTimeout(launchTimer);
+  root.remove();document.removeEventListener('keydown',escape);scene.events?.off('shutdown',dispose);
+  monitor?.stop();closeChat();
  }
  async function exit(){
   if(busy||launching||closed)return;
@@ -224,13 +225,13 @@ export function openJinamarOnlineLobby(scene,{initialRoom=null,inviteCode:incomi
   if(id&&state==='waiting')await leaveLiveV2Lobby(id).catch(()=>{});
  }
  const escape=e=>{if(e.key==='Escape')void exit();};
- document.addEventListener('keydown',escape);
- scene.events?.once('shutdown',dispose);
  close.onclick=()=>void exit();
  const paintActions=()=>{
   const me=room?.members?.find(m=>m.player_id===identity?.id);
   create.disabled=close.disabled=busy||launching;
   join.disabled=busy||launching||!parseLiveCode(code.value);
+  retry.disabled=busy||launching;
+  if(!room)return;
   ready.disabled=busy||!me||room.state!=='waiting';
   ready.textContent=me?.ready?t('✓ Listo','✓ Ready'):t('Estoy listo','Ready');
   ready.setAttribute('aria-pressed',String(!!me?.ready));
@@ -238,7 +239,6 @@ export function openJinamarOnlineLobby(scene,{initialRoom=null,inviteCode:incomi
   start.hidden=!host()||!canStart;
   start.disabled=busy||launching||!canStart;
   start.textContent=isJinamarOnlineRoom(room)?t('Iniciar duelo','Start duel'):t('Iniciar carrera','Start race');
-  retry.disabled=busy||launching;
   courseToggle.hidden=room?.state!=='waiting';
   courseToggle.textContent=host()?t('Cambiar carrera','Change race'):t('Proponer cambio','Suggest change');
   courseToggle.disabled=busy||launching;
@@ -401,8 +401,14 @@ export function openJinamarOnlineLobby(scene,{initialRoom=null,inviteCode:incomi
   if(!closed)update(await startFriendlyLiveV2Grid(room.id,cfg,fill));
  });
  paintActions();
- if(initialRoom)void run(async()=>enter(initialRoom));
- else if(code.value){say(t('Tienes una invitación a una sala.','You have a room invitation.'));join.focus({preventScroll:true});}
- else create.focus({preventScroll:true});
- return dispose;
+ try{
+  document.body.append(root);document.addEventListener('keydown',escape);scene.events?.once('shutdown',dispose);
+  // Focus is a convenience; it must not prevent entry on a resumed browser.
+  const focus=node=>{try{node.focus({preventScroll:true});}catch{try{node.focus();}catch{}}};
+  if(initialRoom)void run(async()=>enter(initialRoom));
+  else if(code.value){say(t('Tienes una invitación a una sala.','You have a room invitation.'));focus(join);}
+  else focus(create);
+  return dispose;
+ }catch(error){dispose();throw error;}
 }
+

@@ -1,3 +1,5 @@
+import {IS_PROD_BUILD} from '../buildTarget.js';
+import {classicRaceZoomFactor} from './classicRaceFraming.js';
 import {SPEED_RING_ID} from './speedRingScenery.js';
 import { isPhotoRallyStage, sharedRallyWorldScale } from './rallyDrivingProfile.js';
 // The previous camera-only workaround did not correct Karting Canarias'
@@ -10,7 +12,7 @@ export function raceCameraZoomFactor(trackKey) {
   if(trackKey===SPEED_RING_ID)return .64;
   if(trackKey==='speed-ring-gp')return .70;
   if(trackKey==='volcano-tri-oval')return .62;
-  return KARTING_CANARIAS_ZOOM_FACTOR;
+  return KARTING_CANARIAS_ZOOM_FACTOR*classicRaceZoomFactor(trackKey,!IS_PROD_BUILD);
 }
 // DEV camera trial for published/photo-native tracks only.
 // At low speed, previous effective 1.06× magnified already downsampled
@@ -43,3 +45,4 @@ export function arafoRaceCameraZoom(trackKey,raceTrack,speedKmh,dev,sharedRally=
   return (DEV_PHOTO_CAMERA_MAX_ZOOM-
     (DEV_PHOTO_CAMERA_MAX_ZOOM-ARAFO_FAST_ZOOM)*speed01)/ARAFO_CAMERA_SCALE;
 }
+
