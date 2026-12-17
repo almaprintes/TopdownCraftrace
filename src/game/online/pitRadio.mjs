@@ -20,7 +20,7 @@ const stopStream=s=>{for(const t of s?.getTracks?.()??[]){t.enabled=false;t.stop
 export class PitRadio{
  constructor({makeSignal,output,env=globalThis,iceServers=[{urls:'stun:stun.l.google.com:19302'}]}){
   this.makeSignal=makeSignal;this.output=output;this.env=env;this.iceServers=iceServers;
-  this.listeners=new Set();this.enabled=false;this.visible=true;this.holding=false;this.tx=false;this.rx=false;
+  this.listeners=new Set();this.enabled=false;this.visible=true;this.localBusy=false;this.holding=false;this.tx=false;this.rx=false;
   this.ready=false;this.signalReady=false;this.retired=new Set();
   this.state='off';this.gesture=0;this.closed=false;
  }
@@ -143,7 +143,7 @@ export class PitRadio{
   await pc.setLocalDescription(offer);if(this.pc===pc)void this.send('offer',pc.localDescription.sdp);
  }
  async hold(){
-  if(!this.enabled||!this.visible||!this.ready||this.rx||this.holding||!this.sender)return;
+  if(!this.enabled||!this.visible||this.localBusy||!this.ready||this.rx||this.holding||!this.sender)return;
   const current=++this.gesture,sender=this.sender;
   this.holding=true;this.emit('requesting');
   this.holdTimer=this.env.setTimeout(()=>this.release(),MAX_TALK);
@@ -177,12 +177,20 @@ export class PitRadio{
   const stream=this.stream;this.stream=null;stopStream(stream);
   if(this.sender)void this.sender.replaceTrack(null).catch(()=>{});
   if(this.toldPeer){this.toldPeer=false;void this.send('talk',false);}
-  this.output.setBlocked(!this.visible);this.emit(this.ready?'ready':this.state);
+  this.output.setBlocked(!this.visible||this.localBusy);this.emit(this.ready?'ready':this.state);
  }
  setVisible(visible){
   this.visible=visible;
   if(!visible)this.release();
-  this.output.setBlocked(!visible||this.holding);
+  this.output.setBlocked(!visible||this.localBusy||this.holding);
+ }
+ setLocalBusy(value){
+  const next=!!value;
+  if(next===this.localBusy)return;
+  this.localBusy=next;
+  if(next)this.release();
+  this.output.setBlocked(!this.visible||next||this.holding);
+  this.emit();
  }
  dropPeer(){
   this.release();this.ready=false;this.rx=false;

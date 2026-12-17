@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {EventEmitter} from 'node:events';
 import {createServer} from 'vite';
+import {makeRoomDictation,appendRoomDictation} from '../src/game/online/roomDictation.mjs';
 import {makeFriendlyRoomClock,formatFriendlyRoomAge} from '../src/game/online/friendlyRoomClock.mjs';
 import {liveV2Grid} from '../src/game/online/craftraceLiveV2Roster.js';
 import {stageLive4RaceSession,consumeLive4RaceSession} from '../src/game/online/craftraceLiveV2RaceSession.js';
@@ -44,7 +45,14 @@ const next={...previous,id:ids[1],code:'BCDEFGA',state:'waiting',members:[member
  locked_roster:[],results:[],server_now_ms:1046100};
 let oldRoom={...previous},active={...next},created=0,rejected=0;
 const transcript=[{text:'¿Probamos Canarias?',who:'ANA',mine:false}];
-const sceneNav=[],chatLinks=new Set();
+const sceneNav=[],chatLinks=new Set(),recognizers=[];
+class DictationFixture{
+ constructor(){recognizers.push(this);}
+ start(){this.onstart?.();}
+ stop(){this.onend?.();}
+ abort(){}
+ speak(text){const row=[{transcript:text}];row.isFinal=true;this.onresult?.({results:[row]});}
+}
 const doc={createElement:tag=>new Node(tag)};
 const press=(document,snapshot,chat=transcript)=>resultBack(document,true,roster,snapshot,{roomChat:chat},{},
  (_,value)=>sceneNav.push(value),new Node('div'));
@@ -82,7 +90,7 @@ try{
   document.createElementNS=(_ns,tag)=>document.createElement(tag);
   const scene={events:new EventEmitter(),scene:{start(key,data){launches.push({key,data});scene.events.emit('shutdown');}},sys:{isActive:()=>true}};
   const launches=[],monitors=[];
-  const bindings={...contract,...format,...preview,makeFriendlyRoomClock,formatFriendlyRoomAge,pitRadioConfig:()=>null,mountPitRadio:()=>null,liveV2Grid,stageLive4RaceSession,peekLive4RaceSession(){},discardLive4RaceSession(){},
+  const bindings={...contract,...format,...preview,makeFriendlyRoomClock,formatFriendlyRoomAge,makeRoomDictation:(cfg)=>makeRoomDictation({...cfg,Recognition:DictationFixture}),appendRoomDictation,pitRadioConfig:()=>null,mountPitRadio:()=>null,liveV2Grid,stageLive4RaceSession,peekLive4RaceSession(){},discardLive4RaceSession(){},
    document,IS_PROD_BUILD:false,canOpenJinamarOnline:()=>true,getLanguage:()=> 'es',getTrackPublicName:id=>id,parseLiveCode:c=>c,
    jinamarWhatsAppInvite:()=>'',ROOM_CHAT_MAX:160,ROOM_CHAT_DELAY:1,liveIdentity:async()=>({id,token:'mock'}),
    JinamarRoomChat:class{
@@ -166,6 +174,17 @@ try{
  assert.equal(send.disabled,false);
  await chatForm.handlers.submit({preventDefault(){}});
  assert.ok(host.byText('¡Vamos! 🏁'));assert.ok(bob.byText('¡Vamos! 🏁'));
+ await wait();
+ const mic=ana.byClass('jinamar-dictate');
+ assert.equal(mic.hidden,false);mic.onclick();
+ assert.equal(recognizers.length,1);
+ recognizers[0].speak('Cambiamos de pista');mic.onclick();
+ assert.equal(input.value,'Cambiamos de pista');
+ assert.ok(!host.byText('Cambiamos de pista'),'speech stays in the draft until Send');
+ await new Promise(resolve=>setTimeout(resolve,5));
+ assert.equal(send.disabled,false);
+ await chatForm.handlers.submit({preventDefault(){}});
+ assert.ok(host.byText('Cambiamos de pista'));assert.ok(bob.byText('Cambiamos de pista'));
  host.byText('Cambiar carrera').onclick();
  const form=host.byClass('jinamar-course-form');
  const [track,laps,direction]=form.children.slice(0,3).map(n=>n.children[0]);
@@ -189,7 +208,7 @@ try{
   assert.equal(driver.launches[0].data.liveV2RoomId,ids[1]);
   assert.equal(driver.launches[0].data.trackKey,'karting-canarias-4096-inverso');
  }
- assert.deepEqual(consumeLive4RaceSession(ids[1]).roomChat,[...transcript,{text:'¡Vamos! 🏁',who:'ANA',mine:false}]);
+ assert.deepEqual(consumeLive4RaceSession(ids[1]).roomChat,[...transcript,{text:'¡Vamos! 🏁',who:'ANA',mine:false},{text:'Cambiamos de pista',who:'ANA',mine:false}]);
  assert.equal(previous.results.length,3);assert.equal(active.results.length,0);
  console.log('PASS room return: saved finish, guest first, retry, three pilots, kept chat, track previews, emoji, changed circuit/laps/direction, new race, old results preserved');
 }finally{delete globalThis.__tdrWarmRaceScene;await vite.close();}

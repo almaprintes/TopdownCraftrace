@@ -76,6 +76,8 @@ guest.radio.enable();await delay(12);
 assert.ok(host.radio.ready&&guest.radio.ready);
 assert.equal(host.log.remote.tag,'remote');assert.equal(guest.log.remote.tag,'remote');
 assert.equal(captures,0,'enabling/listening never requests the mic');
+host.radio.setLocalBusy(true);await host.radio.hold();assert.equal(captures,0,'dictation owns the microphone until it ends');
+host.radio.setLocalBusy(false);
 assert.ok(packets.every(p=>!JSON.stringify(p).includes('auth')));
 const locked=host.radio.hold();
 assert.equal(captures,1);

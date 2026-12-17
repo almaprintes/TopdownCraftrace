@@ -35,7 +35,7 @@ function handleFor(doc,env){
  }};
 }
 
-export function mountPitRadio(parent,{scope='lobby',config,shared,onSpeech=()=>{}}={}){
+export function mountPitRadio(parent,{scope='lobby',config,shared,dictation,onSpeech=()=>{}}={}){
  const doc=parent?.ownerDocument;
  const env=doc?.defaultView;
  if(!doc||!env)return null;
@@ -57,8 +57,18 @@ export function mountPitRadio(parent,{scope='lobby',config,shared,onSpeech=()=>{
  talk.title=t('Mantén pulsado para hablar y suelta para escuchar','Hold to talk, release to listen');
  talk.setAttribute('aria-label',talk.title);
  controls.append(switchRadio,talk,playback);root.append(controls,status,audio);parent.append(root);
- let currentConfig=config,pointer=null,keys=false,detached=false,blocked=false,wasHolding=false;
- const release=()=>{pointer=null;keys=false;radio.release();};
+ let currentConfig=config,pointer=null,keys=false,detached=false,blocked=false,wasHolding=false,usingFallback=false,dictating=false;
+ const release=()=>{
+  pointer=null;keys=false;
+  if(usingFallback){usingFallback=false;dictation?.stop();}
+  else radio.release();
+ };
+ const canDictate=()=>!!dictation?.available()&& !radio.ready;
+ const begin=()=>{
+  usingFallback=canDictate();
+  if(usingFallback){if(!dictation.start())release();}
+  else void radio.hold();
+ };
  const peerName=()=>currentConfig?.peerName||t('El otro piloto','The other driver');
  const render=({on,ready,tx,rx,holding,state})=>{
   if(wasHolding&&!holding){pointer=null;keys=false;}
@@ -71,9 +81,13 @@ export function mountPitRadio(parent,{scope='lobby',config,shared,onSpeech=()=>{
   switchRadio.textContent=on?t('Radio ON','Radio ON'):t('Radio','Radio');
   talk.hidden=!on;
   // Do not disable while this view owns a finger; capturing pointerup is safety-critical.
-  talk.disabled=!holding&&(!ready||rx);
+  talk.disabled=!holding&&!usingFallback&&((!ready&&!canDictate())||rx||dictating);
   talk.dataset.tx=String(tx);
-  talk.textContent=tx?t('Transmitiendo','Talking'):t('Hablar','Talk');
+  talk.textContent=usingFallback?t('Dictando…','Dictating…'):tx?t('Transmitiendo','Talking'):
+   canDictate()?t('Dictar','Dictate'):t('Hablar','Talk');
+  const label=canDictate()?t('Mantén pulsado para dictar al chat','Hold to dictate to chat'):
+   t('Mantén pulsado para hablar y suelta para escuchar','Hold to talk, release to listen');
+  talk.title=label;talk.setAttribute('aria-label',label);
   playback.hidden=!on||!blocked;
   let copy='';
   if(tx)copy=t('Transmitiendo a la sala','Talking to your room');
@@ -81,7 +95,8 @@ export function mountPitRadio(parent,{scope='lobby',config,shared,onSpeech=()=>{
   else if(state==='requesting')copy=t('Abriendo micrófono…','Opening microphone…');
   else if(state==='waiting')copy=t('Esperando al otro piloto','Waiting for the other driver');
   else if(state==='connecting'||state==='reconnecting')copy=t('Conectando radio…','Connecting radio…');
-  else if(state==='no-link')copy=t('Sin enlace directo. El chat sigue disponible.','No direct voice link. Text chat still works.');
+  else if(state==='no-link')copy=canDictate()?t('Sin enlace de voz. Puedes dictar al chat.','No voice link. You can dictate to chat.'):
+   t('Sin enlace directo. El chat sigue disponible.','No direct voice link. Text chat still works.');
   else if(state==='unsupported')copy=t('Radio no disponible en este navegador','Radio unavailable in this browser');
   else if(state==='mic-denied'||state==='mic-unavailable')copy=t('Sin acceso al micrófono','Microphone unavailable');
   else if(on)copy=t('Mantén pulsado para hablar','Hold to talk');
@@ -101,7 +116,7 @@ export function mountPitRadio(parent,{scope='lobby',config,shared,onSpeech=()=>{
   if(talk.disabled||pointer!==null||keys||e.button!==0)return;
   e.preventDefault();e.stopPropagation();pointer=e.pointerId;
   try{talk.setPointerCapture(pointer);}catch{}
-  void radio.hold();
+  begin();
  };
  const endPointer=e=>{if(pointer===e.pointerId)release();};
  talk.onpointerup=talk.onpointercancel=talk.onlostpointercapture=endPointer;
@@ -111,7 +126,7 @@ export function mountPitRadio(parent,{scope='lobby',config,shared,onSpeech=()=>{
  talk.onkeydown=e=>{
   if(![' ','Enter'].includes(e.key))return;
   e.preventDefault();e.stopPropagation();
-  if(!e.repeat&&!talk.disabled&&pointer===null&&!keys){keys=true;void radio.hold();}
+  if(!e.repeat&&!talk.disabled&&pointer===null&&!keys){keys=true;begin();}
  };
  talk.onkeyup=e=>{if([' ','Enter'].includes(e.key)){e.preventDefault();e.stopPropagation();if(keys)release();}};
  talk.onblur=()=>{if(keys)release();};
@@ -121,6 +136,12 @@ export function mountPitRadio(parent,{scope='lobby',config,shared,onSpeech=()=>{
    if(tooMany&&radio.enabled)radio.disable();
    radio.bind(next);render(radio.view());
   },
+  setDictating(value){
+   dictating=!!value;
+   if(!dictating&&usingFallback){usingFallback=false;pointer=null;keys=false;}
+   radio.setLocalBusy(dictating);render(radio.view());
+  },
+  refresh(){render(radio.view());},
   handoff(){
    release();
    if(!radio.enabled)return null;
