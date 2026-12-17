@@ -1,0 +1,18 @@
+.tdr-pit-radio{font:800 12px system-ui,sans-serif;color:#e6f4f6;min-width:0}
+.tdr-pit-radio[hidden],.tdr-pit-radio [hidden]{display:none!important}
+.tdr-pit-radio--lobby{margin-inline-start:auto;position:relative;flex:0 0 auto}
+.tdr-pit-radio--race{position:fixed;z-index:7100;top:max(76px,calc(env(safe-area-inset-top) + 56px));right:max(116px,calc(env(safe-area-inset-right) + 100px));pointer-events:auto}
+.tdr-pit-radio-controls{display:flex;align-items:center;justify-content:flex-end;gap:4px}
+.tdr-pit-radio button{box-sizing:border-box;min-width:44px;min-height:44px;padding:4px 8px;border:1px solid #6b94a6;border-radius:6px;background:#102939;color:#edfaff;font:inherit;white-space:nowrap;touch-action:manipulation}
+.tdr-pit-radio button:focus-visible{outline:2px solid #f4ca74}
+.tdr-pit-radio button:disabled{opacity:.55}
+.tdr-pit-radio .tdr-pit-radio-talk{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;min-width:66px}
+.tdr-pit-radio--race [aria-pressed=true],#cr-live4 .tdr-pit-radio [aria-pressed=true]{background:#19423b;border-color:#70bbad;color:#d9fff0}
+.tdr-pit-radio--race button[data-tx=true],#cr-live4 .tdr-pit-radio button[data-tx=true]{background:#a4192c;border-color:#ffb1ba;color:white}
+.tdr-pit-radio-status{display:block;text-align:right;font-size:10px;font-weight:650;line-height:1.2;color:#d6e8ed;padding:3px 4px;background:#0a1a24ec;border-radius:4px;max-width:180px;overflow-wrap:anywhere}
+.tdr-pit-radio[data-state=tx] .tdr-pit-radio-status{color:#ffb9bd}
+.tdr-pit-radio[data-state=rx] .tdr-pit-radio-status{color:#a7eceb}
+.tdr-pit-radio--lobby .tdr-pit-radio-status{position:absolute;inset-inline-end:0;top:calc(100% + 2px);width:max-content;max-width:176px;pointer-events:none;z-index:2}
+@media (max-width:550px){#cr-live4[data-jinamar-online] .cr4-header:has(.tdr-pit-radio[data-on=true]){flex-wrap:wrap;row-gap:2px}}
+
+@media (max-width:550px){.tdr-pit-radio--race{right:max(12px,env(safe-area-inset-right))}}

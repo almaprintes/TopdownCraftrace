@@ -641,7 +641,7 @@ export class CarEngineSampleRuntime {
     const ignitionFade = this._engineFadeEndAt > this._engineFadeStartAt
       ? clamp((perfNow - this._engineFadeStartAt) / (this._engineFadeEndAt - this._engineFadeStartAt), 0, 1)
       : 1;
-    const engineLevel = (0.64 + rpm01 * 0.18 + load * 0.10) * (preGrid ? 0.72 : 1) * audio.engine * ignitionFade;
+    const engineLevel = (0.64 + rpm01 * 0.18 + load * 0.10) * (preGrid ? 0.72 : 1) * audio.engine * ignitionFade * (this.scene._pitRadioDuck??1);
     nodes.engineBus.gain.setTargetAtTime(engineLevel, now, 0.06);
     nodes.master.gain.setTargetAtTime(audio.mute ? 0 : audio.master * 0.82, now, 0.055);
   }

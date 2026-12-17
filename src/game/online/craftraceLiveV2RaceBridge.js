@@ -1,4 +1,5 @@
 import {createSpeedRingDraft,isCircuitDraftVenue} from '../ai/speedRingDraft.js';
+import {mountPitRadio,pitRadioConfig} from '../ui/pitRadioUi.js';
 import {friendlyCourseFromRoom} from './friendlyRoomCourse.js';
 import {fieldMode,attachFieldRecorder} from './live4FieldCapture.mjs';
 import {dressResultPanel,resultHero,resultPortrait} from '../ui/raceResultsPresentation.js';
@@ -55,6 +56,16 @@ export function attachCrafRaceLive4Pilot(scene,roomId){
  if(jinamar)scene._jinamarOnlinePass=0;
  const sprite=scene.carRig.list.find(item=>item?.texture?.key);
  if(!sprite)throw Error('LIVE 4 car sprite unavailable');
+ let radioView=null,radioReturn=null;
+ if(friendlyRoom){
+   const cfg=pitRadioConfig(room,identity,{locked:true});
+   const shared=session.roomRadio?.take?.();
+   try{
+     if(cfg)radioView=mountPitRadio(document.body,{scope:'race',config:cfg,shared,
+       onSpeech:speaking=>{scene._pitRadioDuck=speaking ? .58 : 1;}});
+     if(!radioView)shared?.close();
+   }catch{shared?.close();}
+ }
  let field=null;
  if(!friendlyRoom)try{field=attachFieldRecorder(scene,room,localSeat,fieldMode());}catch{}
  let stopped=false,linkReady=false,startAt=Number(room.start_at_ms)||0;
@@ -591,8 +602,9 @@ export function attachCrafRaceLive4Pilot(scene,roomId){
      back.onclick=()=>{
        if(!canReturn)return;
        back.disabled=true;
+       radioReturn=radioView?.handoff()??null;
        openOnlineProgram(scene,{...currentRoomSnapshot,
-         localRoomContinuation:{chat:session.roomChat||[]}});
+         localRoomContinuation:{chat:session.roomChat||[],radio:radioReturn}});
      };
      if(!canReturn){
        const exit=document.createElement('button');exit.type='button';
@@ -786,6 +798,7 @@ export function attachCrafRaceLive4Pilot(scene,roomId){
    if(stopped)return;
    stopped=true;if(field)try{field.stop();}catch{}
    monitor.stop();void link?.close();
+   radioView?.unmount({keep:!!radioReturn});scene._pitRadioDuck=1;
    drafting?.destroy();director?.destroy();
    for(const v of paint.values()){v.rig.destroy();v.label.destroy();}
    paint.clear();results.remove();perfHud.remove();

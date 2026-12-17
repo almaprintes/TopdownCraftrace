@@ -210,7 +210,7 @@ export class RaceScene extends CurrentRaceScene{
     const cruise=clamp(speed01*(1-throttle),0,1);
     const cutoff=500+rpm01*1250+throttle*620-cruise*260;
     a.engineFilter.frequency.setTargetAtTime(clamp(cutoff,480,2050),now,.10);
-    const engineLevel=(.018+rpm01*.039+throttle*.034)*(1-cruise*.18)*(this._raceStarted?1:.42)*prefs.engine;
+    const engineLevel=(.018+rpm01*.039+throttle*.034)*(1-cruise*.18)*(this._raceStarted?1:.42)*prefs.engine*(this._pitRadioDuck??1);
     a.engineBus.gain.setTargetAtTime(engineLevel,now,.075);
 
     const windLevel=Math.pow(clamp(speed01,0,1),1.65)*.021*prefs.effects;

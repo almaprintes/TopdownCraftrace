@@ -13,6 +13,7 @@ import {JinamarRoomChat,ROOM_CHAT_MAX,ROOM_CHAT_DELAY} from '../online/jinamarRo
 import {FRIENDLY_COURSES,FRIENDLY_LAPS,friendlyCourse,friendlyCourseFromRoom,
  canReverseFriendlyCourse,sameFriendlyCourse,DEFAULT_FRIENDLY_CIRCUIT,friendlyGridCanStart,friendlyGridSeat} from '../online/friendlyRoomCourse.js';
 import {getTrackPublicName} from '../tracks/trackPublicNames.js';
+import {mountPitRadio,pitRadioConfig} from './pitRadioUi.js';
 import {paintFriendlyTrackPreview} from './friendlyTrackPreview.js';
 import './craftraceLiveV2Lobby.css';
 import './app-header.css';
@@ -131,6 +132,19 @@ export function openJinamarOnlineLobby(scene,{initialRoom=null,inviteCode:incomi
  let continuing=!!initialRoom?.localRoomContinuation,continuationBusy=false,continuationError=false;
  const chatHistory=(initialRoom?.localRoomContinuation?.chat||[]).slice(-24);
  const proposals=new Map();
+ let radioView=null,radioHandoff=null;
+ let incomingRadio=initialRoom?.localRoomContinuation?.radio??null;
+ function syncRadio(){
+  const cfg=pitRadioConfig(room,identity),tooMany=room?.members?.length>2;
+  try{
+   if(!radioView&&(cfg||incomingRadio)){
+    const shared=incomingRadio?.take?.();incomingRadio=null;
+    try{radioView=mountPitRadio(title,{config:cfg,shared});if(!radioView)shared?.close();}
+    catch{shared?.close();}
+   }
+   radioView?.update(cfg,{tooMany});
+  }catch{radioView?.unmount();radioView=null;}
+ }
  const host=()=>!!identity&&room?.host_id===identity.id;
  const currentCourse=()=>friendlyCourseFromRoom(room);
  const currentFill=()=>room?.fill_ai===true;
@@ -258,7 +272,7 @@ export function openJinamarOnlineLobby(scene,{initialRoom=null,inviteCode:incomi
   if(closed)return;
   closed=true;clearTimeout(launchTimer);
   root.remove();document.removeEventListener('keydown',escape);scene.events?.off('shutdown',dispose);
-  monitor?.stop();closeChat();
+  monitor?.stop();closeChat();radioView?.unmount({keep:!!radioHandoff});
  }
  async function exit(){
   if(busy||launching||continuationBusy||closed)return;
@@ -301,7 +315,7 @@ export function openJinamarOnlineLobby(scene,{initialRoom=null,inviteCode:incomi
   // A poll that started before the host's write cannot repaint old settings.
   if(room.server_now_ms>snapshot.server_now_ms)return;
   const courseChanged=!sameFriendlyCourse(currentCourse(),nextCourse)||currentFill()!==snapshot.fill_ai;
-  room=snapshot;latestGrid=grid;
+  room=snapshot;latestGrid=grid;syncRadio();
   const count=grid.humanCount;
   courseText.textContent=courseLabel(nextCourse)+' · '+count+'/'+room.capacity+' '+t('humanos','humans')+
     (currentFill()?' · '+t('IA activada','AI enabled'):'');
@@ -356,6 +370,7 @@ export function openJinamarOnlineLobby(scene,{initialRoom=null,inviteCode:incomi
   say(t('Cargando la pista… Mantén el juego abierto.','Loading the track… Keep the game open.'));
   const failed=error=>{
    if(closed)return;
+   radioHandoff?.cancel();radioHandoff=null;
    if(peekLive4RaceSession(snapshot.id))discardLive4RaceSession();
    launching=false;retry.hidden=false;paintActions();
    say(error?.message||t('No se abrió la pista. Reintenta desde esta sala.',
@@ -368,7 +383,8 @@ export function openJinamarOnlineLobby(scene,{initialRoom=null,inviteCode:incomi
    const handoff=jinamar?makeJinamarOnlineHandoff(getJinamarVenue(),snapshot,identity.id):null;
    await prepareTrack();
    if(closed||scene.sys?.isActive?.()===false)return;
-   stageLive4RaceSession(snapshot,identity,null,chatHistory);
+   radioHandoff=radioView?.handoff()??null;
+   stageLive4RaceSession(snapshot,identity,null,chatHistory,radioHandoff);
    // Scene shutdown, not the Start tap, removes the lobby. Keep the
    // same room available for a retry if the track cannot load.
    scene.scene.start('race',{gameMode:'online',trackKey:snapshot.track_id,carId:JINAMAR_ONLINE_FORMAT.carId,

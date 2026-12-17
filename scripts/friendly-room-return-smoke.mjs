@@ -28,7 +28,7 @@ const begin=bridge.indexOf("   const back=document.createElement('button')");
 const end=bridge.indexOf('   if(field){',begin);
 assert.ok(begin>=0&&end>begin);
 const resultBack=Function('document','friendlyRoom','roster','currentRoomSnapshot','session','scene','openOnlineProgram','panel',
- bridge.slice(begin,end)+';return back;');
+ 'let radioView=null,radioReturn=null;'+bridge.slice(begin,end)+';return back;');
 const wait=async()=>{for(let i=0;i<8;i++)await new Promise(r=>setImmediate(r));};
 const source=lobby.replace(/^import\s+[^;]+;\s*$/gm,'').replace('export function','function')
  .replace("import('../online/craftraceLiveV2RaceBridge.js')","Promise.resolve({attachCrafRaceLive4Pilot(){}})");
@@ -81,7 +81,7 @@ try{
   document.createElementNS=(_ns,tag)=>document.createElement(tag);
   const scene={events:new EventEmitter(),scene:{start(key,data){launches.push({key,data});scene.events.emit('shutdown');}},sys:{isActive:()=>true}};
   const launches=[],monitors=[];
-  const bindings={...contract,...format,...preview,liveV2Grid,stageLive4RaceSession,peekLive4RaceSession(){},discardLive4RaceSession(){},
+  const bindings={...contract,...format,...preview,pitRadioConfig:()=>null,mountPitRadio:()=>null,liveV2Grid,stageLive4RaceSession,peekLive4RaceSession(){},discardLive4RaceSession(){},
    document,IS_PROD_BUILD:false,canOpenJinamarOnline:()=>true,getLanguage:()=> 'es',getTrackPublicName:id=>id,parseLiveCode:c=>c,
    jinamarWhatsAppInvite:()=>'',ROOM_CHAT_MAX:160,ROOM_CHAT_DELAY:1,liveIdentity:async()=>({id,token:'mock'}),
    JinamarRoomChat:class{
