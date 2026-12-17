@@ -18,3 +18,8 @@ Las nuevas composiciones dejan un arcén estrecho y trasladan los motivos distin
 
 A petición del jugador, solo en DEV los 13 clásicos tienen un 12 % más de ancho de calzada y un zoom de carrera un 13 % menor. Se conservan el recorrido, sus puntos de cronometraje longitudinales, la escala del coche y las pistas excluidas. La grada de Miami mira a la recta. En Circuito → Contra la IA, el modo de rebufo sin Elo permite 2, 4 y 17 pilotos; el de 17 usa salida real sin contacto entre coches. Volver de cualquier prueba conserva el circuito y vuelve al selector completo. El ensayo reproducible `node scripts/classic-full-grid-audit.mjs` usa 13 circuitos, toda la colección de coches en parrilla y tres modelos con dos vueltas válidas por rival.
 
+
+## Codo de Monte Carlo
+
+El trazado cerrado ya une su último punto con el primero. Eliminar el punto final duplicado y redondear el vértice suroeste evita el repliegue del borde que atravesaba la calzada. Se valida sobre los límites reales ensanchados en DEV, no sobre un croquis. El decorado se replantea desde arriba manteniendo un margen claro para los edificios cercanos. Los fondos ilustrados usan filtrado lineal, sin cambiar el muestreo de coches, señalización ni HUD.
+

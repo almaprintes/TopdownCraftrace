@@ -57,7 +57,11 @@ function buildRegistry(){
     const direction=normalizeDirection(json.raceDirection),directionSign=direction==='reverse'?-1:1;
     const widthMultiplier=classicTrackWidthMultiplier(slug,!IS_PROD_BUILD&&isClosed);
     const normalized=normalizeCenterline(json.centerline,fallbackWidth).map(p=>({...p,width:(Number(p.width)||fallbackWidth)*widthMultiplier}));
-    const authored=scaleTrackAuthoring(slug,json,normalized,fallbackWidth*widthMultiplier),scaledFallbackWidth=authored.trackWidth,centerline=ensureClosedCenterline(authored.centerline,isClosed,scaledFallbackWidth);
+    const authored=scaleTrackAuthoring(slug,json,normalized,fallbackWidth*widthMultiplier),scaledFallbackWidth=authored.trackWidth;
+    // The closed Monte Carlo ribbon already wraps. A duplicated apex at the
+    // seam makes the offset sides fold and can paint pianos into the road.
+    const centerline=slug==='f1-monte-carlo'&&isClosed?authored.centerline:
+      ensureClosedCenterline(authored.centerline,isClosed,scaledFallbackWidth);
     const geom=buildTrackRibbon({centerline,trackWidth:scaledFallbackWidth,grassMargin:authored.grassMargin,sampleStepPx:authored.sampleStepPx,cellSize:authored.cellSize,closed:isClosed});
     const smooth=(geom?.center||[]).map(p=>({x:Number(p.x),y:Number(p.y),width:Number(p.width)||scaledFallbackWidth}));
     let explicit=normalizeExplicitFinishAnchor(json.finishAnchor);if(explicit&&authored.authorScale!==1)explicit={x:explicit.x*authored.authorScale,y:explicit.y*authored.authorScale,r:explicit.r};
@@ -122,4 +126,5 @@ export const TRACK_REGISTRY=buildRegistry();
 export function createTrack(trackId){if(!IS_PROD_BUILD&&trackId===JINAMAR_NATIVE_TRACK)return makeJinamarTrack(getJinamarVenue());const track=TRACK_REGISTRY[trackId];if(!track)throw new Error(`Track no encontrado: ${trackId}`);return clone(track);}
 export function getTrackKeys(){return Object.keys(TRACK_REGISTRY);}
 export function hasTrack(trackId){return (!IS_PROD_BUILD&&trackId===JINAMAR_NATIVE_TRACK)||!!TRACK_REGISTRY[trackId];}
+
 

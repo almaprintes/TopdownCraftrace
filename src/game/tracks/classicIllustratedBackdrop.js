@@ -7,7 +7,7 @@ export const CLASSIC_BACKDROP_REVISIONS=Object.freeze({
   'f1-jeddah':'red-sea-corniche-verge',
   'f1-melbourne':'eucalyptus-park-verge',
   'f1-miami':'tropical-club-verge-grada',
-  'f1-monte-carlo':'riviera-marina-verge',
+  'f1-monte-carlo':'riviera-marina-orthographic',
   'f1-sakhir':'desert-courtyard-verge',
   'f1-shanghai':'water-garden-verge',
   'chicane-vale':'pastures-and-barns-verge',
@@ -33,9 +33,13 @@ export function queueClassicIllustratedBackdrop(scene,id){
 export function mountClassicIllustratedBackdrop(scene){
   const id=scene.trackKey;
   if(!hasBackdrop(id)||!scene.worldW||!scene.worldH||!scene.textures?.exists(textureKey(id)))return null;
+  // iOS uses nearest sampling by default. Switch only this scenery texture
+  // to linear sampling; leave the car, markings and HUD untouched.
+  scene.textures.get?.(textureKey(id))?.setFilter?.(0);
   const art=scene.add.image(0,0,textureKey(id)).setOrigin(0,0)
     .setDisplaySize(scene.worldW,scene.worldH).setScrollFactor(1).setDepth(-90);
   scene.uiCam?.ignore?.(art);
   return art;
 }
+
 
