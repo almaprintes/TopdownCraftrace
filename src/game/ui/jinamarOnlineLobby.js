@@ -14,7 +14,6 @@ import {FRIENDLY_COURSES,FRIENDLY_LAPS,friendlyCourse,friendlyCourseFromRoom,
  canReverseFriendlyCourse,sameFriendlyCourse,DEFAULT_FRIENDLY_CIRCUIT,friendlyGridCanStart,friendlyGridSeat} from '../online/friendlyRoomCourse.js';
 import {getTrackPublicName} from '../tracks/trackPublicNames.js';
 import {mountPitRadio,pitRadioConfig} from './pitRadioUi.js';
-import {appendRoomDictation,makeRoomDictation} from '../online/roomDictation.mjs';
 import {formatFriendlyRoomAge,makeFriendlyRoomClock} from '../online/friendlyRoomClock.mjs';
 import {paintFriendlyTrackPreview} from './friendlyTrackPreview.js';
 import './craftraceLiveV2Lobby.css';
@@ -123,11 +122,7 @@ export function openJinamarOnlineLobby(scene,{initialRoom=null,inviteCode:incomi
  emoji.setAttribute('aria-controls','jinamar-room-emoji');
  const emojis=element('div','','jinamar-emoji-picker');emojis.id='jinamar-room-emoji';emojis.hidden=true;
  emojis.setAttribute('role','group');emojis.setAttribute('aria-label',t('Emoticonos rápidos','Quick emoji'));
- const dictButton=element('button','🎙','jinamar-dictate');dictButton.type='button';dictButton.hidden=true;
- dictButton.title=t('Dictar al chat con el reconocimiento de voz del navegador','Dictate into chat with browser speech recognition');
- dictButton.setAttribute('aria-label',t('Dictar al chat','Dictate to chat'));
- const dictHint=element('span','','jinamar-dictation-hint');dictHint.hidden=true;dictHint.setAttribute('role','status');
- compose.append(chatInput,emoji,emojis,dictButton,dictHint);
+ compose.append(chatInput,emoji,emojis);
  chatForm.append(compose,send);chatView.append(chatHeader,chatLog,chatForm,proposal);
  const toggleEmoji=open=>{emojis.hidden=!open;emoji.setAttribute('aria-expanded',String(open));};
  for(const [symbol,es,eng] of [
@@ -156,46 +151,14 @@ export function openJinamarOnlineLobby(scene,{initialRoom=null,inviteCode:incomi
  let continuing=!!initialRoom?.localRoomContinuation,continuationBusy=false,continuationError=false;
  const chatHistory=(initialRoom?.localRoomContinuation?.chat||[]).slice(-24);
  const proposals=new Map();
- let radioView=null,radioHandoff=null,dictHintTimer=null;
- const cancelDictation=()=>{dictation.abort();clearTimeout(dictHintTimer);};
- const backgroundDictation=()=>{if(document.visibilityState==='hidden')cancelDictation();};
- const dictation=makeRoomDictation({
-  Recognition:globalThis.SpeechRecognition||globalThis.webkitSpeechRecognition,
-  locale:en?'en-GB':'es-ES',
-  onDraft:text=>{if(!closed&&!chatInput.disabled)chatInput.value=appendRoomDictation(chatInput.value,text,ROOM_CHAT_MAX);},
-  emit:({state,busy})=>{
-   if(closed)return;
-   radioView?.setDictating?.(busy);
-   dictButton.setAttribute('aria-pressed',String(busy));
-   dictButton.textContent=busy?'■':'🎙';
-   clearTimeout(dictHintTimer);
-   dictHint.textContent=({
-    starting:t('Preparando dictado…','Starting dictation…'),listening:t('Escuchando…','Listening…'),
-    processing:t('Reconociendo…','Recognizing…'),draft:t('Texto listo. Pulsa Enviar.','Draft ready. Tap Send.'),
-    empty:t('No se entendió. Inténtalo otra vez.','No speech recognized. Try again.'),
-    permission:t('El dictado necesita permiso de micrófono.','Dictation needs microphone permission.'),
-    timeout:t('El dictado no respondió. Prueba el micro del teclado.','Dictation timed out. Try the keyboard mic.'),
-    unavailable:t('Dictado no disponible. Prueba el micro del teclado.','Dictation unavailable. Try the keyboard mic.')
-   })[state]||'';
-   dictHint.hidden=!dictHint.textContent;
-   if(!busy&&!dictHint.hidden)dictHintTimer=setTimeout(()=>{dictHint.hidden=true;},4500);
-   paintChat();
-  }
- });
- const canDictate=()=>!closed&&dictation.available&&!!chat?.connected&&!!others().length&&
-   !launching&&room?.state==='waiting'&&chatInput.value.length<ROOM_CHAT_MAX;
- const beginDictation=()=>{
-  if(!canDictate()||dictation.busy)return false;
-  toggleEmoji(false);chatInput.blur();return dictation.start();
- };
- dictButton.onclick=()=>dictation.busy?dictation.stop():beginDictation();
+ let radioView=null,radioHandoff=null;
  let incomingRadio=initialRoom?.localRoomContinuation?.radio??null;
  function syncRadio(){
   const cfg=pitRadioConfig(room,identity),tooMany=room?.members?.length>2;
   try{
-   if(!radioView&&(cfg||incomingRadio)){
+   if(!radioView&&(cfg||tooMany||incomingRadio)){
     const shared=incomingRadio?.take?.();incomingRadio=null;
-    try{radioView=mountPitRadio(title,{config:cfg,shared,dictation:{available:canDictate,start:beginDictation,stop:()=>dictation.stop()}});if(!radioView)shared?.close();}
+    try{radioView=mountPitRadio(title,{config:cfg,shared});if(!radioView)shared?.close();}
     catch{shared?.close();}
    }
    radioView?.update(cfg,{tooMany});
@@ -261,12 +224,7 @@ export function openJinamarOnlineLobby(scene,{initialRoom=null,inviteCode:incomi
  const chatHint=text=>{if(!closed)chatStatus.textContent=text;};
  function paintChat(){
   chatInput.disabled=!chat?.connected||!others().length||launching||room?.state!=='waiting';
-  if(chatInput.disabled&&dictation.busy)dictation.abort();
-  dictButton.hidden=!dictation.available;
-  dictButton.disabled=!dictation.busy&&!canDictate();
-  compose.dataset.dictation=String(!dictButton.hidden);
-  radioView?.refresh?.();
-  send.disabled=chatInput.disabled||chatSending||chatTimer!==null||dictation.busy||!chatInput.value.trim();
+  send.disabled=chatInput.disabled||chatSending||chatTimer!==null||!chatInput.value.trim();
   emoji.disabled=chatInput.disabled;
   if(emoji.disabled)toggleEmoji(false);
   repaintCourseForm();
@@ -331,9 +289,7 @@ export function openJinamarOnlineLobby(scene,{initialRoom=null,inviteCode:incomi
  });
  function dispose(){
   if(closed)return;
-  closed=true;clearTimeout(launchTimer);clearTimeout(roomClockTimer);cancelDictation();
-  document.removeEventListener('visibilitychange',backgroundDictation);
-  document.defaultView?.removeEventListener('pagehide',cancelDictation);
+  closed=true;clearTimeout(launchTimer);clearTimeout(roomClockTimer);
   root.remove();document.removeEventListener('keydown',escape);scene.events?.off('shutdown',dispose);
   monitor?.stop();closeChat();radioView?.unmount({keep:!!radioHandoff});
  }
@@ -430,7 +386,7 @@ export function openJinamarOnlineLobby(scene,{initialRoom=null,inviteCode:incomi
  }
  async function launch(snapshot){
   if(closed||launching)return;
-  launching=true;cancelDictation();retry.hidden=true;chatInput.blur();paintActions();
+  launching=true;retry.hidden=true;chatInput.blur();paintActions();
   say(t('Cargando la pista… Mantén el juego abierto.','Loading the track… Keep the game open.'));
   const failed=error=>{
    if(closed)return;
@@ -575,8 +531,6 @@ export function openJinamarOnlineLobby(scene,{initialRoom=null,inviteCode:incomi
  paintActions();
  try{
   document.body.append(root);document.addEventListener('keydown',escape);scene.events?.once('shutdown',dispose);
-  document.addEventListener('visibilitychange',backgroundDictation);
-  document.defaultView?.addEventListener('pagehide',cancelDictation);
   // Focus is a convenience; it must not prevent entry on a resumed browser.
   const focus=node=>{try{node.focus({preventScroll:true});}catch{try{node.focus();}catch{}}};
   if(initialRoom)void run(async()=>enter(initialRoom));

@@ -16,3 +16,24 @@
 @media (max-width:550px){#cr-live4[data-jinamar-online] .cr4-header:has(.tdr-pit-radio[data-on=true]){flex-wrap:wrap;row-gap:2px}}
 
 @media (max-width:550px){.tdr-pit-radio--race{right:max(12px,env(safe-area-inset-right))}}
+
+/* Glossy red arcade plunger in a dark bezel. Footprint stays fixed as it depresses. */
+#cr-live4 .tdr-pit-radio button.tdr-pit-radio-talk,.tdr-pit-radio button.tdr-pit-radio-talk{
+ display:inline-grid;place-content:center;justify-items:center;gap:2px;box-sizing:border-box;
+ width:64px;height:48px;padding:3px 4px 5px;border:3px solid #35161c;border-radius:20px;
+ outline-offset:2px;background:linear-gradient(#ff5665 0%,#d8273b 48%,#9f0e25 100%);
+ color:#fff;box-shadow:0 2px 0 #070c11,inset 0 2px 0 #ffa2aaaa,inset 0 -3px 0 #6b091b99;
+ font:900 9px/1 system-ui,sans-serif;letter-spacing:.07em;text-shadow:0 1px 2px #4e0a17;
+}
+.tdr-pit-radio-led{width:7px;height:7px;border-radius:50%;background:#4a1923;border:1px solid #ffbac0}
+.tdr-pit-radio[data-state=ready] .tdr-pit-radio-led{background:#ffde9a;box-shadow:0 0 5px #ffe2aa}
+#cr-live4 .tdr-pit-radio button.tdr-pit-radio-talk[data-tx=true],.tdr-pit-radio button.tdr-pit-radio-talk[data-tx=true],
+#cr-live4 .tdr-pit-radio[data-state=mic] button.tdr-pit-radio-talk,.tdr-pit-radio[data-state=mic] button.tdr-pit-radio-talk{
+ transform:translateY(2px);background:linear-gradient(#ab142a,#ed344a);box-shadow:inset 0 3px 4px #560513;
+}
+.tdr-pit-radio[data-state=tx] .tdr-pit-radio-led,.tdr-pit-radio[data-state=rx] .tdr-pit-radio-led{
+ background:#fff0d5;box-shadow:0 0 7px #fff1bd;
+}
+.tdr-pit-radio button.tdr-pit-radio-talk:disabled{opacity:.68}
+.tdr-pit-radio[data-state=rx] button.tdr-pit-radio-talk:disabled{opacity:.92}
+.tdr-pit-radio-switch,.tdr-pit-radio-playback{font-size:11px!important}

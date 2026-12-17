@@ -124,15 +124,3 @@
 @media(max-width:550px){
  #cr-live4[data-jinamar-online] .cr4-header:has(.jinamar-room-clock:not([hidden])){flex-wrap:wrap;row-gap:4px}
 }
-
-#cr-live4[data-jinamar-online] .jinamar-compose[data-dictation=true] input{padding-inline-end:87px}
-#cr-live4[data-jinamar-online] .jinamar-compose[data-dictation=true] .jinamar-emoji-toggle{inset-inline-end:42px}
-#cr-live4[data-jinamar-online] .jinamar-dictate{
- position:absolute;inset-inline-end:0;top:0;width:42px;padding:0;
- background:transparent;border-color:transparent;font-size:17px;
-}
-#cr-live4[data-jinamar-online] .jinamar-dictate[aria-pressed=true]{color:#ffb4ba;background:#6c2331;border-color:#e695a1}
-#cr-live4[data-jinamar-online] .jinamar-dictation-hint{
- position:absolute;inset-inline-end:4px;bottom:calc(100% + 4px);max-width:100%;
- padding:4px 7px;border-radius:4px;background:#102839;color:#e3f7fa;font-size:11px;z-index:3;pointer-events:none;
-}
