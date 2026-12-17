@@ -58,6 +58,7 @@ export function attachCrafRaceLive4Pilot(scene,roomId){
  if(!friendlyRoom)try{field=attachFieldRecorder(scene,room,localSeat,fieldMode());}catch{}
  let stopped=false,linkReady=false,startAt=Number(room.start_at_ms)||0;
  let rematchRoomId=room.rematch_room_id||null;
+ let currentRoomSnapshot=room;
  let gridAckPending=false,gridAckDone=false,lastGridAckAt=-5000;
  const ackGrid=now=>{
    if(stopped||!linkReady||aiError||gridAckPending||gridAckDone||now-lastGridAckAt<4000)return;
@@ -211,6 +212,7 @@ export function attachCrafRaceLive4Pilot(scene,roomId){
    snapshotMs:1250,heartbeatMs:5000,
    onSnapshot:s=>{
      if(stopped||s.id!==roomId)return;
+     currentRoomSnapshot=s;
      if(field)try{field.anchor(s.clientFieldClock);}catch{}
      if(Number.isFinite(s.clientClockOffsetMs))
        clockOffset=clockOffset*.75+s.clientClockOffsetMs*.25;
@@ -290,6 +292,7 @@ export function attachCrafRaceLive4Pilot(scene,roomId){
    // reads the results. Replacing DOM resets <details> and scroll on iOS.
    const snapshot=JSON.stringify({
      localFinish,localFinishPosted,linkReady,rematchRoomId,roomError,rivalOffline,
+     confirmedSeats:currentRoomSnapshot.results?.map(row=>row.seat),
      entries:raceEntries.map(entry=>({
        seat:entry.seat,name:displayName(entry),
        elapsedMs:states.get(entry.seat)?.elapsedMs??null,
@@ -541,7 +544,7 @@ export function attachCrafRaceLive4Pilot(scene,roomId){
    }
    // Authenticated rematch: only the previous host can propose. Former
    // human participants can accept without a second invitation code.
-   if(allFinished&&!localFinish.invalid&&!unposted&&linkReady){
+   if(!friendlyRoom&&allFinished&&!localFinish.invalid&&!unposted&&linkReady){
      if(isHost&&!rematchRoomId){
        const repeat=document.createElement('button');
        repeat.type='button';repeat.textContent='REVANCHA · MISMA PARRILLA';
@@ -576,8 +579,29 @@ export function attachCrafRaceLive4Pilot(scene,roomId){
      }
    }
    const back=document.createElement('button');back.type='button';
-   back.textContent=jinamar?'VOLVER A ONLINE':'VOLVER AL MENÚ';
-   back.onclick=()=>friendlyRoom?openOnlineProgram(scene):scene.scene.start('menu');
+   if(friendlyRoom){
+     // A visible lap time isn't necessarily committed yet. Leave the race
+     // transport running until every locked seat has a saved result.
+     const saved=new Set(currentRoomSnapshot.results?.map(row=>row.seat));
+     const canReturn=roster.every(entry=>saved.has(entry.seat));
+     back.textContent=canReturn?'VOLVER A LA SALA':'ESPERANDO RESULTADOS PARA VOLVER';
+     back.disabled=!canReturn;
+     back.onclick=()=>{
+       if(!canReturn)return;
+       back.disabled=true;
+       openOnlineProgram(scene,{...currentRoomSnapshot,
+         localRoomContinuation:{chat:session.roomChat||[]}});
+     };
+     if(!canReturn){
+       const exit=document.createElement('button');exit.type='button';
+       exit.textContent='SALIR DE LA SALA';
+       exit.onclick=()=>openOnlineProgram(scene);
+       panel.append(exit);
+     }
+   }else{
+     back.textContent='VOLVER AL MENÚ';
+     back.onclick=()=>scene.scene.start('menu');
+   }
    if(field){
      const download=document.createElement('button');download.type='button';
      download.textContent='EXPORTAR TELEMETRÍA · FIELD 001';

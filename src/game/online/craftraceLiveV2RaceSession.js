@@ -1,7 +1,7 @@
 // Separate handoff; never reuses or mutates the proven LIVE 2P transport.
 import {live4AiPilotById} from './craftraceLive4AiSelection.js';
 let pending=null;
-export function stageLive4RaceSession(room,identity,aiPilotIds=null){
+export function stageLive4RaceSession(room,identity,aiPilotIds=null,roomChat=[]){
  if(!room?.id||!Array.isArray(room.locked_roster)||!identity?.id)
   throw Error('Invalid LIVE 4 race handoff');
  // Extra AI identities are used only by the HOST in DEV guided G with one
@@ -17,7 +17,7 @@ export function stageLive4RaceSession(room,identity,aiPilotIds=null){
    }
   }
  }
- pending={room,identity,aiPilotIds:selected};
+ pending={room,identity,aiPilotIds:selected,roomChat:roomChat.slice(-24)};
 }
 export function peekLive4RaceSession(roomId){
  return pending?.room.id===roomId?pending:null;

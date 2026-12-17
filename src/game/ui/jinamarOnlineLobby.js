@@ -6,7 +6,7 @@ import {stageLive4RaceSession,discardLive4RaceSession,peekLive4RaceSession} from
 import {liveIdentity} from '../online/craftraceLiveTransport.js';
 import {liveV2Grid} from '../online/craftraceLiveV2Roster.js';
 import {createLiveV2Lobby,joinLiveV2Lobby,changeFriendlyLiveV2Grid,leaveLiveV2Lobby,
- startFriendlyLiveV2Grid,CrafRaceLiveV2LobbyMonitor} from '../online/craftraceLiveV2LobbyClient.js';
+ startFriendlyLiveV2Grid,requestLiveV2Rematch,acceptLiveV2Rematch,CrafRaceLiveV2LobbyMonitor} from '../online/craftraceLiveV2LobbyClient.js';
 import {parseLiveCode} from '../online/craftraceLiveProtocol.js';
 import {jinamarWhatsAppInvite,rememberJinamarInvite} from '../online/jinamarRoomInvite.js';
 import {JinamarRoomChat,ROOM_CHAT_MAX,ROOM_CHAT_DELAY} from '../online/jinamarRoomChat.js';
@@ -100,6 +100,10 @@ export function openJinamarOnlineLobby(scene,{initialRoom=null,inviteCode:incomi
  for(const b of [create,copy,signIn,ready,start,retry])b.type='button';
  let room=null,identity=null,monitor=null,closed=false,busy=false,launching=false,latestGrid=null,launchTimer=null;
  let chat=null,chatSending=false,chatTimer=null;
+ // Only a local handoff from the race result can opt into this flow. Room
+ // admission and the successor race ID still come from authenticated RPCs.
+ let continuing=!!initialRoom?.localRoomContinuation,continuationBusy=false,continuationError=false;
+ const chatHistory=(initialRoom?.localRoomContinuation?.chat||[]).slice(-24);
  const proposals=new Map();
  const host=()=>!!identity&&room?.host_id===identity.id;
  const currentCourse=()=>friendlyCourseFromRoom(room);
@@ -163,13 +167,19 @@ export function openJinamarOnlineLobby(scene,{initialRoom=null,inviteCode:incomi
   chat?.close();chat=null;chatSending=false;
   clearTimeout(chatTimer);chatTimer=null;paintChat();
  }
- function addMessage(text,from=null){
-  const who=from?memberName(from):t('Tú','You');
-  const line=element('p','','jinamar-message'+(from?'':' jinamar-message--mine'));
+ function renderMessage({text,who,mine}){
+  const line=element('p','','jinamar-message'+(mine?' jinamar-message--mine':''));
   line.append(element('b',who),element('span',text));chatLog.append(line);
   while(chatLog.children.length>24)chatLog.firstElementChild.remove();
   chatLog.scrollTop=chatLog.scrollHeight;
  }
+ function addMessage(text,from=null){
+  const entry={text,who:from?memberName(from):t('Tú','You'),mine:!from};
+  chatHistory.push(entry);
+  if(chatHistory.length>24)chatHistory.shift();
+  renderMessage(entry);
+ }
+ for(const message of chatHistory)renderMessage(message);
  function syncChat(){
   if(room?.state!=='waiting'){closeChat();return;}
   for(const id of proposals.keys())if(!others().some(m=>m.player_id===id))proposals.delete(id);
@@ -218,7 +228,7 @@ export function openJinamarOnlineLobby(scene,{initialRoom=null,inviteCode:incomi
   monitor?.stop();closeChat();
  }
  async function exit(){
-  if(busy||launching||closed)return;
+  if(busy||launching||continuationBusy||closed)return;
   const id=room?.id,state=room?.state;
   dispose();
   onBack?.();
@@ -228,18 +238,22 @@ export function openJinamarOnlineLobby(scene,{initialRoom=null,inviteCode:incomi
  close.onclick=()=>void exit();
  const paintActions=()=>{
   const me=room?.members?.find(m=>m.player_id===identity?.id);
-  create.disabled=close.disabled=busy||launching;
+  close.textContent=room?t('Salir de la sala','Leave room'):t('Volver','Back');
+  create.disabled=busy||launching;
+  close.disabled=busy||launching||continuationBusy;
   join.disabled=busy||launching||!parseLiveCode(code.value);
   retry.disabled=busy||launching;
   if(!room)return;
-  ready.disabled=busy||!me||room.state!=='waiting';
+  ready.hidden=continuing;
+  ready.disabled=busy||continuing||!me||room.state!=='waiting';
   ready.textContent=me?.ready?t('✓ Listo','✓ Ready'):t('Estoy listo','Ready');
   ready.setAttribute('aria-pressed',String(!!me?.ready));
-  const canStart=friendlyGridCanStart(room,latestGrid);
+  const canStart=!continuing&&friendlyGridCanStart(room,latestGrid);
   start.hidden=!host()||!canStart;
   start.disabled=busy||launching||!canStart;
   start.textContent=isJinamarOnlineRoom(room)?t('Iniciar duelo','Start duel'):t('Iniciar carrera','Start race');
-  courseToggle.hidden=room?.state!=='waiting';
+  invite.hidden=continuing;
+  courseToggle.hidden=continuing||room?.state!=='waiting';
   courseToggle.textContent=host()?t('Cambiar carrera','Change race'):t('Proponer cambio','Suggest change');
   courseToggle.disabled=busy||launching;
   paintProposals();paintChat();
@@ -271,6 +285,14 @@ export function openJinamarOnlineLobby(scene,{initialRoom=null,inviteCode:incomi
      element('span',s.kind==='ai'?t('Rellena plaza','Fills empty seat'):s.online?(s.ready?t('✓ Listo','✓ Ready'):t('Conectado','Connected')):m?t('Sin conexión','Offline'):t('Disponible','Available')));
     seats.append(row);
    }
+  }
+  if(continuing){
+   // The previous room is immutable, even when its latest snapshot still
+   // says racing. Never hand that ID back to the race scene.
+   chatHint(t('Chat de la misma sesión','Chat from this session'));
+   paintActions();
+   if(!continuationError)void continueRoom();
+   return;
   }
   syncChat();paintActions();
   if(['countdown','racing'].includes(room.state)){
@@ -309,7 +331,7 @@ export function openJinamarOnlineLobby(scene,{initialRoom=null,inviteCode:incomi
    const handoff=jinamar?makeJinamarOnlineHandoff(getJinamarVenue(),snapshot,identity.id):null;
    await prepareTrack();
    if(closed||scene.sys?.isActive?.()===false)return;
-   stageLive4RaceSession(snapshot,identity);
+   stageLive4RaceSession(snapshot,identity,null,chatHistory);
    // Scene shutdown, not the Start tap, removes the lobby. Keep the
    // same room available for a retry if the track cannot load.
    scene.scene.start('race',{gameMode:'online',trackKey:snapshot.track_id,carId:JINAMAR_ONLINE_FORMAT.carId,
@@ -318,7 +340,40 @@ export function openJinamarOnlineLobby(scene,{initialRoom=null,inviteCode:incomi
    if(!closed)launchTimer=setTimeout(()=>failed(),5000);
   }catch(error){failed(error);}
  }
- retry.onclick=()=>void launch(room);
+ async function continueRoom(){
+  if(!continuing||continuationBusy||closed)return;
+  retry.hidden=true;
+  const previous=room;
+  if(!host()&&!previous?.rematch_room_id){
+   say(t('Esperando a que vuelva el anfitrión…','Waiting for the host to return…'));
+   return;
+  }
+  continuationBusy=true;paintActions();
+  say(t('Volviendo con los mismos pilotos…','Returning with the same drivers…'));
+  try{
+   const next=await (host()?requestLiveV2Rematch(previous.id):acceptLiveV2Rematch(previous.id));
+   if(closed)return;
+   if(next?.id===previous.id||next?.host_id!==previous.host_id||next?.state!=='waiting'||
+     !friendlyCourseFromRoom(next)||!next.members?.some(m=>m.player_id===identity.id))
+    throw Error(t('No se pudo confirmar la sala.','Could not confirm the room.'));
+   continuing=false;
+   retry.textContent=t('Reintentar entrada','Retry entering track');
+   await enter(next);
+   if(!closed)say(t('Ya estáis en la sala. Elegid la siguiente carrera.','Back in the room. Choose your next race.'));
+  }catch(error){
+   if(closed)return;
+   continuationError=true;
+   retry.hidden=false;retry.textContent=t('Reintentar volver','Retry returning');
+   say(/room limit/i.test(error?.message||'')
+    ?t('Se alcanzó el límite temporal de carreras de la sala.','The temporary race limit for this room was reached.')
+    :t('No se pudo volver a la sala. Puedes reintentarlo aquí.','Could not return to the room. You can retry here.'));
+   paintActions();
+  }finally{continuationBusy=false;if(!closed)paintActions();}
+ }
+ retry.onclick=()=>{
+  if(continuing){continuationError=false;void continueRoom();}
+  else void launch(room);
+ };
  const enter=async snapshot=>{
   if(!friendlyCourseFromRoom(snapshot)||!snapshot.members?.some(m=>m.player_id===identity.id))
    throw Error(t('El código no pertenece a una sala compatible.','This code is not for a compatible room.'));
