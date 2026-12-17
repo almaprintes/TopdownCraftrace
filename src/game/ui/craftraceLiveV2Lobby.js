@@ -1,4 +1,4 @@
-import {FIELD_TRACK,fieldMode,fieldRoom,selectFieldWorker} from '../online/live4FieldCapture.mjs';
+import {FIELD_TRACK,FIELD_VISUAL,fieldMode,fieldRoom,hasFieldWorker,selectFieldWorker} from '../online/live4FieldCapture.mjs';
 import {isSoloRallyTrack} from '../tracks/rallyDrivingProfile.js';
 // CraftRace LIVE 4 — default multiplayer lobby on the browser DEV route only.
 // Race start remains server-authorized, unofficial, and isolated from public/native builds.
@@ -212,20 +212,28 @@ export function openCrafRaceLiveV2Lobby(scene,{carId=null,trackId=null,onOpenCla
     $('[data-g-howto]').hidden=true;
     $('[data-director]').closest('.cr4-director-entry').hidden=true;
     $('[data-apply]').hidden=true;
-    $('.cr4-title h2').textContent='FIELD TEST 001';
-    $('.cr4-header p').textContent='KARTING TENERIFE · 2 PILOTOS · 5 VUELTAS · MODO SOMBRA';
-    $('[data-status]').textContent='Captura local voluntaria. La prueba no cambia el coche visible ni la conexión real.';
+    const visual=field===FIELD_VISUAL;
+    $('.cr4-title h2').textContent=visual?'PREDISYNC · BETA VISUAL':'FIELD TEST 001';
+    $('.cr4-header p').textContent='KARTING TENERIFE · 2 PILOTOS · 5 VUELTAS'+(visual?'':' · MODO SOMBRA');
+    $('[data-status]').textContent=visual
+      ?'La beta ajusta solo el coche rival en pantalla si faltan datos. No modifica la carrera.'
+      :'Captura local voluntaria. La prueba no cambia el coche visible ni la conexión real.';
     const label=document.createElement('label');
     label.textContent='PrediSync v0.9 · Selecciona el archivo privado en este móvil ';
     const file=document.createElement('input');file.type='file';file.accept='.js,application/javascript,text/javascript';
     const state=document.createElement('small');state.setAttribute('role','status');
-    state.textContent='Sin archivo: solo telemetría y comparación posterior.';
+    const readyCopy=visual?'PrediSync v0.9 listo para la prueba visual. El archivo queda en este móvil.'
+      :'PrediSync v0.9 listo en sombra. No se ha subido el archivo.';
+    state.textContent=hasFieldWorker()?readyCopy
+      :visual?'Sin archivo: interpolación de CraftRace.':'Sin archivo: solo telemetría y comparación posterior.';
+    let verification=0;
     file.onchange=async()=>{
+      const request=++verification;
       state.textContent='Verificando el archivo…';
       try{
         const ok=await selectFieldWorker(file.files?.[0]);
-        state.textContent=ok?'PrediSync v0.9 listo en sombra. No se ha subido el archivo.':'Archivo no válido. Solo captura de telemetría.';
-      }catch{state.textContent='No se pudo leer el archivo. Solo captura de telemetría.';}
+        if(request===verification)state.textContent=ok?readyCopy:'Archivo no válido. Se mantendrá la interpolación de CraftRace.';
+      }catch{if(request===verification)state.textContent='No se pudo leer el archivo. Se mantendrá la interpolación de CraftRace.';}
     };
     label.append(file,state);
     $('[data-status]').after(label);

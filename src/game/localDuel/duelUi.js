@@ -1,6 +1,6 @@
 import {field002Enabled} from '../telemetry/field002Capture.mjs';
 import '../telemetry/field002.css';
-import {FIELD_TRACK,fieldMode} from '../online/live4FieldCapture.mjs';
+import {FIELD_TRACK,FIELD_VISUAL,fieldMode} from '../online/live4FieldCapture.mjs';
 import {openModeSettings} from '../navigation/gameNavigation.js';
 import {openRallyCatalogue,returnFromRace,normalizedProgramSetup} from '../navigation/gameNavigation.js';
 import {renderWeeklyGp} from '../weeklyGp/weeklyGpUi.js';
@@ -165,7 +165,7 @@ export function mountRaceProgram(scene,lobby,returnFocus,{initial,setup:rawSetup
         }
       };
       const field=!IS_PROD_BUILD&&fieldMode();
-      const online=field?tile(grid,'Field Test 001','BETA','Karting Tenerife · 2 pilotos · 5 vueltas','online',()=>void open()):
+      const online=field?tile(grid,field===FIELD_VISUAL?'PrediSync visual':'Field Test 001','BETA','Karting Tenerife · 2 pilotos · 5 vueltas','online',()=>void open()):
         tile(grid,'Online','BETA',msg('Jinámar y circuitos · Hasta 4 pilotos','Jinámar and circuits · Up to 4 drivers'),'online',()=>void open());
       dressCourse(online,field?FIELD_TRACK:JINAMAR_NATIVE_TRACK);
       const status=el('span','','tdr-online-entry-status');

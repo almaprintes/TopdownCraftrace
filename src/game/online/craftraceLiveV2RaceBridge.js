@@ -1,7 +1,7 @@
 import {createSpeedRingDraft,isCircuitDraftVenue} from '../ai/speedRingDraft.js';
 import {mountPitRadio,pitRadioConfig} from '../ui/pitRadioUi.js';
 import {friendlyCourseFromRoom} from './friendlyRoomCourse.js';
-import {fieldMode,attachFieldRecorder} from './live4FieldCapture.mjs';
+import {FIELD_VISUAL,fieldMode,attachFieldRecorder} from './live4FieldCapture.mjs';
 import {dressResultPanel,resultHero,resultPortrait} from '../ui/raceResultsPresentation.js';
 import {AI_ELO_PILOTS} from '../ai/craftraceAiEloLeague.js';
 // CraftRace LIVE 4 EXPERIMENTAL: 1 local car, 0–3 remotely rendered
@@ -67,7 +67,9 @@ export function attachCrafRaceLive4Pilot(scene,roomId){
    }catch{shared?.close();}
  }
  let field=null;
- if(!friendlyRoom)try{field=attachFieldRecorder(scene,room,localSeat,fieldMode());}catch{}
+ const fieldTestMode=!friendlyRoom?fieldMode():null;
+ if(fieldTestMode)try{field=attachFieldRecorder(scene,room,localSeat,fieldTestMode);}catch{}
+ const fieldVisual=!!field&&fieldTestMode===FIELD_VISUAL;
  let stopped=false,linkReady=false,startAt=Number(room.start_at_ms)||0;
  let rematchRoomId=room.rematch_room_id||null;
  let currentRoomSnapshot=room;
@@ -117,7 +119,8 @@ export function attachCrafRaceLive4Pilot(scene,roomId){
  let perfExpanded=false;
  let perfCompact='FPS · —',perfDetails='LIVE 4 · conectando…';
  const renderPerfHud=()=>{
-   perfHud.textContent=perfExpanded?perfDetails:perfCompact;
+   const preview=fieldVisual?(field.visualStatus==='beta'?' · PREDISYNC BETA':' · CRAFTRACE'):'';
+   perfHud.textContent=(perfExpanded?perfDetails:perfCompact)+preview;
    perfHud.setAttribute('aria-expanded',String(perfExpanded));
    perfHud.setAttribute('aria-label',perfExpanded
      ?'Rendimiento LIVE 4: ocultar detalles de FPS'
@@ -618,6 +621,13 @@ export function attachCrafRaceLive4Pilot(scene,roomId){
    }
    if(field){
      const download=document.createElement('button');download.type='button';
+     if(fieldVisual){
+       const measurement=document.createElement('p');
+       measurement.textContent=field.visualBeta
+         ?'PrediSync v0.9 · Fotogramas con corrección visual: '+field.visualFrames
+         :'PrediSync no se activó · Interpolación de CraftRace';
+       panel.append(measurement);
+     }
      download.textContent='EXPORTAR TELEMETRÍA · FIELD 001';
      download.onclick=()=>field.download();panel.append(download);
    }
@@ -697,7 +707,11 @@ export function attachCrafRaceLive4Pilot(scene,roomId){
        visual.rig.setVisible(false);visual.label.setVisible(false);
        continue;
      }
-     const pose=item.pose;
+     const baseline=item.pose;
+     // This pose may drive only the visual rig and name label. Transport,
+     // drafting, race timing and scoring still consume the original model.
+     const pose=fieldVisual&&scene._raceStarted&&!localFinish&&item.kind==='human'
+       ?field.renderPose(now,baseline,item.ageMs):baseline;
      const textured=syncLive4CarVisual(scene,visual.visual,visual.tint);
      const dt=visual.lastDrawn?Math.max(0,Math.min(80,now-visual.lastDrawn)):16.667;
      visual.lastDrawn=now;
@@ -715,7 +729,7 @@ export function attachCrafRaceLive4Pilot(scene,roomId){
        visual.label.setDepth(grade>=2?40:31);
      }
      visual.label.setPosition(x,y-40).setVisible(textured);
-     if(field){fieldPose=pose;fieldDrawn=[x,y,visual.rig.rotation];fieldVisible=textured;}
+     if(field){fieldPose=baseline;fieldDrawn=[x,y,visual.rig.rotation];fieldVisible=textured;}
 
    }
    if(field&&scene._raceStarted)try{

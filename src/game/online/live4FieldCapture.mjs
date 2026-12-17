@@ -1,21 +1,23 @@
-// Field Test 001 public instrumentation only. The private predictor is NOT a dependency.
+// Field Test 001 diagnostics and bounded visual adapter. No private predictor is bundled.
 import {METERS_PER_PX} from '../cars/speedUnits.js';
 
 export const FIELD_TRACK='karting-tenerife-horario';
 export const FIELD_CUTS=Object.freeze([300,600,1200]);
 // Only the audited, locally selected worker may run. No fetch, upload, or unverified code.
 const WORKER_SHA='56270f9d75d0da435ddce0a1605a80ce768532224f7df797be81f0e838246fd2';
-let privateWorker=null;
+let privateWorker=null,selection=0;
+export const hasFieldWorker=()=>privateWorker!==null;
 export async function selectFieldWorker(file){
- privateWorker=null;
+ const request=++selection;privateWorker=null;
  if(!file?.size||file.size>128000||!globalThis.crypto?.subtle)return false;
  const bytes=await file.arrayBuffer();
  const digest=await crypto.subtle.digest('SHA-256',bytes);
  const hash=Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');
- if(hash!==WORKER_SHA)return false;
+ if(hash!==WORKER_SHA||request!==selection)return false;
  privateWorker=new Blob([bytes],{type:'text/javascript'});return true;
 }
-const modes=new Set(['stable','mixed','cuts']);
+export const FIELD_VISUAL='visual';
+const modes=new Set(['stable','mixed','cuts',FIELD_VISUAL]);
 const LIMIT_MS=12*60*1000,MAX_ROWS=138000;
 const finite=Number.isFinite, compact=x=>finite(x)?Math.round(x*1000)/1000:null;
 
@@ -28,6 +30,32 @@ export function fieldRoom(room){
  return room?.track_id===FIELD_TRACK&&room.laps===5&&room.capacity===2&&!room.fill_ai&&
    (room.direction==null||room.direction==='forward');
 }
+// The already-audited worker returns three candidates at the same delayed
+// target as CraftRace. Candidate 1 is v0.9. Only allow a small visual
+// correction during gaps. These deltas have no path to simulation or results.
+const VISUAL_GAP_START=280,VISUAL_GAP_END=1000,VISUAL_MAX_AGE=80;
+const visualGap=ms=>finite(ms)&&ms>VISUAL_GAP_START&&ms<=VISUAL_GAP_END;
+const wrapAngle=a=>Math.atan2(Math.sin(a),Math.cos(a));
+export function fieldVisualCorrection(base,candidate,at){
+ if(!base||!Array.isArray(candidate)||candidate.length!==3||
+    ![base.x,base.y,base.angle,base.speed,at,...candidate].every(finite)||
+    base.speed*METERS_PER_PX<.5)return null;
+ const x=candidate[0]-base.x*METERS_PER_PX,y=candidate[1]-base.y*METERS_PER_PX;
+ const angle=wrapAngle(candidate[2]-base.angle);
+ const d=Math.hypot(x,y);
+ if(d>5||Math.abs(angle)>Math.PI/4)return null;
+ const limit=d>2?2/d:1;
+ return {at,x:x*limit/METERS_PER_PX,y:y*limit/METERS_PER_PX,
+  angle:Math.max(-Math.PI/9,Math.min(Math.PI/9,angle))};
+}
+export function fieldVisualPose(base,c,t,age){
+ if(!base||!c||!finite(t)||t<c.at||t-c.at>VISUAL_MAX_AGE||!visualGap(age))return base;
+ // Fade into extrapolation and back out before the longest unvalidated gaps.
+ const mix=Math.min(1,(age-VISUAL_GAP_START)/110,(VISUAL_GAP_END-age)/180);
+ if(mix<=0||(!c.x&&!c.y&&!c.angle))return base;
+ return {...base,x:base.x+c.x*mix,y:base.y+c.y*mix,angle:base.angle+c.angle*mix};
+}
+
 const pose=p=>p?[compact(p.x),compact(p.y),compact(p.angle),compact(p.speed)]:null;
 
 export function createFieldTrace({mode,seat,raceKey,track,physics,build,car,line,renderAngleOffset},now=()=>performance.now()){
@@ -87,9 +115,10 @@ export function attachFieldRecorder(scene,room,seat,mode){
  const points=line.slice(0,12000).map(p=>[compact(p.x??p[0]),compact(p.y??p[1])]);
  const trace=createFieldTrace({mode,seat,track:FIELD_TRACK,physics:room.physics_version??1,
   car:scene.carId,build:globalThis.__tdrDevVersion??null,renderAngleOffset:scene._carVisualRotOffset||0,line:points});
- let key=null,dead=false,started=false,worker=null,workerUrl=null,waiting=null,sequence=0,shadowMiss=0,suppressed=0;
+ let key=null,dead=false,started=false,worker=null,workerUrl=null,waiting=null,sequence=0,shadowMiss=0,suppressed=0,receivedCount=0,correction=null,visualFrames=0,beta=false;
+ const wantsVisual=mode===FIELD_VISUAL;
  const endsWorker=()=>{
-  worker?.terminate();worker=null;waiting=null;
+  worker?.terminate();worker=null;waiting=null;correction=null;
   if(workerUrl)URL.revokeObjectURL(workerUrl);workerUrl=null;
  };
  if(privateWorker)try{
@@ -97,15 +126,22 @@ export function attachFieldRecorder(scene,room,seat,mode){
   worker=new Worker(workerUrl);
   worker.onmessage=({data})=>{
    if(dead||!waiting||data?.id!==waiting.id)return;
-   const at=waiting.at;waiting=null;
+   const sample=waiting,at=sample.at;waiting=null;
    const poses=data.candidates;
    const clean=Array.isArray(poses)&&poses.length===3&&
     poses.every(p=>Array.isArray(p)&&p.length===3&&p.every(finite));
    trace.shadow(at,clean?poses:null,data.cpuMs);
+   if(wantsVisual){
+    const workerMs=performance.now()-at;
+    // Ignore out-of-order work from a previous packet or a suspended tab.
+    correction=clean&&sample.rx===receivedCount&&data.t===at&&workerMs>=0&&workerMs<=VISUAL_MAX_AGE
+     ?fieldVisualCorrection(sample.baseline,poses[1],at):null;
+   }
   };
   worker.onerror=()=>{trace.marker(performance.now(),'shadow-worker-error');endsWorker();};
   worker.postMessage({kind:'init',line:points,metresPerPx:METERS_PER_PX});
-  trace.marker(performance.now(),'shadow-worker-on');
+  beta=wantsVisual;
+  trace.marker(performance.now(),beta?'visual-worker-on':'shadow-worker-on');
  }catch{endsWorker();trace.marker(performance.now(),'shadow-worker-error');}
 
  void crypto.subtle.digest('SHA-256',new TextEncoder().encode('field001/'+room.id)).then(hash=>{
@@ -122,11 +158,24 @@ export function attachFieldRecorder(scene,room,seat,mode){
    x:rig.x+body.position.x-body.prevFrame.x,y:rig.y+body.position.y-body.prevFrame.y,angle:rig.rotation,
    speed:Math.hypot(body.velocity?.x||0,body.velocity?.y||0)});
  };
- const visibility=()=>trace.marker(performance.now(),document.hidden?'hidden':'visible');
+ const visibility=()=>{
+  if(wantsVisual){correction=null;receivedCount++;}
+  trace.marker(performance.now(),document.hidden?'hidden':'visible');
+ };
  world.on('worldstep',step);document.addEventListener('visibilitychange',visibility);
  trace.anchor(room.clientFieldClock);
  return {...trace,
+ get visualBeta(){return beta;},
+ get visualStatus(){return !beta?'control':worker?'beta':'fallback';},
+ get visualFrames(){return visualFrames;},
+ renderPose(t,baseline,age){
+  if(!worker||!beta||document.hidden)return baseline;
+  const displayed=fieldVisualPose(baseline,correction,t,age);
+  if(displayed!==baseline)visualFrames++;
+  return displayed;
+ },
  received(p,t){
+  if(wantsVisual){receivedCount++;correction=null;}
   trace.received(p,t);
   if(!worker)return;
   if(!trace.shadowAccept(t)){suppressed++;return;}
@@ -138,12 +187,17 @@ export function attachFieldRecorder(scene,room,seat,mode){
  frame(t,...args){
   trace.frame(t,...args);
   if(!worker||!started)return;
-  if(waiting){shadowMiss++;return;}
-  waiting={id:++sequence,at:t};
+  if(waiting){
+   shadowMiss++;
+   if(wantsVisual&&t-waiting.at>1000){trace.marker(t,'visual-worker-timeout');endsWorker();}
+   return;
+  }
+  waiting={id:++sequence,at:t,rx:receivedCount,baseline:wantsVisual&&visualGap(args[5])?args[3]:null};
   worker.postMessage({kind:'sample',id:sequence,t});
  },
  download(){
   const data=trace.export(key);if(!data)return;
+  if(wantsVisual){data.visualPreview={worker:beta?'v0.9':null,framesUsed:visualFrames};}
   data.shadowMiss=shadowMiss;data.shadowSuppressed=suppressed;
   const blob=new Blob([JSON.stringify(data)],{type:'application/json'});
   const name='field001-'+mode+'-'+key+'-P'+(seat+1)+'.json';
