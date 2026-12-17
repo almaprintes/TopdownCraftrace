@@ -26,20 +26,23 @@ class FakePC{
  constructor(config){
   assert.ok(config.iceServers.every(server=>String(server.urls).startsWith('stun:')));
   this.id=++pcCount;this.signalingState='stable';this.connectionState='new';this.sender={track:null,async replaceTrack(t){this.track=t;}};pcs.push(this);
+  this.transceiver={receiver:{track:{kind:'audio'}},sender:this.sender,direction:'recvonly',currentDirection:null};
  }
- addTransceiver(){return {sender:this.sender};}
- getTransceivers(){return [{receiver:{track:{kind:'audio'}},sender:this.sender}];}
+ addTransceiver(kind,{direction}){assert.equal(kind,'audio');this.transceiver.direction=direction;return this.transceiver;}
+ getTransceivers(){return [this.transceiver];}
  async createOffer(){return {type:'offer',sdp:'v=0 offer'+this.id};}
- async createAnswer(){return {type:'answer',sdp:'v=0 answer'+this.id};}
+ async createAnswer(){return {type:'answer',sdp:'v=0\r\na='+this.transceiver.direction+'\r\n'};}
  async setLocalDescription(d){
   this.localDescription=d;
   if(d.type==='offer')this.signalingState='have-local-offer';
+  else this.transceiver.currentDirection=this.transceiver.direction;
   this.onicecandidate?.({candidate:{candidate:'candidate:'+this.id,sdpMid:'0',sdpMLineIndex:0}});
  }
  async setRemoteDescription(d){
   this.remoteDescription=d;
   this.signalingState='stable';
   if(d.type==='answer'){
+   this.transceiver.currentDirection=d.sdp.includes('a=sendrecv')?'sendrecv':'sendonly';
    for(const p of pcs.filter(p=>p.connectionState==='new')){
     p.connectionState='connected';
     p.ontrack?.({track:{kind:'audio'},streams:[{tag:'remote'}]});
@@ -75,6 +78,7 @@ assert.equal(host.radio.ready,false);assert.equal(captures,0);
 guest.radio.enable();await delay(12);
 assert.ok(host.radio.ready&&guest.radio.ready);
 assert.equal(host.log.remote.tag,'remote');assert.equal(guest.log.remote.tag,'remote');
+assert.deepEqual([host,guest].map(p=>p.radio.pc.transceiver.currentDirection),['sendrecv','sendrecv'],'negotiate a return audio path before the guest opens their microphone');
 assert.equal(captures,0,'enabling/listening never requests the mic');
 assert.ok(packets.every(p=>!JSON.stringify(p).includes('auth')));
 const locked=host.radio.hold();

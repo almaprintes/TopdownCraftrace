@@ -96,8 +96,12 @@ export class PitRadio{
    if(this.room.self===this.room.host||this.pc)return;
    const pc=this.makePeer();
    await pc.setRemoteDescription({type:'offer',sdp:p.data});if(this.pc!==pc)return;
-   this.sender=pc.getTransceivers().find(t=>t.receiver?.track?.kind==='audio')?.sender;
-   if(!this.sender){this.dropPeer();this.emit('no-link');return;}
+   const audio=pc.getTransceivers().find(t=>t.receiver?.track?.kind==='audio');
+   if(!audio?.sender){this.dropPeer();this.emit('no-link');return;}
+   // A remotely created transceiver defaults to recvonly. Negotiate the
+   // return audio path now, without opening the guest's mic until they hold.
+   audio.direction='sendrecv';
+   this.sender=audio.sender;
    await this.flushIce(pc);
    const answer=await pc.createAnswer();if(this.pc!==pc)return;
    await pc.setLocalDescription(answer);if(this.pc===pc)void this.send('answer',pc.localDescription.sdp);
