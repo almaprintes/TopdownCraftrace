@@ -34,10 +34,11 @@ assert.equal(mountClassicIllustratedBackdrop(mock),null,'missing art leaves the 
 assert.equal(queueClassicIllustratedBackdrop(mock,'f1-imola'),true);
 assert.equal(keys.has('classic-world-art:f1-jeddah'),false);
 assert.ok(keys.has('camera-shared'));
-assert.deepEqual(loaded,[['classic-world-art:f1-imola','assets/tracks/illustrated-classics/f1-imola-apennine-park-verge.webp']]);
+assert.deepEqual(loaded,[['classic-world-art:f1-imola','assets/tracks/illustrated-classics/f1-imola-orchard-village.webp']]);
 assert.equal(mountClassicIllustratedBackdrop(mock),image);
 assert.deepEqual(objects,[[0,0,'classic-world-art:f1-imola']]);
 assert.deepEqual(filters,[['classic-world-art:f1-imola',0]]);
 assert.deepEqual(image.bounds,[5000,3900]);assert.equal(image.depth,-90);
 console.log('PASS 13 unique classical artworks, [0,0] to authored world rectangle, protected tracks untouched, one asset in memory');
+
 

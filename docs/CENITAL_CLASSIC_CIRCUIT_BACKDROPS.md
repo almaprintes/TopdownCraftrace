@@ -23,3 +23,10 @@ A petición del jugador, solo en DEV los 13 clásicos tienen un 12 % más de anc
 
 El trazado cerrado ya une su último punto con el primero. Eliminar el punto final duplicado y redondear el vértice suroeste evita el repliegue del borde que atravesaba la calzada. Se valida sobre los límites reales ensanchados en DEV, no sobre un croquis. El decorado se replantea desde arriba manteniendo un margen claro para los edificios cercanos. Los fondos ilustrados usan filtrado lineal, sin cambiar el muestreo de coches, señalización ni HUD.
 
+
+## Rediseño de entornos a escala de carrera
+
+Se inspeccionaron los trece clásicos con la cinta ancha ya instalada, y un coche de referencia superpuesto a escala del mundo. En los doce decorados con elementos sobredimensionados se recompusieron las parcelas, interiores y puntos de referencia desde un plano nuevo, conservando el formato cenital y cada trazado. El coche y la cámara no se modifican. Un banco o sombrilla normal debe leerse por debajo de un coche; los tejados, las gradas y la vegetación se juzgan por su función y no por un escalado uniforme de toda la ilustración.
+
+Monte Carlo pasa de un jardín monumental a un barrio costero con manzanas pequeñas y transiciones irregulares de tierra, grava y vegetación baja. Los doce WebP se comprobaron sobre su cinta real y conservan la carga de una sola textura. Raven Hollow conserva sus formaciones naturales: allí el cambio se limita a la [tierra y su comportamiento en DEV](DEV_LOOSE_DIRT.md). Los seis circuitos excluidos siguen intactos.
+
