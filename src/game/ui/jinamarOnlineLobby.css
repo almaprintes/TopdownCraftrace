@@ -108,3 +108,19 @@
  border-radius:8px;background:#102839;box-shadow:0 6px 20px #0008;
 }
 #cr-live4[data-jinamar-online] .jinamar-emoji-picker button{width:44px;padding:0;font-size:20px}
+
+#cr-live4[data-jinamar-online] .jinamar-room-clock{
+ display:grid;place-content:center;gap:2px;box-sizing:border-box;min-height:44px;
+ margin-inline-start:auto;padding:3px 8px;flex:0 0 auto;text-align:center;
+ border:1px solid #5d624f;border-radius:6px;background:#141e25;color:#ffe0a2;
+}
+#cr-live4[data-jinamar-online] .jinamar-room-clock-label{
+ font-size:9px;line-height:1;text-transform:uppercase;letter-spacing:.08em;color:#d9c39d;font-weight:850;
+}
+#cr-live4[data-jinamar-online] .jinamar-room-clock-value{
+ font:900 17px/1 ui-monospace,monospace;font-variant-numeric:tabular-nums;letter-spacing:.05em;
+}
+#cr-live4[data-jinamar-online] .jinamar-room-clock:not([hidden])+.tdr-pit-radio{margin-inline-start:0}
+@media(max-width:550px){
+ #cr-live4[data-jinamar-online] .cr4-header:has(.jinamar-room-clock:not([hidden])){flex-wrap:wrap;row-gap:4px}
+}

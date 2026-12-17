@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {EventEmitter} from 'node:events';
 import {createServer} from 'vite';
+import {makeFriendlyRoomClock,formatFriendlyRoomAge} from '../src/game/online/friendlyRoomClock.mjs';
 import {liveV2Grid} from '../src/game/online/craftraceLiveV2Roster.js';
 import {stageLive4RaceSession,consumeLive4RaceSession} from '../src/game/online/craftraceLiveV2RaceSession.js';
 
@@ -37,10 +38,10 @@ const pilots=Object.fromEntries(['host','ana','bob'].map((name,i)=>[name,'7bc85c
 const members=Object.entries(pilots).map(([name,player_id],seat)=>({player_id,seat,online:true,ready:false,nick:name.toUpperCase()}));
 const roster=members.map(x=>({kind:'human',seat:x.seat,player_id:x.player_id}));
 const previous={id:ids[0],host_id:pilots.host,code:'ABCDEFG',track_id:'speed-ring',car_id:'helix_spark',
- laps:3,direction:'forward',physics_version:2,capacity:4,fill_ai:false,ai_difficulty:2,server_now_ms:1,state:'racing',
+ laps:3,direction:'forward',physics_version:2,capacity:4,fill_ai:false,ai_difficulty:2,room_opened_at_ms:1000000,server_now_ms:1040100,state:'racing',
  members,locked_roster:roster,results:roster.map(x=>({seat:x.seat,elapsedMs:90000}))};
 const next={...previous,id:ids[1],code:'BCDEFGA',state:'waiting',members:[members[0]],
- locked_roster:[],results:[],server_now_ms:2};
+ locked_roster:[],results:[],server_now_ms:1046100};
 let oldRoom={...previous},active={...next},created=0,rejected=0;
 const transcript=[{text:'¿Probamos Canarias?',who:'ANA',mine:false}];
 const sceneNav=[],chatLinks=new Set();
@@ -81,7 +82,7 @@ try{
   document.createElementNS=(_ns,tag)=>document.createElement(tag);
   const scene={events:new EventEmitter(),scene:{start(key,data){launches.push({key,data});scene.events.emit('shutdown');}},sys:{isActive:()=>true}};
   const launches=[],monitors=[];
-  const bindings={...contract,...format,...preview,pitRadioConfig:()=>null,mountPitRadio:()=>null,liveV2Grid,stageLive4RaceSession,peekLive4RaceSession(){},discardLive4RaceSession(){},
+  const bindings={...contract,...format,...preview,makeFriendlyRoomClock,formatFriendlyRoomAge,pitRadioConfig:()=>null,mountPitRadio:()=>null,liveV2Grid,stageLive4RaceSession,peekLive4RaceSession(){},discardLive4RaceSession(){},
    document,IS_PROD_BUILD:false,canOpenJinamarOnline:()=>true,getLanguage:()=> 'es',getTrackPublicName:id=>id,parseLiveCode:c=>c,
    jinamarWhatsAppInvite:()=>'',ROOM_CHAT_MAX:160,ROOM_CHAT_DELAY:1,liveIdentity:async()=>({id,token:'mock'}),
    JinamarRoomChat:class{
@@ -135,6 +136,7 @@ try{
  const ana=open('ana',sceneNav[0]);await wait();
 
  assert.ok(ana.byText('Esperando a que vuelva el anfitrión…'));
+ assert.equal(ana.byClass('jinamar-room-clock-value').textContent,'00:40');
  assert.equal(ana.launches.length,0);
  const host=open('host',sceneNav[0]);await wait();
  assert.ok(host.byText('Reintentar volver'));
@@ -148,7 +150,10 @@ try{
  assert.equal(ana.byText('Estoy listo').hidden,false);
  assert.equal(ana.byText('Unirse').parent.parent.hidden,true);
  assert.equal(host.launches.length+ana.launches.length+bob.launches.length,0);
- for(const driver of [host,ana,bob])assert.ok(driver.byText('BCDEFGA'));
+ for(const driver of [host,ana,bob]){
+  assert.ok(driver.byText('BCDEFGA'));
+  assert.equal(driver.byClass('jinamar-room-clock-value').textContent,'00:46','same room timer even after the second race ID');
+ }
  assert.deepEqual(active.members.map(m=>m.player_id).sort(),Object.values(pilots).sort());
  const chatForm=ana.byClass('jinamar-chat').children.find(n=>n.tagName==='form');
  const compose=ana.byClass('jinamar-compose');

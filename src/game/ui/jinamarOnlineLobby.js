@@ -14,6 +14,7 @@ import {FRIENDLY_COURSES,FRIENDLY_LAPS,friendlyCourse,friendlyCourseFromRoom,
  canReverseFriendlyCourse,sameFriendlyCourse,DEFAULT_FRIENDLY_CIRCUIT,friendlyGridCanStart,friendlyGridSeat} from '../online/friendlyRoomCourse.js';
 import {getTrackPublicName} from '../tracks/trackPublicNames.js';
 import {mountPitRadio,pitRadioConfig} from './pitRadioUi.js';
+import {formatFriendlyRoomAge,makeFriendlyRoomClock} from '../online/friendlyRoomClock.mjs';
 import {paintFriendlyTrackPreview} from './friendlyTrackPreview.js';
 import './craftraceLiveV2Lobby.css';
 import './app-header.css';
@@ -32,7 +33,25 @@ export function openJinamarOnlineLobby(scene,{initialRoom=null,inviteCode:incomi
  const title=element('header','','cr4-header'),heading=element('div','','cr4-title');
  const close=element('button',t('Volver','Back'),'tdr-app-back');close.type='button';
  heading.append(element('h2','ONLINE'),element('strong',t('BETA · EN PRUEBAS','BETA · TESTING'),'cr4-beta'));
- title.append(close,heading);panel.append(title);
+ const clock=element('div','','jinamar-room-clock');clock.hidden=true;
+ clock.append(element('span',t('Sala abierta','Room open'),'jinamar-room-clock-label'));
+ const clockValue=element('time','00:00','jinamar-room-clock-value');
+ clockValue.setAttribute('datetime','PT0S');clockValue.setAttribute('role','timer');clockValue.setAttribute('aria-label',t('Tiempo que lleva abierta la sala','Time since room opened'));
+ clock.append(clockValue);const roomClock=makeFriendlyRoomClock();
+ let roomClockTimer=null;
+ function paintRoomClock(){
+  const elapsed=roomClock.elapsed();
+  if(elapsed===null)return;
+  clock.hidden=false;
+  const formatted=formatFriendlyRoomAge(elapsed);
+  if(clockValue.textContent!==formatted){
+   clockValue.textContent=formatted;
+   clockValue.setAttribute('datetime','PT'+Math.floor(elapsed/1000)+'S');
+  }
+  if(roomClockTimer===null)
+   roomClockTimer=setTimeout(()=>{roomClockTimer=null;if(!closed)paintRoomClock();},1020-elapsed%1000);
+ }
+ title.append(close,heading);title.append(clock);panel.append(title);
  const status=element('p','','cr4-status');status.hidden=true;
  status.setAttribute('role','status');
  const entry=element('div','','jinamar-entry');
@@ -270,7 +289,7 @@ export function openJinamarOnlineLobby(scene,{initialRoom=null,inviteCode:incomi
  });
  function dispose(){
   if(closed)return;
-  closed=true;clearTimeout(launchTimer);
+  closed=true;clearTimeout(launchTimer);clearTimeout(roomClockTimer);
   root.remove();document.removeEventListener('keydown',escape);scene.events?.off('shutdown',dispose);
   monitor?.stop();closeChat();radioView?.unmount({keep:!!radioHandoff});
  }
@@ -316,6 +335,7 @@ export function openJinamarOnlineLobby(scene,{initialRoom=null,inviteCode:incomi
   if(room.server_now_ms>snapshot.server_now_ms)return;
   const courseChanged=!sameFriendlyCourse(currentCourse(),nextCourse)||currentFill()!==snapshot.fill_ai;
   room=snapshot;latestGrid=grid;syncRadio();
+  roomClock.update(snapshot);paintRoomClock();
   const count=grid.humanCount;
   courseText.textContent=courseLabel(nextCourse)+' · '+count+'/'+room.capacity+' '+t('humanos','humans')+
     (currentFill()?' · '+t('IA activada','AI enabled'):'');
