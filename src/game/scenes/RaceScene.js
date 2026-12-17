@@ -1,3 +1,4 @@
+import { jinamarMaterialAt } from '../jinamar/nativeDirt.mjs';
 import {friendlyCourseFromRoom} from '../online/friendlyRoomCourse.js';
 import {peekLive4RaceSession} from '../online/craftraceLiveV2RaceSession.js';
 import {field002Enabled,mountField002} from '../telemetry/field002Capture.mjs';
@@ -674,6 +675,10 @@ this.trackKey =
   pick(incomingTrack) ||
   pick(savedTrack) ||
   'track02';
+// Loose dirt is a driving surface, not an off-track state. Keep the online
+// physics contract and production settings intact.
+this._looseDirtDriving=!IS_PROD_BUILD&&this.trackKey==='offroad-raven-hollow'&&
+  (data?.gameMode||localStorage.getItem('tdr2:gameMode')||'timeattack')!=='online';
 this._arafoBrakePilot=useArafoBrakePilot(this.trackKey,IS_PROD_BUILD,window.location.search) &&
   !this._useFactorySpec && (!this._testMode || !!this._isoraStudioTrack || !!this._storyRaceContext || this._practiceSession) && (!data?.gameMode || data.gameMode==='timeattack');
 this._sharedRallyScale=sharedRallyWorldScale(this.trackKey,this._arafoBrakePilot);
@@ -4097,6 +4102,8 @@ if (onTrack) {
 
 this._onTrack = onTrack;
 this._surface = surface;
+if(this._jinamarClocks&&!IS_PROD_BUILD&&!this._jinamarOnline)
+  this._looseDirtDriving=surface==='TRACK'&&jinamarMaterialAt(this._jinamarDuel,this._jinamarClocks.player,x,y)==='gravel';
 // Params (por si init no llegó a setearlos aún)
 this._field002?.controls(t,up,down,left,right,this.turnRate,freezeStart);
 stepPlayerDrivetrain.call(this, body, dt, up, down, left, right, t, dirX, dirY, speed);

@@ -1,3 +1,4 @@
+import { mountJinamarDirtDetail } from '../jinamar/nativeDirt.mjs';
 import {competitionWorkshopReceipt} from '../garage/competitionWorkshopReceipts.js';
 import {settleStandaloneJinamarWorkshop} from '../ai/circuitWorkshopRuntime.js';
 import {attachWorkshopNotice} from '../ui/competitionWorkshopNotice.js';
@@ -158,7 +159,11 @@ export class RaceScene extends CurrentRaceScene {
     // Important: pass DUEL through unchanged. RaceSurvivalModeScene only enables
     // itself for the literal 'survival', so none of its grid/elimination code runs.
     const result=super.create(data);
-    if(this._jinamarSceneryActive)this._jinamarScenery=mountJinamarScenery(this,jinamarSceneryPlan,{iosOnline:this._compactJinamarOnlineArt});
+    if(this._jinamarSceneryActive){
+      this._jinamarScenery=mountJinamarScenery(this,jinamarSceneryPlan,{iosOnline:this._compactJinamarOnlineArt});
+      if(!IS_PROD_BUILD&&!this._jinamarOnline)
+        mountJinamarDirtDetail(this,this._jinamarDuel,jinamarSceneryPlan.deck);
+    }
     if(this._jinamarLocal||this._jinamarPractice||this._jinamarOnline)this._installJinamarDeck();
     if(this._duelStandalone){
       this._tdrGameMode='duel';

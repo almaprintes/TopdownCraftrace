@@ -50,6 +50,13 @@ brakeForce=rallyDrive.brakeForce;
 // SURFACE PHYSICS
 // =========================
 
+// Raven Hollow: reduced bite on the actual road, not a grass/off-road penalty.
+const looseDirt = this._looseDirtDriving === true && this._surface === 'TRACK';
+if (looseDirt) {
+  accel *= 0.94;
+  brakeForce *= 0.78;
+}
+
 // Césped: penalización MEDIA (recuperable)
 if (this._surface === 'GRASS') {
   // 1) motor “ahogado” pero menos
@@ -261,7 +268,7 @@ const steeringInput =
   (right && !left) ||
   (stickMag > 0.15);
 
-if (steeringInput) {
+if (steeringInput || looseDirt) {
   const vx0 = body.velocity.x;
   const vy0 = body.velocity.y;
 
@@ -275,7 +282,11 @@ if (steeringInput) {
   const vF = vx0 * fx + vy0 * fy;
   const vL = vx0 * rx + vy0 * ry;
 
-  const k = clamp((S.lateralGrip || 0) * (pilot?.regularidad ?? 1) * dt, 0, 1);
+  const grip = (S.lateralGrip || 0) * (pilot?.regularidad ?? 1);
+  // Gentle passive recovery keeps the car controllable after releasing the
+  // wheel; under steering, retain most lateral velocity for a sustained slide.
+  const k = looseDirt ? -Math.expm1(-grip * (steeringInput ? 0.32 : 0.22) * dt)
+    : clamp(grip * dt, 0, 1);
   const vL2 = vL * (1 - k);
 
   body.velocity.x = fx * vF + rx * vL2;

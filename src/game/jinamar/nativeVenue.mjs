@@ -15,7 +15,7 @@ export const JINAMAR_ART_FRAME=Object.freeze({
 });
 const project=({x,y})=>({x:toPx(x-frame.x),y:toPx(y-frame.y)});
 const worldGate=g=>({...g,a:project(g.a),b:project(g.b),normal:{...g.normal}});
-const path=leg=>leg.centerline.map(p=>({...project(p),width:toPx(p.width),s:p.s,z:p.z}));
+const path=leg=>leg.centerline.map(p=>({...project(p),width:toPx(p.width),s:p.s,z:p.z,surface:p.surface}));
 const stitch=(lead,tail)=>[...lead,...tail.slice(1).map(p=>({...p,s:p.s+lead.at(-1).s}))];
 
 export function createJinamarVenue(guide){

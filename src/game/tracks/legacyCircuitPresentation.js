@@ -90,6 +90,25 @@ export function paintLegacyCircuitMarkings(scene){
   scene._edgeProbe=graphics;
 }
 
+// Shallow ruts and scattered aggregate are drawn in the existing road
+// Graphics. Sample each mark inside the same collision ribbon as the base.
+function paintDirtRoad(road,geom){
+  const count=geom.left.length;
+  const edge=(i,f)=>mix(xy(geom.left[i]),xy(geom.right[i]),f);
+  for(let i=0;i<count;i++){
+    const j=(i+1)%count;
+    const rut=(a,b)=>[edge(i,a),edge(i,b),edge(j,b),edge(j,a)];
+    road.fillStyle(0x86552e,.32);
+    road.fillPoints(rut(.22,.37),true);
+    road.fillPoints(rut(.62,.77),true);
+    const noise=(n)=>((Math.imul(i+1, 0x9e3779b1)>>>n)&255)/255;
+    const f=.07+noise(4)*.86;
+    const p=mix(edge(i,f),edge(j,f),.2+noise(15)*.6);
+    road.fillStyle(i%3?0xe7bd85:0x684526,i%3?.38:.31);
+    road.fillCircle(p.x,p.y,1+2*noise(22));
+  }
+}
+
 // Rasterizing world-sized masked TileSprites on old tracks is costlier than
 // the whole track's topology. Paint the asphalt quads once into one Graphics
 // buffer, with no masks, textures or per-frame culling work. Physics still
@@ -110,13 +129,14 @@ export function mountLegacyCircuitGround(scene){
     }
   }
   const road=scene.add.graphics().setScrollFactor(1).setDepth(10);
-  road.fillStyle(dirt?0x8b6b4d:0x434b56,1);
+  road.fillStyle(dirt?0xb38350:0x434b56,1);
   const seen=new Set();
   for(const cell of geom.cells.values())for(const poly of cell.polys){
     if(seen.has(poly))continue;
     seen.add(poly);
     road.fillPoints(poly.map(xy),true);
   }
+  if(dirt)paintDirtRoad(road,geom);
   scene._legacyGroundObjects=[field,road];
   scene.uiCam?.ignore?.(scene._legacyGroundObjects);
   return true;
