@@ -281,7 +281,16 @@ export class RaceScene extends CurrentRaceScene {
     const rectContains=(rect,x,y,pad=0)=>!!rect&&
       x>=rect.left-pad&&x<=rect.right+pad&&y>=rect.top-pad&&y<=rect.bottom+pad;
 
+    // A touch started on the radio belongs to the radio until it ends.
+    // The global iOS pedal fallback must not adopt it if it crosses FRENO.
+    const radioPointers=new Set();
+    const isRadioPointer=e=>!!e.target?.closest?.('[data-tdr-no-pedals]');
+    const globalDown=e=>{
+      if(isRadioPointer(e))radioPointers.add(e.pointerId);
+      else radioPointers.delete(e.pointerId);
+    };
     const globalMove=e=>{
+      if(radioPointers.has(e.pointerId)||isRadioPointer(e))return;
       // A direct pedal press is already handled by the hitbox listeners above.
       // This path exists for iOS touches that START elsewhere and later slide
       // into a pedal. It adopts the pointer only after it physically enters one
@@ -313,6 +322,7 @@ export class RaceScene extends CurrentRaceScene {
       e.preventDefault();
     };
     const globalUp=e=>{
+      radioPointers.delete(e.pointerId);
       if(!adoptedFromOutside||activeId!==e.pointerId)return;
       activeId=null;captureEl=null;adoptedFromOutside=false;
       clear();
@@ -325,12 +335,15 @@ export class RaceScene extends CurrentRaceScene {
       el.addEventListener('pointercancel',up,{passive:false});
       el.addEventListener('lostpointercapture',up,{passive:false});
     });
+    window.addEventListener('pointerdown',globalDown,{capture:true,passive:true});
     window.addEventListener('pointermove',globalMove,{capture:true,passive:false});
     window.addEventListener('pointerup',globalUp,{capture:true,passive:true});
     window.addEventListener('pointercancel',globalUp,{capture:true,passive:true});
 
     this.events.once('shutdown',()=>{
       clear();
+      radioPointers.clear();
+      window.removeEventListener('pointerdown',globalDown,true);
       window.removeEventListener('pointermove',globalMove,true);
       window.removeEventListener('pointerup',globalUp,true);
       window.removeEventListener('pointercancel',globalUp,true);

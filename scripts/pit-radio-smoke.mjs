@@ -81,13 +81,15 @@ assert.equal(host.log.remote.tag,'remote');assert.equal(guest.log.remote.tag,'re
 assert.deepEqual([host,guest].map(p=>p.radio.pc.transceiver.currentDirection),['sendrecv','sendrecv'],'negotiate a return audio path before the guest opens their microphone');
 assert.equal(captures,0,'enabling/listening never requests the mic');
 assert.ok(packets.every(p=>!JSON.stringify(p).includes('auth')));
+await host.radio.hold({allowPermissionPrompt:false});
+assert.equal(captures,0,'no first microphone prompt while on track');
 const locked=host.radio.hold();
 assert.equal(captures,1);
 host.radio.release();
 const late=host.allow();await locked;
 assert.ok(late.track.stopped,'release before iOS resolves permission stops returned tracks');
 assert.equal(host.radio.tx,false);
-const p1=host.radio.hold(),live=host.allow();await p1;await delay();
+const p1=host.radio.hold({allowPermissionPrompt:false}),live=host.allow();await p1;await delay();
 assert.ok(host.radio.tx&&live.track.enabled&&guest.radio.rx&&guest.log.rx);
 assert.ok(host.log.blocked,'remote audio is muted while transmitting');
 await guest.radio.hold();assert.equal(captures,2,'receive and transmit are mutually exclusive');

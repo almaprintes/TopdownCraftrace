@@ -22,7 +22,7 @@ export class PitRadio{
   this.makeSignal=makeSignal;this.output=output;this.env=env;this.iceServers=iceServers;
   this.listeners=new Set();this.enabled=false;this.visible=true;this.holding=false;this.tx=false;this.rx=false;
   this.ready=false;this.signalReady=false;this.retired=new Set();
-  this.state='off';this.gesture=0;this.closed=false;
+  this.state='off';this.gesture=0;this.closed=false;this.micPrimed=false;
  }
  subscribe(listener){this.listeners.add(listener);listener(this.view());return()=>this.listeners.delete(listener);}
  view(){return {on:this.enabled,ready:this.ready,tx:this.tx,rx:this.rx,holding:this.holding,state:this.state};}
@@ -146,7 +146,8 @@ export class PitRadio{
   const offer=await pc.createOffer();if(this.pc!==pc)return;
   await pc.setLocalDescription(offer);if(this.pc===pc)void this.send('offer',pc.localDescription.sdp);
  }
- async hold(){
+ async hold({allowPermissionPrompt=true}={}){
+  if(!allowPermissionPrompt&&!this.micPrimed)return;
   if(!this.enabled||!this.visible||!this.ready||this.rx||this.holding||!this.sender)return;
   const current=++this.gesture,sender=this.sender;
   this.holding=true;this.emit('requesting');
@@ -156,6 +157,7 @@ export class PitRadio{
    const stream=await this.env.navigator.mediaDevices.getUserMedia({video:false,audio:{
     echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1
    }});
+   this.micPrimed=stream.getAudioTracks().some(track=>track.readyState!=='ended');
    if(current!==this.gesture||!this.sender||!this.ready||!this.visible){stopStream(stream);return;}
    this.stream=stream;
    const track=stream.getAudioTracks()[0];if(!track)throw Error('Missing audio track');
@@ -171,6 +173,7 @@ export class PitRadio{
    track.enabled=true;this.tx=true;this.emit('ready');
   }catch(e){
    if(current!==this.gesture)return;
+   if(e?.name==='NotAllowedError')this.micPrimed=false;
    this.release();this.emit(e?.name==='NotAllowedError'?'mic-denied':'mic-unavailable');
   }
  }

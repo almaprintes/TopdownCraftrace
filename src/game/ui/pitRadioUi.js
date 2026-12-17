@@ -49,7 +49,7 @@ export function mountPitRadio(parent,{scope='lobby',config,shared,onSpeech=()=>{
  root.setAttribute('aria-label',t('Radio de boxes beta','Pit radio beta'));
  const controls=element('div','','tdr-pit-radio-controls');
  const status=element('span','','tdr-pit-radio-status');status.setAttribute('role','status');
- const button=(copy,cls)=>{const b=element('button',copy,cls);b.type='button';return b;};
+ const button=(copy,cls)=>{const b=element('button',copy,cls);b.type='button';if(scope==='race')b.dataset.tdrNoPedals='1';return b;};
  const switchRadio=button(t('Radio: NO','Radio: OFF'),'tdr-pit-radio-switch');
  const talk=button('','tdr-pit-radio-talk');
  const talkLight=element('span','','tdr-pit-radio-led');talkLight.setAttribute('aria-hidden','true');
@@ -62,7 +62,7 @@ export function mountPitRadio(parent,{scope='lobby',config,shared,onSpeech=()=>{
  controls.append(switchRadio,talk,playback);root.append(controls,status,audio);parent.append(root);
  let currentConfig=config,pointer=null,keys=false,detached=false,blocked=false,wasHolding=false,tooMany=false;
  const release=()=>{pointer=null;keys=false;radio.release();};
- const begin=()=>{void radio.hold();};
+ const begin=()=>{void radio.hold({allowPermissionPrompt:scope!=='race'});};
  const peerName=()=>currentConfig?.peerName||t('El otro piloto','The other driver');
  const render=({on,ready,tx,rx,holding,state})=>{
   if(wasHolding&&!holding){pointer=null;keys=false;}
@@ -74,7 +74,8 @@ export function mountPitRadio(parent,{scope='lobby',config,shared,onSpeech=()=>{
   switchRadio.textContent=on?t('Radio: SÍ','Radio: ON'):t('Radio: NO','Radio: OFF');
   // Keep the control visible even when the link is down. Its shape and
   // position never change; the lamp and status explain the current state.
-  talk.disabled=!holding&&(!ready||rx);
+  const needsMicCheck=scope==='race'&&!radio.micPrimed;
+  talk.disabled=!holding&&(!ready||rx||needsMicCheck);
   talk.dataset.tx=String(tx);
   talkLabel.textContent=tx?t('AL AIRE','ON AIR'):rx?t('ESCUCHA','LISTEN'):t('HABLAR','TALK');
   playback.hidden=!on||!blocked||!ready;
@@ -92,6 +93,7 @@ export function mountPitRadio(parent,{scope='lobby',config,shared,onSpeech=()=>{
   else if(state==='no-link')copy=t('Sin enlace · apaga y vuelve a activar Radio','No link · turn Radio off and back on');
   else if(state==='mic-denied')copy=t('Permite el micrófono y vuelve a mantener pulsado','Allow microphone access, then hold again');
   else if(state==='mic-unavailable')copy=t('Micrófono no disponible','Microphone unavailable');
+  else if(ready&&needsMicCheck)copy=t('Prueba el micrófono en la sala antes de correr','Test the mic in the room before racing');
   else if(blocked)copy=t('Toca Activar audio para escuchar','Tap Enable audio to listen');
   else copy=t('Conectada · mantén pulsado HABLAR','Connected · hold TALK');
   status.textContent=copy;status.hidden=!copy;

@@ -1,7 +1,9 @@
 .tdr-pit-radio{font:800 12px system-ui,sans-serif;color:#e6f4f6;min-width:0}
 .tdr-pit-radio[hidden],.tdr-pit-radio [hidden]{display:none!important}
 .tdr-pit-radio--lobby{margin-inline-start:auto;position:relative;flex:0 0 auto}
-.tdr-pit-radio--race{position:fixed;z-index:7100;top:max(76px,calc(env(safe-area-inset-top) + 56px));right:max(116px,calc(env(safe-area-inset-right) + 100px));pointer-events:auto}
+.tdr-pit-radio--race{position:fixed;z-index:7100;top:max(76px,calc(env(safe-area-inset-top) + 56px));right:max(116px,calc(env(safe-area-inset-right) + 100px));pointer-events:none}
+.tdr-pit-radio--race button{pointer-events:auto}
+.tdr-pit-radio--race button:disabled{pointer-events:none}
 .tdr-pit-radio-controls{display:flex;align-items:center;justify-content:flex-end;gap:4px}
 .tdr-pit-radio button{box-sizing:border-box;min-width:44px;min-height:44px;padding:4px 8px;border:1px solid #6b94a6;border-radius:6px;background:#102939;color:#edfaff;font:inherit;white-space:nowrap;touch-action:manipulation}
 .tdr-pit-radio button:focus-visible{outline:2px solid #f4ca74}

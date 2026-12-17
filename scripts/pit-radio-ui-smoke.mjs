@@ -56,4 +56,50 @@ toggle.onclick();
 assert.equal(toggle.attrs['aria-pressed'],'false');
 ui.unmount();
 assert.equal(events.size,0);
+const raceParent={...fake(),ownerDocument:doc};
+const raceUI=mountPitRadio(raceParent,{config:cfg,shared,scope:'race'});
+const raceRoot=raceParent.children[0], raceTalk=raceRoot.children[0].children[1];
+radio.ready=true;radio.rx=false;radio.enabled=true;radio.emit('ready');
+assert.equal(raceTalk.dataset.tdrNoPedals,'1');
+assert.equal(raceTalk.disabled,true);
+assert.match(raceRoot.children[1].textContent,/Prueba el micrófono en la sala/);
+radio.micPrimed=true;radio.emit('ready');
+assert.equal(raceTalk.disabled,false);
+raceUI.unmount();
 console.log('PASS arcade pit radio UI: visible red hold control, persistent switch, connection states, TX/release/cancel and RX');
+
+// Exercise the real iOS pedal fallback: its window capture phase runs before
+// any propagation guard on HABLAR and must ignore a dragged radio pointer.
+const pedalSrc=readFileSync(new URL('../src/game/scenes/RaceHandbrakeScene.js',import.meta.url),'utf8');
+const pedalListeners=new Map();
+const vis=(left,right)=>({...fake(),style:{},classList:{toggle(){}},addEventListener(){},removeEventListener(){},getBoundingClientRect:()=>({left,right,top:270,bottom:400,width:right-left,height:130})});
+const gas=vis(650,738),brake=vis(743,831);
+const hitboxes=[];
+const pedalRoot={querySelector(q){return q==='[data-pedal="gas"]'?gas:q==='[data-pedal="brake"]'?brake:null;},appendChild(hit){hitboxes.push(hit);}};
+const fakeDocument={
+ getElementById:id=>id==='tdr-race-controls'?pedalRoot:null,
+ createElement:()=>({...vis(0,0),getBoundingClientRect:null}),
+ head:{appendChild(){}}
+};
+fakeDocument.createElement=()=>{const el=vis(0,0);el.getBoundingClientRect=()=>({left:parseFloat(el.style.left),right:parseFloat(el.style.left)+parseFloat(el.style.width),top:parseFloat(el.style.top),bottom:parseFloat(el.style.top)+parseFloat(el.style.height)});return el;};
+const fakeWindow={addEventListener:(name,fn)=>pedalListeners.set(name,fn)};
+const Scene=new Function('CurrentRaceScene','document','window','requestAnimationFrame','innerWidth','innerHeight',
+ pedalSrc.replace(/^import .*\n/gm,'').replace('export class','class')+'\nreturn RaceScene;'
+ )(class{},fakeDocument,fakeWindow,fn=>fn(),932,430);
+const scene=new Scene();
+scene.events={once(){}};
+scene.touch={throttle:0,brake:0};
+scene._buildPedalRow();
+assert.equal(hitboxes.length,2);
+const driveEvent=(pointerId,x,y,radio=false)=>({pointerId,clientX:x,clientY:y,pointerType:'touch',target:{closest:()=>radio?{}:null},preventDefault(){}});
+pedalListeners.get('pointerdown')(driveEvent(7,770,100,true));
+pedalListeners.get('pointermove')(driveEvent(7,790,290));
+assert.deepEqual(scene.touch,{throttle:0,brake:0},'radio drag without pointer capture must not brake');
+pedalListeners.get('pointerdown')(driveEvent(8,690,240));
+pedalListeners.get('pointermove')(driveEvent(8,693,290));
+assert.deepEqual(scene.touch,{throttle:1,brake:0},'normal pedal adoption still accelerates');
+pedalListeners.get('pointercancel')(driveEvent(7,790,290));
+assert.deepEqual(scene.touch,{throttle:1,brake:0},'ending radio leaves the other finger on gas');
+pedalListeners.get('pointerup')(driveEvent(8,693,290));
+assert.deepEqual(scene.touch,{throttle:0,brake:0},'lifting the driving finger still releases throttle');
+console.log('PASS race radio and pedals: distinct pointer ownership across drag, cancel and release');
