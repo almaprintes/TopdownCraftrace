@@ -79,3 +79,32 @@
 #cr-live4[data-jinamar-online] .jinamar-chat{grid-template-rows:auto minmax(72px,1fr) auto auto}
 #cr-live4[data-jinamar-online] .jinamar-proposal{max-height:106px;overflow:auto;touch-action:pan-y;overscroll-behavior:contain}
 #cr-live4[data-jinamar-online] .jinamar-proposal-row+.jinamar-proposal-row{border-top:1px solid #8e713f;padding-top:5px;margin-top:5px}
+
+/* Everything stays in the settings column; the chat grid and log stay put. */
+#cr-live4[data-jinamar-online] .jinamar-course-form{
+ grid-template-columns:minmax(0,1.35fr) minmax(0,.52fr) minmax(0,.9fr) clamp(70px,24%,102px);
+}
+#cr-live4[data-jinamar-online] .jinamar-track-preview{
+ position:relative;min-width:0;align-self:stretch;border:1px solid #416278;border-radius:6px;overflow:hidden;
+ background:repeating-linear-gradient(90deg,transparent 0 11px,#70a6be13 11px 12px),
+  repeating-linear-gradient(0deg,#0b1c29 0 11px,#132e3e 11px 12px);
+}
+#cr-live4[data-jinamar-online] .jinamar-track-preview svg{position:absolute;inset:0;width:100%;height:100%}
+#cr-live4[data-jinamar-online] .jinamar-preview-shadow,
+#cr-live4[data-jinamar-online] .jinamar-preview-road{fill:none;stroke-linecap:round;stroke-linejoin:round}
+#cr-live4[data-jinamar-online] .jinamar-preview-shadow{stroke:#05101a;stroke-width:7}
+#cr-live4[data-jinamar-online] .jinamar-preview-road{stroke:#f3f5f2;stroke-width:3.5}
+#cr-live4[data-jinamar-online] .jinamar-preview-road.is-secondary{stroke:#8bdbef}
+#cr-live4[data-jinamar-online] .jinamar-preview-direction{fill:#ffcc71;stroke:#0c1a21;stroke-width:1.2}
+#cr-live4[data-jinamar-online] .jinamar-compose{position:relative;min-width:0}
+#cr-live4[data-jinamar-online] .jinamar-compose input{padding-inline-end:46px}
+#cr-live4[data-jinamar-online] .jinamar-emoji-toggle{
+ position:absolute;inset-inline-end:0;top:0;width:44px;padding:0;
+ background:transparent;border-color:transparent;font-size:17px;
+}
+#cr-live4[data-jinamar-online] .jinamar-emoji-picker:not([hidden]){
+ display:grid;grid-template-columns:repeat(4,44px);gap:3px;position:absolute;z-index:2;
+ bottom:calc(100% + 4px);inset-inline-end:0;padding:5px;border:1px solid #56748a;
+ border-radius:8px;background:#102839;box-shadow:0 6px 20px #0008;
+}
+#cr-live4[data-jinamar-online] .jinamar-emoji-picker button{width:44px;padding:0;font-size:20px}

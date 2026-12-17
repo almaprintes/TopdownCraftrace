@@ -8,14 +8,16 @@ import {stageLive4RaceSession,consumeLive4RaceSession} from '../src/game/online/
 // Exercise the real lobby button handlers with a tiny DOM and a member-scoped
 // in-memory stand-in for the existing RPCs. No sessions on the live backend.
 class Node {
- constructor(tag){this.tagName=tag;this.children=[];this.dataset={};this.handlers={};this.value='';this.hidden=false;}
+ constructor(tag){this.tagName=tag;this.children=[];this.dataset={};this.attributes={};this.handlers={};this.value='';this.hidden=false;}
  append(...nodes){for(const node of nodes){node.parent=this;this.children.push(node);}}
  replaceChildren(...nodes){this.children=[];this.append(...nodes);}
  remove(){if(this.parent)this.parent.children=this.parent.children.filter(x=>x!==this);}
  get firstElementChild(){return this.children[0];}
  focus(){}
  blur(){}
- setAttribute(){}
+ setAttribute(k,v){this.attributes[k]=String(v);}
+ getAttribute(k){return this.attributes[k]??null;}
+ setRangeText(text,start,end){this.value=this.value.slice(0,start)+text+this.value.slice(end);}
  addEventListener(event,fn){this.handlers[event]=fn;}
  find(predicate){return predicate(this)?this:this.children.map(x=>x.find(predicate)).find(Boolean);}
 }
@@ -55,13 +57,31 @@ const vite=await createServer({appType:'custom',server:{middlewareMode:true,ws:f
 try{
  const contract=await vite.ssrLoadModule('/src/game/online/friendlyRoomCourse.js');
  const format=await vite.ssrLoadModule('/src/game/online/jinamarOnlineRace.mjs');
+ const preview=await vite.ssrLoadModule('/src/game/ui/friendlyTrackPreview.js');
+ const shapes=new Set();
+ for(const id of contract.FRIENDLY_COURSES){
+  const normal=contract.friendlyCourse(id,1,'forward');
+  const normalPreview=preview.friendlyTrackPreview(normal.trackId);
+  assert.ok(normalPreview?.paths.length&&normalPreview.markers.length,id);
+  shapes.add(normalPreview.paths.join(' '));
+  if(!contract.canReverseFriendlyCourse(id))continue;
+  const reverse=preview.friendlyTrackPreview(contract.friendlyCourse(id,1,'reverse').trackId);
+  assert.ok(reverse?.paths.length&&reverse.markers.length,id);
+  const delta=(reverse.markers[0].heading-normalPreview.markers[0].heading+720)%360;
+  assert.ok(Math.abs(delta-180)<.01,id+' points the right way');
+ }
+ assert.equal(shapes.size,contract.FRIENDLY_COURSES.length,'each circuit has a distinct preview');
+ assert.equal(preview.friendlyTrackPreview(format.JINAMAR_ONLINE_FORMAT.trackId).markers.length,2);
+ 
  const open=(pilot,initialRoom)=>{
   const id=pilots[pilot];
   const body=new Node('body');
-  const document={...doc,body,getElementById:id=>body.find(n=>n.id===id),addEventListener(){},removeEventListener(){}};
+  const document={body,getElementById:id=>body.find(n=>n.id===id),addEventListener(){},removeEventListener(){}};
+  document.createElement=tag=>Object.assign(new Node(tag),{ownerDocument:document});
+  document.createElementNS=(_ns,tag)=>document.createElement(tag);
   const scene={events:new EventEmitter(),scene:{start(key,data){launches.push({key,data});scene.events.emit('shutdown');}},sys:{isActive:()=>true}};
   const launches=[],monitors=[];
-  const bindings={...contract,...format,liveV2Grid,stageLive4RaceSession,peekLive4RaceSession(){},discardLive4RaceSession(){},
+  const bindings={...contract,...format,...preview,liveV2Grid,stageLive4RaceSession,peekLive4RaceSession(){},discardLive4RaceSession(){},
    document,IS_PROD_BUILD:false,canOpenJinamarOnline:()=>true,getLanguage:()=> 'es',getTrackPublicName:id=>id,parseLiveCode:c=>c,
    jinamarWhatsAppInvite:()=>'',ROOM_CHAT_MAX:160,ROOM_CHAT_DELAY:1,liveIdentity:async()=>({id,token:'mock'}),
    JinamarRoomChat:class{
@@ -131,15 +151,28 @@ try{
  for(const driver of [host,ana,bob])assert.ok(driver.byText('BCDEFGA'));
  assert.deepEqual(active.members.map(m=>m.player_id).sort(),Object.values(pilots).sort());
  const chatForm=ana.byClass('jinamar-chat').children.find(n=>n.tagName==='form');
- const input=chatForm.children[0],send=chatForm.children[1];
- input.value='¡Vamos!';input.handlers.input();
+ const compose=ana.byClass('jinamar-compose');
+ const [input,emoji,picker]=compose.children,send=chatForm.children[1];
+ input.value='¡Vamos! ';input.handlers.input();
+ emoji.onclick();assert.equal(picker.hidden,false);
+ picker.children[0].onclick();
+ assert.equal(picker.hidden,true);
+ assert.equal(input.value,'¡Vamos! 🏁');
  assert.equal(send.disabled,false);
  await chatForm.handlers.submit({preventDefault(){}});
- assert.ok(host.byText('¡Vamos!'));assert.ok(bob.byText('¡Vamos!'));
+ assert.ok(host.byText('¡Vamos! 🏁'));assert.ok(bob.byText('¡Vamos! 🏁'));
  host.byText('Cambiar carrera').onclick();
  const form=host.byClass('jinamar-course-form');
  const [track,laps,direction]=form.children.slice(0,3).map(n=>n.children[0]);
- track.value='karting-canarias-4096';track.onchange();laps.value='5';direction.value='reverse';
+ const thumb=host.byClass('jinamar-track-preview'),chat=host.byClass('jinamar-chat');
+ const p1=thumb.children[0].children[1].getAttribute('d');
+ track.value='karting-canarias-4096';track.onchange();
+ assert.notEqual(thumb.children[0].children[1].getAttribute('d'),p1);
+ assert.equal(thumb.dataset.track,'karting-canarias-4096');
+ laps.value='5';direction.value='reverse';direction.onchange();
+ assert.equal(thumb.dataset.track,'karting-canarias-4096-inverso');
+ assert.match(thumb.getAttribute('aria-label'),/5 vueltas · Inverso/);
+ assert.equal(host.byClass('jinamar-chat'),chat,'do not replace chat when choosing a circuit');
  form.onsubmit({preventDefault(){}});await wait();
  assert.equal(active.laps,5);assert.equal(active.direction,'reverse');
  for(const driver of [host,ana,bob]){await driver.tick();driver.byText('Estoy listo').onclick();await wait();}
@@ -151,7 +184,7 @@ try{
   assert.equal(driver.launches[0].data.liveV2RoomId,ids[1]);
   assert.equal(driver.launches[0].data.trackKey,'karting-canarias-4096-inverso');
  }
- assert.deepEqual(consumeLive4RaceSession(ids[1]).roomChat,[...transcript,{text:'¡Vamos!',who:'ANA',mine:false}]);
+ assert.deepEqual(consumeLive4RaceSession(ids[1]).roomChat,[...transcript,{text:'¡Vamos! 🏁',who:'ANA',mine:false}]);
  assert.equal(previous.results.length,3);assert.equal(active.results.length,0);
- console.log('PASS room return: saved finish, guest first, retry, three pilots, kept chat, changed circuit/laps/direction, new race, old results preserved');
+ console.log('PASS room return: saved finish, guest first, retry, three pilots, kept chat, track previews, emoji, changed circuit/laps/direction, new race, old results preserved');
 }finally{delete globalThis.__tdrWarmRaceScene;await vite.close();}

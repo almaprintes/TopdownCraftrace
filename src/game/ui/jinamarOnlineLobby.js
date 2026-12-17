@@ -13,6 +13,7 @@ import {JinamarRoomChat,ROOM_CHAT_MAX,ROOM_CHAT_DELAY} from '../online/jinamarRo
 import {FRIENDLY_COURSES,FRIENDLY_LAPS,friendlyCourse,friendlyCourseFromRoom,
  canReverseFriendlyCourse,sameFriendlyCourse,DEFAULT_FRIENDLY_CIRCUIT,friendlyGridCanStart,friendlyGridSeat} from '../online/friendlyRoomCourse.js';
 import {getTrackPublicName} from '../tracks/trackPublicNames.js';
+import {paintFriendlyTrackPreview} from './friendlyTrackPreview.js';
 import './craftraceLiveV2Lobby.css';
 import './app-header.css';
 import './jinamarOnlineLobby.css';
@@ -51,6 +52,7 @@ export function openJinamarOnlineLobby(scene,{initialRoom=null,inviteCode:incomi
  courseLine.append(courseText,courseToggle);
  const courseForm=element('form','','jinamar-course-form');courseForm.hidden=true;
  const trackChoice=element('select'),lapChoice=element('select'),directionChoice=element('select');
+ const trackPreview=element('div','','jinamar-track-preview');trackPreview.setAttribute('role','img');
  const fillAi=element('input');fillAi.type='checkbox';
  const fillLabel=element('label','','jinamar-fill-ai');
  fillLabel.append(fillAi,element('span',t('Rellenar plazas con IA','Fill empty seats with AI')));
@@ -67,7 +69,7 @@ export function openJinamarOnlineLobby(scene,{initialRoom=null,inviteCode:incomi
  function field(label,select){const node=element('label',label);select.setAttribute('aria-label',label);node.append(select);return node;}
  const courseActions=element('div','','cr4-actions');courseActions.append(courseCancel,courseSave);
  courseForm.append(field(t('Circuito','Track'),trackChoice),field(t('Vueltas','Laps'),lapChoice),
-  field(t('Sentido','Direction'),directionChoice),fillLabel,courseActions);
+  field(t('Sentido','Direction'),directionChoice),trackPreview,fillLabel,courseActions);
  const proposal=element('section','','jinamar-proposal');proposal.hidden=true;
  proposal.setAttribute('aria-label',t('Propuestas de carrera','Race suggestions'));
  const invite=element('div','','cr4-code'),inviteCode=element('strong','','jinamar-code-value');
@@ -94,7 +96,31 @@ export function openJinamarOnlineLobby(scene,{initialRoom=null,inviteCode:incomi
  const chatInput=element('input');chatInput.maxLength=ROOM_CHAT_MAX;chatInput.autocomplete='off';
  chatInput.placeholder=t('Mensaje…','Message…');chatInput.setAttribute('aria-label',t('Mensaje','Message'));
  const send=element('button',t('Enviar','Send'),'cr4-secondary');send.type='submit';
- chatForm.append(chatInput,send);chatView.append(chatHeader,chatLog,chatForm,proposal);
+ const compose=element('div','','jinamar-compose');
+ const emoji=element('button','😊','jinamar-emoji-toggle');emoji.type='button';
+ emoji.setAttribute('aria-label',t('Emoticonos','Emoji'));emoji.setAttribute('aria-expanded','false');
+ emoji.setAttribute('aria-controls','jinamar-room-emoji');
+ const emojis=element('div','','jinamar-emoji-picker');emojis.id='jinamar-room-emoji';emojis.hidden=true;
+ emojis.setAttribute('role','group');emojis.setAttribute('aria-label',t('Emoticonos rápidos','Quick emoji'));
+ compose.append(chatInput,emoji,emojis);
+ chatForm.append(compose,send);chatView.append(chatHeader,chatLog,chatForm,proposal);
+ const toggleEmoji=open=>{emojis.hidden=!open;emoji.setAttribute('aria-expanded',String(open));};
+ for(const [symbol,es,eng] of [
+  ['🏁','Bandera','Finish flag'],['🏎️','Coche de carreras','Race car'],
+  ['🔥','En llamas','On fire'],['👏','Aplausos','Applause'],
+  ['😂','Risa','Laugh'],['😎','Genial','Cool'],['😅','Por poco','Close call'],['👍','De acuerdo','Thumbs up']
+ ]){
+  const button=element('button',symbol);button.type='button';button.setAttribute('aria-label',t(es,eng));
+  button.onclick=()=>{
+   if(chatInput.disabled)return;
+   const start=chatInput.selectionStart??chatInput.value.length,end=chatInput.selectionEnd??start;
+   if(chatInput.value.length-end+start+symbol.length>ROOM_CHAT_MAX)return;
+   chatInput.setRangeText(symbol,start,end,'end');
+   toggleEmoji(false);paintChat();chatInput.focus({preventScroll:true});
+  };
+  emojis.append(button);
+ }
+ emoji.onclick=()=>toggleEmoji(emojis.hidden);
  roomView.append(setup,chatView);
  panel.append(status,entry,roomView);root.append(panel);
  for(const b of [create,copy,signIn,ready,start,retry])b.type='button';
@@ -124,6 +150,11 @@ export function openJinamarOnlineLobby(scene,{initialRoom=null,inviteCode:incomi
   fillAi.disabled=busy||fillLabel.hidden;
   courseSave.disabled=busy||(!host()&&!chat?.connected);
   courseSave.textContent=host()?t('Guardar','Save'):t('Enviar propuesta','Send suggestion');
+  if(!courseForm.hidden){
+   const cfg=friendlyCourse(trackChoice.value,Number(lapChoice.value),directionChoice.value);
+   if(cfg)paintFriendlyTrackPreview(trackPreview,cfg.trackId,
+    t('Vista cenital de ','Overhead map of ')+courseLabel(cfg));
+  }
  }
  function showCourseForm(show){
   if(show){
@@ -154,13 +185,15 @@ export function openJinamarOnlineLobby(scene,{initialRoom=null,inviteCode:incomi
  }
  courseToggle.onclick=()=>showCourseForm(courseForm.hidden);
  courseCancel.onclick=()=>{showCourseForm(false);courseToggle.focus({preventScroll:true});};
- trackChoice.onchange=repaintCourseForm;
+ trackChoice.onchange=lapChoice.onchange=directionChoice.onchange=repaintCourseForm;
 
  const say=text=>{if(!closed){status.textContent=text;status.hidden=!text;}};
  const chatHint=text=>{if(!closed)chatStatus.textContent=text;};
  function paintChat(){
   chatInput.disabled=!chat?.connected||!others().length||launching||room?.state!=='waiting';
   send.disabled=chatInput.disabled||chatSending||chatTimer!==null||!chatInput.value.trim();
+  emoji.disabled=chatInput.disabled;
+  if(emoji.disabled)toggleEmoji(false);
   repaintCourseForm();
  }
  function closeChat(){
@@ -209,7 +242,7 @@ export function openJinamarOnlineLobby(scene,{initialRoom=null,inviteCode:incomi
  chatForm.addEventListener('submit',async e=>{
   e.preventDefault();
   if(send.disabled||!chat)return;
-  const link=chat,draft=chatInput.value;
+  const link=chat,draft=chatInput.value;toggleEmoji(false);
   chatSending=true;paintChat();
   const result=await link.send(draft);
   if(closed||chat!==link)return;
@@ -234,7 +267,11 @@ export function openJinamarOnlineLobby(scene,{initialRoom=null,inviteCode:incomi
   onBack?.();
   if(id&&state==='waiting')await leaveLiveV2Lobby(id).catch(()=>{});
  }
- const escape=e=>{if(e.key==='Escape')void exit();};
+ const escape=e=>{
+  if(e.key!=='Escape')return;
+  if(!emojis.hidden){toggleEmoji(false);emoji.focus({preventScroll:true});return;}
+  void exit();
+ };
  close.onclick=()=>void exit();
  const paintActions=()=>{
   const me=room?.members?.find(m=>m.player_id===identity?.id);
