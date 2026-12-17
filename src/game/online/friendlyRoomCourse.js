@@ -1,3 +1,4 @@
+import {LEGACY_CIRCUIT_IDS} from '../tracks/classicCircuitIds.js';
 import {STOCK_CAR_CIRCUIT_IDS} from '../tracks/stockCarCircuitIds.js';
 import {JINAMAR_ONLINE_FORMAT,isJinamarOnlineRoom} from './jinamarOnlineRace.mjs';
 import {CLOSED_CIRCUIT_VARIANTS,TENERIFE_LEGACY_ID} from '../tracks/trackReverseVariant.js';
@@ -6,7 +7,7 @@ export const FRIENDLY_LAPS=Object.freeze([1,3,5,10,20]);
 // Separate negotiated online-circuit format, without changing driving code or
 // touching existing LIVE4/Field Test rooms which also use this transport.
 export const FRIENDLY_CIRCUIT_FORMAT=2;
-const bases=['karting-tenerife','karting-americas','karting-canarias-4096','santa-cruz','circuito-atlantico','siete-picos',...STOCK_CAR_CIRCUIT_IDS];
+const bases=['karting-tenerife','karting-americas','karting-canarias-4096','santa-cruz','circuito-atlantico','siete-picos',...STOCK_CAR_CIRCUIT_IDS,...LEGACY_CIRCUIT_IDS];
 const variants=new Map(CLOSED_CIRCUIT_VARIANTS.map(v=>[v.base,v]));
 export const FRIENDLY_COURSES=Object.freeze([JINAMAR_ONLINE_FORMAT.trackId,...bases]);
 export function friendlyCourse(track,laps,direction){

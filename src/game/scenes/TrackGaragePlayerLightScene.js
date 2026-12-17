@@ -1,13 +1,13 @@
 import { TrackGarageScene as CurrentTrackGarageScene } from './TrackGarageProgressionScene.js';
 import { BaseScene } from './BaseScene.js';
 import { createTrack, getTrackKeys } from '../tracks/trackRegistry.js';
-import { isPublishedTrackId, isDevSelectableStage } from '../tracks/trackUnlocks.js';
+import { isPublishedTrackId, isDevSelectableStage, isDevSelectableCircuit } from '../tracks/trackUnlocks.js';
 import {isCircuitAlternate} from '../tracks/trackReverseVariant.js';
 import {currentPlayerTrackKey} from '../tracks/trackSelectorRallyGroups.js';
 import {IS_PROD_BUILD} from '../buildTarget.js';
 
 function trackKey(track){return String(track?.key||track?.id||'');}
-function selectableKey(key){return key!=='karting-canarias-narrow70'&&(isPublishedTrackId(key)||isDevSelectableStage(key));}
+function selectableKey(key){return key!=='karting-canarias-narrow70'&&(isPublishedTrackId(key)||isDevSelectableStage(key)||isDevSelectableCircuit(key));}
 function selectablePlayerKey(key){return currentPlayerTrackKey(key,IS_PROD_BUILD)===key&&selectableKey(key);}
 function playerVisible(track){
   const key=trackKey(track);

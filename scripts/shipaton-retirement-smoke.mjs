@@ -15,7 +15,7 @@ for(const [name,source] of Object.entries({car,tracks,selector,garage,online,set
   assert.doesNotMatch(source,/ShipatonJudgeMode|shipaton|ship-a-ton|evaluationAccessEnabled|judgeVisibleKey|JUDGE_GARAGE|judgeGarage/i,name+' contains an obsolete contest hook');
 assert.match(car,/isCarUnlocked\(carId\)\{return loadCarUnlocks\(\)\.unlocked\.includes/);
 assert.match(tracks,/PUBLISHED_TRACK_IDS\.includes\(id\)&&loadTrackUnlocks\(\)\.unlocked\.includes\(id\)/);
-assert.match(selector,/function selectableKey\(key\)\{return key!=='karting-canarias-narrow70'&&\(isPublishedTrackId\(key\)\|\|isDevSelectableStage\(key\)\);\}/);
+assert.match(selector,/function selectableKey\(key\)\{return key!=='karting-canarias-narrow70'&&\(isPublishedTrackId\(key\)\|\|isDevSelectableStage\(key\)\|\|isDevSelectableCircuit\(key\)\);\}/);
 assert.match(garage,/export function loadGarage\(\)\{return loadStoredGarage\(\);\}/);
 assert.match(garage,/export function saveGarage\(s,storage=globalThis\.localStorage\)\{[\s\S]*?return writeGarage\(s,storage\);/);
 assert.match(garage,/function writeGarage\(s,storage\)\{\s*storage\.setItem\(KEY,JSON\.stringify\(s\)\)/);

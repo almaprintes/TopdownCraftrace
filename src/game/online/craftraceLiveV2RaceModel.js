@@ -89,9 +89,20 @@ export class CrafRaceLive4RemoteModel{
       if(st.seenGenerations.size>16)
         st.seenGenerations.delete(st.seenGenerations.values().next().value);
     }
+    st.draftV=pose.draftV===1;st.draftAck=pose.draftAck===1;
     st.generation=packet.generation;
     st.seq=packet.seq;st.lastAt=now;st.count++;this.accepted++;
     return true;
+  }
+  // All remote humans must support the same aero rules. Stationary
+  // clients still send 1.6s heartbeats; wake poses have a shorter TTL.
+  draftReady(now,requireAck=false,finished=null){
+    let humans=0;
+    for(const st of this.state.values())if(st.item.kind==='human'){
+      humans++;
+      if(!st.draftV||!Number.isFinite(now)||(!finished?.has(st.item.seat)&&now-st.lastAt>2100)||requireAck&&!st.draftAck)return false;
+    }
+    return humans>0;
   }
   positions(now,maxAgeMs=2500){
     if(!Number.isFinite(now))return [];

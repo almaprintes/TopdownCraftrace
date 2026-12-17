@@ -143,7 +143,7 @@ export function createSpeedRingDraft(scene,bots,{profileFor,spacing=10}={}){
     get playerStrength(){return playerStrength;},
     forBot:bot=>botDraft.get(bot)||0,
     drivingFor:bot=>commands.get(bot),
-    step(racing,playerFinished,dt=1/60){
+    step(racing,playerFinished,dt=1/60,rivals=[]){
       playerStrength=0;botDraft.clear();commands.clear();
       if(!racing||scene.physics?.world?.isPaused||scene._pauseModal?.isConnected){
         hold.clear();visual?.setVisible(false);return;
@@ -151,6 +151,12 @@ export function createSpeedRingDraft(scene,bots,{profileFor,spacing=10}={}){
       dt=Math.max(.001,Math.min(.05,dt));now+=dt;
       const player=playerFinished||scene._surface&&scene._surface!=='TRACK'?null:pose(scene.carBody,onTrack,scene.carBody,-1);
       const positions=bots.map(bot=>bot.finished?null:pose(bot.plannerBody,onTrack,bot,bot.seat));
+      for(const {seat,pose:p} of rivals){
+        if(!p||p.stale||![p.x,p.y,p.angle,p.speed].every(Number.isFinite)||p.speed<0)continue;
+        const vx=Math.cos(p.angle)*p.speed,vy=Math.sin(p.angle)*p.speed;
+        positions.push(pose({x:p.x,y:p.y,rotation:p.angle,body:{velocity:{x:vx,y:vy}}},
+          onTrack,'rival-'+seat,seat));
+      }
       const wake=draftOpportunity(player,positions,onTrack);
       playerStrength=strengthFor(PLAYER,wake,dt);
       paintWake(visual,wake?{...wake,strength:playerStrength}:null,onTrack);
@@ -173,6 +179,6 @@ export function createSpeedRingDraft(scene,bots,{profileFor,spacing=10}={}){
         }
       }
     },
-    destroy(){botDraft.clear();commands.clear();racecraft?.clear();hold.clear();visual?.destroy();}
+    destroy(){playerStrength=0;botDraft.clear();commands.clear();racecraft?.clear();hold.clear();visual?.destroy();}
   };
 }

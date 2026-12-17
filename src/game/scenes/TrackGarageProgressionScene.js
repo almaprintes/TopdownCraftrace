@@ -5,7 +5,7 @@ import {getRallyEdition} from '../rally/rallyEditions.mjs';
 import { IS_PROD_BUILD } from '../buildTarget.js';
 import {presentJinamarDuelIntro} from '../ui/jinamarDuelIntro.js';
 import { TrackGarageScene as CurrentTrackGarageScene } from './TrackGarageHideSpecialScene.js';
-import { isTrackUnlocked, isDevSelectableStage, devFullTrackAccessEnabled } from '../tracks/trackUnlocks.js';
+import { isTrackUnlocked, isDevSelectableStage, isDevSelectableCircuit, devFullTrackAccessEnabled } from '../tracks/trackUnlocks.js';
 import { getLanguage } from '../i18n/index.js';
 import { photoRallyTimedDistanceMeters } from '../tracks/rallyDrivingProfile.js';
 import { getTrackPublicName } from '../tracks/trackPublicNames.js';
@@ -64,7 +64,7 @@ function ensureStyle(){
 
 export class TrackGarageScene extends CurrentTrackGarageScene {
   _fullTrackAccess(){return this._mode==='admin'||devFullTrackAccessEnabled();}
-  _lockedTrack(track){const key=track?.key||track?.id;return !this._fullTrackAccess()&&!isDevSelectableStage(key)&&!isTrackUnlocked(key);}
+  _lockedTrack(track){const key=track?.key||track?.id;return !this._fullTrackAccess()&&!isDevSelectableStage(key)&&!isDevSelectableCircuit(key)&&!isTrackUnlocked(key);}
 
   init(data={}){
     super.init(data);

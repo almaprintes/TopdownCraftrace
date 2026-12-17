@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import {createServer} from 'vite';
+import {LEGACY_CIRCUIT_IDS} from '../src/game/tracks/classicCircuitIds.js';
 const server=await createServer({server:{middlewareMode:true},optimizeDeps:{noDiscovery:true,include:[]}});
 try{
   const {duelTrackGroups,isDuelCourse}=await server.ssrLoadModule('/src/game/localDuel/duelCatalog.js');
   const {PUBLISHED_TRACK_IDS}=await server.ssrLoadModule('/src/game/tracks/trackUnlocks.js');
   const {PHOTO_RALLY_STAGE_IDS}=await server.ssrLoadModule('/src/game/tracks/rallyDrivingProfile.js');
   const {circuits,rallies}=duelTrackGroups(),stages=rallies.flatMap(r=>r.tracks);
-  assert.deepEqual(new Set(circuits),new Set(PUBLISHED_TRACK_IDS.filter(id=>!id.startsWith('rally-'))));
+  assert.deepEqual(new Set(circuits),new Set([...PUBLISHED_TRACK_IDS.filter(id=>!id.startsWith('rally-')),...LEGACY_CIRCUIT_IDS]));
   assert.deepEqual(new Set(stages),new Set([...PHOTO_RALLY_STAGE_IDS,'jinamar-historico-v1']));
   assert.equal(new Set([...circuits,...stages]).size,circuits.length+stages.length);
   assert.equal(rallies.length,7);

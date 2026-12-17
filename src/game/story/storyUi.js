@@ -227,7 +227,7 @@ export function renderStoryDashboard(card,scene){
   if(view.kind==='report'){
    const event=s.results.find(x=>x.event+1===view.event);
    const editorial=event&&storyChronicle(s,event,{
-    venue:course(event.track),language:getLanguage(),kind:STORY_EVENTS.find(x=>x.key===event.track)?.kind
+    venue:course(event.track),language:getLanguage(),kind:STORY_EVENTS.find(x=>x.key===event.track)?.kind??'circuit'
    });
    if(!editorial){container.append(node('p',T('No hay resultado oficial.','No official result.')));return;}
    const {report,name}=editorial;

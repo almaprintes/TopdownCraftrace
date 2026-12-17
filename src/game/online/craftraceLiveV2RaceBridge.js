@@ -1,3 +1,4 @@
+import {createSpeedRingDraft,isCircuitDraftVenue} from '../ai/speedRingDraft.js';
 import {friendlyCourseFromRoom} from './friendlyRoomCourse.js';
 import {fieldMode,attachFieldRecorder} from './live4FieldCapture.mjs';
 import {dressResultPanel,resultHero,resultPortrait} from '../ui/raceResultsPresentation.js';
@@ -163,6 +164,7 @@ export function attachCrafRaceLive4Pilot(scene,roomId){
      aiError=err;console.error('[LIVE 4] Could not initialize physical AI:',err);
    }
  }
+ const drafting=friendlyRoom&&!jinamar&&isCircuitDraftVenue(scene.track?.meta)?createSpeedRingDraft(scene,director?.bots||[]):null;
  // Keep local simulation authoritative even if Supabase Realtime disconnects.
  let link=null,reconnecting=false,offlineSince=performance.now(),
    lastReconnectAttempt=-10000;
@@ -674,7 +676,8 @@ export function attachCrafRaceLive4Pilot(scene,roomId){
    finishCheck(now);
    // Update only remotely controlled rigs; never mutate local car dynamics.
    let fieldPose=null,fieldDrawn=null,fieldAge=null,fieldVisible=false;
-   for(const item of model.positions(now)){
+   const remotePositions=model.positions(now);
+   for(const item of remotePositions){
      if(field)fieldAge=item.ageMs;
      const visual=paint.get(item.seat);
      if(!visual)continue;
@@ -715,13 +718,20 @@ export function attachCrafRaceLive4Pilot(scene,roomId){
        sendPose(localSeat,{x:body.x,y:body.y,angle:body.rotation,
          speed:Math.hypot(v?.x||0,v?.y||0),
          tick:Math.max(0,Math.floor(scene.simTick||0)),
-         lap:jinamar?scene._jinamarOnlinePass:Math.max(0,Math.floor(scene.lapCount||0))});
+         lap:jinamar?scene._jinamarOnlinePass:Math.max(0,Math.floor(scene.lapCount||0)),
+         ...(drafting?{draftV:1,draftAck:model.draftReady(now,false,states)?1:0}:{})});
      }
    }
    // LIVE 4 host physics must advance even if the private Realtime link
    // goes offline. Network readiness only controls packet transmission.
+   if(drafting){
+     const active=linkReady&&model.draftReady(now,true,states)&&(scene._raceStarted||Boolean(localFinish));
+     const leaders=active?remotePositions.filter(({seat,kind,ageMs,pose})=>
+       ageMs<=550&&pose&&!pose.stale&&!states.has(seat)&&(!isHost||kind!=='ai')):[];
+     drafting.step(active,Boolean(localFinish),(Number(deltaMs)||16.667)/1000,leaders);
+   }
    advanceHostedLive4Bots({
-     director,deltaMs,now,
+     director,deltaMs,now,drafting,
      started:scene._raceStarted||Boolean(localFinish),
      linkReady,sendPose,
      onBotFinish:bot=>{
@@ -776,12 +786,12 @@ export function attachCrafRaceLive4Pilot(scene,roomId){
    if(stopped)return;
    stopped=true;if(field)try{field.stop();}catch{}
    monitor.stop();void link?.close();
-   director?.destroy();
+   drafting?.destroy();director?.destroy();
    for(const v of paint.values()){v.rig.destroy();v.label.destroy();}
    paint.clear();results.remove();perfHud.remove();
  };
  scene.events.once('shutdown',stop);
- return{update,stop,get ownReady(){return linkReady&&!aiError;},
+ return{update,stop,drafting,get ownReady(){return linkReady&&!aiError;},
    get otherReady(){return linkReady&&!aiError;},
    get serverOffsetMs(){return clockOffset;}};
 }

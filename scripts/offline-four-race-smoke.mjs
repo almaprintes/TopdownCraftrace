@@ -265,7 +265,7 @@ if(atlantic.meta?.imageNative?.worldScale===.7){
 }
 assert.match(menu,/offlineAtlanticGrid:atlantic/);
 assert.match(menu,/offlineSafeGrid:full/);
-assert.match(menu,/PUBLISHED_TRACK_IDS\.includes\(id\)&&hasTrack\(id\)/);
+assert.match(menu,/\(PUBLISHED_TRACK_IDS\.includes\(id\)\|\|isDevSelectableCircuit\(id\)\)&&hasTrack\(id\)/);
 assert.match(scene,/offlineSafeGrid:this\._offlineFourRace/);
 assert.match(scene,/offlineAtlanticGrid:this\._offlineFourRace/);
 

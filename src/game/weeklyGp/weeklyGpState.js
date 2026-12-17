@@ -1,3 +1,4 @@
+import {LEGACY_CIRCUIT_IDS} from '../tracks/classicCircuitIds.js';
 import {cleanWorkshopReceipt,competitionWorkshopReceipt} from '../garage/competitionWorkshopReceipts.js';
 import {AI_ELO_PILOTS} from '../ai/craftraceAiEloLeague.js';
 export const GP_CAR='helix_spark';
@@ -5,6 +6,8 @@ export const GP_QUAL_LAPS=3;
 export const GP_RACE_LAPS=5;
 export const GP_TRACKS=Object.freeze(['karting-canarias-4096','circuito-atlantico','karting-americas',
   'karting-tenerife-horario','santa-cruz','siete-picos']);
+const classicCalendarEnabled=typeof __TDR_PROD_BUILD__==='undefined'||!__TDR_PROD_BUILD__;
+const extendedCalendar=classicCalendarEnabled?[...LEGACY_CIRCUIT_IDS,...GP_TRACKS]:GP_TRACKS;
 const DAY=86400000;
 const anchor=Date.UTC(2026,11,7);
 const format=new Intl.DateTimeFormat('en-CA',{timeZone:'Atlantic/Canary',year:'numeric',month:'2-digit',day:'2-digit'});
@@ -16,7 +19,7 @@ export function weeklyGpWeek(now=Date.now()){
   const localDay=Date.UTC(parts.year,parts.month-1,parts.day);
   const number=Math.floor((localDay-anchor)/(7*DAY));
   const monday=anchor+number*7*DAY;
-  return {id:dateOnly(monday),until:dateOnly(monday+6*DAY),trackKey:GP_TRACKS[mod(number,GP_TRACKS.length)]};
+  return {id:dateOnly(monday),until:dateOnly(monday+6*DAY),trackKey:!classicCalendarEnabled||number<GP_TRACKS.length?GP_TRACKS[mod(number,GP_TRACKS.length)]:extendedCalendar[mod(number-GP_TRACKS.length,extendedCalendar.length)]};
 }
 export function gpIdentity(week){return 'gp-'+week.id+'-'+week.trackKey;}
 const key=scope=>scope&&'tdr2:weeklyGp:v1:'+scope;
@@ -28,7 +31,7 @@ function rowsAreValid(rows,field){
 export function validWeeklyGpLedger(ledger){
  if(!ledger||Array.isArray(ledger)||typeof ledger!=='object')return {};
  return Object.fromEntries(Object.entries(ledger).filter(([id,e])=>
-  /^\d{4}-\d{2}-\d{2}$/.test(id)&&e?.week?.id===id&&GP_TRACKS.includes(e.week.trackKey)&&
+  /^\d{4}-\d{2}-\d{2}$/.test(id)&&e?.week?.id===id&&extendedCalendar.includes(e.week.trackKey)&&
   rowsAreValid(e.qualifying,'lapMs')&&(!e.race||rowsAreValid(e.race,'elapsedMs'))));
 }
 export function readWeeklyGp(scope,storage){

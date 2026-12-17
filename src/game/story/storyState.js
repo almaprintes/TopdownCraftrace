@@ -1,3 +1,4 @@
+import {LEGACY_CIRCUIT_IDS} from '../tracks/classicCircuitIds.js';
 import {normalizeStoryRaceFacts} from './storyRaceFacts.js';
 import {normalizeStoryIdentity} from './storyIdentity.js';
 import {AI_ELO_PILOTS,calculateAiRaceElo} from '../ai/craftraceAiEloLeague.js';
@@ -11,6 +12,8 @@ const ids=['karting-canarias-4096','rally-adeje-karting-club-tenerife-recalvi-sh
 const stages=new Map(RALLY_EDITIONS.flatMap(r=>r.stages.map(s=>[s.trackId,{...s,rally:r.name}])));
 export const STORY_EVENTS=Object.freeze(ids.map(key=>Object.freeze({key,...(stages.has(key)?
  {kind:'rally',...stages.get(key)}:{kind:'circuit',laps:GP_RACE_LAPS})})));
+const classicCalendarCircuitOrders=[2,5,7];
+const classicCalendarEnabled=typeof __TDR_PROD_BUILD__==='undefined'||!__TDR_PROD_BUILD__;
 export const STORY_SKILLS=Object.freeze(['trazada','frenada','regularidad']);
 const firstAges=[28,27,26,25,24,24,23,23,22,22,21,21,20,20,19,18];
 const pool=['Cora','Max','Leire','Gael','Noa','Ariel','Tania','Óscar','Naira','Bruno','Lía','Darío','Aina','Izan','Elia','Ayoze'];
@@ -79,7 +82,11 @@ export function storyRound(s){
  const slot=s.eventNumber%STORY_SEASON_LENGTH;
  const season=Math.floor(s.eventNumber/STORY_SEASON_LENGTH)+1;
  const order=season===1?slot:(slot+3*(season-1))%STORY_SEASON_LENGTH;
- return {...STORY_EVENTS[order],slot,season,token:s.id+':'+s.eventNumber,
+ const firstClassic=s.classicCalendarFrom,classicSlot=classicCalendarCircuitOrders.indexOf(order);
+ const event=classicCalendarEnabled&&Number.isSafeInteger(firstClassic)&&season>=firstClassic&&classicSlot>=0?
+  {key:LEGACY_CIRCUIT_IDS[((season-firstClassic)*classicCalendarCircuitOrders.length+classicSlot)%LEGACY_CIRCUIT_IDS.length],
+   kind:'circuit',laps:GP_RACE_LAPS}:STORY_EVENTS[order];
+ return {...event,slot,season,token:s.id+':'+s.eventNumber,
   playable:storyAge(s.human)<40};
 }
 export function storyEntry(s,token,track,kind,carId){
@@ -166,6 +173,7 @@ export function finishStoryRound(s,{token,track,finishers,quality={}}){
  n.pastSeasons??=[];
  if(n.eventNumber%STORY_SEASON_LENGTH===0){
    n.pastSeasons.push({...objective,season:r.season,generation:n.human.generation});
+   if(classicCalendarEnabled)n.classicCalendarFrom??=r.season+1;
    n.objective=newSeason(n);
  }else{
    n.objective=objective;

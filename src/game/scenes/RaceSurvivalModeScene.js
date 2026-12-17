@@ -1,3 +1,5 @@
+import {IS_PROD_BUILD} from '../buildTarget.js';
+import {createSpeedRingDraft,isCircuitDraftVenue} from '../ai/speedRingDraft.js';
 import {dressResultPanel,resultPortrait} from '../ui/raceResultsPresentation.js';
 import { RaceScene as CurrentRaceScene } from './RaceAntiCutPenaltyScene.js';
 import { CAR_SPECS } from '../cars/carSpecs.js';
@@ -149,6 +151,7 @@ export class RaceScene extends CurrentRaceScene{
       };
       this._survivalBots.push(bot);if(p){sprite.setPosition(p.x,p.y);sprite.rotation=p.r+Number(this._carVisualRotOffset||0);}
     }
+    if(!IS_PROD_BUILD&&isCircuitDraftVenue(this.track?.meta))this._survivalDraft=createSpeedRingDraft(this,[]);
     this._createSurvivalHud();
   }
 
@@ -436,6 +439,7 @@ export class RaceScene extends CurrentRaceScene{
       const moveX=p.x-Number(b.prevX),moveY=p.y-Number(b.prevY);
       const moveDistance=Math.hypot(moveX,moveY);
       const travelRotation=moveDistance>.01?Math.atan2(moveY,moveX):p.r;
+      b.draftSpeed=dt>0&&dt<=.10?moveDistance/dt:0;
       b.prevX=p.x;b.prevY=p.y;b.sprite.setPosition(p.x,p.y);
       b.sprite.rotation=travelRotation+Number(this._carVisualRotOffset||0);
     }
@@ -443,7 +447,17 @@ export class RaceScene extends CurrentRaceScene{
     // Evaluar siempre: si un cruce válido actualizó el estado en otra capa o
     // en el fotograma anterior, la ronda no puede quedar esperando otra vuelta.
     this._tryCloseSurvivalRound();
-    if(this._survivalFinished)return;
+    if(this._survivalFinished){this._survivalDraft?.step(false,true);return;}
+    if(this._survivalDraft){
+      const offset=Number(this._carVisualRotOffset||0);
+      const leaders=this._survivalBots.flatMap((b,seat)=>{
+        if(!b.active||!b.sprite?.visible)return [];
+        const physical=this._shouldUseSurvivalPlannerBot?.(b)?b.plannerBody:null;
+        const velocity=physical?.body?.velocity, speed=velocity?Math.hypot(velocity.x,velocity.y):b.draftSpeed;
+        return [{seat,pose:{x:physical?.x??b.sprite.x,y:physical?.y??b.sprite.y,angle:physical?.rotation??b.sprite.rotation-offset,speed}}];
+      });
+      this._survivalDraft.step(!this._survivalPlayerOut,this._survivalPlayerOut,dt,leaders);
+    }
 
     const ranked=this._survivalEntries();
     if(this._survivalHud?._state?.scene){
@@ -462,6 +476,7 @@ export class RaceScene extends CurrentRaceScene{
   }
 
   _destroySurvival(){
+    this._survivalDraft?.destroy();this._survivalDraft=null;
     for(const b of this._survivalBots){try{b.sprite?.destroy?.();}catch{}}
     this._survivalBots=[];
     try{this._survivalHud?.destroy?.(true);}catch{}

@@ -9,7 +9,7 @@ import '../ui/offlineAiSetup.css';
 import '../ui/racingMenu.css';
 import '../ui/app-header.css';
 import {createTrack,hasTrack,TRACK_REGISTRY} from '../tracks/trackRegistry.js';
-import {PUBLISHED_TRACK_IDS} from '../tracks/trackUnlocks.js';
+import {PUBLISHED_TRACK_IDS,isDevSelectableCircuit} from '../tracks/trackUnlocks.js';
 import {CAR_SPECS} from '../cars/carSpecs.js';
 import {makeLive4StartingGrid,live4CompactGridTrack} from '../online/craftraceLiveV2GridGeometry.js';
 import { MenuScene as CurrentMenuScene } from './MenuSeasonScene.js';
@@ -211,7 +211,7 @@ export class MenuScene extends CurrentMenuScene {
       'karting-americas':'Karting Américas','karting-americas-inverso':tr('Karting Américas · Inverso','Karting Américas · Reverse'),
       'circuito-atlantico':tr('Circuito Atlántico','Atlantic Circuit'),'circuito-atlantico-inverso':tr('Circuito Atlántico · Inverso','Atlantic Circuit · Reverse'),
       'siete-picos':tr('7 Picos','7 Picos'),'siete-picos-inverso':tr('7 Picos · Inverso','7 Picos · Reverse')};
-    const installed=OFFLINE_FOUR_TRACKS.filter(id=>PUBLISHED_TRACK_IDS.includes(id)&&hasTrack(id)&&createTrack(id).closed!==false);
+    const installed=OFFLINE_FOUR_TRACKS.filter(id=>(PUBLISHED_TRACK_IDS.includes(id)||isDevSelectableCircuit(id))&&hasTrack(id)&&createTrack(id).closed!==false);
     const draftMenu=rated&&!!onBack;
     const official=new Set(installed);
     // The test follows the authored catalogue, not a list of hardcoded ovals.
@@ -255,7 +255,7 @@ export class MenuScene extends CurrentMenuScene {
       for(const option of tracks.options)option.disabled=full&&!OFFLINE_FULL_TRACKS.includes(option.value)&&!(draftMenu&&isCircuitDraftVenue(TRACK_REGISTRY[option.value]));
       if(full&&!OFFLINE_FULL_TRACKS.includes(tracks.value)&&!(draftMenu&&isCircuitDraftVenue(TRACK_REGISTRY[tracks.value])))tracks.value='santa-cruz';
       modeButtons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.capacity===capacity.value)));
-      forcedGhost=offlineFourUsesClassicGhost(tracks.value,Number(capacity.value),draftMenu);
+      forcedGhost=offlineFourUsesClassicGhost(tracks.value,Number(capacity.value));
       contact.value=forcedGhost?'ghost':contactChoice;
       contact.disabled=forcedGhost;
       const fullCaption=modeButtons.find(b=>b.dataset.capacity==='17')?.querySelector('small');
@@ -274,7 +274,7 @@ export class MenuScene extends CurrentMenuScene {
     };
     header.prepend(back);
     const start=button(tr('COMENZAR CARRERA','START RACE'),true);
-    const draft=node('button','tdr-ai-draft',tr('PROBAR REBUFO · SIN ELO','TRY DRAFTING · UNRATED'));
+    const draft=node('button','tdr-ai-draft',tr('ENTRENAR · SIN ELO','PRACTISE · UNRATED'));
     draft.type='button';actions.prepend(draft);
     const syncDraft=()=>{
       draft.hidden=!(draftMenu&&isCircuitDraftVenue(TRACK_REGISTRY[tracks.value]));
@@ -302,7 +302,7 @@ export class MenuScene extends CurrentMenuScene {
           compact:full||live4CompactGridTrack(config.trackKey),trackShape:track.trackShape,
           vehicleVisualScale:CAR_SPECS[carId]?.visualScale??1,offlineFullGrid:full,
           offlineAtlanticGrid:atlantic,offlineSafeGrid:full&&!atlantic&&config.trackKey!=='santa-cruz',
-          offlineClassicGhost:offlineFourUsesClassicGhost(config.trackKey,config.capacity,config.draftTest)});
+          offlineClassicGhost:offlineFourUsesClassicGhost(config.trackKey,config.capacity)});
         const data=await prepareOfflineFourLaunch(config,async()=>{
           if(typeof globalThis.__tdrWarmRaceScene!=='function')return false;
           if(await globalThis.__tdrWarmRaceScene()!==true)return false;

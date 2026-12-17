@@ -1,4 +1,6 @@
-import {createSpeedRingDraft,isCircuitDraftTest} from './speedRingDraft.js';
+import {createSpeedRingDraft,isCircuitDraftTest,isCircuitDraftVenue} from './speedRingDraft.js';
+import {isLegacyCircuit} from '../tracks/classicCircuitIds.js';
+import {isStockCarCircuit} from '../tracks/stockCarCircuitIds.js';
 import {campaignWorkshopId} from '../story/storyResultRecovery.js';
 import {attachWorkshopNotice} from '../ui/competitionWorkshopNotice.js';
 import {compactRaceReceipt,storyFinishReceipt} from '../story/storyFinishReceipt.js';
@@ -74,10 +76,11 @@ export function attachOfflineFourRace(scene,config){
   // The legacy prototype ribbons were not homologated for the lateral
   // passes tuned on Speed Ring. Keep aero, but preserve their proven line
   // planner instead of steering them across tighter adjacent bends.
-  const legacyGrid=draftTest&&!OFFLINE_FOUR_TRACKS.includes(config.trackKey);
-  const drafting=draftTest?createSpeedRingDraft(scene,director.bots,legacyGrid?{}:{
+  const passing=!qual&&!isLegacyCircuit(config.trackKey)&&
+    (isStockCarCircuit(config.trackKey)||(draftTest&&OFFLINE_FOUR_TRACKS.includes(config.trackKey)));
+  const drafting=isCircuitDraftVenue(scene.track?.meta)?createSpeedRingDraft(scene,director.bots,passing?{
     spacing:director.spacing,profileFor:bot=>bot._bezierProfile||director.profiles.get(bot.difficulty)
-  }):null;
+  }:{}):null;
   const hudHead=element('div','tdr-offline-hud-head'),position=element('b','','—/'+config.capacity),lap=element('small');
   hudHead.append(position,lap);hud.append(hudHead);
   const hudRows=roster.slice(0,4).map(()=>{const row=element('div','tdr-offline-hud-row');const cells=[element('span'),element('span'),element('span')];row.append(...cells);hud.append(row);return {row,cells};});

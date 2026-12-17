@@ -439,7 +439,7 @@ export class CrafRaceLive4BotDirector{
      dt,spacing:this.spacing,maxFwd:maxSpeed*settings.pace*paceBias,
      live4PrecisionCornering:bot.difficulty===3,
      stableStraightSteering:Boolean(this.offlineVehicle),
-     draftingStrength:this.offlineVehicle?drafting?.forBot(bot):undefined,
+     draftingStrength:drafting?.forBot(bot),
      draftingRacecraft:this.offlineVehicle?drafting?.drivingFor?.(bot):undefined,
      live4GDriverSkill:(bezierActive||this.offlineRated)?bot._live4GDriverSkill:null,
      live4GuidedApex:guidedActive?{

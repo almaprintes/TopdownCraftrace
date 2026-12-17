@@ -23,22 +23,19 @@ try{
   let cases=0;
   for(const track of eligible)for(const capacity of [2,4,17]){
     const input={trackKey:track.key,carId:'helix_spark',capacity,draftTest:true,humanSeat:0,seed:'draft-catalog'};
-    if(capacity===17&&isLegacyCircuit(track.key)){
-      await assert.rejects(prepareOfflineFourLaunch(input,async()=>true,track),/hasta 4/);
-      continue;
-    }
     const {offlineFourRace:config}=await prepareOfflineFourLaunch(input,async()=>true,track);
     assert.deepEqual(makeOfflineFourRace(config,track),config,track.key+' rematch retains draft and rules');
+    if(capacity===17&&isLegacyCircuit(track.key))assert.equal(config.contact,'ghost');
     if(!OFFLINE_FOUR_TRACKS.includes(track.key))
       assert.throws(()=>makeOfflineFourRace({...config,rated:true},track));
     const {start,trackWidth,carScale,raceCenterline,finishLine,trackShape}=createTrack(config.trackKey);
     const full=capacity===17,atlantic=full&&config.trackKey==='circuito-atlantico';
     makeLive4StartingGrid({start,trackWidth,carScale,capacity,centerline:raceCenterline,finishLine,trackShape,
       compact:full||live4CompactGridTrack(config.trackKey),vehicleVisualScale:CAR_SPECS.helix_spark.visualScale,
-      offlineFullGrid:full,offlineAtlanticGrid:atlantic,offlineSafeGrid:full&&!atlantic&&config.trackKey!=='santa-cruz'});
+      offlineFullGrid:full,offlineClassicGhost:full&&isLegacyCircuit(track.key),offlineAtlanticGrid:atlantic,offlineSafeGrid:full&&!atlantic&&config.trackKey!=='santa-cruz'});
     cases++;
   }
-  console.log('PASS '+eligible.length+' visible closed circuits, '+cases+' grid configurations, no new rated entries');
+  console.log('PASS '+eligible.length+' visible closed circuits, '+cases+' grid configurations, no new public leaderboard entries');
 }finally{
   await vite.close();
 }

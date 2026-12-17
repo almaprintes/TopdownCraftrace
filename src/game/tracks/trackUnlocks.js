@@ -1,4 +1,5 @@
 import { IS_PROD_BUILD } from '../buildTarget.js';
+import {isLegacyCircuit} from './classicCircuitIds.js';
 import {isPhotoRallyStage} from './rallyDrivingProfile.js';
 
 import {STOCK_CAR_CIRCUIT_IDS} from './stockCarCircuitIds.js';
@@ -24,6 +25,8 @@ const normalizedTrackId=id=>String(id||'').trim();
 // Official IDs are shared by race selection, local statistics and Race Control.
 // A reversed direction gets a separate PB, ghost and online leaderboard key.
 export const isPublishedTrackId=id=>PUBLISHED_TRACK_IDS.includes(normalizedTrackId(id));
+// These DEV layouts are selectable without opening a new public leaderboard.
+export const isDevSelectableCircuit=id=>!IS_PROD_BUILD&&isLegacyCircuit(normalizedTrackId(id));
 // Selectable in DEV single-player, but not a published leaderboard track.
 export const isDevSelectableStage=id=>!IS_PROD_BUILD&&isPhotoRallyStage(normalizedTrackId(id));
 const normalize=ids=>[...new Set((Array.isArray(ids)?ids:[]).map(v=>String(v||'').trim()).filter(Boolean))];

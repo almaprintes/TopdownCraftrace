@@ -29,5 +29,6 @@ export function rallyTrafficPose(motion,driverElapsed,index,carWidth,fallbackWid
     Math.sin((lo+f)*.085+index)*(7-face)*Math.min(room*.045,1.9),-room*.66,room*.66)*fade;
  out.x=x-(len?dy/len:0)*offset;out.y=y+(len?dx/len:0)*offset;
  out.angle=Math.atan2(dy,dx);
+ out.speed=1000*Math.hypot(path.x[hi]-path.x[lo],path.y[hi]-path.y[lo])/Math.max(.1,clock[hi]-clock[lo]);
  return true;
 }

@@ -1,3 +1,5 @@
+import {IS_PROD_BUILD} from '../buildTarget.js';
+import {createSpeedRingDraft} from '../ai/speedRingDraft.js';
 import {syncLive4CarVisual} from '../online/craftraceLiveV2CarVisual.js';
 import {rallyTrafficPhase,rallyTrafficPose} from './rallyTrafficTimeline.js';
 
@@ -10,15 +12,16 @@ export function mountRallyRoadTraffic(scene,order,motions){
  const drivers=order.filter(row=>motions.has(row.id)).map((row,i)=>({
   ...row,i,motion:motions.get(row.id),pose:{},objects:null,shown:false
  }));
- const traffic={human,drivers};
+ const traffic={human,drivers,drafting:!IS_PROD_BUILD&&scene.track?.closed===false?createSpeedRingDraft(scene,[]):null};
  scene._rallyRoadTraffic=traffic;
  scene.events.once('shutdown',()=>{
+  traffic.drafting?.destroy();
   for(const d of drivers)if(d.objects)for(const obj of [d.objects.rig,d.objects.label])obj.destroy();
   if(scene._rallyRoadTraffic===traffic)scene._rallyRoadTraffic=null;
  });
  return traffic;
 }
-export function tickRallyRoadTraffic(scene,now){
+export function tickRallyRoadTraffic(scene,now,dt){
  const traffic=scene._rallyRoadTraffic;
  if(!traffic||!scene.car)return;
  const phase=rallyTrafficPhase(scene._recalviProcedure,scene.timing,now);
@@ -30,6 +33,10 @@ export function tickRallyRoadTraffic(scene,now){
  const source=scene.carRig?.list?.find(item=>item?.texture?.key);
  const carWidth=Math.min(Number(source?.displayWidth)||40,Number(source?.displayHeight)||40);
  const fallbackWidth=scene.track?.meta?.trackWidth||120;
+ const draftActive=!!traffic.drafting&&scene._raceStarted&&scene.timing?.started&&
+  !scene._openStageFinished&&!focus&&(!scene._recalviProcedure||scene._recalviProcedure.phase==='run')&&
+  (!scene._rallyBroadcast||scene._rallyBroadcast.clock.phase==='run');
+ const draftLeaders=[];
  for(const d of traffic.drivers){
   const pos=d.pose;
   const followed=!!focus&&scene._rallyBroadcast?.selected===d.id;
@@ -61,6 +68,8 @@ export function tickRallyRoadTraffic(scene,now){
   rig.setVisible(true);rig.setPosition(pos.x,pos.y);rig.setRotation(pos.angle+(scene._carVisualRotOffset||0));
   const close=(pos.x-labelFocus.x)**2+(pos.y-labelFocus.y)**2<420**2;
   label.setVisible(close&&sprite.visible);
+  if(draftActive&&sprite.visible)draftLeaders.push({seat:d.i,pose:pos});
   if(close)label.setPosition(pos.x,pos.y-Math.max(24,carWidth*.7));
  }
+ traffic.drafting?.step(draftActive,!draftActive,dt,draftLeaders);
 }

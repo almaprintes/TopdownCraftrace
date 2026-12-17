@@ -1,4 +1,4 @@
-import {isLegacyCircuit} from '../tracks/legacyCircuitPresentation.js';
+import {isLegacyCircuit,LEGACY_CIRCUIT_IDS} from '../tracks/classicCircuitIds.js';
 import {STOCK_CAR_CIRCUIT_IDS} from '../tracks/stockCarCircuitIds.js';
 import {isCircuitDraftTest} from './speedRingDraft.js';
 import {AI_ELO_PILOTS} from './craftraceAiEloLeague.js';
@@ -9,7 +9,7 @@ export const OFFLINE_FOUR_TRACKS=Object.freeze([
  'santa-cruz','santa-cruz-inverso','karting-canarias-4096','karting-canarias-4096-inverso',
  'karting-canarias','karting-canarias-inverso','karting-tenerife-horario','karting-tenerife',
  'karting-americas','karting-americas-inverso','circuito-atlantico','circuito-atlantico-inverso',
- 'siete-picos','siete-picos-inverso',...STOCK_CAR_CIRCUIT_IDS
+ 'siete-picos','siete-picos-inverso',...STOCK_CAR_CIRCUIT_IDS,...LEGACY_CIRCUIT_IDS
 ]);
 export const OFFLINE_FOUR_LAPS=Object.freeze([1,3,5,10,20]);
 export const OFFLINE_RACE_CAPACITIES=Object.freeze([2,4,17]);
@@ -18,11 +18,11 @@ export const OFFLINE_CONTACT_MODES=Object.freeze(['ghost','soft','full']);
 export const OFFLINE_DEFAULT_CONTACT='soft';
 // Full classic grids share the same driving model but skip car collisions.
 // This keeps the narrowest legacy ribbons playable with all sixteen rivals.
-export const offlineFourUsesClassicGhost=(trackKey,capacity,draft)=>draft===true&&capacity===17&&isLegacyCircuit(trackKey);
+export const offlineFourUsesClassicGhost=(trackKey,capacity)=>capacity===17&&isLegacyCircuit(trackKey);
 export function makeOfflineFourRace({trackKey,carId,laps=3,difficulty=2,capacity=4,rated=false,draftTest=false,contact=OFFLINE_DEFAULT_CONTACT,humanSeat=Math.floor(Math.random()*capacity),seed='local-'+Date.now()+'-'+Math.random()}={},draftVenue=null){
   rated=rated===true;
   const eligibleDraft=isCircuitDraftTest({trackKey,draftTest,rated},draftVenue);
-  if(offlineFourUsesClassicGhost(trackKey,capacity,eligibleDraft)&&OFFLINE_CONTACT_MODES.includes(contact))contact='ghost';
+  if(offlineFourUsesClassicGhost(trackKey,capacity)&&OFFLINE_CONTACT_MODES.includes(contact))contact='ghost';
   if(rated)difficulty=3; // same competition baseline, never the practice slider
   if(draftTest===true&&!rated&&!eligibleDraft||!eligibleDraft&&!OFFLINE_FOUR_TRACKS.includes(trackKey)||typeof carId!=='string'||!carId.trim()||
      !OFFLINE_FOUR_LAPS.includes(laps)||![1,2,3].includes(difficulty)||

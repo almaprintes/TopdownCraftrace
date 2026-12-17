@@ -159,8 +159,11 @@ if (!up && !down && engineBrake > 0) {
   const drag = Math.exp(-exponent);
   body.velocity.x *= drag;
   body.velocity.y *= drag;
-  if(up&&!down&&this._surface==='TRACK')
-    reducedDraftDrag(body,dirX,dirY,exponent,this._offlineFourBridge?.drafting?.playerStrength);
+  if(up&&!down&&this._surface==='TRACK'&&!this._openStageFinished&&!this._survivalFinished&&!this._survivalPlayerOut){
+    const drafting=this._offlineFourBridge?.drafting??this._crafRaceLiveBridge?.drafting??
+      this._rallyRoadTraffic?.drafting??this._survivalDraft;
+    reducedDraftDrag(body,dirX,dirY,exponent,drafting?.playerStrength);
+  }
   if(arafoForwardBrake&&this._surface==='TRACK'){
     // Retain lateral drag but avoid stacking full longitudinal drag on top
     // of the light pedal. This is before collisions, not a velocity restore.

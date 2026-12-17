@@ -1362,7 +1362,7 @@ const live4Grid=(!this._jinamarOnline&&this._crafRaceLiveV2RoomId||this._offline
    offlineFullGrid:this._offlineFourRace?.capacity===17,
    offlineAtlanticGrid:this._offlineFourRace?.capacity===17&&this.trackKey==='circuito-atlantico',
    offlineSafeGrid:this._offlineFourRace?.capacity===17&&!['santa-cruz','circuito-atlantico'].includes(this.trackKey),
-   offlineClassicGhost:this._offlineFourRace?.capacity===17&&this._offlineFourRace.draftTest===true&&
+   offlineClassicGhost:this._offlineFourRace?.capacity===17&&
      this._offlineFourRace.contact==='ghost'&&isLegacyCircuit(this.trackKey),
    centerline:t01.raceCenterline||t01.centerline,finishLine:t01.finishLine||t01.finish,
    compact:live4CompactGridTrack(this.trackKey)||this._offlineFourRace?.capacity===17,trackShape:t01.trackShape,
@@ -4418,7 +4418,7 @@ if (!this._recalviProcedureSetup && this._stageWaitingForStart && this._raceStar
   this._setTTHudColor('#F2F2F2');
 }
 
-if(this._rallyRoadTraffic){const rallyNow=performance.now();tickRallyBroadcast(this,rallyNow);tickRallyRoadTraffic(this,rallyNow);}
+if(this._rallyRoadTraffic){const rallyNow=performance.now();tickRallyBroadcast(this,rallyNow);tickRallyRoadTraffic(this,rallyNow,dt);}
 
 // La Cisnera 2026: brake once within the Virtual Chicane, then accelerate.
 if(this._virtualStageChicane&&this.timing?.started&&!this._openStageFinished){

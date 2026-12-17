@@ -1,13 +1,7 @@
 import {mountClassicIllustratedBackdrop} from './classicIllustratedBackdrop.js';
 // The original procedural catalogue, not the current photographic or stock-car
 // venues. Explicit while old layouts are being restored; no effect on future art.
-export const LEGACY_CIRCUIT_IDS=Object.freeze([
-  'chicane-vale','f1-baku','f1-imola','f1-jeddah','f1-melbourne','f1-miami',
-  'f1-monte-carlo','f1-sakhir','f1-shanghai','forest-endurance',
-  'offroad-raven-hollow','switchback-park','technical-ridge'
-]);
-const legacyIds=new Set(LEGACY_CIRCUIT_IDS);
-export const isLegacyCircuit=id=>legacyIds.has(id);
+export {LEGACY_CIRCUIT_IDS,isLegacyCircuit} from './classicCircuitIds.js';
 const dirtTrack=id=>id==='offroad-raven-hollow';
 const xy=p=>Array.isArray(p)?{x:p[0],y:p[1]}:p;
 const mix=(a,b,t)=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t});
