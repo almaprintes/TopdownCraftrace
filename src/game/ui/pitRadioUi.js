@@ -57,10 +57,12 @@ export function mountPitRadio(parent,{scope='lobby',config,shared,onSpeech=()=>{
  talk.title=t('Mantén pulsado para hablar y suelta para escuchar','Hold to talk, release to listen');
  talk.setAttribute('aria-label',talk.title);
  controls.append(switchRadio,talk,playback);root.append(controls,status,audio);parent.append(root);
- let currentConfig=config,pointer=null,keys=false,detached=false,blocked=false;
+ let currentConfig=config,pointer=null,keys=false,detached=false,blocked=false,wasHolding=false;
  const release=()=>{pointer=null;keys=false;radio.release();};
  const peerName=()=>currentConfig?.peerName||t('El otro piloto','The other driver');
  const render=({on,ready,tx,rx,holding,state})=>{
+  if(wasHolding&&!holding){pointer=null;keys=false;}
+  wasHolding=holding;
   root.hidden=!currentConfig&&!on;
   root.dataset.on=String(on);
   root.dataset.state=tx?'tx':rx?'rx':'idle';
