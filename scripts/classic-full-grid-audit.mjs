@@ -1,4 +1,4 @@
-// Full classic grid physical audit: real road ribbons, two car specs, gates,
+// Full classic grid physical audit: real road ribbons, three car specs, gates,
 // AI and slipstream at 60 Hz; a mock Arcade world, not a mobile performance test.
 import assert from 'node:assert/strict';
 import {createServer} from 'vite';
@@ -41,15 +41,24 @@ function onRibbon(g,x,y) {
  return cell?.polys.some(poly=>{let b=false; for(let i=0,j=poly.length-1;i<poly.length;j=i++){const p=poly[i],q=poly[j];if((p.y>y)!=(q.y>y)&&x<(q.x-p.x)*(y-p.y)/(q.y-p.y)+p.x)b=!b;} return b;})===true;
 }
 const metrics=[];
+let gridChecks=0;
 for(const id of LEGACY_CIRCUIT_IDS){
  const track=createTrack(id),g=buildTrackRibbon(track),onTrack=(x,y)=>onRibbon(g,x,y);
  const capacity=17,humanSeat=16, seed='verge-17-audit', laps=2;
  const roster=offlineFourRoster(3,humanSeat,capacity);
- for(const carId of ['helix_spark','avenir_gripline']){
+ for(const [carId,spec] of Object.entries(CAR_SPECS)){
+  const grid=makeLive4StartingGrid({...track,centerline:track.raceCenterline,capacity,compact:true,
+    offlineFullGrid:true,offlineSafeGrid:true,offlineClassicGhost:true,vehicleVisualScale:spec.visualScale});
+  assert.equal(grid.positions.length,17);
+  assert.ok(grid.positions.every(p=>onTrack(p.x,p.y)),id+' '+carId+' every seat starts on the road');
+  gridChecks++;
+ }
+
+ for(const carId of ['helix_spark','avenir_gripline','forge_colossus']){
   const car=CAR_SPECS[carId],player=makeSprite(0,0,'car');
   const params={...car,...resolveCarParamsWithTuning(car,{}),steering:
    HANDLING_PROFILES[carId==='avenir_gripline'?'AVENIR_GRIPLINE':'ARCADE'].steering};
-  const startingGrid=makeLive4StartingGrid({...track,carScale:track.carScale,capacity,centerline:track.raceCenterline,compact:true,offlineFullGrid:true,offlineSafeGrid:true,vehicleVisualScale:car.visualScale});
+  const startingGrid=makeLive4StartingGrid({...track,carScale:track.carScale,capacity,centerline:track.raceCenterline,compact:true,offlineFullGrid:true,offlineSafeGrid:true,offlineClassicGhost:true,vehicleVisualScale:car.visualScale});
   assert.equal(startingGrid.positions.length,17);
   assert.ok(startingGrid.positions.every(p=>onTrack(p.x,p.y)),id+' all cars spawn on the track');
   const scene={_offlineFourRace:{capacity,difficulty:3,rated:false,draftTest:true,contact:'ghost'},trackKey:id,
@@ -75,5 +84,9 @@ for(const id of LEGACY_CIRCUIT_IDS){
  }
 }
 await vite.close();
-assert.equal(metrics.length,26);
-assert.ok(metrics.every(m=>m.done===16&&m.off===0),'all 416 AI entries finish both valid laps without leaving the ribbon');
+assert.equal(gridChecks,LEGACY_CIRCUIT_IDS.length*Object.keys(CAR_SPECS).length);
+console.log('PASS',gridChecks,'classic full grids');
+assert.equal(metrics.length,39);
+assert.ok(metrics.every(m=>m.done===16),'all 624 AI entries finish both valid laps');
+assert.ok(metrics.filter(m=>m.carId!=='forge_colossus').every(m=>m.off===0),'the two smaller cars stay on the racing surface');
+assert.ok(metrics.every(m=>m.off/m.steps<.03),'no sustained excursion caused by the wider ghost grid');

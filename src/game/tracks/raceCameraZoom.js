@@ -1,4 +1,3 @@
-import {IS_PROD_BUILD} from '../buildTarget.js';
 import {classicRaceZoomFactor} from './classicRaceFraming.js';
 import {SPEED_RING_ID} from './speedRingScenery.js';
 import { isPhotoRallyStage, sharedRallyWorldScale } from './rallyDrivingProfile.js';
@@ -7,20 +6,20 @@ import { isPhotoRallyStage, sharedRallyWorldScale } from './rallyDrivingProfile.
 // now authoritative, so normal gameplay camera zoom applies everywhere.
 export const KARTING_CANARIAS_ZOOM_FACTOR = 1;
 
-export function raceCameraZoomFactor(trackKey) {
+export function raceCameraZoomFactor(trackKey,devClassic=false) {
   // The wide, fast oval needs both edges and more look-ahead. Keep car scale.
   if(trackKey===SPEED_RING_ID)return .64;
   if(trackKey==='speed-ring-gp')return .70;
   if(trackKey==='volcano-tri-oval')return .62;
-  return KARTING_CANARIAS_ZOOM_FACTOR*classicRaceZoomFactor(trackKey,!IS_PROD_BUILD);
+  return KARTING_CANARIAS_ZOOM_FACTOR*classicRaceZoomFactor(trackKey,devClassic);
 }
 // DEV camera trial for published/photo-native tracks only.
 // At low speed, previous effective 1.06× magnified already downsampled
 // iPhone photo tiles. Keep fast-speed zoom (0.62×) intact, without touching
 // vehicle or road geometry. Build mode gating is provided by RaceScene.
 export const DEV_PHOTO_CAMERA_MAX_ZOOM = 0.86;
-export function raceCameraZoomTarget(trackKey, baseTargetZoom, devPhotoWide=false) {
-  const original=baseTargetZoom*raceCameraZoomFactor(trackKey);
+export function raceCameraZoomTarget(trackKey, baseTargetZoom, devPhotoWide=false,devClassic=false) {
+  const original=baseTargetZoom*raceCameraZoomFactor(trackKey,devClassic);
   return devPhotoWide?Math.min(DEV_PHOTO_CAMERA_MAX_ZOOM,original):original;
 }
 

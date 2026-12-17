@@ -7,7 +7,7 @@ const finite=v=>typeof v==='number'&&Number.isFinite(v);
 export const live4CompactGridTrack=id=>id==='karting-tenerife'||id==='karting-tenerife-horario';
 export function makeLive4StartingGrid({
  start,trackWidth,carScale=1,capacity=4,centerline=null,finishLine=null,
- compact=false,trackShape=null,vehicleVisualScale=1,offlineFullGrid=false,offlineAtlanticGrid=false,offlineSafeGrid=false
+ compact=false,trackShape=null,vehicleVisualScale=1,offlineFullGrid=false,offlineAtlanticGrid=false,offlineSafeGrid=false,offlineClassicGhost=false
 }={}){
  if(!start||![start.x,start.y,start.r].every(finite)||
     !Number.isInteger(capacity)||capacity<2||(capacity>4&&!(offlineFullGrid===true&&capacity===17)))throw Error('Invalid start grid');
@@ -44,8 +44,8 @@ export function makeLive4StartingGrid({
  // the full car envelope in each prospective row. Use a smaller parking
  // clearance only when both unscaled cars actually fit inside the asphalt.
  const road=compact&&trackShape?roadGateEdges({trackShape}):null;
- function compactRow(row){
-   const p=sampleRow(90+rowGap*row),nx=-Math.sin(p.r),ny=Math.cos(p.r);
+ function compactRow(row,rowSpacing=rowGap){
+   const p=sampleRow(90+rowSpacing*row),nx=-Math.sin(p.r),ny=Math.cos(p.r);
    let left=-width/2,right=width/2;
    if(road?.source==='bezier'){
      left=-Infinity;right=Infinity;
@@ -71,18 +71,29 @@ export function makeLive4StartingGrid({
  }
  if(offlineFullGrid&&capacity===17){
    if(!trackAligned)throw Error('La parrilla completa requiere una META alineada');
-   const positions=[];
-   let row=0;
-   while(positions.length<capacity){
-     const along=90+rowGap*row;
-     if(along+carLength>metrics.total*.30)throw Error('La parrilla de 17 coches no cabe en este circuito');
-     const p=sampleRow(along),nx=-Math.sin(p.r),ny=Math.cos(p.r),lane=compactRow(row);
-     const offsets=lane&&positions.length+1<capacity?[lane.first,lane.second]:[0];
-     for(const lateral of offsets)positions.push(Object.freeze({x:p.x+nx*lateral,y:p.y+ny*lateral,r:p.r,seat:positions.length}));
-     row++;
+   function place(spacing,span){
+     const positions=[];
+     let row=0;
+     while(positions.length<capacity){
+       const along=90+spacing*row;
+       if(along+carLength>metrics.total*span)return null;
+       const p=sampleRow(along),nx=-Math.sin(p.r),ny=Math.cos(p.r),lane=compactRow(row,spacing);
+       const offsets=lane&&positions.length+1<capacity?[lane.first,lane.second]:[0];
+       for(const lateral of offsets)positions.push(Object.freeze({x:p.x+nx*lateral,y:p.y+ny*lateral,r:p.r,seat:positions.length}));
+       row++;
+     }
+     for(let i=0;i<positions.length;i++)for(let j=0;j<i;j++)
+       if(Math.hypot(positions[i].x-positions[j].x,positions[i].y-positions[j].y)<carWidth*.9)return null;
+     return Object.freeze({parallel:true,trackAligned,positions:Object.freeze(positions),gridBackDistance:90+spacing*(row-1)});
    }
-   for(let i=0;i<positions.length;i++)for(let j=0;j<i;j++)if(Math.hypot(positions[i].x-positions[j].x,positions[i].y-positions[j].y)<carWidth*.9)throw Error('Parrilla completa con plazas solapadas');
-   return Object.freeze({parallel:true,trackAligned,positions:Object.freeze(positions),gridBackDistance:90+rowGap*(row-1)});
+   const regular=place(rowGap,.30);
+   if(regular)return regular;
+   // Only the unrated classic ghost mode can use tighter longitudinal
+   // spacing for wide cars. Keep the queue well behind the finish and
+   // short of the preceding lap's first checkpoint.
+   const packed=offlineClassicGhost?place(carLength+8,.43):null;
+   if(packed)return packed;
+   throw Error('La parrilla de 17 coches no cabe en este circuito. Elige un coche más compacto.');
  }
  const compactRows=compact?Array.from({length:Math.ceil(capacity/2)},(_,row)=>compactRow(row)):null;
  const compactParallel=Boolean(compactRows?.every(Boolean));

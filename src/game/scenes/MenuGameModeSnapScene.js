@@ -301,7 +301,8 @@ export class MenuScene extends CurrentMenuScene {
           capacity:config.capacity,centerline:track.raceCenterline||track.centerline,finishLine:track.finishLine,
           compact:full||live4CompactGridTrack(config.trackKey),trackShape:track.trackShape,
           vehicleVisualScale:CAR_SPECS[carId]?.visualScale??1,offlineFullGrid:full,
-          offlineAtlanticGrid:atlantic,offlineSafeGrid:full&&!atlantic&&config.trackKey!=='santa-cruz'});
+          offlineAtlanticGrid:atlantic,offlineSafeGrid:full&&!atlantic&&config.trackKey!=='santa-cruz',
+          offlineClassicGhost:offlineFourUsesClassicGhost(config.trackKey,config.capacity,config.draftTest)});
         const data=await prepareOfflineFourLaunch(config,async()=>{
           if(typeof globalThis.__tdrWarmRaceScene!=='function')return false;
           if(await globalThis.__tdrWarmRaceScene()!==true)return false;

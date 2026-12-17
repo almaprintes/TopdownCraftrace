@@ -1357,6 +1357,8 @@ const live4Grid=(!this._jinamarOnline&&this._crafRaceLiveV2RoomId||this._offline
    offlineFullGrid:this._offlineFourRace?.capacity===17,
    offlineAtlanticGrid:this._offlineFourRace?.capacity===17&&this.trackKey==='circuito-atlantico',
    offlineSafeGrid:this._offlineFourRace?.capacity===17&&!['santa-cruz','circuito-atlantico'].includes(this.trackKey),
+   offlineClassicGhost:this._offlineFourRace?.capacity===17&&this._offlineFourRace.draftTest===true&&
+     this._offlineFourRace.contact==='ghost'&&isLegacyCircuit(this.trackKey),
    centerline:t01.raceCenterline||t01.centerline,finishLine:t01.finishLine||t01.finish,
    compact:live4CompactGridTrack(this.trackKey)||this._offlineFourRace?.capacity===17,trackShape:t01.trackShape,
    vehicleVisualScale:CAR_SPECS[this.carId]?.visualScale??1}):null;
@@ -2352,8 +2354,8 @@ if(this._sharedRallyScale||(!IS_PROD_BUILD&&isImageNativeTrackScene(this))){
   this.zoom=arafoRaceCameraZoom(this.trackKey,this.track,0,true,!!this._sharedRallyScale) ??
     raceCameraZoomTarget(this.trackKey,this.zoom,true);
   this._zoomCurrent=this.zoom;
-} else if(this.trackKey===SPEED_RING_ID) {
-  this.zoom=raceCameraZoomTarget(this.trackKey,this._zoomGameplayMax);
+} else if(this.trackKey===SPEED_RING_ID||this._legacySimpleGround) {
+  this.zoom=raceCameraZoomTarget(this.trackKey,this._zoomGameplayMax,false,!IS_PROD_BUILD);
   this._zoomCurrent=this.zoom;
 }
 this.cameras.main.stopFollow();
@@ -4772,7 +4774,7 @@ const kmh = speed * KMH_PER_PXSEC;
     this.trackKey,
     this._zoomGameplayMax -
       (this._zoomGameplayMax - this._zoomGameplayMin) * speed01,
-    !IS_PROD_BUILD&&isImageNativeTrackScene(this)
+    !IS_PROD_BUILD&&isImageNativeTrackScene(this),!IS_PROD_BUILD
   );
 
   const rallyZoom = arafoRaceCameraZoom(this.trackKey,this.track,kmh,!IS_PROD_BUILD,!!this._sharedRallyScale);
