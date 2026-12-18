@@ -1,6 +1,6 @@
 /* PrediSync v0.23 MEM browser port, published for the CraftRace DEV online beta. */
 'use strict';
-const WINDOW=.85,DELAY=280,MAX_ROWS=3000;
+const WINDOW=.85,MAX_ROWS=3000;
 const lerp=(a,b,f)=>a+(b-a)*f;
 const norm=(x,y)=>Math.hypot(x,y);
 const finite=Number.isFinite;
@@ -97,7 +97,7 @@ self.onmessage=({data})=>{
   }
   if(data.kind==='pose'){push(data.pose);return;}
   if(data.kind!=='sample')return;
-  const start=performance.now(),now=data.t,dt=last?(now-last.t-DELAY)/1000:0;
+  const start=performance.now(),now=data.t,dt=last?(now-last.t)/1000:0;
   let candidates=null,memory=false;
   if(last&&dt>0&&dt<=WINDOW){
    const q=forecast(last,dt);memory=q.memory;

@@ -83,11 +83,12 @@ export function attachCrafRaceLive4Pilot(scene,roomId){
      if(stopped)return;
      gridAckDone=true;
      if(Number.isFinite(snapshot?.start_at_ms))startAt=snapshot.start_at_ms;
-     if(Number.isFinite(snapshot?.clientClockOffsetMs))clockOffset=snapshot.clientClockOffsetMs;
+     if(Number.isFinite(snapshot?.clientClockOffsetMs)){clockOffset=snapshot.clientClockOffsetMs;hasPositionClock=true;}
    }).catch(err=>{if(!stopped)console.warn('[LIVE 4] Grid acknowledgement:',err.message);})
    .finally(()=>{gridAckPending=false;});
  };
  let clockOffset=Number(room.clientClockOffsetMs)||0;
+ let hasPositionClock=Number.isFinite(room.clientClockOffsetMs);
  let localStartPerf=null,lastLocalSend=0,localPending=false;
  // Read-only GO-to-first-motion timer: proves whether a deliberately delayed
  // start is actually included in the player's first timed lap. Never alters
@@ -189,11 +190,11 @@ export function attachCrafRaceLive4Pilot(scene,roomId){
    if(stopped||link)return;
    const instance=new CrafRaceLive4PositionLink({
      roomId,hostId,localId,roster,
-     prediSync:!!prediSync,codecReady:now=>model.codecReady(now),
+     prediSync:!!prediSync,codecReady:(now,clock)=>model.codecReady(now,clock),
      observeSend:field?(packet,at)=>field.sent(packet,at):null,
      onPosition:packet=>{
        const at=performance.now(),accepted=model.accept(packet,at);
-       if(accepted&&prediSync)prediSync.received(packet,at);
+       if(accepted&&prediSync)prediSync.received(packet,at,hasPositionClock?Date.now()+clockOffset:null);
        if(accepted&&field)try{field.received(packet,at);}catch{}
      },
      onStatus:(ready,status)=>{
@@ -235,8 +236,10 @@ export function attachCrafRaceLive4Pilot(scene,roomId){
      if(stopped||s.id!==roomId)return;
      currentRoomSnapshot=s;
      if(field)try{field.anchor(s.clientFieldClock);}catch{}
-     if(Number.isFinite(s.clientClockOffsetMs))
-       clockOffset=clockOffset*.75+s.clientClockOffsetMs*.25;
+     if(Number.isFinite(s.clientClockOffsetMs)){
+       clockOffset=hasPositionClock?clockOffset*.75+s.clientClockOffsetMs*.25:s.clientClockOffsetMs;
+       hasPositionClock=true;
+     }
      if(Number.isFinite(s.start_at_ms)&&s.start_at_ms>0)startAt=s.start_at_ms;
      updateNames(s);
      roomError=null;
@@ -723,7 +726,7 @@ export function attachCrafRaceLive4Pilot(scene,roomId){
      const textured=syncLive4CarVisual(scene,visual.visual,visual.tint);
      const dt=visual.lastDrawn?Math.max(0,Math.min(80,now-visual.lastDrawn)):16.667;
      visual.lastDrawn=now;
-     const blend=visual.rig.visible?1-Math.exp(-dt/115):1;
+     const blend=visual.rig.visible?1-Math.exp(-dt/(prediSync&&pose!==baseline&&item.kind==='human'?18:115)):1;
      const x=visual.rig.visible?visual.rig.x+(pose.x-visual.rig.x)*blend:pose.x;
      const y=visual.rig.visible?visual.rig.y+(pose.y-visual.rig.y)*blend:pose.y;
      const target=pose.angle+(scene._carVisualRotOffset||0);
@@ -753,7 +756,7 @@ export function attachCrafRaceLive4Pilot(scene,roomId){
          speed:Math.hypot(v?.x||0,v?.y||0),
          tick:Math.max(0,Math.floor(scene.simTick||0)),
          lap:jinamar?scene._jinamarOnlinePass:Math.max(0,Math.floor(scene.lapCount||0)),
-         ...(prediSync?{psWire:1}:{}),
+         ...(prediSync?{psWire:1,...(hasPositionClock?{psSentAt:Math.round(Date.now()+clockOffset)}:{})}:{}),
          ...(drafting?{draftV:1,draftAck:model.draftReady(now,false,states)?1:0}:{})});
      }
    }

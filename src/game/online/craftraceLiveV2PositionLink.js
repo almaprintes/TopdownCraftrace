@@ -72,7 +72,7 @@ export class CrafRaceLive4PositionLink{
    // Plain samples continuously advertise support and let mixed builds and
    // rejoining pilots recover. Hosted AI stays on the unchanged packet format.
    const compact=this.prediSync&&item.kind==='human'&&seq%4!==1&&this.codecReady(performance.now())
-    ?packPrediSyncPosition(packet):null;
+    ?packPrediSyncPosition(packet,this.codecReady(performance.now(),true)):null;
    const result=await this.channel.send({type:'broadcast',event:'position',payload:compact??packet});
    if(result==='ok'){this.sent++;if(compact)this.compressed++;return true;}
   }catch{}

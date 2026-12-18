@@ -3,6 +3,7 @@
 // mismatched senders, generations, seats, sequence numbers and malformed poses.
 // DEV friendly only: transient Broadcast positions are not anti-cheat proof.
 import {RemotePilotInterpolator} from './craftraceLiveRaceModel.js';
+import {validPrediSyncTimestamp} from './prediSyncWire.mjs';
 
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const integer=(v,a,b)=>Number.isSafeInteger(v)&&v>=a&&v<=b;
@@ -90,6 +91,8 @@ export class CrafRaceLive4RemoteModel{
         st.seenGenerations.delete(st.seenGenerations.values().next().value);
     }
     st.psWire=pose.psWire===1;
+    if(newGeneration)st.psClock=false;
+    if(st.psWire&&validPrediSyncTimestamp(pose.psSentAt))st.psClock=true;
     st.draftV=pose.draftV===1;st.draftAck=pose.draftAck===1;
     st.generation=packet.generation;
     st.seq=packet.seq;st.lastAt=now;st.count++;this.accepted++;
@@ -105,11 +108,11 @@ export class CrafRaceLive4RemoteModel{
     }
     return humans>0;
   }
-  codecReady(now){
+  codecReady(now,clock=false){
     let humans=0;
     for(const st of this.state.values())if(st.item.kind==='human'){
       humans++;
-      if(!st.psWire||!Number.isFinite(now)||now-st.lastAt>2100)return false;
+      if(!st.psWire||(clock&&!st.psClock)||!Number.isFinite(now)||now-st.lastAt>2100)return false;
     }
     return humans>0;
   }
