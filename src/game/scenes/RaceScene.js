@@ -4535,7 +4535,7 @@ if(!mandatoryTurnOK&&!this._stageWaitingForStart&&!this._openStageFinished&&vali
 if(mandatoryTurnOK&&this._localDuelIsolation&&!this._recalviProcedureSetup&&!this._jinamarDuel&&duelCrossing(this,{
   directed:(_crossGate(this.finishLine)||paddockFinishCrossed)&&(x1-x0)*n.x+(y1-y0)*n.y>0,now:performance.now()
 }))return;
-if (mandatoryTurnOK && !this._offlineFourRace && (!this._localDuelIsolation||this._recalviProcedureSetup) && !this._jinamarDuel && !this._stageWaitingForStart && !this._openStageFinished && validFinishCrossing && this._lapCooldownMs === 0) {
+if (!this._offlineFourRace && (!this._localDuelIsolation||this._recalviProcedureSetup) && !this._jinamarDuel && !this._stageWaitingForStart && !this._openStageFinished && validFinishCrossing && this._lapCooldownMs === 0 && mandatoryTurnOK) {
   if ((this._cpState || 0) === 2) {
 if (this.timing) {
   const now = performance.now();

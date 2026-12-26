@@ -67,6 +67,6 @@ for(const campaignPace of [false,true]){
 assert.throws(()=>simulateLocalRallyGrid({points:[...source.slice(0,602),...source.slice(610)],trackMeta:track,distanceM:7670,stockParams:params,trackId:id,seed:'shortcut'}),/maniobra obligatoria/);
 const race=readFileSync('src/game/scenes/RaceScene.js','utf8');
 assert.match(race,/mandatoryTurnOK&&this\._localDuelIsolation/);
-assert.match(race,/if \(mandatoryTurnOK && !this\._offlineFourRace/);
+assert.match(race,/if \(!this\._offlineFourRace[^\n]*&& mandatoryTurnOK\)/);
 const hud=readFileSync('src/game/scenes/RaceTelemetryHudScene.js','utf8');assert.match(hud,/updateMandatoryStageTurnNotice\(this\)/);
 console.log('PASS mandatory stage turn: legal full arc, shortcut, wrong direction, island, recovery, both finish paths and 32 AI trajectories.');
