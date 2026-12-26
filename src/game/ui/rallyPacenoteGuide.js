@@ -12,9 +12,13 @@ export function pacenoteGuideKind(scene,prod=IS_PROD_BUILD){
   // Some race wrappers expose the shared time-attack stopwatch mode even
   // when the local bridge owns an actual AI grid. Trust the validated grid.
   const offlineCircuit=!!scene._offlineFourRace;
+  const stage=isSoloRallyTrack(scene.trackKey);
+  // Campaign and Practice deliberately set the legacy test flag to isolate
+  // workshop rewards. Those are real player launches, not editor previews.
+  const playerStage=stage&&(!!scene._storyRaceContext||scene._practiceSession===true);
   // Offline grid races use the shared QA flag internally, even when launched
   // through the normal player menu. Only exclude actual editor/test sessions.
-  if(prod||(scene._testMode&&(!offlineCircuit||scene._returnSceneData?.fromTrackStudioPreview||scene._raceEntryData?.testMode))||
+  if(prod||(scene._testMode&&(!(offlineCircuit||playerStage)||scene._returnSceneData?.fromTrackStudioPreview||scene._raceEntryData?.testMode))||
      scene._tdrEmbeddedReplay||scene.statsEmbeddedReplay||scene._replayActive||
      scene._crafRaceLiveOnlineIntent||scene._crafRaceLiveRoomId||scene._crafRaceLiveV2RoomId||
      scene._crafRaceDirectorPreview||scene._jinamarDuel||
@@ -47,7 +51,7 @@ export function mountRallyPacenoteGuide(scene){
   const route=rallyPacenoteTrack(center,metrics,worldScale);
   const gates=[scene.checkpoints?.cp1,scene.checkpoints?.cp2];
   const projectStage=kind==='stage'?route.timedProjector(gates.map(g=>isoraGateDistance(center,metrics.cum,g))):null;
-  const guide={arrow,svg,notes,route,projectStage,active:null,drawn:null};
+  const guide={kind,arrow,svg,notes,route,projectStage,active:null,drawn:null};
   scene.events.once('shutdown',()=>{
     svg?.root.remove();
     if(scene._rallyPacenoteGuide===guide)scene._rallyPacenoteGuide=null;
@@ -63,7 +67,7 @@ function mountHudArrow(hud){
   root.setAttribute('preserveAspectRatio','none');
   root.setAttribute('aria-hidden','true');
   root.setAttribute('data-rally-arrow','');
-  root.style.cssText='position:absolute;inset:0;display:none;pointer-events:none;width:100%;height:100%;overflow:hidden';
+  root.style.cssText='position:absolute;top:0;left:0;display:none;pointer-events:none;width:100%;height:100%;overflow:hidden';
   for(const [path,width] of [[outline,15],[ink,9],[glow,29],[highlight,2]]){
     path.setAttribute('stroke-width',String(width));
     path.setAttribute('stroke-linecap','round');
@@ -97,7 +101,7 @@ function applyHudPresence(svg,level){
   svg.outline.setAttribute('stroke-width',(15+level*3).toFixed(2));
 }
 
-function placeHudArrow(svg,scene,cam,p,scale){
+function placeHudArrow(svg,scene,cam,p,scale,stage){
   const {root,screen}=svg;
   const width=scene.scale?.gameSize?.width??cam.width;
   const height=scene.scale?.gameSize?.height??cam.height;
@@ -107,6 +111,17 @@ function placeHudArrow(svg,scene,cam,p,scale){
   if(svg.width!==width||svg.height!==height){
     root.setAttribute('viewBox','0 0 '+width+' '+height);
     Object.assign(svg,{width,height});
+  }
+  // The actual arrow may sit outside the camera, below the clock or behind
+  // the timing strip when a rally hairpin folds back across the route.
+  // Keep the road-based direction/shape, but bring the presentation point
+  // into the visible driving area. This must not change the route projector.
+  if(stage){
+    const radius=46*scale;
+    const minX=Math.min(width/2,radius+8),maxX=width-minX;
+    const minY=Math.min(height/2,64+radius),maxY=Math.max(minY,height-104-radius);
+    screen.x=Math.max(minX,Math.min(maxX,screen.x));
+    screen.y=Math.max(minY,Math.min(maxY,screen.y));
   }
   const position='translate('+screen.x.toFixed(2)+' '+screen.y.toFixed(2)+') scale('+scale.toFixed(3)+')';
   if(svg.position!==position){
@@ -140,7 +155,8 @@ export function updateRallyPacenoteGuide(scene){
   const car=scene.car,body=car?.body,cam=scene.cameras?.main;
   const procedure=scene._recalviProcedure;
   const run=scene._recalviProcedureSetup?procedure?.phase==='run':true;
-  const eligible=run&&cam&&body&&scene._raceStarted&&scene.timing?.started&&
+  const watching=!!scene._rallyBroadcast?.hud;
+  const eligible=run&&!watching&&cam&&body&&scene._raceStarted&&scene.timing?.started&&
     !scene._openStageFinished&&!scene._sessionReportOpen&&!scene._devModalOpen&&!scene._replayActive&&
     !scene._stageWaitingForStart&&!scene._pauseMenuOpen&&!scene._tdrPauseMenuOpen;
   let cue=null,meters=0,speed=0;
@@ -179,7 +195,7 @@ export function updateRallyPacenoteGuide(scene){
     ahead=next();
     p=route.at(ahead);
   }
-  if(Math.hypot(p.x-car.x,p.y-car.y)*zoom<31*scale){
+  if(g.kind!=='stage'&&Math.hypot(p.x-car.x,p.y-car.y)*zoom<31*scale){
     hideArrow(g);return;
   }
   g.active=cue.note;
@@ -198,6 +214,6 @@ export function updateRallyPacenoteGuide(scene){
   }
   g.ahead=ahead;
   if(svg){
-    if(!placeHudArrow(svg,scene,cam,p,scale))hideArrow(g);
+    if(!placeHudArrow(svg,scene,cam,p,scale,g.kind==='stage'))hideArrow(g);
   }else arrow.setPosition(p.x,p.y).setScale(scale/zoom).setVisible(true);
 }

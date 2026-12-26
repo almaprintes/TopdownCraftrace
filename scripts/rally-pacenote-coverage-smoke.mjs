@@ -133,6 +133,23 @@ for(const id of stages){
  const cue=g.notes.find((n,i)=>n.enter>16&&n.end+10<g.route.length&&(i===0||n.enter-g.notes[i-1].enter>=21));
  assert(cue,id);
  proveCue(scene,cue);
+ // Real menu launches set the legacy test flag to isolate progression.
+ // Verify each authored route remains accessible in all player wrappers.
+ for(const state of [
+  {_testMode:true,_practiceSession:true,_raceEntryData:{gameMode:'timeattack',practiceSession:true}},
+  {_testMode:true,_storyRaceContext:{round:{kind:'rally'}},_recalviProcedureSetup:{campaign:true},_recalviProcedure:{phase:'run'}},
+  {_recalviProcedureSetup:{generic:true},_recalviProcedure:{phase:'run'},_raceEntryData:{gameMode:'timeattack',rallyCompetitionEntry:{entryId:'solo'}}},
+  {_recalviProcedureSetup:{generic:true},_recalviProcedure:{phase:'run'},_raceEntryData:{gameMode:'timeattack',rallyCompetitionEntry:{entryId:'ai',rated:true}}}
+ ]){
+  const wrapped=mock(id,prepareRallyCurveTrack(read(id)),state);
+  const mounted=wrapped._rallyPacenoteGuide=mountRallyPacenoteGuide(wrapped);
+  assert(mounted,id+' genuine player wrapper must mount despite internal mode flags');
+  at(wrapped,cue.enter-15);updateRallyPacenoteGuide(wrapped);
+  assert(mounted.arrow.visible,id+' genuine player wrapper must show the cue');
+  wrapped.shutdown();
+ }
+ const editor=mock(id,prepareRallyCurveTrack(read(id)),{_testMode:true,_practiceSession:true,_raceEntryData:{testMode:true}});
+ assert.equal(mountRallyPacenoteGuide(editor),null,'explicit editor test stays excluded');
  scene.shutdown();
  assert.equal(scene._rallyPacenoteGuide,null);
  console.log('stage',id,g.notes.length);
@@ -203,8 +220,9 @@ assert.equal(svg.attributes['aria-hidden'],'true');
 assert.match(parts[2].attributes.d,/^M.*L.* M.*L/);
 const anchor=htmlGuide.route.at(htmlGuide.ahead);
 const [x,y]=anchored.attributes.transform.match(/-?\d+(?:\.\d+)?/g).map(Number);
-assert.ok(Math.abs(x-(anchor.x-cam.scrollX)*cam.zoom)<.01);
-assert.ok(Math.abs(y-(anchor.y-cam.scrollY)*cam.zoom)<.01);
+const bounded=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
+assert.ok(Math.abs(x-bounded((anchor.x-cam.scrollX)*cam.zoom,54,932-54))<.01);
+assert.ok(Math.abs(y-bounded((anchor.y-cam.scrollY)*cam.zoom,110,430-104-46))<.01);
 const paint=parts[2].attributes.stroke,strokeWidth=Number(parts[2].attributes['stroke-width']);
 const oldGlow=Number(parts[0].attributes['stroke-opacity']);
 mobile.car.body.velocity.x=kmhToPxps(140)*(mobile._sharedRallyScale??1);
@@ -225,6 +243,20 @@ mobile._recalviProcedure={phase:'countdown'};
 updateRallyPacenoteGuide(mobile);assert.equal(svg.style.display,'none');
 mobile._recalviProcedure.phase='run';
 updateRallyPacenoteGuide(mobile);assert.equal(svg.style.display,'block');
+mobile._rallyBroadcast={hud:{}};updateRallyPacenoteGuide(mobile);assert.equal(svg.style.display,'none');
+delete mobile._rallyBroadcast;
+mobile._mandatoryStageTurnShowing=true;updateRallyPacenoteGuide(mobile);assert.equal(svg.style.display,'none');
+mobile._mandatoryStageTurnShowing=false;updateRallyPacenoteGuide(mobile);assert.equal(svg.style.display,'block');
+const savedProject=cam.matrix.transformPoint;
+for(const [sx,sy] of [[-100,-100],[10000,10000],[400,0],[400,500]]){
+ cam.matrix.transformPoint=(x,y,out)=>{out.x=sx;out.y=sy;};
+ updateRallyPacenoteGuide(mobile);
+ const [cx,cy,k]=anchored.attributes.transform.match(/-?\d+(?:\.\d+)?/g).map(Number);
+ assert.equal(svg.style.display,'block','projected arrow remains visible');
+ assert(cx>=46*k&&cx<=mobile.scale.gameSize.width-46*k,'inside horizontal margins');
+ assert(cy>=64+46*k-.1&&cy<=mobile.scale.gameSize.height-104-46*k+.1,'clear of timing and driving instruments');
+}
+cam.matrix.transformPoint=savedProject;
 for(const phase of ['control','approach','stop','done']){
  mobile._recalviProcedure.phase=phase;
  updateRallyPacenoteGuide(mobile);assert.equal(svg.style.display,'none');

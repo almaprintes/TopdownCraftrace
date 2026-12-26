@@ -1,4 +1,7 @@
 import { RaceScene as CurrentRaceScene } from './RaceNoDiagScene.js';
+import { isSoloRallyTrack,isoraGateDistance } from '../tracks/rallyDrivingProfile.js';
+import { METERS_PER_PX } from '../cars/speedUnits.js';
+import { createLocalRallyRoute,broadcastRallyDistance,localRallyFrame } from '../ui/rallyLocalMinimap.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const FRAME_W = 184;
@@ -40,6 +43,8 @@ export class RaceScene extends CurrentRaceScene {
       .filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y));
     if (worldPts.length < 2) return;
 
+    const localRoute=isSoloRallyTrack(this.trackKey)&&!this._jinamarDuel?
+      createLocalRallyRoute(worldPts,this._ttCl,METERS_PER_PX/(this._sharedRallyScale??1)):null;
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
     for (const p of worldPts) {
       minX = Math.min(minX, p.x); minY = Math.min(minY, p.y);
@@ -69,6 +74,29 @@ export class RaceScene extends CurrentRaceScene {
     svg.style.display = 'block';
     svg.style.overflow = 'visible';
 
+    let local=null;
+    if(localRoute){
+      svg.style.overflow='hidden';
+      root.style.borderRadius='8px';
+      root.style.background='linear-gradient(145deg,rgba(8,19,29,.77),rgba(8,19,29,.50))';
+      root.style.boxShadow='inset 0 0 0 1px rgba(175,213,224,.13)';
+      const makeLine=(stroke,width,opacity)=>svgEl('polyline',{fill:'none',stroke,'stroke-width':width,
+        'stroke-opacity':opacity,'stroke-linecap':'round','stroke-linejoin':'round'});
+      const back=makeLine('#b2c5d1',2.6,.48);
+      const outline=makeLine('#081621',4.6,.9),ahead=makeLine('#ecf6f7',2.6,.99);
+      const start=svgEl('circle',{r:3,fill:'#68ffd1',display:'none'});
+      const finish=svgEl('g',{display:'none'});
+      for(let y=0;y<2;y++)for(let x=0;x<3;x++)finish.appendChild(svgEl('rect',{
+        x:-4.5+x*3,y:-3+y*3,width:3,height:3,fill:(x+y)%2?'#11151a':'#f6f7f8'}));
+      svg.append(back,outline,ahead,start,finish);
+      const label=svgEl('text',{x:FRAME_W-10,y:12,'text-anchor':'end',fill:'#8fdfea',
+        'font-size':8,'font-weight':700,'letter-spacing':'.6'});
+      label.textContent='↗ 150 m';
+      svg.appendChild(label);
+      const gates=[this.checkpoints?.cp1,this.checkpoints?.cp2].map(g=>isoraGateDistance(worldPts,this._ttCl.cum,g));
+      local={route:localRoute,track:localRoute.playerTracker(gates,this.track?.meta?.trackWidth),
+        back,outline,ahead,start,finish,lastPaint:-Infinity};
+    } else {
     const points = worldPts.map((p) => `${ox + p.x * fitScale},${oy + p.y * fitScale}`).join(' ');
     svg.appendChild(svgEl('polyline', {
       points, fill: 'none', stroke: '#74dfff', 'stroke-opacity': '0.10',
@@ -95,6 +123,8 @@ export class RaceScene extends CurrentRaceScene {
       }
     }
 
+    }
+
     // Both lanes use the same world coordinates; keep the player above the rival
     // dot so an overlap at the bridge remains readable.
     const rival = this._jinamarDuel && this._duelStandalone ? svgEl('circle', {
@@ -111,7 +141,7 @@ export class RaceScene extends CurrentRaceScene {
     root.appendChild(svg);
     (this.game?.canvas?.parentElement || document.body).appendChild(root);
 
-    this._tdrStaticMinimap = { root, svg, marker, rival, fitScale, ox, oy, frameW: FRAME_W, frameH: FRAME_H };
+    this._tdrStaticMinimap = { root, svg, marker, rival, local, fitScale, ox, oy, frameW: FRAME_W, frameH: FRAME_H };
 
     this._layoutStaticDomMinimap = () => {
       const ui = this._tdrStaticMinimap;
@@ -122,7 +152,7 @@ export class RaceScene extends CurrentRaceScene {
       const vh = Math.max(1, Number(this.scale?.height || 1));
       if (!rect || rect.width <= 0 || rect.height <= 0) return;
 
-      const screenX = vw - FRAME_W + 18;
+      const screenX = vw - FRAME_W + 18 - (ui.local ? 26 : 0);
       const screenY = 24;
       ui.root.style.left = `${rect.left + (screenX / vw) * rect.width}px`;
       ui.root.style.top = `${rect.top + (screenY / vh) * rect.height}px`;
@@ -136,6 +166,32 @@ export class RaceScene extends CurrentRaceScene {
       if (!ui?.marker || !body) return;
       const px = Number(body.x), py = Number(body.y);
       if (!Number.isFinite(px) || !Number.isFinite(py)) return;
+      if(ui.local){
+        const u=ui.local,now=performance.now();
+        // Keep the tracker continuous on every simulation-render frame, but
+        // cap SVG changes at 25 Hz. No additional timers or animation loops.
+        const watched=broadcastRallyDistance(this,u.route);
+        const car=this.carBody||this.car;
+        const d=watched??u.track({x:car?.x,y:car?.y,
+          started:this.timing?.started===true&&!this._stageWaitingForStart,
+          finished:this._openStageFinished===true,phase:this._cpState});
+        if(now-u.lastPaint>=40||u.watched!==this._rallyBroadcast?.selected){
+          u.lastPaint=now;u.watched=this._rallyBroadcast?.selected;
+          const frame=localRallyFrame(u.route.windowAt(d),u.route.metersPerUnit,FRAME_W,FRAME_H);
+          const format=pts=>pts.map(p=>p.x.toFixed(1)+','+p.y.toFixed(1)).join(' ');
+          const future=format(frame.ahead);
+          u.back.setAttribute('points',format(frame.behind));
+          u.outline.setAttribute('points',future);u.ahead.setAttribute('points',future);
+          u.start.setAttribute('display',frame.start?'inline':'none');
+          if(frame.start){u.start.setAttribute('cx',frame.start.x);u.start.setAttribute('cy',frame.start.y);}
+          u.finish.setAttribute('display',frame.finish?'inline':'none');
+          if(frame.finish)u.finish.setAttribute('transform',`translate(${frame.finish.x} ${frame.finish.y})`);
+          const p=frame.player;
+          ui.marker.setAttribute('transform',`translate(${p.x} ${p.y}) rotate(${(Number(body.rotation)||0)*180/Math.PI})`);
+        }
+        ui.root.style.display=this.sys?.isActive?.()&&!this._sessionReportOpen?'block':'none';
+        return;
+      }
       const x = ui.ox + px * ui.fitScale;
       const y = ui.oy + py * ui.fitScale;
       const deg = Number(body.rotation || 0) * 180 / Math.PI;

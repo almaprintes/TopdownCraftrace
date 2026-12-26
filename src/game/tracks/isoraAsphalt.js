@@ -111,6 +111,107 @@ export function isoraAuthorLaneMarkings(sections,geom,track){
   return sections.map(s=>runs.find(r=>s.d>=r.fromD&&s.d<=r.toD)??null);
 }
 
+// A mandatory full turn reuses part of the same ribbon on the way out.
+// Paint its local road as one union of the exact visual strips instead of
+// each traversal putting its own shoulder, kerb and edge line across the
+// other. This is purely graphics: the geometry and all gates stay unchanged.
+export function isoraRoundaboutVisualRange(sections,track){
+  const turn=track?.meta?.mandatoryTurns?.find(t=>t.id==='boqueron-roundabout-360');
+  if(!turn?.entry?.a||!turn.entry.b||!turn?.exit?.a||!turn.exit.b||sections.length<2)return null;
+  const centre=s=>mix(s.left,s.right,.5);
+  const nearest=gate=>{
+    const point=[(gate.a.x+gate.b.x)/2,(gate.a.y+gate.b.y)/2];
+    let best=-1,distance=Infinity;
+    for(let i=0;i<sections.length;i++){
+      const [x,y]=centre(sections[i]),d=Math.hypot(x-point[0],y-point[1]);
+      if(d<distance){best=i;distance=d;}
+    }
+    return distance<100?best:-1;
+  };
+  const entry=nearest(turn.entry),exit=nearest(turn.exit);
+  if(entry<0||exit<=entry)return null;
+  const from=Math.max(0,entry-5),to=Math.min(sections.length-1,exit+5);
+  const local=sections.slice(Math.max(0,from-1),Math.min(sections.length-1,to+1)+1);
+  const blendM=Number(track?.meta?.curveBlend?.edgeBlendM);
+  const formerEdge=Number.isFinite(blendM)&&blendM>0?Math.min(.9,blendM)/METERS_PER_PX:0;
+  let x1=Infinity,y1=Infinity,x2=-Infinity,y2=-Infinity;
+  for(const s of local)for(const [x,y] of [...points(s,-.021,1.021),...(formerEdge?[s.paintLeft,s.paintRight]:[])]){
+    x1=Math.min(x,x1);y1=Math.min(y,y1);x2=Math.max(x,x2);y2=Math.max(y,y2);
+  }
+  const pad=3+Math.ceil(formerEdge*1.14);
+  x1=Math.floor(x1)-pad;y1=Math.floor(y1)-pad;x2=Math.ceil(x2)+pad;y2=Math.ceil(y2)+pad;
+  // Never create a large texture for accidental/malformed metadata.
+  if(x2-x1>2048||y2-y1>2048)return null;
+  return {from,to,local,formerEdge,x1,y1,x2,y2};
+}
+
+export function paintIsoraRoundaboutUnion(ctx,local,formerEdge=0){
+  const css=color=>'#'+color.toString(16).padStart(6,'0');
+  // Same orientation for every triangle, so the nonzero fill makes a union
+  // even where routes overlap or a very tight segment folds. One fill per
+  // layer: no antialias seams between individual asphalt triangles.
+  function triangle(a,b,c){
+    if((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])<0)[b,c]=[c,b];
+    ctx.moveTo(...a);ctx.lineTo(...b);ctx.lineTo(...c);ctx.closePath();
+  }
+  const first=mix(local[0].left,local[0].right,.5);
+  const last=mix(local.at(-1).left,local.at(-1).right,.5);
+  const asphalt=delta=>{
+    const gradient=ctx.createLinearGradient(...first,...last);
+    gradient.addColorStop(0,css(gray(local[0].tone+delta)));
+    gradient.addColorStop(1,css(gray(local.at(-1).tone+delta)));
+    return gradient;
+  };
+  function union(l,r,fill,canonicalMargin=0){
+    const edges=s=>{
+      if(!canonicalMargin)return points(s,l,r);
+      const p={left:s.paintLeft,right:s.paintRight};
+      const margin=canonicalMargin/Math.max(1,Math.hypot(p.right[0]-p.left[0],p.right[1]-p.left[1]));
+      return points(p,-margin,1+margin);
+    };
+    ctx.beginPath();
+    for(let i=0;i<local.length-1;i++){
+      const [a0,a1]=edges(local[i]),[b0,b1]=edges(local[i+1]);
+      triangle(a0,a1,b1);triangle(a0,b1,b0);
+    }
+    ctx.fillStyle=fill;ctx.fill('nonzero');
+  }
+  ctx.save();
+  ctx.globalAlpha=1;
+  if(formerEdge){
+    ctx.globalAlpha=.42;union(0,1,css(0x80735e),formerEdge*1.14);
+    ctx.globalAlpha=.94;union(0,1,css(0x827866),formerEdge);
+    ctx.globalAlpha=1;
+  }
+  union(-.021,1.021,css(0x8c8170));
+  union(0,1,asphalt(-5));
+  // The white line is only the difference between two nested unions.
+  // Therefore it never crosses the drivable junction or cuts the island.
+  union(.014,.986,css(BORDER));
+  union(.032,.968,asphalt(-5));
+  union(.065,.935,asphalt(0));
+  ctx.restore();
+}
+
+function mountIsoraRoundaboutUnion(scene,range){
+  if(scene.captureRoundabout){
+    return {capture:()=>scene.captureRoundabout(range.local,range.formerEdge)};
+  }
+  if(typeof document==='undefined'||!scene.textures?.addCanvas||!scene.add.image)return null;
+  const canvas=document.createElement('canvas');
+  canvas.width=range.x2-range.x1;canvas.height=range.y2-range.y1;
+  const ctx=canvas.getContext('2d');
+  if(!ctx)return null;
+  ctx.translate(-range.x1,-range.y1);
+  paintIsoraRoundaboutUnion(ctx,range.local,range.formerEdge);
+  const key='isora-roundabout-union-'+Math.random().toString(36).slice(2);
+  scene.textures.addCanvas(key,canvas);
+  const image=scene.add.image(range.x1,range.y1,key).setOrigin(0,0).setDepth(-19.9).setVisible(false);
+  scene.uiCam?.ignore(image);
+  image.once('destroy',()=>scene.textures.remove(key));
+  return {chunk:{...range,g:image}};
+}
+
 export function paintIsoraAsphaltChunks(scene,geom,track=null){
   const sections=makeIsoraAsphaltSections(geom);
   const laneRuns=isoraAuthorLaneMarkings(sections,geom,track);
@@ -119,6 +220,8 @@ export function paintIsoraAsphaltChunks(scene,geom,track=null){
   // This strip is visual: no collision, extra asphalt, or gate widening.
   const blendM=Number(track?.meta?.curveBlend?.edgeBlendM);
   const formerEdge=Number.isFinite(blendM)&&blendM>0?Math.min(.9,blendM)/METERS_PER_PX:0;
+  const range=isoraRoundaboutVisualRange(sections,track);
+  const patch=range?mountIsoraRoundaboutUnion(scene,range):null;
   const chunks=[];
   for(let from=0;from<sections.length-1;from+=CHUNK_SEGMENTS){
     const to=Math.min(sections.length-1,from+CHUNK_SEGMENTS);
@@ -129,7 +232,7 @@ export function paintIsoraAsphaltChunks(scene,geom,track=null){
       for(const [x,y] of [a.left,a.right]){
         x1=Math.min(x,x1); y1=Math.min(y,y1); x2=Math.max(x,x2); y2=Math.max(y,y2);
       }
-      if(i===to)continue;
+      if(i===to||(patch&&i>=range.from&&i<range.to))continue;
       const b=sections[i+1],tone=a.tone;
       // Narrow shoulder and a dark, completely opaque road, no photo bleed.
       if(formerEdge){
@@ -175,6 +278,8 @@ export function paintIsoraAsphaltChunks(scene,geom,track=null){
     scene.uiCam?.ignore(g);
     chunks.push({g,x1:x1-9,y1:y1-9,x2:x2+9,y2:y2+9});
   }
+  if(patch?.chunk)chunks.push(patch.chunk);
+  patch?.capture?.();
   return chunks;
 }
 
@@ -200,6 +305,6 @@ export function paintIsoraAsphaltOnCanvas(ctx,geom,track,scale){
   ctx.save();
   try{
     ctx.scale(scale,scale);
-    paintIsoraAsphaltChunks({add:{graphics:()=>graphics}},geom,track);
+    paintIsoraAsphaltChunks({add:{graphics:()=>graphics},captureRoundabout:(local,formerEdge)=>paintIsoraRoundaboutUnion(ctx,local,formerEdge)},geom,track);
   }finally{ctx.restore();}
 }
