@@ -22,6 +22,7 @@ import {tickRecalviProcedure,finishRecalviTimedPortion} from '../ui/recalviProce
 import { mountIsoraBackdrop } from '../tracks/isoraBackdrop.js';
 import {createVirtualStageChicane,advanceVirtualStageChicane,mountVirtualStageChicaneNotice,showVirtualStageChicaneNotice} from '../tracks/virtualStageChicane.js';
 import {pxToMeters,pxpsToKmh} from '../cars/speedUnits.js';
+import {createMandatoryStageTurns,tickMandatoryStageTurns,mandatoryStageFinishAllowed,rejectMissingMandatoryTurns} from '../tracks/mandatoryStageTurns.js';
 import { widenAllRaceGates } from '../tracks/raceGateWidth.js';
 import {attachCrafRaceLivePilot} from '../online/craftraceLiveRaceBridge.js';
 import {makeLive4StartingGrid,live4CompactGridTrack} from '../online/craftraceLiveV2GridGeometry.js';
@@ -1663,6 +1664,8 @@ this._initTTCenterlineMetrics();
 this._virtualStageChicane=this._sharedRallyScale===1
   ?createVirtualStageChicane(t01.meta?.virtualChicane,t01.centerline,this._ttCl):null;
 this._virtualStageChicaneNotice=this._virtualStageChicane?mountVirtualStageChicaneNotice(this):null;
+// Independent roadbook controls: no change to physical ribbon, cp1/cp2 or clock.
+this._mandatoryStageTurns=!IS_PROD_BUILD&&isStage?createMandatoryStageTurns(t01):null;
 
 // ===============================
 // DIAG 2ª ENTRADA — track chunks visibles
@@ -4436,6 +4439,12 @@ if(this._virtualStageChicane&&this.timing?.started&&!this._openStageFinished){
   }
 }
 
+// All shared timed-stage entry paths (practice, progression, rally, campaign and local duel).
+if(this._mandatoryStageTurns&&this._raceStarted&&this.timing?.started&&!this._stageWaitingForStart&&!this._openStageFinished){
+  tickMandatoryStageTurns(this._mandatoryStageTurns,{x:x0,y:y0},{x:x1,y:y1},performance.now());
+}
+const mandatoryTurnOK=mandatoryStageFinishAllowed(this);
+
 // --- 1) checkpoints (en orden) ---
 const cp1 = this.checkpoints?.cp1;
 const cp2 = this.checkpoints?.cp2;
@@ -4514,12 +4523,19 @@ const validFinishCrossing = campaignRallyFinish?campaignDirectedFinish:(within &
 if(this._field002&&this.track.closed&&!this._jinamarDuel&&this._raceStarted&&validFinishCrossing&&!this.lapCount)
   this._field002.event('start_line',{gate:paddockFinishCrossed?paddockFinish:this.finishLine,gateId:'finish'});
 
+// A shortcut may still reach META and both ordinary sectors. Refuse all
+// result paths until the roadbook manoeuvre has been physically validated.
+if(!mandatoryTurnOK&&!this._stageWaitingForStart&&!this._openStageFinished&&validFinishCrossing&&this._lapCooldownMs===0){
+  rejectMissingMandatoryTurns(this._mandatoryStageTurns);
+  this._field002?.event('finish',{gate:this.finishLine,gateId:'finish',valid:false,reason:'mandatory-turn'});
+  this._lapCooldownMs=300; // keep the clock and CP state for recovery
+}
 // The shared kart/tramo gates still decide the result. A guest turn does not
 // enter lap history, rally records, ghosts, season missions or garage payouts.
-if(this._localDuelIsolation&&!this._recalviProcedureSetup&&!this._jinamarDuel&&duelCrossing(this,{
+if(mandatoryTurnOK&&this._localDuelIsolation&&!this._recalviProcedureSetup&&!this._jinamarDuel&&duelCrossing(this,{
   directed:(_crossGate(this.finishLine)||paddockFinishCrossed)&&(x1-x0)*n.x+(y1-y0)*n.y>0,now:performance.now()
 }))return;
-if (!this._offlineFourRace && (!this._localDuelIsolation||this._recalviProcedureSetup) && !this._jinamarDuel && !this._stageWaitingForStart && !this._openStageFinished && validFinishCrossing && this._lapCooldownMs === 0) {
+if (mandatoryTurnOK && !this._offlineFourRace && (!this._localDuelIsolation||this._recalviProcedureSetup) && !this._jinamarDuel && !this._stageWaitingForStart && !this._openStageFinished && validFinishCrossing && this._lapCooldownMs === 0) {
   if ((this._cpState || 0) === 2) {
 if (this.timing) {
   const now = performance.now();

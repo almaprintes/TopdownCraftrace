@@ -1,5 +1,6 @@
 // Personal times across cloud-backed saves. Nothing here writes a public
 // ranking: values in the browser or a client backup are not online evidence.
+import {mandatoryStageFinishAllowed} from '../tracks/mandatoryStageTurns.js';
 import {RALLY_STAGE_REVISIONS} from './rallyStageEditions.js';
 
 export const RALLY_STAGE_BEST_PREFIX='tdr2:rallyStageBest:v1:';
@@ -66,7 +67,7 @@ export function stageResultFromRace(scene,{timedMs,penaltyMs=0,recordedAt=Date.n
     scene._physicsABPractice||scene._isoraStudioTrack||scene._crafRaceLiveOnlineIntent||
     scene._lapChallenge||entry.lapChallenge||scene._duelStandalone||
     scene._stageWaitingForStart!==false||scene._rallyStageStartCrossed!==true||scene._openStageFinished||
-    scene._cpState!==2||scene.timing?.started!==true||
+    scene._cpState!==2||!mandatoryStageFinishAllowed(scene)||scene.timing?.started!==true||
     (entry.gameMode&&entry.gameMode!=='timeattack')||directedFinish!==true||
     ![timedMs,penaltyMs,scene.timing.s1,scene.timing.s2].every(Number.isFinite)||
     timedMs<=1000||penaltyMs<0) return null;

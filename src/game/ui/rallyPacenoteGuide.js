@@ -148,7 +148,7 @@ export function updateRallyPacenoteGuide(scene){
   // changes a chicane, speed, clock or controls.
   const chicane=scene._virtualStageChicane;
   const showingChicane=chicane?.phase&&performance.now()<chicane.phaseUntil;
-  if(eligible&&!showingChicane){
+  if(eligible&&!showingChicane&&!scene._mandatoryStageTurnShowing){
     // Do not depend on the old stopwatch widgets to track the car on the road.
     if(!g.projectStage&&!scene.ttHud)scene._computeLapProgress01?.(car.x,car.y);
     const index=scene._ttProg?.idx;

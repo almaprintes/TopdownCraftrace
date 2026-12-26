@@ -1,3 +1,4 @@
+import {mandatoryStageFinishAllowed} from '../tracks/mandatoryStageTurns.js';
 import {androidQaPlayerBuild} from '../androidQaPlayerBuild.mjs';
 import {competitionWorkshopReceipt} from '../garage/competitionWorkshopReceipts.js';
 
@@ -116,7 +117,7 @@ export const formatGap=(ms,lang='es')=>(ms/1000).toFixed(3).replace('.',lang==='
 // normal race lap counter or produce any personal record, classic loot or replay.
 export function duelCrossing(scene,{directed,now}){
   if(!scene._raceStarted||!scene.timing?.started||scene._stageWaitingForStart||
-     scene._openStageFinished||scene._lapCooldownMs!==0||!directed)return false;
+     scene._openStageFinished||scene._lapCooldownMs!==0||!directed||!mandatoryStageFinishAllowed(scene))return false;
   const open=scene.track?.closed===false;
   if(scene._cpState!==2||!Number.isFinite(scene.timing.lapStart)||(open&&!scene._rallyStageStartCrossed)){
     scene._cpState=0;scene._lapCooldownMs=300;return false;

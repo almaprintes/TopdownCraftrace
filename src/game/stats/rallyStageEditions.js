@@ -17,7 +17,7 @@ export const RALLY_STAGE_REVISIONS=Object.freeze({
   "rally-isora-alcala-playa-san-juan": "c902860ea181db43e3a503ad06e6364bf1ad9cdac3c2b0d8380cb1cc1f14b745",
   "rally-isora-aripe-chio": "9a5074bc028fbad6f02eeb7a4e88b78c588b25243ca19a52b95604190cab46ba",
   "rally-isora-cueva-polvo": "ca492d19bb3ba0fca5ad851594d14fb4c935d1d03443491e2dd2d02186c3f8c9",
-  "rally-laguna-boqueron-valle-guerra": "a97e068dd4eba94ff46a325d96e67e4444bf3fc02383d358c13154f45f24b2a2",
+  "rally-laguna-boqueron-valle-guerra": "6bdcef245356426c8fb0a055c9b9d46c120a0ed4e02dcb65765838fe8180243c",
   "rally-laguna-candelaria": "fee148ffbb550b0e97d04411050cdffdb375072023ccd734651dbe93b481dee2",
   "rally-laguna-tacoronte-rosario": "5795e824b3f0c530d6adc75aace575889c810e01a6b5161a5f7537338605d5c4",
   "rally-laguna-tejina-socorro": "70372eefff16d40efb6c38f2f7d623a29c637c9e9c98df4710e00f950650f062",

@@ -14,8 +14,8 @@ const editions=[
     [2,"rally-granadilla-fronton-martela","Frontón–Martela",18960,"a6a09a631c1dba62"],
     [3,"rally-granadilla-la-cisnera","Corín Metal–La Cisnera",10190,"0f796efe7059c982"],
   ]],
-  ['laguna',"Rally Ciudad de La Laguna",'2026-v1-91c037d5fffc0b3d',[
-    [1,"rally-laguna-boqueron-valle-guerra","El Boquerón–Valle de Guerra",7670,"a97e068dd4eba94f"],
+  ['laguna',"Rally Ciudad de La Laguna",'2026-v2-e288dcb4b3c0cafb',[
+    [1,"rally-laguna-boqueron-valle-guerra","El Boquerón–Valle de Guerra",7670,"6bdcef245356426c"],
     [2,"rally-laguna-tejina-socorro","Tejina–El Socorro",4700,"70372eefff16d40e"],
     [3,"rally-laguna-villa-tegueste","Villa de Tegueste",10200,"f9f8f312fffdbcba"],
     [4,"rally-laguna-valle-guerra","Valle de Guerra",14930,"007f223d032c8f14"],

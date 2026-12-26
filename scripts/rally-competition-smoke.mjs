@@ -164,3 +164,5 @@ assert.deepEqual(rallyClassification(partial,2),[]);
 assert.deepEqual(rallyClassification({...partial,rated:false},0),[]);
 assert.deepEqual(rallyClassification({...partial,stages:[stage1,{elapsedMs:82345}]},1),[]);
 console.log('PASS rally stage and overall boards: persisted times only, proper ties/ranks/gaps, no solo or future results.');
+
+await import('./mandatory-stage-turn-smoke.mjs');

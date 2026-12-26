@@ -1,3 +1,4 @@
+import {mandatoryTurnPathValid} from '../tracks/mandatoryStageTurns.js';
 import {AI_ELO_PILOTS,rollEloAiDie} from '../ai/craftraceAiEloLeague.js';
 import {applyRallyDriveProfile,getRallyDrivingProfile} from '../tracks/rallyDrivingProfile.js';
 import {METERS_PER_PX,attainableTopSpeedPxps} from '../cars/speedUnits.js';
@@ -121,6 +122,7 @@ export function simulateLocalRallyGrid(options){
   const {points,distanceM,stockParams,seed,trackId,eloSnapshot={},
     paceVersion=RALLY_AI_PACE_VERSION,trackMeta,runInM=0,chicane,repetitions={},splitFractions,onPilotSplits,onPilotMotion,
     pilots=AI_ELO_PILOTS,storyJudgment,campaignPace=false}=options;
+  if(!mandatoryTurnPathValid(trackMeta,points))throw Error('La ruta IA no cumple la maniobra obligatoria del tramo.');
   if(paceVersion===1)return legacyGrid(options);
   const {ds,bend,length,width,path}=sampleRoad(points,distanceM,true,!!onPilotMotion);
   const profile=getRallyDrivingProfile(trackId,trackMeta,true);
