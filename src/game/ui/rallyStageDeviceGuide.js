@@ -1,25 +1,28 @@
 // The iPhone's stage guide has its own tiny 2D surface, outside the Phaser HUD
 // and its clipping/compositing stack. It never writes to the race or storage.
+import {stageDockStyle,STAGE_ARROW_VISUAL_STYLE,mountStageGuideDistance,updateStageGuideDistance,bindStageGuideDock} from './rallyGuideDock.js';
 const SIZE=192;
 const cssColor=n=>'#'+n.toString(16).padStart(6,'0');
 export const isIosStageDevice=()=>{
   const n=globalThis.navigator;
   return /iPhone|iPad|iPod/i.test(n?.userAgent||'')||(n?.platform==='MacIntel'&&n?.maxTouchPoints>1);
 };
-export function mountStageDeviceGuide(doc){
+export function mountStageDeviceGuide(doc,hud=null){
   if(!doc?.body)return null;
   const root=doc.createElement('div'),bitmap=doc.createElement('canvas'),fallback=doc.createElement('img'),label=doc.createElement('small');
   root.setAttribute('data-rally-arrow','');root.setAttribute('data-tdr-race-ui','1');root.setAttribute('data-rally-device-guide','1');
   root.setAttribute('role','status');root.setAttribute('aria-label','Copiloto');
   // No transform, percent-sized SVG, camera matrix, or HUD-parent overflow.
-  root.style.cssText='position:fixed;top:clamp(72px,23vh,107px);left:0;right:0;margin:0 auto;width:54px;min-height:54px;box-sizing:border-box;display:none;pointer-events:none;flex-direction:column;align-items:center;justify-content:center;gap:0;padding:0;background:transparent;border:0;box-shadow:none;z-index:25001;color:#e4faff';
+  root.style.cssText=stageDockStyle(true);
   bitmap.width=bitmap.height=SIZE;
-  bitmap.style.cssText='display:block;width:54px;height:54px;flex-shrink:0;pointer-events:none';
-  fallback.alt='';fallback.style.cssText='display:none;width:54px;height:54px;flex-shrink:0;pointer-events:none';
+  bitmap.style.cssText='display:block;'+STAGE_ARROW_VISUAL_STYLE;
+  fallback.alt='';fallback.style.cssText='display:none;'+STAGE_ARROW_VISUAL_STYLE;
   label.style.cssText='display:none;flex-shrink:0;background:#0b1524f0;border-radius:5px;padding:4px 6px;color:#b9d1e0;font:800 9px/11px system-ui,sans-serif;letter-spacing:.07em;text-align:center;white-space:nowrap';
-  label.textContent='COPILOTO';root.append(bitmap,fallback,label);doc.body.appendChild(root);
+  label.textContent='COPILOTO';const distance=mountStageGuideDistance(doc);
+  root.append(bitmap,fallback,label,distance);doc.body.appendChild(root);
+  const disposeDock=bindStageGuideDock(root,hud,true);
   let ctx=null;try{ctx=bitmap.getContext('2d',{alpha:true});}catch{}
-  return {doc,root,bitmap,fallback,label,ctx,renderer:null,state:null,status:null};
+  return {doc,root,bitmap,fallback,label,distance,disposeDock,ctx,renderer:null,state:null,status:null};
 }
 function show(view,state,renderer){
   if(view.root.isConnected===false)view.doc.body.appendChild(view.root);
@@ -40,6 +43,7 @@ export function hideStageDeviceGuide(view){
 export function reportStageDeviceGuide(view,code){
   if(!view)return;
   if(view.status!==code){view.status=code;view.label.textContent='COPILOTO · '+code;view.label.style.display='block';view.bitmap.style.display='none';view.fallback.style.display='none';}
+  updateStageGuideDistance(view,null,true);
   show(view,'diagnostic','none');
 }
 function paintBitmap(view,shape,color,presence){
@@ -63,7 +67,7 @@ function paintFallback(view,shape,color,presence){
   const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="102" height="102" viewBox="0 0 102 102"><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="${d}" stroke="#101a22" stroke-width="${15+presence*3}"/><path d="${d}" stroke="${c}" stroke-width="${9+presence*3}"/></g></svg>`;
   view.fallback.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
 }
-export function paintStageDeviceGuide(view,shape,color,presence,state){
+export function paintStageDeviceGuide(view,shape,color,presence,state,meters=null){
   if(!view||!shape||!shape.line?.length||!shape.head?.length||![...shape.line,...shape.head].every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y))){reportStageDeviceGuide(view,'C03');return;}
   // No per-frame pixel readbacks. Repaint only when geometry or emphasis changes.
   const changed=view.shape!==shape||view.color!==color||view.presence!==presence||view.status!==null;
@@ -74,6 +78,7 @@ export function paintStageDeviceGuide(view,shape,color,presence,state){
     view.shape=shape;view.color=color;view.presence=presence;view.status=null;view.label.textContent='COPILOTO';view.label.style.display='none';
     view.paintRenderer=drawn?'2d':'svg-image';
   }
+  updateStageGuideDistance(view,meters);
   show(view,state,view.paintRenderer);
 }
 
@@ -103,3 +108,4 @@ export function snapshotStageGuide(scene,adviceEnabled=true){
     standalone:globalThis.navigator?.standalone===true||globalThis.matchMedia?.('(display-mode: standalone)')?.matches===true
   },null,2);
 }
+

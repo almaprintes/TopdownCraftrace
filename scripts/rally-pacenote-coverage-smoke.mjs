@@ -243,10 +243,11 @@ updateRallyPacenoteGuide(mobile);
 const svg=mobile._raceHudDom.arrow;
 const canvas=svg.children[0],anchored=canvas.children[0],parts=anchored.children;
 assert.equal(svg.style.display,'flex');
+assert.match(htmlGuide.svg.distance.textContent,/^\d+ m$/,'distance is shown below classified arrow');
 assert.equal(svg.attributes['aria-hidden'],'true');
 assert.match(parts[2].attributes.d,/^M.*L.* M.*L/);
 assert.equal(canvas.attributes.viewBox,'0 0 102 102');
-assert.match(svg.style.cssText,/position:absolute;top:clamp\(72px,23%,107px\);left:50%/);
+assert.match(svg.style.cssText,/position:absolute;top:clamp\(54px,18%,90px\);left:50%/);
 assert.match(svg.style.cssText,/z-index:5/);
 assert(!anchored.attributes.transform,'rally badge never needs camera projection');
 const paint=parts[2].attributes.stroke,strokeWidth=Number(parts[2].attributes['stroke-width']);
@@ -326,8 +327,8 @@ for(const id of stages){
   updateRallyPacenoteGuide(s);++samples;
   assert.equal(g.svg.root.style.display,'flex',id+' missing at '+m+' m');
   assert.match(g.svg.ink.attributes.d,/^M.*L/);
-  if(g.active){seen.add(g.active);assert.equal(g.svg.root.attributes['data-rally-arrow-state'],'cue');}
-  else{preview++;assert.equal(g.svg.root.attributes['data-rally-arrow-state'],'preview');assert.equal(g.svg.ink.attributes.stroke,'#c2d6e0');}
+  if(g.active){seen.add(g.active);assert.equal(g.svg.root.attributes['data-rally-arrow-state'],'cue');assert.match(g.svg.distance.textContent,/^\d+ m$/);}
+  else{preview++;assert.equal(g.svg.root.attributes['data-rally-arrow-state'],'preview');assert.equal(g.svg.ink.attributes.stroke,'#c2d6e0');assert.equal(g.svg.distance.textContent,'—');}
  }
  assert.equal(seen.size,g.notes.length,id+' lost classified notes');
  assert(preview>0,id+' missing neutral preview');
@@ -388,7 +389,11 @@ try{
    assert.equal(g.device.root.style.display,'flex',id+' missing at '+m+' m');
    assert.equal(g.device.root.style.getPropertyPriority('display'),'important');
    assert.equal(g.device.root.attributes['data-rally-arrow-renderer'],'2d');
-   if(g.active)seen.add(g.active);
+   if(g.active){
+    seen.add(g.active);const expected=Math.ceil(Math.max(0,g.active.enter-m)/5)*5;
+    assert.match(g.device.distance.textContent,/^\d+ m$/);
+    assert.ok(Math.abs(parseInt(g.device.distance.textContent)-expected)<=5,id+' distance differs from stage chainage at '+m+'m');
+   }else assert.equal(g.device.distance.textContent,'—');
   }
   assert.equal(seen.size,g.notes.length,id+' missing classified cue');handsetNotes+=seen.size;
   assert(doc.context.strokes>0);s._mandatoryStageTurnShowing=true;updateRallyPacenoteGuide(s);assert.equal(g.device.root.style.display,'none');
@@ -399,9 +404,9 @@ try{
  const trial=mock(stages[0],prepareRallyCurveTrack(read(stages[0]))),doc=mockDeviceDocument(false),metrics=trial._ttCl;
  trial._raceHudDom={ownerDocument:doc};trial._ttCl=null;
  const g=trial._rallyPacenoteGuide=mountRallyPacenoteGuide(trial);assert(g.device&&!g.route);
- updateRallyPacenoteGuide(trial);assert.equal(g.device.label.textContent,'COPILOTO · C01');
+ updateRallyPacenoteGuide(trial);assert.equal(g.device.label.textContent,'COPILOTO · C01');assert.equal(g.device.distance.style.display,'none');
  trial._ttCl=metrics;g.retryAt=0;updateRallyPacenoteGuide(trial);assert(g.route);
- assert.equal(g.device.root.attributes['data-rally-arrow-renderer'],'svg-image');assert.match(g.device.fallback.src,/^data:image\/svg\+xml/);
+ assert.equal(g.device.root.attributes['data-rally-arrow-renderer'],'svg-image');assert.equal(g.device.distance.style.display,'block');assert.match(g.device.fallback.src,/^data:image\/svg\+xml/);
  trial._recalviProcedure={phase:'run'};trial.timing.started=false;updateRallyPacenoteGuide(trial);assert.equal(g.device.label.textContent,'COPILOTO · C05');
  trial.shutdown();
  const editor=mock(stages[0],read(stages[0]),{_testMode:true,_raceEntryData:{testMode:true},_raceHudDom:{ownerDocument:doc}});
@@ -430,3 +435,5 @@ assert.match(settingsSource,/copilotAdvice:true/);assert.match(settingsSource,/d
 console.log('PASS optional copilot switch defaults on, can disable advisory arrows only.');
 
 await import('./rally-arrow-morph-smoke.mjs');
+
+await import('./rally-guide-dock-smoke.mjs');

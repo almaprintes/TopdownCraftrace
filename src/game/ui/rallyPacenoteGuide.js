@@ -5,6 +5,7 @@ import { IS_PROD_BUILD } from '../buildTarget.js';
 import {copilotAdviceEnabled} from './copilotPreferences.js';
 import {isIosStageDevice,mountStageDeviceGuide,paintStageDeviceGuide,hideStageDeviceGuide,reportStageDeviceGuide} from './rallyStageDeviceGuide.js';
 
+import {stageDockStyle,STAGE_ARROW_VISUAL_STYLE,mountStageGuideDistance,updateStageGuideDistance,bindStageGuideDock} from './rallyGuideDock.js';
 import {advanceStageArrowMorph} from './rallyArrowMorph.js';
 
 const RECALVI_CUES={minimumLead:48,keepAtEntry:14};
@@ -64,7 +65,7 @@ function geometryFor(scene,kind){
 }
 export function mountRallyPacenoteGuide(scene){
   if(!copilotAdviceEnabled())return null;
-  const device=wantsStageDeviceGuide(scene)?mountStageDeviceGuide(scene._raceHudDom?.ownerDocument??globalThis.document):null;
+  const device=wantsStageDeviceGuide(scene)?mountStageDeviceGuide(scene._raceHudDom?.ownerDocument??globalThis.document,scene._raceHudDom):null;
   const kind=device?'stage':pacenoteGuideKind(scene);
   if(!kind)return null;
   let geometry=null;
@@ -77,7 +78,7 @@ export function mountRallyPacenoteGuide(scene){
   if(arrow)scene.uiCam?.ignore(arrow);
   const guide={kind,arrow,svg,device,notes:[],route:null,projectStage:null,...geometry,active:null,drawn:null};
   scene.events.once('shutdown',()=>{
-    svg?.root.remove();device?.root.remove();
+    svg?.disposeDock?.();device?.disposeDock?.();svg?.root.remove();device?.root.remove();
     if(scene._rallyPacenoteGuide===guide)scene._rallyPacenoteGuide=null;
   });
   return guide;
@@ -96,12 +97,12 @@ function mountHudArrow(hud,kind){
   root.setAttribute('aria-hidden','true');
   root.setAttribute('data-rally-arrow','');
   if(stage){
-    root.style.cssText='position:absolute;top:clamp(72px,23%,107px);left:50%;transform:translateX(-50%);display:none;pointer-events:none;align-items:center;justify-content:center;width:54px;height:54px;background:transparent;border:0;box-shadow:none;z-index:5';
+    root.style.cssText=stageDockStyle(false);
     // Explicit, positive SVG geometry matches the working roundabout card;
     // avoid relying on intrinsic flex sizing when WebKit reveals a hidden SVG.
     canvas.setAttribute('viewBox','0 0 102 102');
     canvas.setAttribute('width','82');canvas.setAttribute('height','82');
-    canvas.style.cssText='width:54px;height:54px;display:block;flex-shrink:0;pointer-events:none';
+    canvas.style.cssText='display:block;'+STAGE_ARROW_VISUAL_STYLE;
   }else root.style.cssText='position:absolute;top:0;left:0;display:none;pointer-events:none;width:100%;height:100%;overflow:hidden';
   for(const [path,width] of [[outline,15],[ink,9],[glow,29],[highlight,2]]){
     path.setAttribute('stroke-width',String(width));
@@ -115,8 +116,10 @@ function mountHudArrow(hud,kind){
   highlight.setAttribute('stroke-opacity','.28');
   group.append(glow,outline,ink,highlight);
   canvas.append(group);
-  if(stage){root.append(canvas);hud.appendChild(root);}else hud.prepend(root);
-  return {root,canvas,stage,group,outline,ink,glow,highlight,screen:{x:0,y:0}};
+  let distance=null,disposeDock=null;
+  if(stage){distance=mountStageGuideDistance(doc);root.append(canvas,distance);hud.appendChild(root);disposeDock=bindStageGuideDock(root,hud,false);}
+  else hud.prepend(root);
+  return {root,canvas,stage,group,outline,ink,glow,highlight,distance,disposeDock,screen:{x:0,y:0}};
 }
 
 function drawHudArrow(svg,shape,color){
@@ -253,13 +256,14 @@ export function updateRallyPacenoteGuide(scene){
     // towards the latest measured target; colour immediately reflects the
     // selected note's severity, including an upcoming red warning.
     const frame=g.stageMorph=advanceStageArrowMorph(g.stageMorph,g.shape,presence,performance.now());
-    if(device){paintStageDeviceGuide(device,frame.shape,g.color,frame.presence,state);}
+    if(device){paintStageDeviceGuide(device,frame.shape,g.color,frame.presence,state,cue?.meters??null);}
     else{
       if(g.stageRenderedShape!==frame.shape||g.stageRenderedColor!==g.color){
         drawHudArrow(svg,frame.shape,g.color);
         g.stageRenderedShape=frame.shape;g.stageRenderedColor=g.color;
       }
       if(g.presence!==frame.presence){applyHudPresence(svg,frame.presence);g.presence=frame.presence;}
+      updateStageGuideDistance(svg,cue?.meters??null);
       if(svg.state!==state){svg.root.setAttribute('data-rally-arrow-state',state);svg.state=state;}
       if(svg.root.style.display!=='flex')svg.root.style.display='flex';
     }
@@ -309,4 +313,5 @@ export function updateRallyPacenoteGuide(scene){
     if(!placeHudArrow(svg,scene,cam,p,scale,g.kind==='stage'))hideArrow(g);
   }else arrow.setPosition(p.x,p.y).setScale(scale/zoom).setVisible(true);
 }
+
 
