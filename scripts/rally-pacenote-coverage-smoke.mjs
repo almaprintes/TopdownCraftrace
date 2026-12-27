@@ -7,7 +7,7 @@ import {createRebuiltCanariasTrack,decodeOwnerRebuildBundle} from './install-kar
 import {isoraGateDistance, ARAFO_RALLY_TRACK_ID, PHOTO_RALLY_STAGE_IDS, sharedRallyWorldScale} from '../src/game/tracks/rallyDrivingProfile.js';
 import {rallyPacenoteArrow,upcomingRallyPacenote,buildRallyPacenotes,pacenotePresence} from '../src/game/tracks/rallyPacenotes.js';
 import {prepareRallyCurveTrack} from '../src/game/tracks/rallyCurveContinuity.js';
-import {metersToPx,kmhToPxps} from '../src/game/cars/speedUnits.js';
+import {metersToPx,kmhToPxps,METERS_PER_PX} from '../src/game/cars/speedUnits.js';
 globalThis.__TDR_PROD_BUILD__=false;
 const {pacenoteGuideKind,mountRallyPacenoteGuide,updateRallyPacenoteGuide}=await import('../src/game/ui/rallyPacenoteGuide.js');
 const root='../src/game/tracks/library/';
@@ -218,7 +218,7 @@ const canvas=svg.children[0],anchored=canvas.children[0],parts=anchored.children
 assert.equal(svg.style.display,'flex');
 assert.equal(svg.attributes['aria-hidden'],'true');
 assert.match(parts[2].attributes.d,/^M.*L.* M.*L/);
-assert.equal(canvas.attributes.viewBox,'-51 -51 102 102');
+assert.equal(canvas.attributes.viewBox,'0 0 102 102');
 assert.match(svg.style.cssText,/position:absolute;top:clamp\(72px,23%,107px\);left:50%/);
 assert.match(svg.style.cssText,/z-index:5/);
 assert(!anchored.attributes.transform,'rally badge never needs camera projection');
@@ -253,7 +253,7 @@ for(const camera of [{width:932,height:430,zoom:NaN,matrix:{transformPoint(){ass
   Object.assign(mobile.scale.gameSize,{width,height});
   updateRallyPacenoteGuide(mobile);
   assert.equal(svg.style.display,'flex','visible with invalid/missing camera, any landscape viewport');
-  assert.equal(canvas.attributes.viewBox,'-51 -51 102 102');
+  assert.equal(canvas.attributes.viewBox,'0 0 102 102');
  }
 }
 mobile.cameras.main=savedCamera;
@@ -272,3 +272,57 @@ assert.equal(svg.style.display,'none');
 mobile.shutdown();
 assert.equal(svg.removed,true);
 console.log('PASS fixed DOM pace cue: timed Recalvi shape, no camera matrix, viewport resize, pause, finish and cleanup.');
+
+// Audited from the actual stage entrance to META, not isolated cue snapshots.
+// Strictly include quiet straights, curved approaches, and lateral variation.
+let samples=0,allNotes=0;
+for(const id of stages){
+ const t=prepareRallyCurveTrack(read(id));
+ const s=mock(id,t,{_recalviProcedureSetup:{generic:true},_recalviProcedure:{phase:'run'}});
+ s.checkpoints={cp1:t.checkpoints[0],cp2:t.checkpoints[1]};
+ s._raceHudDom={ownerDocument:{createElementNS:element,createElement:element},appendChild(n){this.arrow=n;}};
+ s.add.graphics=()=>assert.fail('stage should mount in the race HUD');
+ const g=s._rallyPacenoteGuide=mountRallyPacenoteGuide(s);
+ assert(g?.svg?.stage,id);
+ const scale=g.route.worldScale,gates=[s.checkpoints.cp1,s.checkpoints.cp2].map(gate=>
+  (isoraGateDistance(s.track.meta.centerline,s._ttCl.cum,gate)-s._ttCl.stageFrom)*METERS_PER_PX/scale);
+ const seen=new Set();let preview=0;
+ for(let m=0;m<g.route.length;m+=2){
+  const p=g.route.at(m),q=g.route.at(Math.min(g.route.length,m+1));
+  const length=Math.hypot(q.x-p.x,q.y-p.y)||1;
+  const off=Math.sin(m*.05)*(.30*t.trackWidth);
+  s.car.x=p.x-off*(q.y-p.y)/length;s.car.y=p.y+off*(q.x-p.x)/length;
+  s.car.body.velocity.x=kmhToPxps(65+20*Math.sin(m/80))*scale;
+  s._cpState=gates.filter(x=>m>=x).length;
+  updateRallyPacenoteGuide(s);++samples;
+  assert.equal(g.svg.root.style.display,'flex',id+' missing at '+m+' m');
+  assert.match(g.svg.ink.attributes.d,/^M.*L/);
+  if(g.active){seen.add(g.active);assert.equal(g.svg.root.attributes['data-rally-arrow-state'],'cue');}
+  else{preview++;assert.equal(g.svg.root.attributes['data-rally-arrow-state'],'preview');assert.equal(g.svg.ink.attributes.stroke,'#c2d6e0');}
+ }
+ assert.equal(seen.size,g.notes.length,id+' lost classified notes');
+ assert(preview>0,id+' missing neutral preview');
+ allNotes+=seen.size;
+ console.log('continuous stage',id,seen.size+' notes',preview+' neutral samples');
+ s.shutdown();
+}
+// Simulate the long Boquerón 360º override across its real route. The path
+// projector must continue while the mandatory badge is shown, so the first
+// curve after it is not lost or drawn from a branch before the roundabout.
+const round=mock('rally-laguna-boqueron-valle-guerra',prepareRallyCurveTrack(read('rally-laguna-boqueron-valle-guerra')),{_recalviProcedureSetup:{generic:true},_recalviProcedure:{phase:'run'}});
+round._raceHudDom={ownerDocument:{createElementNS:element,createElement:element},appendChild(n){this.arrow=n;}};
+round.checkpoints={cp1:round.track.meta.checkpoints[0],cp2:round.track.meta.checkpoints[1]};
+const roundGuide=round._rallyPacenoteGuide=mountRallyPacenoteGuide(round);
+const roundGates=[round.checkpoints.cp1,round.checkpoints.cp2].map(gate=>(isoraGateDistance(round.track.meta.centerline,round._ttCl.cum,gate)-round._ttCl.stageFrom)*METERS_PER_PX/roundGuide.route.worldScale);
+let calls=0;const project=roundGuide.projectStage;roundGuide.projectStage=(...args)=>{calls++;return project(...args);};const after=new Set();
+for(let m=0;m<roundGuide.route.length;m+=2){
+ const p=roundGuide.route.at(m);Object.assign(round.car,p);round._cpState=roundGates.filter(x=>m>=x).length;
+ round._mandatoryStageTurnShowing=m>=5660&&m<=5940;
+ updateRallyPacenoteGuide(round);
+ assert.equal(roundGuide.svg.root.style.display,round._mandatoryStageTurnShowing?'none':'flex');
+ if(m>5940&&roundGuide.active)after.add(roundGuide.active);
+}
+assert.equal(calls,Math.ceil(roundGuide.route.length/2),'projection stops during 360º');
+assert.deepEqual([...after],[...roundGuide.notes.filter(n=>n.enter>5940)],'notes after 360º remain reachable');
+round.shutdown();
+console.log('PASS continuous neutral route guidance',samples,'samples',allNotes,'classified notes; 360º priority preserved.');
