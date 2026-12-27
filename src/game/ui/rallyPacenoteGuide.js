@@ -2,6 +2,8 @@ import { isSoloRallyTrack,isoraGateDistance,rallyReferenceSpeedPxps } from '../t
 import { buildRallyPacenotes, upcomingRallyPacenote, rallyPacenoteArrow, rallyPacenoteTrack, pacenoteCircuitMetrics, pacenotePresence } from '../tracks/rallyPacenotes.js';
 import { pxToMeters, pxpsToKmh } from '../cars/speedUnits.js';
 import { IS_PROD_BUILD } from '../buildTarget.js';
+import {copilotAdviceEnabled} from './copilotPreferences.js';
+import {isIosStageDevice,mountStageDeviceGuide,paintStageDeviceGuide,hideStageDeviceGuide,reportStageDeviceGuide} from './rallyStageDeviceGuide.js';
 
 const RECALVI_CUES={minimumLead:48,keepAtEntry:14};
 const COLOR={bend:0x79ecff,tight:0xffcf64,hairpin:0xff5d68,preview:0xc2d6e0};
@@ -31,9 +33,17 @@ export function pacenoteGuideKind(scene,prod=IS_PROD_BUILD){
   return null;
 }
 
-export function mountRallyPacenoteGuide(scene){
-  const kind=pacenoteGuideKind(scene);
-  if(!kind)return null;
+// Real local stage identity is more reliable than an inherited mode/QA flag.
+// This dedicated recovery path is only for iOS; editors/replays remain excluded.
+export function wantsStageDeviceGuide(scene,prod=IS_PROD_BUILD){
+  const entry=scene._raceEntryData??{};
+  return !prod&&copilotAdviceEnabled()&&isIosStageDevice()&&isSoloRallyTrack(scene.trackKey)&&
+    !entry.testMode&&!entry.factorySpec&&!scene._isoraStudioTrack&&!scene._useFactorySpec&&
+    !scene._returnSceneData?.fromTrackStudioPreview&&!scene._tdrEmbeddedReplay&&!scene.statsEmbeddedReplay&&
+    !scene._replayActive&&!scene._tdrStatsReplay&&!scene._crafRaceLiveOnlineIntent&&!scene._crafRaceLiveRoomId&&
+    !scene._crafRaceLiveV2RoomId&&!scene._crafRaceDirectorPreview&&!scene._jinamarDuel;
+}
+function geometryFor(scene,kind){
   let center=scene.track?.meta?.centerline,metrics=scene._ttCl;
   if(!center?.length||!metrics)return null;
   if(kind==='circuit'){
@@ -44,18 +54,28 @@ export function mountRallyPacenoteGuide(scene){
   const worldScale=scene._sharedRallyScale??1;
   const notes=buildRallyPacenotes(center,metrics,worldScale);
   if(!notes.length&&kind!=='stage')return null;
-  if(kind==='stage'&&(!Number.isFinite(metrics.stageFrom)||!(metrics.stageTo>metrics.stageFrom)))return null;
-  // The installed iPhone PWA can draw the HUD even when a world-canvas
-  // overlay is missing. Paint the same road-anchored arrow in that HUD.
-  const svg=mountHudArrow(scene._raceHudDom,kind);
-  const arrow=svg?null:scene.add.graphics().setDepth(90).setVisible(false);
-  if(arrow)scene.uiCam?.ignore(arrow);
+  if(kind==='stage'&&(!Number.isFinite(metrics.stageFrom)||!(metrics.stageTo>metrics.stageFrom)||metrics.cum?.length!==center.length))return null;
   const route=rallyPacenoteTrack(center,metrics,worldScale);
   const gates=[scene.checkpoints?.cp1,scene.checkpoints?.cp2];
   const projectStage=kind==='stage'?route.timedProjector(gates.map(g=>isoraGateDistance(center,metrics.cum,g))):null;
-  const guide={kind,arrow,svg,notes,route,projectStage,active:null,drawn:null};
+  return {notes,route,projectStage};
+}
+export function mountRallyPacenoteGuide(scene){
+  if(!copilotAdviceEnabled())return null;
+  const device=wantsStageDeviceGuide(scene)?mountStageDeviceGuide(scene._raceHudDom?.ownerDocument??globalThis.document):null;
+  const kind=device?'stage':pacenoteGuideKind(scene);
+  if(!kind)return null;
+  let geometry=null;
+  if(device){try{geometry=geometryFor(scene,kind);}catch{}}else geometry=geometryFor(scene,kind);
+  // A missing runtime geometry must never be invisible on an iPhone. The
+  // device card can visibly report it and retry while the race is running.
+  if(!geometry&&!device)return null;
+  const svg=device?null:mountHudArrow(scene._raceHudDom,kind);
+  const arrow=(svg||device)?null:scene.add.graphics().setDepth(90).setVisible(false);
+  if(arrow)scene.uiCam?.ignore(arrow);
+  const guide={kind,arrow,svg,device,notes:[],route:null,projectStage:null,...geometry,active:null,drawn:null};
   scene.events.once('shutdown',()=>{
-    svg?.root.remove();
+    svg?.root.remove();device?.root.remove();
     if(scene._rallyPacenoteGuide===guide)scene._rallyPacenoteGuide=null;
   });
   return guide;
@@ -148,6 +168,7 @@ function placeHudArrow(svg,scene,cam,p,scale,stage){
 
 function hideArrow(g){
   g.arrow?.setVisible(false);
+  hideStageDeviceGuide(g.device);
   if(g.svg&&g.svg.root.style.display!=='none')g.svg.root.style.display='none';
   if(g.svg?.stage&&g.svg.state!=='hidden'){g.svg.root.setAttribute('data-rally-arrow-state','hidden');g.svg.state='hidden';}
 }
@@ -166,14 +187,28 @@ function draw(arrow,shape,color,presence) {
 export function updateRallyPacenoteGuide(scene){
   const g=scene._rallyPacenoteGuide;
   if(!g)return;
-  const {arrow,svg,notes,route}=g;
-  const car=scene.car,body=car?.body,cam=scene.cameras?.main;
+  const {arrow,svg,device}=g;
+  const car=device?(scene.carBody??scene.car):scene.car,body=car?.body,cam=scene.cameras?.main;
   const procedure=scene._recalviProcedure;
   const run=scene._recalviProcedureSetup?procedure?.phase==='run':true;
   const watching=!!scene._rallyBroadcast?.hud;
-  const eligible=run&&!watching&&(cam||svg?.stage)&&body&&scene._raceStarted&&scene.timing?.started&&
-    !scene._openStageFinished&&!scene._sessionReportOpen&&!scene._devModalOpen&&!scene._replayActive&&
-    !scene._stageWaitingForStart&&!scene._pauseMenuOpen&&!scene._tdrPauseMenuOpen;
+  const quiet=!scene._openStageFinished&&!scene._sessionReportOpen&&!scene._replayActive&&
+    !scene._pauseMenuOpen&&!scene._tdrPauseMenuOpen&&!scene._sessionFinalizing;
+  const phase=procedure?.phase;
+  const neutralPhase=['control','approach','hold','countdown','stop','done','missed'].includes(phase);
+  const deviceOnStage=!!device&&quiet&&!neutralPhase&&scene.timing?.started===true&&
+    (!scene._stageWaitingForStart||phase==='run')&&(!watching||phase==='run');
+  const eligible=device?deviceOnStage:run&&!watching&&(cam||svg?.stage)&&body&&scene._raceStarted&&scene.timing?.started&&
+    quiet&&!scene._devModalOpen&&!scene._stageWaitingForStart;
+  if(device&&quiet&&phase==='run'&&scene.timing?.started!==true){reportStageDeviceGuide(device,'C05');return;}
+  if(device&&eligible&&!g.route){
+    const now=performance.now();
+    if(g.retryAt==null||now>=g.retryAt){g.retryAt=now+1000;try{const next=geometryFor(scene,'stage');if(next)Object.assign(g,next);}catch{}}
+    if(!g.route){reportStageDeviceGuide(device,'C01');return;}
+  }
+  if(device&&eligible&&(!Number.isFinite(car?.x)||!Number.isFinite(car?.y))){reportStageDeviceGuide(device,'C02');return;}
+  if(!g.route){hideArrow(g);return;}
+  const {notes,route}=g;
   let cue=null,meters=NaN,speed=0;
   // Keep the already-authored event notice legible; the advisory guide never
   // changes a chicane, speed, clock or controls.
@@ -186,8 +221,9 @@ export function updateRallyPacenoteGuide(scene){
     if(!g.projectStage&&!scene.ttHud)scene._computeLapProgress01?.(car.x,car.y);
     const index=scene._ttProg?.idx;
     if(g.projectStage||Number.isInteger(index)){
-      meters=g.projectStage?g.projectStage(car.x,car.y,scene._cpState):route.project(car.x,car.y,index);
-      speed=pxpsToKmh(rallyReferenceSpeedPxps(scene,Math.hypot(body.velocity?.x||0,body.velocity?.y||0)));
+      if(device){try{meters=g.projectStage?.(car.x,car.y,scene._cpState);}catch{meters=NaN;}}
+      else meters=g.projectStage?g.projectStage(car.x,car.y,scene._cpState):route.project(car.x,car.y,index);
+      speed=pxpsToKmh(rallyReferenceSpeedPxps(scene,Math.hypot(body?.velocity?.x||0,body?.velocity?.y||0)));
       if(!showingChicane&&!scene._mandatoryStageTurnShowing)
         cue=upcomingRallyPacenote(notes,meters,speed,g.active,route.loop?route.length:0,procedure?RECALVI_CUES:null);
     }
@@ -197,7 +233,7 @@ export function updateRallyPacenoteGuide(scene){
   // in neutral ink instead of inventing a warning. A coloured note still takes
   // priority at its original speed-sensitive lead, and special roadbook
   // manoeuvres still own the display while they are active.
-  if(svg?.stage&&eligible&&!showingChicane&&!scene._mandatoryStageTurnShowing&&Number.isFinite(meters)){
+  if((svg?.stage||device)&&eligible&&!showingChicane&&!scene._mandatoryStageTurnShowing&&Number.isFinite(meters)){
     const classified=cue?.note??null;
     const station=Math.max(0,Math.min(Math.max(0,route.length-STAGE_PREVIEW_STEP_M),
       Math.floor(meters/STAGE_PREVIEW_STEP_M)*STAGE_PREVIEW_STEP_M));
@@ -207,17 +243,21 @@ export function updateRallyPacenoteGuide(scene){
       const shapeNote=classified??{enter:station,end:Math.min(route.length,station+STAGE_PREVIEW_DISTANCE_M)};
       g.shape=rallyPacenoteArrow(route,shapeNote);
       g.color=classified?COLOR[classified.severity]:COLOR.preview;
-      drawHudArrow(svg,g.shape,g.color);
+      if(svg)drawHudArrow(svg,g.shape,g.color);
       g.drawn=key;
       g.presence=null;
     }
     const presence=classified?pacenotePresence(speed):0;
-    if(g.presence!==presence){applyHudPresence(svg,presence);g.presence=presence;}
     const state=classified?'cue':'preview';
-    if(svg.state!==state){svg.root.setAttribute('data-rally-arrow-state',state);svg.state=state;}
-    if(svg.root.style.display!=='flex')svg.root.style.display='flex';
+    if(device){paintStageDeviceGuide(device,g.shape,g.color,presence,state);g.presence=presence;}
+    else{
+      if(g.presence!==presence){applyHudPresence(svg,presence);g.presence=presence;}
+      if(svg.state!==state){svg.root.setAttribute('data-rally-arrow-state',state);svg.state=state;}
+      if(svg.root.style.display!=='flex')svg.root.style.display='flex';
+    }
     return;
   }
+  if(device&&eligible&&!showingChicane&&!scene._mandatoryStageTurnShowing){reportStageDeviceGuide(device,'C02');return;}
   if(!cue){
     g.active=null;
     hideArrow(g);

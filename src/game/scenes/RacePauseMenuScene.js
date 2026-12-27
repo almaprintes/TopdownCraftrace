@@ -1,3 +1,7 @@
+import {IS_PROD_BUILD} from '../buildTarget.js';
+import {isSoloRallyTrack} from '../tracks/rallyDrivingProfile.js';
+import {snapshotStageGuide} from '../ui/rallyStageDeviceGuide.js';
+import {copilotAdviceEnabled} from '../ui/copilotPreferences.js';
 import {mountRacePauseUi} from '../ui/racePauseUi.js';
 import {followStoryCircuitCar} from '../story/storyCircuitCamera.js';
 import {returnFromRace} from '../navigation/gameNavigation.js';
@@ -148,6 +152,7 @@ export class RaceScene extends CurrentRaceScene {
 
   _openPauseMenu() {
     if (this._pauseMenuOpen || typeof document === 'undefined') return;
+    const copilotAudit=!IS_PROD_BUILD&&isSoloRallyTrack(this.trackKey)?snapshotStageGuide(this,copilotAdviceEnabled()):null;
     this._pauseMenuOpen = true;
     this._pauseStartedAt = performance.now();
     try { this.physics?.world?.pause?.(); } catch (_) {}
@@ -156,6 +161,7 @@ export class RaceScene extends CurrentRaceScene {
     const preview=this._testMode&&this._returnSceneData?.fromTrackStudioPreview;
     const ui=mountRacePauseUi({
       legacyActions:true,
+      onCopilotAudit:copilotAudit?()=>copilotAudit:null,
       finishLabel:'FIN DE SESIÓN · INFORME',
       abandonLabel:preview?'VOLVER A TRACK STUDIO':'SALIR AL MENÚ',
       onContinue:()=>this._closePauseMenu(true),

@@ -1,7 +1,8 @@
 import './racePauseUi.css';
 import './racingMenu.css';
+import {t} from '../i18n/index.js';
 
-export function mountRacePauseUi({onContinue=()=>{},onCaptureWorld=()=>{},onCaptureTechnical=()=>{},onFinish=()=>{},onAbandon=()=>{},onTimingAudit=null,carBadge=null,legacyActions=false,finishLabel=null,abandonLabel=null}={}){
+export function mountRacePauseUi({onContinue=()=>{},onCaptureWorld=()=>{},onCaptureTechnical=()=>{},onFinish=()=>{},onAbandon=()=>{},onTimingAudit=null,onCopilotAudit=null,carBadge=null,legacyActions=false,finishLabel=null,abandonLabel=null}={}){
   if(typeof document==='undefined')return null;
   const root=document.createElement('div');
   root.className='tdr-race-pause';
@@ -26,8 +27,10 @@ export function mountRacePauseUi({onContinue=()=>{},onCaptureWorld=()=>{},onCapt
             <button type="button" data-a="world">CAPTURA MUNDO</button>
             <button type="button" data-a="technical">CAPTURA TÉCNICA</button>
             ${typeof onTimingAudit==='function'?'<button type="button" class="wide" data-a="timing">INFORME DEL CRONÓMETRO · DEV</button>':''}
+            ${typeof onCopilotAudit==='function'?`<button type="button" class="wide" data-a="copilot">${t('settings.copilotAudit')}</button>`:''}
           </div>
           <textarea class="tdr-race-timing-output" data-a="timingOutput" readonly hidden aria-label="Informe técnico de cruce por meta"></textarea>
+          ${typeof onCopilotAudit==='function'?`<textarea class="tdr-race-timing-output" data-a="copilotOutput" readonly hidden aria-label="${t('settings.copilotAuditOutput')}"></textarea>`:''}
           <p class="tdr-race-pause-note">Las capturas se realizan con la pausa cerrada y el HUD oculto.</p>
         </details>
         <div class="tdr-race-pause-car"></div>
@@ -71,6 +74,12 @@ export function mountRacePauseUi({onContinue=()=>{},onCaptureWorld=()=>{},onCapt
     try{const copied=navigator?.clipboard?.writeText?.(output.value);
       copied?.catch?.(()=>{});
     }catch{}
+  });
+  if(typeof onCopilotAudit==='function')bind('copilot',()=>{
+    const output=root.querySelector('[data-a="copilotOutput"]');if(!output)return;
+    try{output.value=String(onCopilotAudit()||'');}catch{output.value='C00';}
+    output.hidden=false;output.focus?.();output.select?.();
+    try{navigator?.clipboard?.writeText?.(output.value)?.catch?.(()=>{});}catch{}
   });
   root.addEventListener('touchmove',event=>{
     if(!event.target?.closest?.('.tdr-race-pause-body'))event.preventDefault();

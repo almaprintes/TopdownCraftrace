@@ -326,3 +326,76 @@ assert.equal(calls,Math.ceil(roundGuide.route.length/2),'projection stops during
 assert.deepEqual([...after],[...roundGuide.notes.filter(n=>n.enter>5940)],'notes after 360º remain reachable');
 round.shutdown();
 console.log('PASS continuous neutral route guidance',samples,'samples',allNotes,'classified notes; 360º priority preserved.');
+
+// Physical iPhone recovery path: independent HTML Canvas2D, no HUD parent,
+// no world camera or legacy mode/test flag, and a visible diagnostic rather
+// than a blank display when a runtime dependency is missing.
+const navDesc=Object.getOwnPropertyDescriptor(globalThis,'navigator');
+Object.defineProperty(globalThis,'navigator',{configurable:true,value:{userAgent:'iPhone',platform:'iPhone',maxTouchPoints:5}});
+function mockDeviceDocument(with2d=true){
+ const makeStyle=()=>({priorities:{},setProperty(k,v,p=''){this[k]=v;this.priorities[k]=p;},getPropertyValue(k){return this[k]??'';},getPropertyPriority(k){return this.priorities[k]??'';}});
+ const context={strokes:0,setTransform(){},clearRect(){},beginPath(){},moveTo(){},lineTo(){},stroke(){this.strokes++;}};
+ const make=tag=>({tag,style:makeStyle(),attributes:{},children:[],isConnected:false,setAttribute(k,v){this.attributes[k]=String(v);},
+  append(...nodes){for(const node of nodes)this.appendChild(node);},appendChild(n){this.children.push(n);n.isConnected=true;return n;},remove(){this.isConnected=false;},
+  ...(tag==='canvas'?{getContext:()=>with2d?context:null}:{})});
+ const body=make('body');body.isConnected=true;
+ return {body,context,createElement:make};
+}
+let handsetSamples=0,handsetNotes=0;
+try{
+ for(const id of stages){
+  const t=prepareRallyCurveTrack(read(id)),doc=mockDeviceDocument();
+  const s=mock(id,t,{_testMode:true,_tdrGameMode:'duel',_raceEntryData:{gameMode:'timeattack'},_raceStarted:false,
+   _recalviProcedureSetup:{generic:true},_recalviProcedure:{phase:'run'},_raceHudDom:{ownerDocument:doc}});
+  // The actual official runtime gate structure, not the editor array.
+  s.checkpoints={cp1:t.checkpoints[0],cp2:t.checkpoints[1]};
+  const g=s._rallyPacenoteGuide=mountRallyPacenoteGuide(s);assert(g?.device&&!g.svg&&!g.arrow,id);
+  assert.equal(doc.body.children[0],g.device.root,'body overlay is independent of the instrument HUD');
+  const scale=g.route.worldScale,gates=[s.checkpoints.cp1,s.checkpoints.cp2].map(gate=>(isoraGateDistance(s.track.meta.centerline,s._ttCl.cum,gate)-s._ttCl.stageFrom)*METERS_PER_PX/scale);
+  const seen=new Set();
+  for(let m=0;m<g.route.length;m+=3){
+   Object.assign(s.car,g.route.at(m));s._cpState=gates.filter(x=>m>=x).length;s.car.body.velocity.x=kmhToPxps(85)*scale;
+   updateRallyPacenoteGuide(s);++handsetSamples;
+   assert.equal(g.device.root.style.display,'flex',id+' missing at '+m+' m');
+   assert.equal(g.device.root.style.getPropertyPriority('display'),'important');
+   assert.equal(g.device.root.attributes['data-rally-arrow-renderer'],'2d');
+   if(g.active)seen.add(g.active);
+  }
+  assert.equal(seen.size,g.notes.length,id+' missing classified cue');handsetNotes+=seen.size;
+  assert(doc.context.strokes>0);s._mandatoryStageTurnShowing=true;updateRallyPacenoteGuide(s);assert.equal(g.device.root.style.display,'none');
+  s._mandatoryStageTurnShowing=false;s._pauseMenuOpen=true;updateRallyPacenoteGuide(s);assert.equal(g.device.root.style.display,'none');
+  s._pauseMenuOpen=false;g.device.root.remove();updateRallyPacenoteGuide(s);assert.equal(g.device.root.isConnected,true);
+  s.shutdown();assert.equal(g.device.root.isConnected,false);
+ }
+ const trial=mock(stages[0],prepareRallyCurveTrack(read(stages[0]))),doc=mockDeviceDocument(false),metrics=trial._ttCl;
+ trial._raceHudDom={ownerDocument:doc};trial._ttCl=null;
+ const g=trial._rallyPacenoteGuide=mountRallyPacenoteGuide(trial);assert(g.device&&!g.route);
+ updateRallyPacenoteGuide(trial);assert.equal(g.device.label.textContent,'COPILOTO · C01');
+ trial._ttCl=metrics;g.retryAt=0;updateRallyPacenoteGuide(trial);assert(g.route);
+ assert.equal(g.device.root.attributes['data-rally-arrow-renderer'],'svg-image');assert.match(g.device.fallback.src,/^data:image\/svg\+xml/);
+ trial._recalviProcedure={phase:'run'};trial.timing.started=false;updateRallyPacenoteGuide(trial);assert.equal(g.device.label.textContent,'COPILOTO · C05');
+ trial.shutdown();
+ const editor=mock(stages[0],read(stages[0]),{_testMode:true,_raceEntryData:{testMode:true},_raceHudDom:{ownerDocument:doc}});
+ assert.equal(mountRallyPacenoteGuide(editor),null);
+ const circuit=mock('track01',read('track01'));assert.equal(mountRallyPacenoteGuide(circuit).device,null);
+}finally{
+ if(navDesc)Object.defineProperty(globalThis,'navigator',navDesc);else delete globalThis.navigator;
+}
+console.log('PASS iPhone independent 2D stage guidance',handsetSamples,'samples',handsetNotes,'notes; fallback, diagnostics, cleanup.');
+
+// The new switch is opt-out, not opt-in, for every existing device. It never
+// touches mandatory roadbook notices, track geometry or competition state.
+const {copilotAdviceEnabled}=await import('../src/game/ui/copilotPreferences.js');
+for(const [raw,wanted] of [['{}',true],['not json',true],['{"controls":{"copilotAdvice":null}}',true],['{"controls":{"copilotAdvice":true}}',true],['{"controls":{"copilotAdvice":false}}',false]])
+ assert.equal(copilotAdviceEnabled({getItem:()=>raw}),wanted);
+const storageDesc=Object.getOwnPropertyDescriptor(globalThis,'localStorage');
+try{
+ Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:()=>'{"controls":{"copilotAdvice":false}}'}});
+ assert.equal(mountRallyPacenoteGuide(mock(stages[0],read(stages[0]))),null);
+ assert.equal(mountRallyPacenoteGuide(mock('track01',read('track01'))),null);
+}finally{
+ if(storageDesc)Object.defineProperty(globalThis,'localStorage',storageDesc);else delete globalThis.localStorage;
+}
+const settingsSource=readFileSync(new URL('../src/game/scenes/SettingsDomScene.js',import.meta.url),'utf8');
+assert.match(settingsSource,/copilotAdvice:true/);assert.match(settingsSource,/data-copilot-advice/);assert.match(settingsSource,/\['controls','copilotAdvice'\],enabled/);
+console.log('PASS optional copilot switch defaults on, can disable advisory arrows only.');

@@ -3,6 +3,7 @@ import Phaser from 'phaser';
 import {observeAppHeader,appBackLabel} from '../ui/TdrAppHeader.js';
 import { defaultControlLayout, saveControlLayout, resetControlLayout, sanitizeLayoutPoint } from '../controls/controlLayout.js';
 import { t, getLanguage } from '../i18n/index.js';
+import { IS_PROD_BUILD } from '../buildTarget.js';
 import settingsPremiumCss from '../ui/settings-premium.css?inline';
 import settingsChooserCss from '../ui/settings-racing-chooser.css?inline';
 
@@ -10,7 +11,7 @@ const STORAGE_KEY='tdr2:settings';
 const AUDIO_EVENT='tdr2:audio-settings';
 
 const defaults={
-  controls:{scheme:'touch',steeringMode:'stick',sensitivity:1,deadZone:.1,invertSteer:false,leftHanded:false,layouts:{}},
+  controls:{scheme:'touch',steeringMode:'stick',sensitivity:1,deadZone:.1,invertSteer:false,leftHanded:false,copilotAdvice:true,layouts:{}},
   video:{quality:'high',targetFps:60,showFPS:false,particles:true,renderScale:'normal'},
   audio:{master:1,engine:1,effects:.45,impacts:.8,profile:'per_car',mute:false}
 };
@@ -120,13 +121,16 @@ export class SettingsScene extends Phaser.Scene{
     if(tab==='controls'){
       body.innerHTML=`<div class="s2grid">
         <section class="s2card wide"><div class="s2label">${t('settings.steeringMode')}</div><div class="s2desc">${t('settings.steeringModeDesc')}</div><div class="s2row" data-choice="steer">${this._choiceWrap([['stick',`◉ ${t('settings.stick')}`],['buttons',`◀ ▶ ${t('settings.buttons')}`],['wheel',`◉ ${t('settings.wheel')}`],['gamepad',`🎮 ${t('settings.gamepad')}`]],c.steeringMode)}</div></section>
+        ${!IS_PROD_BUILD?`<section class="s2card wide" data-copilot-advice><div class="s2label">${t('settings.copilotAdvice')}</div><div class="s2desc">${t('settings.copilotAdviceDesc')}</div><div class="s2row"><button type="button" class="s2switch ${c.copilotAdvice!==false?'on':''}" role="switch" aria-label="${t('settings.copilotAdvice')}" aria-checked="${c.copilotAdvice!==false}"><i></i></button></div></section>`:''}
         <section class="s2card wide"><div class="s2label">${t('settings.screenLayout')}</div><div class="s2desc">${t('settings.screenLayoutDesc')}</div><div class="s2row"><button class="s2cta" data-customize ${c.steeringMode==='gamepad'?'disabled':''}>✥ ${t('settings.customizeControls')}</button><span class="s2note">${t('settings.screenLayoutNote')}</span></div></section>
-        <section class="s2card"><div class="s2label">${t('settings.leftHanded')}</div><div class="s2desc">${t('settings.leftHandedDesc')}</div><div class="s2row"><span class="s2note">${t('settings.leftHandedNote')}</span><button class="s2switch ${c.leftHanded?'on':''}"><i></i></button></div></section>
-        <section class="s2card"><div class="s2label">${t('settings.invertSteering')}</div><div class="s2desc">${t('settings.invertSteeringDesc')}</div><div class="s2row"><button class="s2switch ${c.invertSteer?'on':''}"><i></i></button></div></section>
+        <section class="s2card" data-left-handed><div class="s2label">${t('settings.leftHanded')}</div><div class="s2desc">${t('settings.leftHandedDesc')}</div><div class="s2row"><span class="s2note">${t('settings.leftHandedNote')}</span><button class="s2switch ${c.leftHanded?'on':''}"><i></i></button></div></section>
+        <section class="s2card" data-invert-steer><div class="s2label">${t('settings.invertSteering')}</div><div class="s2desc">${t('settings.invertSteeringDesc')}</div><div class="s2row"><button class="s2switch ${c.invertSteer?'on':''}"><i></i></button></div></section>
         <section class="s2card wide"><div class="s2label">${t('settings.sensitivity')}</div><div class="s2desc">${t('settings.sensitivityDesc')}</div><div class="s2row"><input class="s2range" type="range" min="0.4" max="1.4" step="0.05" value="${c.sensitivity}"><span class="s2val">${Math.round(c.sensitivity*100)}%</span></div></section>
       </div>`;
       body.querySelector('[data-choice="steer"]').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;c.steeringMode=b.dataset.v;c.scheme=c.steeringMode==='gamepad'?'gamepad':'touch';save(this.settings);this._renderTab('controls');};
-      this._switch(body.querySelectorAll('.s2card')[2],['controls','leftHanded']);this._switch(body.querySelectorAll('.s2card')[3],['controls','invertSteer']);
+      this._switch(body.querySelector('[data-left-handed]'),['controls','leftHanded']);this._switch(body.querySelector('[data-invert-steer]'),['controls','invertSteer']);
+      const advice=body.querySelector('[data-copilot-advice] .s2switch');
+      if(advice)advice.onclick=()=>{const enabled=c.copilotAdvice===false;this._set(['controls','copilotAdvice'],enabled);this._toggleEl(advice,enabled);advice.setAttribute('aria-checked',String(enabled));};
       const r=body.querySelector('.s2range'),val=body.querySelector('.s2val');r.oninput=()=>{c.sensitivity=Number(r.value);val.textContent=`${Math.round(c.sensitivity*100)}%`;save(this.settings);};
       body.querySelector('[data-customize]').onclick=()=>this._openCalibration();
     }

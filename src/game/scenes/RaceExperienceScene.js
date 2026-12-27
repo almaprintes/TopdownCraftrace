@@ -1,3 +1,6 @@
+import {isSoloRallyTrack} from '../tracks/rallyDrivingProfile.js';
+import {snapshotStageGuide} from '../ui/rallyStageDeviceGuide.js';
+import {copilotAdviceEnabled} from '../ui/copilotPreferences.js';
 import {finishFreePractice} from '../story/practiceFinish.js';
 import {returnFromRace} from '../navigation/gameNavigation.js';
 import {presentDuelFinish} from '../localDuel/duelUi.js';
@@ -177,12 +180,14 @@ export class RaceScene extends CurrentRaceScene {
   _openPauseMenu(){
     if(this._experienceResumeUi)return this._experienceResumeUi.root;
     if(this._experiencePauseUi?.root?.isConnected)return this._experiencePauseUi.root;
+    const copilotAudit=!IS_PROD_BUILD&&isSoloRallyTrack(this.trackKey)?snapshotStageGuide(this,copilotAdviceEnabled()):null;
     this._tdrPauseMenuOpen=true;
     // Start only once, even when capture temporarily rebuilds the pause menu.
     beginRacePauseClock(this);
     try{this.physics?.world?.pause?.();}catch{}
     if(!this._experienceHiddenUi)this._experienceHiddenUi=hideRaceUi(this);
     const ui=mountRacePauseUi({
+      onCopilotAudit:copilotAudit?()=>copilotAudit:null,
       carBadge:this._raceHudDom?.querySelector('.tdr-race-car-id'),
       onContinue:()=>this._continuePauseMenu(),
       onCaptureWorld:()=>this._runPauseCapture('world'),

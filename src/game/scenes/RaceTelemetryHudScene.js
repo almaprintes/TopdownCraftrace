@@ -1,7 +1,7 @@
 import {isStoryCircuitCamera} from '../story/storyCircuitCamera.js';
 import { RaceScene as CurrentRaceScene } from './RaceMobilePerformanceScene.js';
 import { mountRaceInstrumentHud, updateRaceInstrumentHud, destroyRaceInstrumentHud } from '../ui/raceInstrumentHud.js';
-import { mountRallyPacenoteGuide, updateRallyPacenoteGuide } from '../ui/rallyPacenoteGuide.js';
+import { mountRallyPacenoteGuide, updateRallyPacenoteGuide, wantsStageDeviceGuide } from '../ui/rallyPacenoteGuide.js';
 import {mountMandatoryStageTurnNotice,updateMandatoryStageTurnNotice} from '../ui/mandatoryStageTurnNotice.js';
 import { mountRaceDevFrameDiagnostics } from '../dev/iosRaceFrameDiagnostics.js';
 import { setDevRaceTextRenderMode } from '../ui/htmlTextRuntime.js';
@@ -50,6 +50,21 @@ export class RaceScene extends CurrentRaceScene {
     retireLegacyRaceUi(this);
     mountRaceInstrumentHud(this);
     this._rallyPacenoteGuide=mountRallyPacenoteGuide(this);
+    // On iPhone, run the advisory layer from the Scene event as well as the
+    // outer frame fallback. This catches alternate wrapper update paths and
+    // never depends on a Phaser world draw or the normal HUD text renderer.
+    this._rallyDeviceFrame=null;
+    if(wantsStageDeviceGuide(this)){
+      const tick=time=>{
+        if(this._rallyDeviceFrame===time)return;
+        this._rallyDeviceFrame=time;
+        if(!this._rallyPacenoteGuide)this._rallyPacenoteGuide=mountRallyPacenoteGuide(this);
+        updateRallyPacenoteGuide(this);
+      };
+      this._rallyDeviceTick=tick;
+      this.events.on('update',tick);
+      this.events.once('shutdown',()=>{this.events.off('update',tick);this._rallyDeviceTick=null;});
+    }else this._rallyDeviceTick=null;
     this._mandatoryStageTurnShowing=false;
     this._mandatoryStageTurnNotice=mountMandatoryStageTurnNotice(this);
     updateRaceInstrumentHud(this,100);
@@ -66,7 +81,8 @@ export class RaceScene extends CurrentRaceScene {
   update(time,delta){
     const result=super.update(time,delta);
     this._mandatoryStageTurnShowing=updateMandatoryStageTurnNotice(this);
-    updateRallyPacenoteGuide(this);
+    if(this._rallyDeviceTick)this._rallyDeviceTick(time);
+    else updateRallyPacenoteGuide(this);
     if(!this._tdrDiagnosticHudOff)updateRaceInstrumentHud(this,delta);
     return result;
   }
