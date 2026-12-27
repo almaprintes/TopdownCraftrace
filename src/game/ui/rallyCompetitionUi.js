@@ -1,6 +1,7 @@
 import {attachWorkshopNotice,settleCurrentWorkshop} from './competitionWorkshopNotice.js';
 import {returnFromRace} from '../navigation/gameNavigation.js';
 import {IS_PROD_BUILD} from '../buildTarget.js';
+import {prepareRallyRaceLaunch,recoverRallyLoad} from '../rally/rallyLoadRecovery.js';
 import {procedureOrder,RECALVI_PROCEDURE_TRACK} from '../rally/recalviProcedure.mjs';
 import {getRallyCompetitionEdition} from '../rally/rallyCompetition.mjs';
 import {withRallyCompetition} from '../rally/rallyCompetitionPersistence.mjs';
@@ -39,6 +40,25 @@ const prepareEntry=(options,rallyId,begin=null)=>localCompetition(options,rallyI
   const entry=comp.launch(rallyId);
   return {...entry,active:comp.getActive(rallyId)};
 });
+// The lazy race bundle is shared by every track. A deployment can replace
+// its hash while an older menu is open; retry, then reopen the same sheet
+// in a fresh document before creating or launching any competition attempt.
+async function warmRallyStart(scene,rallyId,opts,ui=null){
+  const result=await prepareRallyRaceLaunch({
+    warmRace:()=>globalThis.__tdrWarmRaceScene?.(),
+    resourceFailed:()=>globalThis.__tdrRaceResourceFailed===true,
+    isCurrent:()=>scene.sys?.isActive?.()!==false&&(!ui||ui.dialog.isConnected),
+    recover:()=>{
+      if(IS_PROD_BUILD)return false;
+      if(ui)ui.status.textContent=T('Actualizando la carga sin perder tu selección…','Refreshing without losing your selection…');
+      try{return recoverRallyLoad({selection:{rallyId,...opts},storage:globalThis.sessionStorage,location:globalThis.location});}catch{return false;}
+    }
+  });
+  if(result==='failed')throw Error(globalThis.__tdrRaceResourceFailed===true
+    ?T('No se pudo cargar el módulo de carrera. Reabre el juego y conserva tu partida.','Could not load the race module. Reopen the game; your save is intact.')
+    :T('No se pudo cargar la carrera. Puedes reintentar.','The race could not load. You can retry.'));
+  return result==='ready';
+}
 const entryActive=entry=>entry?.active&&entry.active.id===entry.attemptId?entry.active:null;
 const seasonCar='helix_spark';
 const careers=()=>buildAiPilotCareers(readAiCareer(currentAiCareerScope()));
@@ -99,7 +119,7 @@ function summary(ui,edition,attempt){
 }
 export async function resumeRatedRally(scene,rallyId){
   try{
-    if(await globalThis.__tdrWarmRaceScene?.()!==true)throw Error('warmup');
+    if(!await warmRallyStart(scene,rallyId,{rated:true,soloTrackId:null}))return;
     if(scene.sys?.isActive?.()===false)return;
     const context=await prepareEntry({rated:true,soloTrackId:null},rallyId);
     if(scene.sys?.isActive?.()!==false)route(scene,context);
@@ -172,8 +192,7 @@ export function openRallyCompetition(scene,rallyId,options={}){
     }
     ui.button(active?T('Continuar','Resume'):opts.soloTrackId?(opts.rated?T('Correr tramo contra la IA','Race stage against AI'):T('Correr tramo en solitario','Race stage solo')):opts.rated?T('Correr rally contra la IA','Race full rally against AI'):T('Correr rally completo','Race full rally'),async()=>{
       ui.status.textContent=T('Preparando salida…','Preparing the start…');
-      if(await globalThis.__tdrWarmRaceScene?.()!==true)
-        throw Error(T('No se pudo cargar la carrera. Puedes reintentar.','The race could not load. You can retry.'));
+      if(!await warmRallyStart(scene,rallyId,opts,ui))return;
       if(!ui.dialog.isConnected||scene.sys?.isActive?.()===false)return;
       const begin=active?null:{car,options:opts.rated?{eloSnapshot:leagueSeed(),repetitions:readAiRouteRepetitions(currentAiCareerScope(),edition.stages.map(s=>s.trackId))}:{}};
       const context=await prepareEntry(opts,rallyId,begin);
@@ -194,8 +213,7 @@ export function openRallyCompetition(scene,rallyId,options={}){
       launch.type='button';launch.onclick=async()=>{
         if(launch.disabled)return;launch.disabled=true;
         try{
-          if(await globalThis.__tdrWarmRaceScene?.()!==true)
-            throw Error(T('No se pudo cargar la carrera. Puedes reintentar.','The race could not load. You can retry.'));
+          if(!await warmRallyStart(scene,rallyId,opts,ui))return;
           if(!ui.dialog.isConnected||scene.sys?.isActive?.()===false)return;
           scene.scene.start('race',{gameMode:'timeattack',trackKey:RECALVI_PROCEDURE_TRACK,carId:seasonCar,
             recalviProcedure:{solo:!opts.rated,humanElo:readCurrentPlayerAiElo(currentAiCareerScope()),reverse:order.value==='reverse',seed:newAiRaceId()}});

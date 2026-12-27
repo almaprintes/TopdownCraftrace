@@ -1,6 +1,7 @@
 import {currentAiCareerScope} from '../ai/aiPilotCareerScope.js';
 import {settleStandaloneJinamarWorkshop} from '../ai/circuitWorkshopRuntime.js';
 import {openRallyCompetition} from '../ui/rallyCompetitionUi.js';
+import {normalizeRallyLoadRecovery} from '../rally/rallyLoadRecovery.js';
 import {getRallyEdition} from '../rally/rallyEditions.mjs';
 import { IS_PROD_BUILD } from '../buildTarget.js';
 import {presentJinamarDuelIntro} from '../ui/jinamarDuelIntro.js';
@@ -74,6 +75,7 @@ export class TrackGarageScene extends CurrentTrackGarageScene {
     this._localAiRallyContinue=this._localAiRallyMode&&getRallyEdition(data.localAiRallyContinue)?data.localAiRallyContinue:null;
     this._rallyCompetitionReturn=!IS_PROD_BUILD&&typeof data.rallyCompetitionReturn==='string'?data.rallyCompetitionReturn:null;
     this._rallyReturnTrack=!IS_PROD_BUILD&&typeof data.rallyReturnTrack==='string'?data.rallyReturnTrack:null;
+    this._rallyLoadRecovery=this._rallyCatalogOnly?normalizeRallyLoadRecovery(data.rallyLoadRecovery):null;
   }
 
   create(){

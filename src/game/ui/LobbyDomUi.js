@@ -1,4 +1,5 @@
 import {profileReturn} from '../navigation/gameNavigation.js';
+import {takeRallyLoadRecovery} from '../rally/rallyLoadRecovery.js';
 import {duelEnabled} from '../localDuel/duelState.js';
 import {mountRaceProgram} from '../localDuel/duelUi.js';
 import {getEquippedCarSkin} from '../skins/carSkins.js';
@@ -244,7 +245,18 @@ export function installLobbyDom(scene) {
         if(!scene._raceDeparturePending)mountRaceProgram(scene,root,modeButton);
       });
       root.querySelector('.tdr-lobby-right')?.prepend(modeButton);
-      if(scene._entryGameProgram){
+      let rallyRecovery=null;
+      if(!IS_PROD_BUILD&&!scene._entryOnlineInvite){
+        try{rallyRecovery=takeRallyLoadRecovery({storage:sessionStorage,location});}catch{}
+      }
+      if(rallyRecovery){
+        scene._entryGameProgram=null;
+        requestAnimationFrame(()=>{
+          if(root.isConnected&&scene.sys?.isActive?.()!==false)
+            scene.scene.start('TrackGarageScene',{mode:'player',rallyCatalogOnly:true,
+              rallyCompetitionReturn:rallyRecovery.rallyId,rallyReturnTrack:rallyRecovery.soloTrackId,rallyLoadRecovery:rallyRecovery});
+        });
+      }else if(scene._entryGameProgram){
         const initial=scene._entryGameProgram,setup=scene._entryGameProgramSetup;scene._entryGameProgram=null;
         mountRaceProgram(scene,root,modeButton,{initial,setup,focusSettings:scene._focusModeSettings,onlineRoom:scene._entryOnlineRoom,onlineInvite:scene._entryOnlineInvite});
         scene._entryOnlineRoom=null;

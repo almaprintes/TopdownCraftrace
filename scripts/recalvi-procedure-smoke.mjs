@@ -62,8 +62,9 @@ console.log('PASS Recalvi STOP pace: unrestricted link above 60 m, progressive f
 // Regression: execute the real rally sheet button handlers and pass their
 // payloads to the same solo/rated decision used in the official procedure.
 const {runInNewContext}=await import('node:vm');
+const {prepareRallyRaceLaunch,recoverRallyLoad,takeRallyLoadRecovery}=await import('../src/game/rally/rallyLoadRecovery.js');
 const {isSoloRallyProcedure}=await import('../src/game/rally/recalviProcedure.mjs');
-const {createRallyCompetition,getRallyCompetitionEdition}=await import('../src/game/rally/rallyCompetition.mjs');
+const {createRallyCompetition,getRallyCompetitionEdition,RALLY_EDITIONS}=await import('../src/game/rally/rallyCompetition.mjs');
 const {AI_ELO_PILOTS}=await import('../src/game/ai/craftraceAiEloLeague.js');
 const {makeRallyBroadcastClock,advanceRallyBroadcast,finishRallyBroadcastClock,
  rallyBroadcastLineArrival,rallyBroadcastStopExpired}=await import('../src/game/rally/rallyBroadcastClock.js');
@@ -84,7 +85,7 @@ const document={body:root,createElement:t=>new Element(t),querySelector:()=>root
 let uid=0;
 const storage=new Map([['tdr2:carId','helix_spark']]);
 const localStorage={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)};
-const env={AI_ELO_PILOTS,document,localStorage,IS_PROD_BUILD:false,getLanguage:()=>'es',
+const env={AI_ELO_PILOTS,document,localStorage,prepareRallyRaceLaunch,recoverRallyLoad,IS_PROD_BUILD:false,getLanguage:()=>'es',
   getRallyCompetitionEdition,RECALVI_PROCEDURE_TRACK,getTrackPublicName:id=>id,
   currentAiCareerScope:()=>'scope:account:qa',savedRaceControlIdentity:()=>null,getPilotProfile:()=>({id:'qa'}),
   settleCurrentWorkshop:()=>{},readAiCareer:()=>[],buildAiPilotCareers:()=>AI_ELO_PILOTS,
@@ -117,6 +118,52 @@ for(const full of [false,true]){
   root.children[0].remove();
  }
 }
+// Shared lazy chunk failure on Villa de San Juan de la Rambla: two attempts
+// then refresh only the test document, restore the exact stage and mode, and
+// prove no competition attempt was written/launched before the scene existed.
+const transient=new Map();
+env.sessionStorage={getItem:k=>transient.get(k)??null,setItem:(k,v)=>transient.set(k,v),removeItem:k=>transient.delete(k)};
+env.location={href:'https://almaprintes.github.io/TopdownCraftrace/dev/',replace(url){this.href=url;}};
+let attempts=0;env.__tdrWarmRaceScene=async()=>{attempts++;return false;};env.__tdrRaceResourceFailed=true;
+const count=launches.length,before=JSON.stringify([...storage]);
+open(scene,'norte',{rated:false,soloTrackId:'rally-norte-san-juan-de-la-rambla'});
+await click('Correr tramo en solitario');
+assert.equal(attempts,2);assert.equal(launches.length,count);assert.equal(JSON.stringify([...storage]),before);
+assert.match(env.location.href,/rallyUpdate=/);
+const recovered=takeRallyLoadRecovery({storage:env.sessionStorage,location:env.location});
+assert.deepEqual(recovered,{rallyId:'norte',soloTrackId:'rally-norte-san-juan-de-la-rambla',rated:false});
+assert.equal(takeRallyLoadRecovery({storage:env.sessionStorage,location:env.location}),null);
+root.children[0].remove();
+env.__tdrWarmRaceScene=async()=>true;env.__tdrRaceResourceFailed=false;
+open(scene,recovered.rallyId,recovered);await click('Correr tramo en solitario');
+assert.equal(launches.at(-1).trackKey,recovered.soloTrackId);assert.equal(launches.at(-1).rallyCompetitionEntry.rated===true,false);
+root.children[0].remove();
+// A one-off network error recovers in-place; other errors never reload.
+let n=0,reloads=0;
+assert.equal(await prepareRallyRaceLaunch({warmRace:async()=>++n===2,resourceFailed:()=>true,isCurrent:()=>true,recover:()=>{reloads++;return true;}}),'ready');
+assert.equal(reloads,0);
+assert.equal(await prepareRallyRaceLaunch({warmRace:async()=>false,resourceFailed:()=>false,isCurrent:()=>true,recover:()=>{reloads++;return true;}}),'failed');
+assert.equal(reloads,0);
+assert.equal(recoverRallyLoad({selection:recovered,storage:env.sessionStorage,location:env.location}),false,'never loop reload');
+console.log('PASS rally lazy module recovery: exact San Juan solo selection, no premature attempt, one refresh and transient retry.');
+// Every official rally stage uses the same successful warm path, both solo
+// and against AI. Existing attempts may legitimately show Continuar.
+let verified=0;
+for(const edition of RALLY_EDITIONS)for(const route of edition.stages)for(const rated of [false,true]){
+  open(scene,edition.id,{rated,soloTrackId:route.trackId});
+  await flush();
+  const buttons=tree(root).filter(n=>n.tag==='button');
+  const label=buttons.find(n=>n.textContent==='Continuar')?.textContent||
+    (rated?'Correr tramo contra la IA':'Correr tramo en solitario');
+  await click(label);
+  const last=launches.at(-1);
+  assert.equal(last.trackKey,route.trackId);
+  assert.equal(last.rallyCompetitionEntry.rated===true,rated);
+  root.children[0].remove();verified++;
+}
+assert.equal(verified,54);
+console.log('PASS official rally launch matrix:',verified,'solo/AI entries across 27 timed stages.');
+
 assert.equal(isSoloRallyProcedure({generic:true},null),true,'non-competition stages remain solo');
 assert.equal(isSoloRallyProcedure({campaign:true},null),false,'campaign keeps its AI roster');
 assert.equal(isSoloRallyProcedure({solo:true},null),true,'optional unrated procedure test can stay solo');

@@ -1,4 +1,4 @@
-import {resumeRatedRally} from '../ui/rallyCompetitionUi.js';
+import {openRallyCompetition,resumeRatedRally} from '../ui/rallyCompetitionUi.js';
 import { TrackGarageScene as CurrentTrackGarageScene } from './TrackGaragePlayerLightScene.js';
 import { showFirstVisitTutorial } from '../ui/FirstVisitTutorial.js';
 import { ensureSelectionPaddockSkin } from '../ui/selectionPaddockSkin.js';
@@ -24,7 +24,11 @@ export class TrackGarageScene extends CurrentTrackGarageScene {
     this._rallyGroupLast={};
     this._trackRailScroll=new Map();
     super.create(...args);
-    if(this._localAiRallyContinue){
+    const rallyRecovery=this._rallyLoadRecovery;
+    this._rallyLoadRecovery=null;
+    if(rallyRecovery){
+      openRallyCompetition(this,rallyRecovery.rallyId,{rated:rallyRecovery.rated,soloTrackId:rallyRecovery.soloTrackId});
+    }else if(this._localAiRallyContinue){
       const id=this._localAiRallyContinue;
       this._localAiRallyContinue=null;
       void resumeRatedRally(this,id);
