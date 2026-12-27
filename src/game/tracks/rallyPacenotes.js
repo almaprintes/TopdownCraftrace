@@ -40,12 +40,18 @@ function turnSpan(samples,degrees){
 function measuredBend(bend){
   const turnDeg=Math.round(bend.total*10)/10;
   const span125=turnSpan(bend.samples,125),radius50=turnSpan(bend.samples,50)/(50/DEG);
-  // Red needs a compact reversal and an opposing exit. A long 150° sweeper
-  // or a 300° looping carousel is not a hairpin.
-  const severity=bend.total>=135&&bend.total<=240&&span125<=90?'hairpin':
+  const radius75=turnSpan(bend.samples,75)/(75/DEG);
+  // Red means a tight major change of heading, not just a reversal:
+  // a compact right angle also demands strong braking. Require sustained
+  // curvature through 75° (about 46 m of road at R=35 m), not one vertex.
+  // Keep the existing compact-reversal rule and exclude complete carousels.
+  const compactCorner=bend.total>=75&&radius75<=35;
+  const compactReversal=bend.total>=135&&span125<=90;
+  const severity=bend.total<=240&&(compactCorner||compactReversal)?'hairpin':
     (bend.total>=68&&radius50<=58)||(bend.total>=50&&radius50<=29)?'tight':'bend';
   return {severity,turnDeg,span125M:Number.isFinite(span125)?Math.round(span125*10)/10:null,
-    radius50M:Number.isFinite(radius50)?Math.round(radius50*10)/10:null};
+    radius50M:Number.isFinite(radius50)?Math.round(radius50*10)/10:null,
+    radius75M:Number.isFinite(radius75)?Math.round(radius75*10)/10:null};
 }
 
 export function pacenotePresence(kmh){
@@ -98,6 +104,41 @@ export function buildRallyPacenotes(center,metrics,worldScale=1) {
     bend.peak=Math.max(bend.peak,magnitude/STEP_M);
   }
   finish();
+  // Small authored irregularities can split a continuous right-angle into
+  // two same-direction notes. Corroborate an amber note with a second
+  // measurement: a 44 m window, headings from a shorter ±4 m chord,
+  // >=85° net turning and <=5° opposing yaw. Require >=40° of that turn
+  // inside the actual note (not just a neighbouring tight corner).
+  const shortHeadings=points.map((_,i)=>{
+    const a=points[Math.max(0,i-2)],b=points[Math.min(points.length-1,i+2)];
+    return Math.atan2(b.y-a.y,b.x-a.x);
+  });
+  const shortTurns=shortHeadings.slice(1).map((a,i)=>angleDifference(shortHeadings[i],a));
+  const window=22;
+  for(const note of notes){
+    if(note.severity!=='tight'||note.turnDeg<50||note.turnDeg>240)continue;
+    const sign=note.direction==='right'?1:-1;
+    const first=Math.max(0,Math.floor((note.enter+pad)/STEP_M)-window);
+    const last=Math.min(shortTurns.length-window,Math.ceil((note.end+pad)/STEP_M));
+    let best=null;
+    for(let i=first;i<=last;i++){
+      let total=0,opposing=0,inside=0;
+      for(let j=i;j<i+window;j++){
+        const turn=shortTurns[j]*sign,m=(j+1)*STEP_M-pad;
+        total+=turn;
+        if(turn<0)opposing-=turn;
+        if(m>=note.enter&&m<=note.end)inside+=turn;
+      }
+      if(total>=85&&total<=220&&opposing<=5&&inside>=40&&(!best||total>best.total))
+        best={total,opposing,inside};
+    }
+    if(best){
+      note.severity='hairpin';
+      note.contextTurnDeg=Math.round(best.total*10)/10;
+      note.contextOpposingDeg=Math.round(best.opposing*10)/10;
+      note.contextInsideDeg=Math.round(best.inside*10)/10;
+    }
+  }
   return notes;
 }
 

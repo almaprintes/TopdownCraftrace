@@ -5,6 +5,8 @@ import { IS_PROD_BUILD } from '../buildTarget.js';
 import {copilotAdviceEnabled} from './copilotPreferences.js';
 import {isIosStageDevice,mountStageDeviceGuide,paintStageDeviceGuide,hideStageDeviceGuide,reportStageDeviceGuide} from './rallyStageDeviceGuide.js';
 
+import {advanceStageArrowMorph} from './rallyArrowMorph.js';
+
 const RECALVI_CUES={minimumLead:48,keepAtEntry:14};
 const COLOR={bend:0x79ecff,tight:0xffcf64,hairpin:0xff5d68,preview:0xc2d6e0};
 const STAGE_PREVIEW_STEP_M=5,STAGE_PREVIEW_DISTANCE_M=55;
@@ -166,6 +168,7 @@ function placeHudArrow(svg,scene,cam,p,scale,stage){
 }
 
 function hideArrow(g){
+  g.stageMorph=null;g.stageRenderedShape=null;g.stageRenderedColor=null;
   g.arrow?.setVisible(false);
   hideStageDeviceGuide(g.device);
   if(g.svg&&g.svg.root.style.display!=='none')g.svg.root.style.display='none';
@@ -199,13 +202,13 @@ export function updateRallyPacenoteGuide(scene){
     (!scene._stageWaitingForStart||phase==='run')&&(!watching||phase==='run');
   const eligible=device?deviceOnStage:run&&!watching&&(cam||svg?.stage)&&body&&scene._raceStarted&&scene.timing?.started&&
     quiet&&!scene._devModalOpen&&!scene._stageWaitingForStart;
-  if(device&&quiet&&phase==='run'&&scene.timing?.started!==true){reportStageDeviceGuide(device,'C05');return;}
+  if(device&&quiet&&phase==='run'&&scene.timing?.started!==true){g.stageMorph=null;reportStageDeviceGuide(device,'C05');return;}
   if(device&&eligible&&!g.route){
     const now=performance.now();
     if(g.retryAt==null||now>=g.retryAt){g.retryAt=now+1000;try{const next=geometryFor(scene,'stage');if(next)Object.assign(g,next);}catch{}}
-    if(!g.route){reportStageDeviceGuide(device,'C01');return;}
+    if(!g.route){g.stageMorph=null;reportStageDeviceGuide(device,'C01');return;}
   }
-  if(device&&eligible&&(!Number.isFinite(car?.x)||!Number.isFinite(car?.y))){reportStageDeviceGuide(device,'C02');return;}
+  if(device&&eligible&&(!Number.isFinite(car?.x)||!Number.isFinite(car?.y))){g.stageMorph=null;reportStageDeviceGuide(device,'C02');return;}
   if(!g.route){hideArrow(g);return;}
   const {notes,route}=g;
   let cue=null,meters=NaN,speed=0;
@@ -242,21 +245,27 @@ export function updateRallyPacenoteGuide(scene){
       const shapeNote=classified??{enter:station,end:Math.min(route.length,station+STAGE_PREVIEW_DISTANCE_M)};
       g.shape=rallyPacenoteArrow(route,shapeNote);
       g.color=classified?COLOR[classified.severity]:COLOR.preview;
-      if(svg)drawHudArrow(svg,g.shape,g.color);
       g.drawn=key;
-      g.presence=null;
     }
     const presence=classified?pacenotePresence(speed):0;
     const state=classified?'cue':'preview';
-    if(device){paintStageDeviceGuide(device,g.shape,g.color,presence,state);g.presence=presence;}
+    // Every stage render keeps one visible arrow. Morph its geometry and glow
+    // towards the latest measured target; colour immediately reflects the
+    // selected note's severity, including an upcoming red warning.
+    const frame=g.stageMorph=advanceStageArrowMorph(g.stageMorph,g.shape,presence,performance.now());
+    if(device){paintStageDeviceGuide(device,frame.shape,g.color,frame.presence,state);}
     else{
-      if(g.presence!==presence){applyHudPresence(svg,presence);g.presence=presence;}
+      if(g.stageRenderedShape!==frame.shape||g.stageRenderedColor!==g.color){
+        drawHudArrow(svg,frame.shape,g.color);
+        g.stageRenderedShape=frame.shape;g.stageRenderedColor=g.color;
+      }
+      if(g.presence!==frame.presence){applyHudPresence(svg,frame.presence);g.presence=frame.presence;}
       if(svg.state!==state){svg.root.setAttribute('data-rally-arrow-state',state);svg.state=state;}
       if(svg.root.style.display!=='flex')svg.root.style.display='flex';
     }
     return;
   }
-  if(device&&eligible&&!showingChicane&&!scene._mandatoryStageTurnShowing){reportStageDeviceGuide(device,'C02');return;}
+  if(device&&eligible&&!showingChicane&&!scene._mandatoryStageTurnShowing){g.stageMorph=null;reportStageDeviceGuide(device,'C02');return;}
   if(!cue){
     g.active=null;
     hideArrow(g);
@@ -300,3 +309,4 @@ export function updateRallyPacenoteGuide(scene){
     if(!placeHudArrow(svg,scene,cam,p,scale,g.kind==='stage'))hideArrow(g);
   }else arrow.setPosition(p.x,p.y).setScale(scale/zoom).setVisible(true);
 }
+

@@ -63,9 +63,35 @@ function auditShapes(guide){
   const end=route.loop?n.end+5:Math.min(route.length,n.end+5);
   const a=route.at(end-4),b=route.at(end),[wing,tip,other]=shape.head;
   assert.ok((2*tip.x-wing.x-other.x)*(b.x-a.x)+(2*tip.y-wing.y-other.y)*(b.y-a.y)>0,'tip along the actual exit');
-  if(n.severity==='hairpin'){
-   assert.ok(n.turnDeg>=135&&n.turnDeg<=240&&n.span125M<=90,'red requires a compact reversal');
-  }
+  const tightRightAngle=n.turnDeg>=75&&n.radius75M!==null&&n.radius75M<=35;
+  const compactReversal=n.turnDeg>=135&&n.span125M!==null&&n.span125M<=90;
+  // The stored metrics are rounded to 0.1. A sample within that rounding
+  // tolerance of a boundary is tested with the exact synthetic arcs below.
+  const boundary=[75,135,240].some(x=>Math.abs(n.turnDeg-x)<=.1)||
+    (n.radius75M!==null&&Math.abs(n.radius75M-35)<=.1)||
+    (n.span125M!==null&&Math.abs(n.span125M-90)<=.1);
+  const contextual=n.contextTurnDeg>=85&&n.contextTurnDeg<=220&&n.contextOpposingDeg<=5&&n.contextInsideDeg>=40;
+  if(!boundary)assert.equal(n.severity==='hairpin',n.turnDeg<=240&&(tightRightAngle||compactReversal||contextual),
+    'red must be a sustained tight major change of heading, not an open sweep or carousel');
+ }
+}
+// Independent audit from playable sampled headings, not the note grouping.
+// Find every compact near-right-angle in 44m, permitting only <=5° reverse
+// curvature; check that a red cue overlaps it (or an intentional carousel).
+function auditCompactTurnCoverage(guide,id){
+ const {notes,route}=guide,head=[];
+ for(let m=0;m<=route.length;m+=2){
+  const a=route.at(Math.max(0,m-4)),b=route.at(Math.min(route.length,m+4));
+  head.push(Math.atan2(b.y-a.y,b.x-a.x));
+ }
+ const turns=head.slice(1).map((a,i)=>Math.atan2(Math.sin(a-head[i]),Math.cos(a-head[i]))*180/Math.PI);
+ for(let i=0;i<turns.length-22;i++){
+  const ts=turns.slice(i,i+22),net=ts.reduce((a,b)=>a+b,0);
+  const opp=ts.reduce((sum,b)=>sum+(Math.sign(net)*b<0?Math.abs(b):0),0);
+  if(Math.abs(net)<85||Math.abs(net)>220||opp>5)continue;
+  const lo=i*2,hi=lo+44,direction=net>0?'right':'left';
+  assert.ok(notes.some(q=>q.direction===direction&&q.end>=lo+6&&q.enter<=hi-6&&
+   (q.severity==='hairpin'||q.turnDeg>240)),id+' compact near-right-angle without red warning at '+lo+'m');
  }
 }
 function arc(radius,deg){
@@ -80,7 +106,7 @@ function arc(radius,deg){
  for(let i=1;i<center.length;i++)cum.push(cum.at(-1)+Math.hypot(center[i].x-center[i-1].x,center[i].y-center[i-1].y));
  return buildRallyPacenotes(center,{cum,stageFrom:0,stageTo:cum.at(-1)});
 }
-for(const [radius,turn,expected] of [[62,48,'bend'],[34,90,'tight'],[17,177,'hairpin'],[64,158,'bend'],[16,300,'tight']]){
+for(const [radius,turn,expected] of [[62,48,'bend'],[14,60,'tight'],[20,90,'hairpin'],[34,90,'hairpin'],[42,90,'tight'],[64,90,'bend'],[17,177,'hairpin'],[38,180,'hairpin'],[64,158,'bend'],[16,300,'tight']]){
  const notes=arc(radius,turn);
  assert.equal(notes.length,1);
  assert.equal(notes[0].severity,expected,'fixture '+radius+' m / '+turn+'°');
@@ -125,6 +151,7 @@ for(const id of stages){
  assert.equal(g.route.loop,false);
  assert.equal(g.label,undefined);
  auditShapes(g);
+ auditCompactTurnCoverage(g,id);
  if(id==='rally-adeje-arona-san-miguel-vilaflor'){
   const hairpin=g.notes.find(n=>Math.abs(n.enter-19168)<10);
   assert.equal(hairpin?.severity,'hairpin','compact right reversal on the actual Vilaflor descent');
@@ -225,6 +252,8 @@ assert(!anchored.attributes.transform,'rally badge never needs camera projection
 const paint=parts[2].attributes.stroke,strokeWidth=Number(parts[2].attributes['stroke-width']);
 const oldGlow=Number(parts[0].attributes['stroke-opacity']);
 mobile.car.body.velocity.x=kmhToPxps(140)*(mobile._sharedRallyScale??1);
+// The visual interpolation runs on real frame time; advance one normal frame.
+await new Promise(resolve=>setTimeout(resolve,34));
 updateRallyPacenoteGuide(mobile);
 assert.equal(parts[2].attributes.stroke,paint,'speed never changes the assigned colour');
 assert.ok(Number(parts[2].attributes['stroke-width'])>strokeWidth);
@@ -399,3 +428,5 @@ try{
 const settingsSource=readFileSync(new URL('../src/game/scenes/SettingsDomScene.js',import.meta.url),'utf8');
 assert.match(settingsSource,/copilotAdvice:true/);assert.match(settingsSource,/data-copilot-advice/);assert.match(settingsSource,/\['controls','copilotAdvice'\],enabled/);
 console.log('PASS optional copilot switch defaults on, can disable advisory arrows only.');
+
+await import('./rally-arrow-morph-smoke.mjs');

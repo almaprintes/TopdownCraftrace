@@ -20,8 +20,8 @@ const metrics={cum,stageFrom:isoraGateDistance(center,cum,track.startLine),stage
 const notes=buildRallyPacenotes(center,metrics);
 assert.equal(notes.length,28);
 assert.ok(notes.every((n,i)=>n.enter>=0&&n.end>n.enter&&(!i||n.enter>notes[i-1].end)));
-assert.deepEqual(notes.slice(0,2).map(n=>[n.enter,n.direction,n.severity]),[[430,'right','bend'],[592,'left','tight']]);
-const pin=notes.find(n=>n.severity==='hairpin');
+assert.deepEqual(notes.slice(0,2).map(n=>[n.enter,n.direction,n.severity]),[[430,'right','bend'],[592,'left','hairpin']]);
+const pin=notes.find(n=>n.severity==='hairpin'&&n.turnDeg>=135&&n.span125M!==null);
 assert.equal(pin.direction,'left');
 assert.equal(upcomingRallyPacenote([pin],pin.enter-115,65),null);
 assert.deepEqual(upcomingRallyPacenote([pin],pin.enter-111,110),{note:pin,meters:115});
