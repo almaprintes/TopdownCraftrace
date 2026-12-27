@@ -37,8 +37,10 @@ function releaseRallyDriver(view){
  stopView(view);view.clock.speed=1;view.clock.phase='control';
  view.onTurn?.();
 }
-export function startRallyBroadcast(scene,{onTurn,onAbandon}={}){
- const traffic=scene._rallyRoadTraffic;
+export function startRallyBroadcast(scene,{onTurn,onAbandon,soloHuman=null}={}){
+ // Solo uses the same active-frame clock for time control, countdown and
+ // STOP, but has no rendered traffic or spectator phases.
+ const traffic=soloHuman?{human:soloHuman,drivers:[]}:scene._rallyRoadTraffic;
  if(!traffic||scene._rallyBroadcast)return null;
  const latest=Math.max(0,...traffic.drivers.map(d=>d.startsAt+d.motion.finish));
  const view={scene,traffic,clock:makeRallyBroadcastClock(traffic.human.startsAt,latest),

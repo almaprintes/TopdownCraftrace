@@ -2,7 +2,7 @@ import {attachWorkshopNotice,settleCurrentWorkshop} from './competitionWorkshopN
 import {returnFromRace} from '../navigation/gameNavigation.js';
 import {IS_PROD_BUILD} from '../buildTarget.js';
 import {procedureOrder,RECALVI_PROCEDURE_TRACK} from '../rally/recalviProcedure.mjs';
-import {getRallyCompetitionEdition,getEditionForStage} from '../rally/rallyCompetition.mjs';
+import {getRallyCompetitionEdition} from '../rally/rallyCompetition.mjs';
 import {withRallyCompetition} from '../rally/rallyCompetitionPersistence.mjs';
 import {getPilotProfile} from '../social/pilotProfile.js';
 import {savedRaceControlIdentity} from '../online/raceControlOnline.js';
@@ -14,7 +14,6 @@ import {buildAiPilotCareers,readAiCareer,saveAiCareerRace,saveRatedAiCareerRace,
 import {timedRallyAiLine,timedRallyAiRunIn,simulateLocalRallyGrid,localRallyFinishers} from '../rally/localRallyAi.js';
 import {showRallyBroadcastAfter} from '../rally/rallyBroadcast.js';
 import {mountRallyRoadTraffic} from '../rally/rallyTrafficVisual.js';
-import {METERS_PER_PX} from '../cars/speedUnits.js';
 import {isSoloRallyTrack} from '../tracks/rallyDrivingProfile.js';
 import {rallyClassification} from '../rally/rallyClassification.js';
 import {resultPortrait} from './raceResultsPresentation.js';
@@ -46,7 +45,7 @@ const careers=()=>buildAiPilotCareers(readAiCareer(currentAiCareerScope()));
 const leagueSeed=()=>Object.fromEntries(careers().map(p=>[p.id,p.elo]));
 const formatName=(opts)=>opts.rated
   ?opts.soloTrackId?T('TRAMO CONTRA LA IA','STAGE AGAINST AI'):T('RALLY CONTRA LA IA','RALLY AGAINST AI')
-  :T('RALLY EN SOLITARIO','SOLO RALLY');
+  :opts.soloTrackId?T('TRAMO EN SOLITARIO','SOLO STAGE'):T('RALLY EN SOLITARIO','SOLO RALLY');
 const route=(scene,context)=>scene.scene.start('race',{gameMode:'timeattack',
   trackKey:context.trackId,carId:context.carId,rallyCompetitionEntry:context,rallyFromCatalog:scene._rallyCatalogOnly===true});
 const restart=(scene,context)=>scene.scene.restart({gameMode:'timeattack',trackKey:context.trackId,
@@ -131,11 +130,11 @@ export function openRallyCompetition(scene,rallyId,options={}){
     ui.kicker.textContent=formatName(opts);
     // Same rally and same sheet; choose the session kind without reopening
     // Jugar or a second track catalogue.
-    if(scene._rallyCatalogOnly&&!opts.soloTrackId){
+    if(scene._rallyCatalogOnly){
       const modes=node('div','','tdr-rally-scoreboard-filters');
       for(const [rated,es,en] of [[false,'En solitario','Solo'],[true,'Contra la IA','Against AI']]){
         const b=node('button',T(es,en),'');b.type='button';b.setAttribute('aria-pressed',String(rated===opts.rated));
-        b.onclick=()=>{if(rated!==opts.rated){ui.close();openRallyCompetition(scene,rallyId,{rated});}};
+        b.onclick=()=>{if(rated!==opts.rated){ui.close();openRallyCompetition(scene,rallyId,{...opts,rated});}};
         modes.append(b);
       }
       ui.body.append(modes);
@@ -152,8 +151,8 @@ export function openRallyCompetition(scene,rallyId,options={}){
     if(opts.rated)rules.append(node('p',T(
       'Un minuto de separación entre salidas. Solo la clasificación final modifica el Elo de este dispositivo.',
       'Starts are a minute apart. Only the final standings affect this device’s Elo.')));
-    else rules.append(node('p',T('Verás otros coches en ruta, pero solo cuenta tu crono.',
-      'You share the road, but only your own time counts.')));
+    else rules.append(node('p',T('Sin rivales. Se mantienen el control horario, la salida y el STOP.',
+      'No opponents. Time control, the start and the STOP are still in force.')));
     ui.body.append(rules);
     if(results.length){
       const history=node('details','','tdr-rally-competition-history');
@@ -171,7 +170,7 @@ export function openRallyCompetition(scene,rallyId,options={}){
       }
       history.append(list);ui.body.append(history);
     }
-    ui.button(active?T('Continuar','Resume'):opts.soloTrackId?T('Correr tramo contra la IA','Race stage against AI'):opts.rated?T('Correr rally contra la IA','Race full rally against AI'):T('Correr rally completo','Race full rally'),async()=>{
+    ui.button(active?T('Continuar','Resume'):opts.soloTrackId?(opts.rated?T('Correr tramo contra la IA','Race stage against AI'):T('Correr tramo en solitario','Race stage solo')):opts.rated?T('Correr rally contra la IA','Race full rally against AI'):T('Correr rally completo','Race full rally'),async()=>{
       ui.status.textContent=T('Preparando salida…','Preparing the start…');
       if(await globalThis.__tdrWarmRaceScene?.()!==true)
         throw Error(T('No se pudo cargar la carrera. Puedes reintentar.','The race could not load. You can retry.'));
@@ -199,19 +198,13 @@ export function openRallyCompetition(scene,rallyId,options={}){
             throw Error(T('No se pudo cargar la carrera. Puedes reintentar.','The race could not load. You can retry.'));
           if(!ui.dialog.isConnected||scene.sys?.isActive?.()===false)return;
           scene.scene.start('race',{gameMode:'timeattack',trackKey:RECALVI_PROCEDURE_TRACK,carId:seasonCar,
-            recalviProcedure:{humanElo:readCurrentPlayerAiElo(currentAiCareerScope()),reverse:order.value==='reverse',seed:newAiRaceId()}});
+            recalviProcedure:{solo:!opts.rated,humanElo:readCurrentPlayerAiElo(currentAiCareerScope()),reverse:order.value==='reverse',seed:newAiRaceId()}});
         }catch(error){ui.status.textContent=error.message;}finally{launch.disabled=false;}
       };
       section.append(caption,label,launch);ui.body.append(section);
     }
     if(!opts.rated&&!scene._rallyCatalogOnly)ui.button(T('Competir contra la IA','Race against AI'),()=>{
-      ui.close();openRallyCompetition(scene,rallyId,{rated:true});
-    });
-    if(scene._rallyCatalogOnly&&opts.soloTrackId)ui.button(T('Correr tramo en solitario','Race stage solo'),async()=>{
-      if(await globalThis.__tdrWarmRaceScene?.()!==true)throw Error(T('No se pudo cargar el tramo.','Could not load the stage.'));
-      if(!ui.dialog.isConnected||scene.sys?.isActive?.()===false)return;
-      const context=await prepareEntry({soloTrackId:opts.soloTrackId},rallyId,{car:localStorage.getItem('tdr2:carId')||seasonCar});
-      if(ui.dialog.isConnected&&scene.sys?.isActive?.()!==false){ui.close();route(scene,context);}
+      ui.close();openRallyCompetition(scene,rallyId,{...opts,rated:true});
     });
     if(active)ui.button(T('Abandonar intento','Abandon attempt'),async()=>{
       const warning=T('Se perderá solo el intento en curso. Tus resultados guardados no cambian.','Only the current attempt will be lost. Completed results stay saved.');
@@ -382,36 +375,19 @@ export function ratedRallyRoadSpec(scene){
 export function startRegularRallyRoadTraffic(scene){
  if(scene._rallyRoadTrafficTried||scene._recalviProcedureSetup)return;
  scene._rallyRoadTrafficTried=true;
- const data=scene._raceEntryData??{}, entry=data.rallyCompetitionEntry;
- if(IS_PROD_BUILD||scene.track?.closed!==false||!isSoloRallyTrack(scene.trackKey)||
+ const data=scene._raceEntryData??{};
+ if(data.rallyCompetitionEntry?.rated!==true||IS_PROD_BUILD||scene.track?.closed!==false||!isSoloRallyTrack(scene.trackKey)||
    (data.gameMode&&data.gameMode!=='timeattack')||data.lapChallenge||scene._localDuelIsolation||
    scene._jinamarDuel||scene._crafRaceLiveOnlineIntent||scene._physicsABPractice||
    scene._useFactorySpec||scene._isoraStudioTrack||scene._tdrStatsReplay||(scene._testMode&&!scene._practiceSession))return;
  try{
-  const scope=currentAiCareerScope(),humanElo=readCurrentPlayerAiElo(scope);
-  const pilots=buildAiPilotCareers(readAiCareer(scope));
-  let options;
-  if(entry?.rated){
-   const opts=ratedOptions(entry),edition=getRallyCompetitionEdition(entry.rallyId,opts.soloTrackId);
-   const current=entryActive(entry);
-   const expected=edition?.stages?.[entry.stageIndex];
-   if(!expected||expected.trackId!==scene.trackKey||current?.id!==entry.attemptId||
-     current.stageIndex!==entry.stageIndex)return;
-   options=ratedPaceOptions(scene,entry,expected,current);
-  }else{
-   const expected=getEditionForStage(scene.trackKey)?.stages.find(stage=>stage.trackId===scene.trackKey);
-   const px=(scene._ttCl?.stageTo??0)-(scene._ttCl?.stageFrom??0);
-   options={points:timedRallyAiLine(scene),distanceM:expected?.distanceM??px*METERS_PER_PX,
-    repetitions:readAiRouteRepetitions(scope,[scene.trackKey])[scene.trackKey],trackMeta:scene.track?.meta,
-    runInM:timedRallyAiRunIn(scene),chicane:scene._virtualStageChicane,
-    stockParams:scene.carParams,seed:entry?.attemptId??('traffic-'+scene.trackKey),trackId:scene.trackKey,
-    eloSnapshot:Object.fromEntries(pilots.map(p=>[p.id,p.elo]))};
-  }
-  const roster=pilots.map(p=>({...p,elo:options.eloSnapshot[p.id]??p.elo}));
+  const spec=ratedRallyRoadSpec(scene);
+  if(!spec)return;
+  const humanElo=readCurrentPlayerAiElo(currentAiCareerScope());
   const motions=new Map();
-  const rivals=simulateLocalRallyGrid({...options,onPilotMotion:(id,motion)=>motions.set(id,motion)});
-  const live=mountRallyRoadTraffic(scene,procedureOrder(roster,humanElo),motions);
-  if(live&&entry?.rated){live.entryId=entry.entryId;live.rivals=rivals;}
+  const rivals=simulateLocalRallyGrid({...spec.options,onPilotMotion:(id,motion)=>motions.set(id,motion)});
+  const live=mountRallyRoadTraffic(scene,procedureOrder(spec.roster,humanElo),motions);
+  if(live){live.entryId=spec.entry.entryId;live.rivals=rivals;}
  }catch(error){console.warn('[rally road traffic]',error);}
 }
 export function showRallyCompetitionFinish(scene,finish){

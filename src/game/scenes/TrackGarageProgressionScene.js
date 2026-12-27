@@ -313,7 +313,7 @@ export class TrackGarageScene extends CurrentTrackGarageScene {
       const id=track?.key||track?.id,group=this._trackRallyGroup;
       if(!group||!id)return;
       if(getRallyEdition(group)?.stages.some(s=>s.trackId===id))
-        return openRallyCompetition(this,group,{rated:true,soloTrackId:id});
+        return openRallyCompetition(this,group,{rated:false,soloTrackId:id});
       this.scene.start('race',{trackKey:id,gameMode:'timeattack',
         carId:localStorage.getItem('tdr2:carId')||'helix_spark',rallyFromCatalog:true,rallyNavigation:{rallyId:group}});
       return;

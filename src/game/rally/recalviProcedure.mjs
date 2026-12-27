@@ -25,3 +25,11 @@ export function postedAt(rows,gate,nowMs){
     .map(r=>({id:r.id,elapsedMs:r.times[gate]}))
     .sort((a,b)=>a.elapsedMs-b.elapsedMs||a.id.localeCompare(b.id));
 }
+
+
+// Generic open stages keep the official procedure, even when there are no
+// opponents. Only an explicitly rated entry may add the simulated field.
+export function isSoloRallyProcedure(setup,entry){
+ return !!setup&&setup.campaign!==true&&
+  (setup.generic===true?entry?.rated!==true:setup.solo===true);
+}

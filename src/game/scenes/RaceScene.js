@@ -4421,7 +4421,11 @@ if (!this._recalviProcedureSetup && this._stageWaitingForStart && this._raceStar
   this._setTTHudColor('#F2F2F2');
 }
 
-if(this._rallyRoadTraffic){const rallyNow=performance.now();tickRallyBroadcast(this,rallyNow);tickRallyRoadTraffic(this,rallyNow,dt);}
+if(this._rallyBroadcast||this._rallyRoadTraffic){
+  const rallyNow=performance.now();
+  if(this._rallyBroadcast)tickRallyBroadcast(this,rallyNow);
+  if(this._rallyRoadTraffic)tickRallyRoadTraffic(this,rallyNow,dt);
+}
 
 // La Cisnera 2026: brake once within the Virtual Chicane, then accelerate.
 if(this._virtualStageChicane&&this.timing?.started&&!this._openStageFinished){

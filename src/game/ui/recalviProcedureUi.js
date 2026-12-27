@@ -3,7 +3,7 @@ import {currentAiCareerScope} from '../ai/aiPilotCareerScope.js';
 import {buildAiPilotCareers,readAiCareer,readAiRouteRepetitions,readCurrentPlayerAiElo} from '../ai/aiPilotCareer.js';
 import {simulateLocalRallyGrid,timedRallyAiLine} from '../rally/localRallyAi.js';
 import {recalviControls} from '../rally/recalviControlGeometry.js';
-import {RECALVI_PROCEDURE_TRACK,RALLY_COUNTDOWN_MS,recalviStopSpeedLimit,postedAt,procedureOrder} from '../rally/recalviProcedure.mjs';
+import {RECALVI_PROCEDURE_TRACK,RALLY_COUNTDOWN_MS,recalviStopSpeedLimit,postedAt,procedureOrder,isSoloRallyProcedure} from '../rally/recalviProcedure.mjs';
 import {isoraGateDistance} from '../tracks/rallyDrivingProfile.js';
 import {kmhToPxps} from '../cars/speedUnits.js';
 import {getLanguage} from '../i18n/index.js';
@@ -133,7 +133,8 @@ export function startRecalviProcedure(scene){
   const control=controls?.control,stop=controls?.stop;
   const metrics=scene._ttCl;
   const scope=campaign?ctx.scope:currentAiCareerScope();
-  let racers=campaign?ctx.state.grid:buildAiPilotCareers(readAiCareer(scope));
+  const solo=isSoloRallyProcedure(setup,scene._raceEntryData?.rallyCompetitionEntry);
+  let racers=campaign?ctx.state.grid:solo?[]:buildAiPilotCareers(readAiCareer(scope));
   const rated=generic?ratedRallyRoadSpec(scene):null;
   if(rated)racers=rated.roster;
   const names=campaign?new Map([...racers,ctx.state.human].map(p=>[p.id,p.name])):new Map(defaultNames);
@@ -151,7 +152,7 @@ export function startRecalviProcedure(scene){
   const motions=new Map(),onPilotMotion=(id,motion)=>motions.set(id,motion);
   let rivals;
   try{
-    rivals=campaign?simulateStoryRallyProcedure(scene,{splitFractions:fractions,onPilotSplits,onPilotMotion}):
+    rivals=solo?{}:campaign?simulateStoryRallyProcedure(scene,{splitFractions:fractions,onPilotSplits,onPilotMotion}):
       simulateLocalRallyGrid(rated?{...rated.options,runInM:0,splitFractions:fractions,onPilotSplits,onPilotMotion}:
         {points:timedRallyAiLine(scene),distanceM:generic?setup.distanceM:1790,stockParams:scene.carParams,
         seed:setup.seed??('broadcast:'+scene.trackKey+':'+(scene._localDuelTurn?.id??'solo')),
@@ -180,14 +181,14 @@ export function startRecalviProcedure(scene){
   ahead.hidden=true;
   const approachGap=Math.hypot(start.x-control.x,start.y-control.y);
   const stopGap=Math.hypot(finish.x-stop.x,finish.y-stop.y);
-  const state={rows,rivals,human,names,start,stop,controls,approachGap,stopGap,hud,head,detail,ahead,startLabel,campaign,generic,phase:'control',lastSplit:-1,elapsed:0};
+  const state={rows,rivals,human,names,start,stop,controls,approachGap,stopGap,hud,head,detail,ahead,startLabel,campaign,generic,solo,phase:'control',lastSplit:-1,elapsed:0};
   scene._recalviProcedure=state;
-  const live=mountRallyRoadTraffic(scene,rows.map(row=>({...row,name:names.get(row.id)})),motions);
+  const live=solo?null:mountRallyRoadTraffic(scene,rows.map(row=>({...row,name:names.get(row.id)})),motions);
   if(live&&rated){live.entryId=rated.entry.entryId;live.rivals=rivals;}
   scene.events.once('shutdown',()=>{hud.remove();state.dialog?.remove();});
   scene._startModal?.setVisible(false);
   scene._startState='SPECTATING';scene._raceStarted=false;
-  startRallyBroadcast(scene,{onAbandon:()=>leaveRecalviProcedure(scene),onTurn:()=>{
+  startRallyBroadcast(scene,{soloHuman:solo?human:null,onAbandon:()=>leaveRecalviProcedure(scene),onTurn:()=>{
     state.phase='approach';scene._startState='RACING';scene._raceStarted=true;
     header(scene,state,T('TU TURNO · CONTROL HORARIO','YOUR TURN · TIME CONTROL'),
       T('55 s para colocarte en la salida','55 s to get to the line'));
@@ -256,7 +257,7 @@ export function tickRecalviProcedure(scene,body){
       const best=postedAt(p.rows,index,(p.actualStartAt??p.human.startsAt)+elapsed)[0];
       p.hideAt=scene.time.now+4300;
       header(scene,p,T('PARCIAL ','SPLIT ')+(index+1)+' · '+clock(Math.round(elapsed)),
-        best?gap(elapsed-best.elapsedMs)+' · '+(p.names.get(best.id)??best.id):T('Sin referencia publicada','No reference posted yet'));
+        p.solo?'':best?gap(elapsed-best.elapsedMs)+' · '+(p.names.get(best.id)??best.id):T('Sin referencia publicada','No reference posted yet'));
     }else if(p.hideAt&&scene.time.now>=p.hideAt){p.hud.hidden=true;p.hideAt=0;}
   }else if(p.phase==='stop'){
     if(rallyBroadcastStopExpired(now,p.finishAt)){

@@ -201,7 +201,7 @@ const mobile=mock('rally-adeje-karting-club-tenerife-recalvi-short',
   prepareRallyCurveTrack(read('rally-adeje-karting-club-tenerife-recalvi-short')));
 const element=()=>({attributes:{},children:[],style:{display:'none'},setAttribute(k,v){this.attributes[k]=v;},
   append(...nodes){this.children.push(...nodes);},remove(){this.removed=true;}});
-mobile._raceHudDom={ownerDocument:{createElementNS:element},prepend(node){this.arrow=node;}};
+mobile._raceHudDom={ownerDocument:{createElementNS:element,createElement:element},prepend(node){this.arrow=node;},appendChild(node){this.arrow=node;}};
 mobile.add.graphics=()=>assert.fail('The mobile guide must not need Phaser Graphics');
 mobile.scale={gameSize:{width:932,height:430}};
 const cam=mobile.cameras.main;
@@ -214,15 +214,14 @@ cam.scrollX=mobile.car.x-466/cam.zoom;
 cam.scrollY=mobile.car.y-215/cam.zoom;
 updateRallyPacenoteGuide(mobile);
 const svg=mobile._raceHudDom.arrow;
-const anchored=svg.children[0],parts=anchored.children;
-assert.equal(svg.style.display,'block');
+const canvas=svg.children[0],anchored=canvas.children[0],parts=anchored.children;
+assert.equal(svg.style.display,'flex');
 assert.equal(svg.attributes['aria-hidden'],'true');
 assert.match(parts[2].attributes.d,/^M.*L.* M.*L/);
-const anchor=htmlGuide.route.at(htmlGuide.ahead);
-const [x,y]=anchored.attributes.transform.match(/-?\d+(?:\.\d+)?/g).map(Number);
-const bounded=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
-assert.ok(Math.abs(x-bounded((anchor.x-cam.scrollX)*cam.zoom,54,932-54))<.01);
-assert.ok(Math.abs(y-bounded((anchor.y-cam.scrollY)*cam.zoom,110,430-104-46))<.01);
+assert.equal(canvas.attributes.viewBox,'-51 -51 102 102');
+assert.match(svg.style.cssText,/position:absolute;top:clamp\(72px,23%,107px\);left:50%/);
+assert.match(svg.style.cssText,/z-index:5/);
+assert(!anchored.attributes.transform,'rally badge never needs camera projection');
 const paint=parts[2].attributes.stroke,strokeWidth=Number(parts[2].attributes['stroke-width']);
 const oldGlow=Number(parts[0].attributes['stroke-opacity']);
 mobile.car.body.velocity.x=kmhToPxps(140)*(mobile._sharedRallyScale??1);
@@ -230,33 +229,34 @@ updateRallyPacenoteGuide(mobile);
 assert.equal(parts[2].attributes.stroke,paint,'speed never changes the assigned colour');
 assert.ok(Number(parts[2].attributes['stroke-width'])>strokeWidth);
 assert.ok(Number(parts[0].attributes['stroke-opacity'])>oldGlow);
-const viewBox=svg.attributes.viewBox;
+const viewBox=canvas.attributes.viewBox;
 mobile.scale.gameSize.width=844;
 updateRallyPacenoteGuide(mobile);
-assert.notEqual(svg.attributes.viewBox,viewBox,'viewport resize reprojects the SVG');
+assert.equal(canvas.attributes.viewBox,viewBox,'viewport resize must not change the fixed badge');
 mobile._pauseMenuOpen=true;updateRallyPacenoteGuide(mobile);
 assert.equal(svg.style.display,'none');
 mobile._pauseMenuOpen=false;updateRallyPacenoteGuide(mobile);
-assert.equal(svg.style.display,'block');
+assert.equal(svg.style.display,'flex');
 mobile._recalviProcedureSetup={};
 mobile._recalviProcedure={phase:'countdown'};
 updateRallyPacenoteGuide(mobile);assert.equal(svg.style.display,'none');
 mobile._recalviProcedure.phase='run';
-updateRallyPacenoteGuide(mobile);assert.equal(svg.style.display,'block');
+updateRallyPacenoteGuide(mobile);assert.equal(svg.style.display,'flex');
 mobile._rallyBroadcast={hud:{}};updateRallyPacenoteGuide(mobile);assert.equal(svg.style.display,'none');
 delete mobile._rallyBroadcast;
 mobile._mandatoryStageTurnShowing=true;updateRallyPacenoteGuide(mobile);assert.equal(svg.style.display,'none');
-mobile._mandatoryStageTurnShowing=false;updateRallyPacenoteGuide(mobile);assert.equal(svg.style.display,'block');
-const savedProject=cam.matrix.transformPoint;
-for(const [sx,sy] of [[-100,-100],[10000,10000],[400,0],[400,500]]){
- cam.matrix.transformPoint=(x,y,out)=>{out.x=sx;out.y=sy;};
- updateRallyPacenoteGuide(mobile);
- const [cx,cy,k]=anchored.attributes.transform.match(/-?\d+(?:\.\d+)?/g).map(Number);
- assert.equal(svg.style.display,'block','projected arrow remains visible');
- assert(cx>=46*k&&cx<=mobile.scale.gameSize.width-46*k,'inside horizontal margins');
- assert(cy>=64+46*k-.1&&cy<=mobile.scale.gameSize.height-104-46*k+.1,'clear of timing and driving instruments');
+mobile._mandatoryStageTurnShowing=false;updateRallyPacenoteGuide(mobile);assert.equal(svg.style.display,'flex');
+const savedCamera=mobile.cameras.main;
+for(const camera of [{width:932,height:430,zoom:NaN,matrix:{transformPoint(){assert.fail('fixed badge used camera matrix');}}},null]){
+ mobile.cameras.main=camera;
+ for(const [width,height] of [[932,430],[844,390],[780,360]]){
+  Object.assign(mobile.scale.gameSize,{width,height});
+  updateRallyPacenoteGuide(mobile);
+  assert.equal(svg.style.display,'flex','visible with invalid/missing camera, any landscape viewport');
+  assert.equal(canvas.attributes.viewBox,'-51 -51 102 102');
+ }
 }
-cam.matrix.transformPoint=savedProject;
+mobile.cameras.main=savedCamera;
 for(const phase of ['control','approach','stop','done']){
  mobile._recalviProcedure.phase=phase;
  updateRallyPacenoteGuide(mobile);assert.equal(svg.style.display,'none');
@@ -271,4 +271,4 @@ mobile._openStageFinished=true;updateRallyPacenoteGuide(mobile);
 assert.equal(svg.style.display,'none');
 mobile.shutdown();
 assert.equal(svg.removed,true);
-console.log('PASS CSS/SVG pace cue: timed Recalvi anchor and shape, viewport resize, pause, finish and cleanup with no world graphics.');
+console.log('PASS fixed DOM pace cue: timed Recalvi shape, no camera matrix, viewport resize, pause, finish and cleanup.');

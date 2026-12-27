@@ -45,7 +45,7 @@ export function mountRallyPacenoteGuide(scene){
   if(!notes.length)return null;
   // The installed iPhone PWA can draw the HUD even when a world-canvas
   // overlay is missing. Paint the same road-anchored arrow in that HUD.
-  const svg=mountHudArrow(scene._raceHudDom);
+  const svg=mountHudArrow(scene._raceHudDom,kind);
   const arrow=svg?null:scene.add.graphics().setDepth(90).setVisible(false);
   if(arrow)scene.uiCam?.ignore(arrow);
   const route=rallyPacenoteTrack(center,metrics,worldScale);
@@ -59,15 +59,23 @@ export function mountRallyPacenoteGuide(scene){
   return guide;
 }
 
-function mountHudArrow(hud){
+function mountHudArrow(hud,kind){
   const doc=hud?.ownerDocument;
   if(!doc)return null;
   const make=tag=>doc.createElementNS('http://www.w3.org/2000/svg',tag);
-  const root=make('svg'),group=make('g'),outline=make('path'),ink=make('path'),glow=make('path'),highlight=make('path');
-  root.setAttribute('preserveAspectRatio','none');
+  const canvas=make('svg'),group=make('g'),outline=make('path'),ink=make('path'),glow=make('path'),highlight=make('path');
+  const stage=kind==='stage';
+  // The mandatory-turn HTML card is already proven visible on physical
+  // iPhone. Use the same non-camera presentation for normal rally notes.
+  const root=stage?doc.createElement('div'):canvas;
+  canvas.setAttribute('preserveAspectRatio','none');
   root.setAttribute('aria-hidden','true');
   root.setAttribute('data-rally-arrow','');
-  root.style.cssText='position:absolute;top:0;left:0;display:none;pointer-events:none;width:100%;height:100%;overflow:hidden';
+  if(stage){
+    root.style.cssText='position:absolute;top:clamp(72px,23%,107px);left:50%;transform:translateX(-50%);display:none;pointer-events:none;align-items:center;justify-content:center;width:clamp(60px,19vmin,82px);height:clamp(60px,19vmin,82px);background:linear-gradient(145deg,#17232ff5,#080e17ee);border:1px solid #79ecff90;border-radius:9px;box-shadow:0 6px 22px #0009,inset 0 1px 0 #ffffff17;z-index:5';
+    canvas.setAttribute('viewBox','-51 -51 102 102');
+    canvas.style.cssText='width:100%;height:100%;display:block;overflow:visible;pointer-events:none';
+  }else root.style.cssText='position:absolute;top:0;left:0;display:none;pointer-events:none;width:100%;height:100%;overflow:hidden';
   for(const [path,width] of [[outline,15],[ink,9],[glow,29],[highlight,2]]){
     path.setAttribute('stroke-width',String(width));
     path.setAttribute('stroke-linecap','round');
@@ -79,9 +87,9 @@ function mountHudArrow(hud){
   highlight.setAttribute('stroke','#ffffff');
   highlight.setAttribute('stroke-opacity','.28');
   group.append(glow,outline,ink,highlight);
-  root.append(group);
-  hud.prepend(root);
-  return {root,group,outline,ink,glow,highlight,screen:{x:0,y:0}};
+  canvas.append(group);
+  if(stage){root.append(canvas);hud.appendChild(root);}else hud.prepend(root);
+  return {root,canvas,stage,group,outline,ink,glow,highlight,screen:{x:0,y:0}};
 }
 
 function drawHudArrow(svg,shape,color){
@@ -91,6 +99,7 @@ function drawHudArrow(svg,shape,color){
   const stroke='#'+color.toString(16).padStart(6,'0');
   svg.ink.setAttribute('stroke',stroke);
   svg.glow.setAttribute('stroke',stroke);
+  if(svg.stage)svg.root.style.borderColor=stroke;
 }
 
 function applyHudPresence(svg,level){
@@ -156,7 +165,7 @@ export function updateRallyPacenoteGuide(scene){
   const procedure=scene._recalviProcedure;
   const run=scene._recalviProcedureSetup?procedure?.phase==='run':true;
   const watching=!!scene._rallyBroadcast?.hud;
-  const eligible=run&&!watching&&cam&&body&&scene._raceStarted&&scene.timing?.started&&
+  const eligible=run&&!watching&&(cam||svg?.stage)&&body&&scene._raceStarted&&scene.timing?.started&&
     !scene._openStageFinished&&!scene._sessionReportOpen&&!scene._devModalOpen&&!scene._replayActive&&
     !scene._stageWaitingForStart&&!scene._pauseMenuOpen&&!scene._tdrPauseMenuOpen;
   let cue=null,meters=0,speed=0;
@@ -170,13 +179,29 @@ export function updateRallyPacenoteGuide(scene){
     const index=scene._ttProg?.idx;
     if(g.projectStage||Number.isInteger(index)){
       meters=g.projectStage?g.projectStage(car.x,car.y,scene._cpState):route.project(car.x,car.y,index);
-      speed=pxpsToKmh(rallyReferenceSpeedPxps(scene,Math.hypot(body.velocity.x,body.velocity.y)));
+      speed=pxpsToKmh(rallyReferenceSpeedPxps(scene,Math.hypot(body.velocity?.x||0,body.velocity?.y||0)));
       cue=upcomingRallyPacenote(notes,meters,speed,g.active,route.loop?route.length:0,procedure?RECALVI_CUES:null);
     }
   }
   if(!cue){
     g.active=null;
     hideArrow(g);
+    return;
+  }
+  // A HUD-only stage arrow never depends on camera zoom/matrix, car yaw,
+  // device-pixel ratio, WebGL canvas dimensions or track-render transforms.
+  if(svg?.stage){
+    g.active=cue.note;
+    if(g.drawn!==cue.note){
+      g.shape=rallyPacenoteArrow(route,cue.note);
+      g.color=COLOR[cue.note.severity];
+      drawHudArrow(svg,g.shape,g.color);
+      g.drawn=cue.note;
+      g.presence=null;
+    }
+    const presence=pacenotePresence(speed);
+    if(g.presence!==presence){applyHudPresence(svg,presence);g.presence=presence;}
+    if(svg.root.style.display!=='flex')svg.root.style.display='flex';
     return;
   }
   const zoom=Math.max(.2,cam.zoom);
