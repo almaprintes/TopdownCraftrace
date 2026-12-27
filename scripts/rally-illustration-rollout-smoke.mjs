@@ -106,7 +106,12 @@ for(const id of [ARAFO_RALLY_TRACK_ID,...PHOTO_RALLY_STAGE_IDS]){
   console.log('PASS rally art and route-oriented guide: '+id+' · '+notes.length+' cues');
 }
 const guide=readFileSync('src/game/ui/rallyPacenoteGuide.js','utf8');
-assert.match(guide,/if\(isSoloRallyTrack\(scene.trackKey\)\)return timeAttack\?'stage':null/);
+globalThis.__TDR_PROD_BUILD__=false;
+const {pacenoteGuideKind}=await import('../src/game/ui/rallyPacenoteGuide.js');
+for(const trackKey of [ARAFO_RALLY_TRACK_ID,...PHOTO_RALLY_STAGE_IDS])
+  assert.equal(pacenoteGuideKind({trackKey,_tdrGameMode:'timeattack'},false),'stage');
+for(const trackKey of ['santa-cruz','karting-tenerife','future-closed-circuit'])
+  assert.equal(pacenoteGuideKind({trackKey,_tdrGameMode:'timeattack',_offlineFourRace:{rated:true}},false),null);
 assert.match(guide,/eligible&&!showingChicane/);
 const loader=readFileSync('src/game/tracks/imageNativeRaceLoader.js','utf8');
 assert.match(loader,/paintedArafo=!IS_PROD_BUILD&&desc.trackKey===ARAFO_RALLY_TRACK_ID/);
