@@ -1,5 +1,5 @@
 import { isSoloRallyTrack,isoraGateDistance,rallyReferenceSpeedPxps } from '../tracks/rallyDrivingProfile.js';
-import { buildRallyPacenotes, upcomingRallyPacenote, rallyPacenoteArrow, rallyPacenoteTrack, pacenoteCircuitMetrics, pacenotePresence } from '../tracks/rallyPacenotes.js';
+import { buildRallyPacenotes, upcomingRallyPacenote, rallyPacenoteArrow, rallyPacenoteTrack, pacenotePresence } from '../tracks/rallyPacenotes.js';
 import { pxToMeters, pxpsToKmh } from '../cars/speedUnits.js';
 import { IS_PROD_BUILD } from '../buildTarget.js';
 import {copilotAdviceEnabled} from './copilotPreferences.js';
@@ -12,28 +12,18 @@ const RECALVI_CUES={minimumLead:48,keepAtEntry:14};
 const COLOR={bend:0x79ecff,tight:0xffcf64,hairpin:0xff5d68,preview:0xc2d6e0};
 const STAGE_PREVIEW_STEP_M=5,STAGE_PREVIEW_DISTANCE_M=55;
 
-// Keep the guide local and DEV/PWA-only. Regular offline circuit races and
-// the timed stage share the playable route. Jinámar needs lane-specific notes.
+// Co-driver advice is reserved for rally stages, regardless of the menu
+// or competition mode used to launch them. Closed circuits never mount it.
 export function pacenoteGuideKind(scene,prod=IS_PROD_BUILD){
-  // Some race wrappers expose the shared time-attack stopwatch mode even
-  // when the local bridge owns an actual AI grid. Trust the validated grid.
-  const offlineCircuit=!!scene._offlineFourRace;
-  const stage=isSoloRallyTrack(scene.trackKey);
-  // Campaign and Practice deliberately set the legacy test flag to isolate
-  // workshop rewards. Those are real player launches, not editor previews.
-  const playerStage=stage&&(!!scene._storyRaceContext||scene._practiceSession===true);
-  // Offline grid races use the shared QA flag internally, even when launched
-  // through the normal player menu. Only exclude actual editor/test sessions.
-  if(prod||(scene._testMode&&(!(offlineCircuit||playerStage)||scene._returnSceneData?.fromTrackStudioPreview||scene._raceEntryData?.testMode))||
+  if(prod||!isSoloRallyTrack(scene.trackKey))return null;
+  const playerStage=!!scene._storyRaceContext||scene._practiceSession===true||!!scene._offlineFourRace;
+  // Campaign and Practice use the legacy test flag to isolate rewards.
+  // Exclude genuine editor/test sessions and remote or replay views.
+  if((scene._testMode&&(!playerStage||scene._returnSceneData?.fromTrackStudioPreview||scene._raceEntryData?.testMode))||
      scene._tdrEmbeddedReplay||scene.statsEmbeddedReplay||scene._replayActive||
      scene._crafRaceLiveOnlineIntent||scene._crafRaceLiveRoomId||scene._crafRaceLiveV2RoomId||
-     scene._crafRaceDirectorPreview||scene._jinamarDuel||
-     scene.trackKey==='jinamar-historico-v1')return null;
-  const timeAttack=scene._tdrGameMode==='timeattack';
-  if(!timeAttack&&!offlineCircuit)return null;
-  if(isSoloRallyTrack(scene.trackKey))return timeAttack?'stage':null;
-  if(scene.track?.meta?.closed!==false&&scene.track?.closed!==false&&scene.track?.meta?.raceType!=='stage')return 'circuit';
-  return null;
+     scene._crafRaceDirectorPreview||scene._jinamarDuel)return null;
+  return scene._tdrGameMode==='timeattack'?'stage':null;
 }
 
 // Real local stage identity is more reliable than an inherited mode/QA flag.
@@ -47,13 +37,8 @@ export function wantsStageDeviceGuide(scene,prod=IS_PROD_BUILD){
     !scene._crafRaceLiveV2RoomId&&!scene._crafRaceDirectorPreview&&!scene._jinamarDuel;
 }
 function geometryFor(scene,kind){
-  let center=scene.track?.meta?.centerline,metrics=scene._ttCl;
+  const center=scene.track?.meta?.centerline,metrics=scene._ttCl;
   if(!center?.length||!metrics)return null;
-  if(kind==='circuit'){
-    const circuit=pacenoteCircuitMetrics(center,metrics);
-    if(!circuit)return null;
-    ({center,metrics}=circuit);
-  }
   const worldScale=scene._sharedRallyScale??1;
   const notes=buildRallyPacenotes(center,metrics,worldScale);
   if(!notes.length&&kind!=='stage')return null;
@@ -64,7 +49,7 @@ function geometryFor(scene,kind){
   return {notes,route,projectStage};
 }
 export function mountRallyPacenoteGuide(scene){
-  if(!copilotAdviceEnabled())return null;
+  if(!isSoloRallyTrack(scene.trackKey)||!copilotAdviceEnabled())return null;
   const device=wantsStageDeviceGuide(scene)?mountStageDeviceGuide(scene._raceHudDom?.ownerDocument??globalThis.document,scene._raceHudDom):null;
   const kind=device?'stage':pacenoteGuideKind(scene);
   if(!kind)return null;

@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
-import {readFileSync,existsSync} from 'node:fs';
+import {readFileSync,existsSync,readdirSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {installKartingAmericas} from './install-karting-americas-source.mjs';
 import {installSietePicos} from './install-siete-picos-source.mjs';
 import {createRebuiltCanariasTrack,decodeOwnerRebuildBundle} from './install-karting-canarias-4096-source.mjs';
 import {isoraGateDistance, ARAFO_RALLY_TRACK_ID, PHOTO_RALLY_STAGE_IDS, sharedRallyWorldScale} from '../src/game/tracks/rallyDrivingProfile.js';
-import {rallyPacenoteArrow,upcomingRallyPacenote,buildRallyPacenotes,pacenotePresence} from '../src/game/tracks/rallyPacenotes.js';
+import {rallyPacenoteArrow,upcomingRallyPacenote,buildRallyPacenotes,pacenotePresence,pacenoteCircuitMetrics,rallyPacenoteTrack} from '../src/game/tracks/rallyPacenotes.js';
 import {prepareRallyCurveTrack} from '../src/game/tracks/rallyCurveContinuity.js';
 import {metersToPx,kmhToPxps,METERS_PER_PX} from '../src/game/cars/speedUnits.js';
 globalThis.__TDR_PROD_BUILD__=false;
@@ -181,30 +181,35 @@ for(const id of stages){
  assert.equal(scene._rallyPacenoteGuide,null);
  console.log('stage',id,g.notes.length);
 }
-const circuits=['karting-tenerife','karting-canarias','karting-canarias-4096','karting-americas','santa-cruz','track01','siete-picos'];
-for(const id of circuits)for(const reverse of [false,true]){
- const scene=mock(id,read(id),{reverse});
- assert.equal(pacenoteGuideKind(scene),'circuit');
- const g=scene._rallyPacenoteGuide=mountRallyPacenoteGuide(scene);
- assert(g?.notes?.length>=3,[id,reverse]);
- assert(g.route.loop);
- auditShapes(g);
- const offline=mock(id,read(id),{reverse,_testMode:true,_tdrGameMode:'offline-ai',_offlineFourRace:{rated:true}});
- const local=offline._rallyPacenoteGuide=mountRallyPacenoteGuide(offline);
- // The real offline bridge may leave the stopwatch wrapper in timeattack.
- const trackWrapper=mock(id,read(id),{reverse,_testMode:true,_tdrGameMode:'timeattack',_offlineFourRace:{rated:true}});
- assert.equal(pacenoteGuideKind(trackWrapper),'circuit');
- assert.deepEqual(mountRallyPacenoteGuide(trackWrapper)?.notes,g.notes,'valid AI entry ignores legacy stopwatch mode');
- assert.deepEqual(local?.notes,g.notes,'offline and solo share direction-safe advice');
- const cue=g.notes.find((n,i)=>n.enter>16&&n.end+10<g.route.length&&(i===0||n.enter-g.notes[i-1].enter>=21));
- assert(cue,[id,reverse]);
- proveCue(scene,cue);
- console.log('circuit',id,reverse?'reverse':'authored',g.notes.length);
+// Every catalogued non-stage track must reject guidance in every launch
+// wrapper and either direction, without allocating graphics or HUD elements.
+const circuits=readdirSync(new URL(root,import.meta.url),{withFileTypes:true})
+ .filter(e=>e.isDirectory()&&!stages.includes(e.name)).map(e=>e.name);
+const states=[
+ {_tdrGameMode:'timeattack'},
+ {_tdrGameMode:'timeattack',_practiceSession:true,_testMode:true},
+ {_tdrGameMode:'offline-ai',_offlineFourRace:{rated:true},_testMode:true},
+ {_tdrGameMode:'timeattack',_offlineFourRace:{rated:true},_testMode:true},
+ {_tdrGameMode:'timeattack',_storyRaceContext:{round:{kind:'circuit'}},_testMode:true},
+ {_tdrGameMode:'duel'}, {_tdrGameMode:'online',_crafRaceLiveRoomId:'room'}
+];
+for(const id of [...circuits,'future-closed-circuit','roc-circuito-islas-canarias-jinamar'])for(const reverse of [false,true])for(const state of states){
+ // Use actual catalogue geometry where present; the policy must hold even
+ // for a newly authored circuit or a track without geometry yet.
+ const source=existsSync(new URL(root+id+'/track.json',import.meta.url))?read(id):read('track01');
+ const scene=mock(id,source,{reverse,...state});
+ scene.add.graphics=()=>assert.fail(id+' must never allocate a world arrow');
+ scene._raceHudDom={ownerDocument:{createElement(){assert.fail(id+' must never allocate a HUD arrow');},createElementNS(){assert.fail(id+' must never allocate an SVG arrow');}}};
+ assert.equal(pacenoteGuideKind(scene),null,id+': '+state._tdrGameMode);
+ assert.equal(mountRallyPacenoteGuide(scene),null,id+': '+state._tdrGameMode);
+ updateRallyPacenoteGuide(scene);
 }
-// Verify closed-ribbon sampling at its seam and warning for the next lap,
-// versus no next-lap warning at the finish of a real rally time trial.
+console.log('PASS rally-only guide:',(circuits.length+2)*2*states.length,'non-stage launch variants rejected');
+// Retain independent unit coverage of closed-ribbon geometry, even though
+// the game no longer displays ordinary co-driver cues on circuits.
 const circuit=mock('track01',read('track01'));
-const cg=circuit._rallyPacenoteGuide=mountRallyPacenoteGuide(circuit);
+const closed=pacenoteCircuitMetrics(circuit.track.meta.centerline,circuit._ttCl);
+const cg={notes:buildRallyPacenotes(closed.center,closed.metrics),route:rallyPacenoteTrack(closed.center,closed.metrics)};
 assert.equal(cg.notes.find(n=>n.turnDeg>275)?.severity,'tight','the Atlántico carousel is not a hairpin');
 const first={enter:15,end:73,direction:'left',severity:'tight'};
 assert.equal(upcomingRallyPacenote([first],cg.route.length-10,50,null,cg.route.length)?.note,first);
@@ -221,7 +226,7 @@ for(const key of ['_testMode','_tdrEmbeddedReplay','statsEmbeddedReplay','_repla
 }
 assert.equal(pacenoteGuideKind(mock('track01',read('track01')),true),null);
 assert.equal(pacenoteGuideKind(mock('jinamar-historico-v1',read('track01'))),null);
-console.log(checked+' notes: '+stages.length+' rally routes and '+circuits.length+' authored/reversed circuit pairs. No text, clock or controls.');
+console.log(checked+' notes: '+stages.length+' rally routes. No circuit advice, clock or control changes.');
 
 // Render the same cue with no world Graphics object, as on installed PWAs.
 const mobile=mock('rally-adeje-karting-club-tenerife-recalvi-short',
@@ -411,7 +416,7 @@ try{
  trial.shutdown();
  const editor=mock(stages[0],read(stages[0]),{_testMode:true,_raceEntryData:{testMode:true},_raceHudDom:{ownerDocument:doc}});
  assert.equal(mountRallyPacenoteGuide(editor),null);
- const circuit=mock('track01',read('track01'));assert.equal(mountRallyPacenoteGuide(circuit).device,null);
+ const circuit=mock('track01',read('track01'));assert.equal(mountRallyPacenoteGuide(circuit),null);
 }finally{
  if(navDesc)Object.defineProperty(globalThis,'navigator',navDesc);else delete globalThis.navigator;
 }
