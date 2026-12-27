@@ -94,12 +94,12 @@ function mountHudArrow(hud,kind){
   root.setAttribute('aria-hidden','true');
   root.setAttribute('data-rally-arrow','');
   if(stage){
-    root.style.cssText='position:absolute;top:clamp(72px,23%,107px);left:50%;transform:translateX(-50%);display:none;pointer-events:none;align-items:center;justify-content:center;width:clamp(60px,19vmin,82px);height:clamp(60px,19vmin,82px);background:linear-gradient(145deg,#17232ff5,#080e17ee);border:1px solid #79ecff90;border-radius:9px;box-shadow:0 6px 22px #0009,inset 0 1px 0 #ffffff17;z-index:5';
+    root.style.cssText='position:absolute;top:clamp(72px,23%,107px);left:50%;transform:translateX(-50%);display:none;pointer-events:none;align-items:center;justify-content:center;width:54px;height:54px;background:transparent;border:0;box-shadow:none;z-index:5';
     // Explicit, positive SVG geometry matches the working roundabout card;
     // avoid relying on intrinsic flex sizing when WebKit reveals a hidden SVG.
     canvas.setAttribute('viewBox','0 0 102 102');
     canvas.setAttribute('width','82');canvas.setAttribute('height','82');
-    canvas.style.cssText='width:clamp(60px,19vmin,82px);height:clamp(60px,19vmin,82px);display:block;flex-shrink:0;pointer-events:none';
+    canvas.style.cssText='width:54px;height:54px;display:block;flex-shrink:0;pointer-events:none';
   }else root.style.cssText='position:absolute;top:0;left:0;display:none;pointer-events:none;width:100%;height:100%;overflow:hidden';
   for(const [path,width] of [[outline,15],[ink,9],[glow,29],[highlight,2]]){
     path.setAttribute('stroke-width',String(width));
@@ -124,7 +124,6 @@ function drawHudArrow(svg,shape,color){
   const stroke='#'+color.toString(16).padStart(6,'0');
   svg.ink.setAttribute('stroke',stroke);
   svg.glow.setAttribute('stroke',stroke);
-  if(svg.stage)svg.root.style.borderColor=stroke;
 }
 
 function applyHudPresence(svg,level){
