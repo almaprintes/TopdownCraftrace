@@ -295,6 +295,7 @@ jobs:
           node scripts/pilot-lap-detail-smoke.mjs
           node scripts/lap-challenge-smoke.mjs
           node scripts/driver-welcome-smoke.mjs
+          node scripts/dev-offline-smoke.mjs
           export VITE_TDR_RALLY_SOURCE_PIN="$GITHUB_SHA"
           VITE_TDR_RALLY_SOURCE_ATLASES="$(node scripts/pages-rally-originals.mjs prepare .pages-rally-originals.json)"
           export VITE_TDR_RALLY_SOURCE_ATLASES
@@ -311,6 +312,7 @@ jobs:
           mkdir -p site/dev site/dev-live
           version="$(node --input-type=module -e "import {readFileSync} from 'node:fs';import {nextVersionFromPublishedHtml} from './dev-src/scripts/stamp-dev-version.mjs';console.log(nextVersionFromPublishedHtml(readFileSync('dev-src/.live-dev-index.html','utf8')))")"
           printf 'DEV_SOURCE_SHA=%s\nDEV_VERSION=%s\n' "$(git -C dev-src rev-parse HEAD)" "$version" > dev-src/dist/dev-build.txt
+          node dev-src/scripts/build-dev-offline-manifest.mjs dev-src/dist "$(git -C dev-src rev-parse HEAD)" "$version"
           cp -R dev-src/dist/. site/dev/
           # Keep the second DEV entry point without copying hundreds of MB
           # of identical images, JS bundles and textures into Pages.
@@ -351,6 +353,8 @@ jobs:
           grep -Fq '<base href="/TopdownCraftrace/dev/">' site/dev-live/index.html
           cmp dev-src/dist/sw.js site/dev-live/sw.js
           test -f site/dev/sw.js
+          test -s site/dev/offline-manifest.json
+          grep -Fq "$(git -C dev-src rev-parse HEAD)" site/dev/sw.js
           test -f site/dev/assets/tracks/karting-tenerife/karting-tenerife-official.webp
           test -f site/dev/assets/tracks/karting-americas/karting-americas-official.webp
           test -f site/dev/assets/tracks/karting-americas/photo-0-0.webp

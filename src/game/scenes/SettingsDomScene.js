@@ -4,6 +4,7 @@ import {observeAppHeader,appBackLabel} from '../ui/TdrAppHeader.js';
 import { defaultControlLayout, saveControlLayout, resetControlLayout, sanitizeLayoutPoint } from '../controls/controlLayout.js';
 import { t, getLanguage } from '../i18n/index.js';
 import { IS_PROD_BUILD } from '../buildTarget.js';
+import { mountDevOfflineDownload } from '../ui/devOfflineDownload.js';
 import settingsPremiumCss from '../ui/settings-premium.css?inline';
 import settingsChooserCss from '../ui/settings-racing-chooser.css?inline';
 
@@ -133,6 +134,7 @@ export class SettingsScene extends Phaser.Scene{
       if(advice)advice.onclick=()=>{const enabled=c.copilotAdvice===false;this._set(['controls','copilotAdvice'],enabled);this._toggleEl(advice,enabled);advice.setAttribute('aria-checked',String(enabled));};
       const r=body.querySelector('.s2range'),val=body.querySelector('.s2val');r.oninput=()=>{c.sensitivity=Number(r.value);val.textContent=`${Math.round(c.sensitivity*100)}%`;save(this.settings);};
       body.querySelector('[data-customize]').onclick=()=>this._openCalibration();
+      if(!IS_PROD_BUILD)mountDevOfflineDownload(body,getLanguage());
     }
     if(tab==='video'){
       body.innerHTML=`<div class="s2grid">
