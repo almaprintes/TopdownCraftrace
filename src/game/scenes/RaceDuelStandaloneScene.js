@@ -5,7 +5,7 @@ import {attachWorkshopNotice} from '../ui/competitionWorkshopNotice.js';
 import {storyJinamarRaceContext,showStoryJinamarOutcome,returnToStoryJinamar} from '../story/storyJinamarRuntime.js';
 import {returnFromRace} from '../navigation/gameNavigation.js';
 import {finishFreePractice} from '../story/practiceFinish.js';
-import {newAiRaceId,saveRatedAiCareerRace,readAiRaceElo,currentAiPilotRatings,readAiRouteRepetitions,aiRouteFamiliarity} from '../ai/aiPilotCareer.js';
+import {newAiRaceId,persistAiCareerRace,readAiRaceElo,currentAiPilotRatings,readAiRouteRepetitions,aiRouteFamiliarity} from '../ai/aiPilotCareer.js';
 import {aiRaceEloBadge} from '../ui/aiRaceEloBadge.js';
 import {currentAiCareerScope} from '../ai/aiPilotCareerScope.js';
 import {IS_PROD_BUILD} from '../buildTarget.js';
@@ -140,7 +140,7 @@ export class RaceScene extends CurrentRaceScene {
     this._duelProfile=null;
     this._duelTrackModel=null;
     this._duelFinished=false;this._jinamarOutcome=null;this._jinamarHudError=null;
-    this._jinamarCareerElo=null;
+    this._jinamarCareerElo=null;this._jinamarCareerSave=null;
     this._jinamarCareerScope=this._jinamarPilot&&!this._storyJinamarContext?currentAiCareerScope():null;
     if(this._jinamarCareerScope){
       const elo=currentAiPilotRatings(this._jinamarCareerScope)[this._jinamarPilot.id];
@@ -275,11 +275,15 @@ export class RaceScene extends CurrentRaceScene {
     const clocks=this._jinamarClocks;
     if(this._jinamarCareerScope&&this._jinamarPilot&&outcome?.status==='finished'&&!outcome.rivalDnf&&
        Number.isFinite(clocks?.player?.elapsedMs)&&Number.isFinite(clocks?.cpu?.elapsedMs)){
-      if(saveRatedAiCareerRace(this._jinamarCareerScope,{id:this._jinamarCareerId,at:Date.now(),
+      const scope=this._jinamarCareerScope,id=this._jinamarCareerId;
+      this._jinamarCareerSave=persistAiCareerRace(scope,{id,at:Date.now(),
         track:'Circuito Islas Canarias · Jinámar',routes:[this.trackKey],finishers:[
           {id:'human',elapsedMs:Math.round(clocks.player.elapsedMs)},
           {id:this._jinamarPilot.id,elapsedMs:Math.round(clocks.cpu.elapsedMs)}
-        ]}))this._jinamarCareerElo=readAiRaceElo(this._jinamarCareerScope,this._jinamarCareerId);
+        ]},{rated:true,activeScope:currentAiCareerScope}).then(saved=>{
+        if(saved&&this._jinamarCareerId===id&&this._jinamarCareerScope===scope)this._jinamarCareerElo=readAiRaceElo(scope,id);
+        return saved;
+      });
     }
     if(this._raceEntryData?.rallyFromCatalog===true&&this._jinamarCareerScope&&this._jinamarPilot&&
        !this._jinamarPractice&&!this._jinamarLocal&&outcome?.status==='finished'){
@@ -321,6 +325,17 @@ export class RaceScene extends CurrentRaceScene {
     const ratingCards=card.querySelectorAll('.duel-s');
     for(const [index,id] of ['human',this._jinamarPilot?.id].entries()){
       const change=aiRaceEloBadge(this._jinamarCareerElo?.get(id));if(change)ratingCards[index]?.append(change);
+    }
+    if(this._jinamarCareerSave&&!this._jinamarCareerElo){
+      const pending=document.createElement('p');pending.textContent='Guardando Elo…';card.append(pending);
+      void this._jinamarCareerSave.then(saved=>{
+        if(!root.isConnected)return;
+        if(!saved){pending.textContent='No se pudo guardar el Elo';return;}
+        pending.remove();
+        for(const [index,id] of ['human',this._jinamarPilot?.id].entries()){
+          const change=aiRaceEloBadge(this._jinamarCareerElo?.get(id));if(change)ratingCards[index]?.append(change);
+        }
+      });
     }
     if(invalid)root.querySelector('[data-a="again"]').textContent='VOLVER A CORRER';
     card.querySelectorAll('.duel-s small')[1].textContent=this._jinamarDuel?'TIEMPO · '+rivalName:'MEJOR CPU1';

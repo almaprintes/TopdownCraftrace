@@ -11,7 +11,7 @@ import {getTrackPublicName} from '../tracks/trackPublicNames.js';
 import {getLanguage} from '../i18n/index.js';
 import {AI_ELO_PILOTS} from '../ai/craftraceAiEloLeague.js';
 import {currentAiCareerScope} from '../ai/aiPilotCareerScope.js';
-import {buildAiPilotCareers,readAiCareer,saveAiCareerRace,saveRatedAiCareerRace,readAiRaceElo,readAiRouteRepetitions,readCurrentPlayerAiElo,newAiRaceId} from '../ai/aiPilotCareer.js';
+import {buildAiPilotCareers,readAiCareer,hydrateAiCareer,persistAiCareerRace,readAiRaceElo,readAiRouteRepetitions,readCurrentPlayerAiElo,newAiRaceId} from '../ai/aiPilotCareer.js';
 import {timedRallyAiLine,timedRallyAiRunIn,simulateLocalRallyGrid,localRallyFinishers} from '../rally/localRallyAi.js';
 import {showRallyBroadcastAfter} from '../rally/rallyBroadcast.js';
 import {mountRallyRoadTraffic} from '../rally/rallyTrafficVisual.js';
@@ -136,6 +136,7 @@ export function openRallyCompetition(scene,rallyId,options={}){
   async function load(){
    try{
     const scope=currentAiCareerScope();
+    if(opts.rated)await hydrateAiCareer(scope);
     const {active,results,receipts}=await localCompetition(opts,rallyId,false,comp=>({
       active:comp.getActive(rallyId),results:comp.listResults(rallyId,{currentOnly:true}),
       receipts:comp.listWorkshopReceipts(rallyId,scope)
@@ -182,7 +183,7 @@ export function openRallyCompetition(scene,rallyId,options={}){
         const when=new Date(row.completedAt).toLocaleDateString(getLanguage());
         list.append(node('li',clock(row.totalMs)+' · '+when));
         if(opts.rated){
-          syncCareer(edition,row);
+          await syncCareer(edition,row);
           const details=node('details');details.append(node('summary',T('Ver clasificación','View standings')));
           competitionBoard({body:details},edition,row,null,{showItinerary:false});
           list.lastChild.append(details);
@@ -242,12 +243,14 @@ export function openRallyCompetition(scene,rallyId,options={}){
 function careerRecord(edition,attempt){
   return {id:'rally-'+attempt.id,at:attempt.completedAt,track:edition.name,routes:attempt.stages.map(s=>s.trackId),finishers:localRallyFinishers(attempt)};
 }
-function syncCareer(edition,attempt,rate=false){
+async function syncCareer(edition,attempt,rate=false){
   const scope=currentAiCareerScope();
   if(!attempt.completed||!attempt.rated)return false;
   const record=careerRecord(edition,attempt);
   if(readAiCareer(scope).some(r=>r.id===record.id))return true;
-  return (rate?saveRatedAiCareerRace:saveAiCareerRace)(scope,record);
+  await hydrateAiCareer(scope);
+  if(readAiCareer(scope).some(r=>r.id===record.id))return true;
+  return persistAiCareerRace(scope,record,{rated:rate,activeScope:currentAiCareerScope});
 }
 const roster=new Map(AI_ELO_PILOTS.map(p=>[p.id,p.name]));
 function rivalBoard(rows,elo){
@@ -446,7 +449,7 @@ export function showRallyCompetitionFinish(scene,finish){
       ui.kicker.textContent=opts.rated?T('CLASIFICACIÓN FINAL · IA','FINAL STANDINGS · AI'):
         opts.soloTrackId?T('TRAMO COMPLETADO','STAGE COMPLETE'):T('RALLY COMPLETADO','RALLY COMPLETE');
       if(opts.rated){
-        const saved=syncCareer(edition,attempt,true);
+        const saved=await syncCareer(edition,attempt,true);
         const elo=saved?readAiRaceElo(currentAiCareerScope(),careerRecord(edition,attempt).id):null;
         competitionFinishSummary(ui,edition,attempt,true,elo);
         ui.body.append(node('p',saved?T('Palmarés y Elo local actualizados.','Local honours and Elo updated.'):

@@ -7,7 +7,7 @@ import {partitionSelectorTracks} from '../tracks/trackSelectorRallyGroups.js';
 import {mountLapChallengeShare} from './lapChallengeUi.js';
 import {personalLapDetail} from '../stats/personalLapDetail.js';
 import {carPreviewCandidates,attachCarPreviewFallback} from './carPreviewAssets.js';
-import {readCurrentPlayerAiElo} from '../ai/aiPilotCareer.js';
+import {readCurrentPlayerAiElo,hydrateAiCareer} from '../ai/aiPilotCareer.js';
 import {currentAiCareerScope} from '../ai/aiPilotCareerScope.js';
 import './pilot-dossier.css';
 import './app-header.css';
@@ -151,6 +151,10 @@ export function openPilotDossier({en=false,trackCatalog={},carCatalog={},onAccou
   const updateName=value=>{name.textContent=value||tx('Mi piloto','My driver');input.value=value||'';};
   updateName(local.name);
   q('[data-pd-elo]').textContent=String(readCurrentPlayerAiElo(currentAiCareerScope()));
+  const eloScope=currentAiCareerScope();
+  void hydrateAiCareer(eloScope).then(()=>{
+    if(open()&&currentAiCareerScope()===eloScope)q('[data-pd-elo]').textContent=String(readCurrentPlayerAiElo(eloScope));
+  });
   const fmt=new Intl.NumberFormat(en?'en':'es',{maximumFractionDigits:1});
   const stats=loadPlayerStatsPersisted();
   const stages=Object.values(trackCatalog).filter(t=>rallyStageEdition(t?.id||t?.key));

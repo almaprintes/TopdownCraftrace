@@ -1,3 +1,4 @@
+import {hydrateAiCareer} from '../ai/aiPilotCareer.js';
 import {currentAiCareerScope} from '../ai/aiPilotCareerScope.js';
 import {settleStandaloneJinamarWorkshop} from '../ai/circuitWorkshopRuntime.js';
 import {openRallyCompetition} from '../ui/rallyCompetitionUi.js';
@@ -252,8 +253,9 @@ export class TrackGarageScene extends CurrentTrackGarageScene {
         card.innerHTML=(racingMenu?`<img class="tdr-ts-photo" src="${specialPhoto}" alt="" loading="lazy" decoding="async" draggable="false">`:'')+'<span class="tdr-ts-rally-icon" aria-hidden="true">›</span><span class="tdr-ts-rally-name">Circuito Islas Canarias · Jinámar</span><span class="tdr-ts-rally-count">'+(lang==='en'?'HEAD TO HEAD':'DUELO CARA A CARA')+'</span>';
         const eventList=root.querySelector('[data-rally-group]')?.parentElement;
         eventList?.prepend(card);
-        card.addEventListener('click',()=>{
+        card.addEventListener('click',async()=>{
           if(card.disabled||document.querySelector('.tdr-jinamar-intro'))return;
+          card.disabled=true;await hydrateAiCareer(currentAiCareerScope());card.disabled=false;if(!root.isConnected)return;
           const dismiss=presentJinamarDuelIntro({onContinue:pilot=>{
             if(!root.isConnected)return;
             card.disabled=true;

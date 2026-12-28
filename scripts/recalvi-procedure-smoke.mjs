@@ -88,7 +88,7 @@ const localStorage={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k
 const env={AI_ELO_PILOTS,document,localStorage,prepareRallyRaceLaunch,recoverRallyLoad,IS_PROD_BUILD:false,getLanguage:()=>'es',
   getRallyCompetitionEdition,RECALVI_PROCEDURE_TRACK,getTrackPublicName:id=>id,
   currentAiCareerScope:()=>'scope:account:qa',savedRaceControlIdentity:()=>null,getPilotProfile:()=>({id:'qa'}),
-  settleCurrentWorkshop:()=>{},readAiCareer:()=>[],buildAiPilotCareers:()=>AI_ELO_PILOTS,
+  settleCurrentWorkshop:()=>{},hydrateAiCareer:async()=>[],readAiCareer:()=>[],buildAiPilotCareers:()=>AI_ELO_PILOTS,
   readAiRouteRepetitions:()=>({}),__tdrWarmRaceScene:async()=>true,
   withRallyCompetition:async(options,_id,_write,change)=>change(createRallyCompetition({
     ...options,storage:localStorage,now:()=>10,randomId:()=>`qa-${++uid}`

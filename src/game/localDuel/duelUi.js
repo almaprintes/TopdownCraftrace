@@ -27,7 +27,7 @@ import {attachWorkshopNotice,settleCurrentWorkshop} from '../ui/competitionWorks
 import {localDuelWorkshopReceipt,localDuelWorkshopReceipts} from './duelState.js';
 import {mountPhotoFinish} from './photoFinish.js';
 import {AI_ELO_PILOTS} from '../ai/craftraceAiEloLeague.js';
-import {LOCAL_AI_PLAYER_START_ELO,readAiRaceHistory} from '../ai/aiPilotCareer.js';
+import {LOCAL_AI_PLAYER_START_ELO,readAiRaceHistory,hydrateAiCareer,readAiCircuitRecord} from '../ai/aiPilotCareer.js';
 import {currentAiCareerScope} from '../ai/aiPilotCareerScope.js';
 import {RALLY_EDITIONS} from '../rally/rallyEditions.mjs';
 import {resultPortrait} from '../ui/raceResultsPresentation.js';
@@ -328,11 +328,14 @@ export function mountRaceProgram(scene,lobby,returnFocus,{initial,setup:rawSetup
     layout.append(venue.root,options);card.append(layout);
     go.focus({preventScroll:true});
   }
-  function aiArchive(returnTo,restore=null){
+  async function aiArchive(returnTo,restore=null){
     host.replaceChildren();
     const title=msg('Mis carreras IA','My AI races');
     const {root,card}=sheet(host,title,msg('HISTORIAL · ESTE DISPOSITIVO','HISTORY · THIS DEVICE'),returnTo);
-    const races=readAiRaceHistory(currentAiCareerScope());
+    const scope=currentAiCareerScope();
+    const loading=el('p',msg('Cargando resultados…','Loading results…'));card.append(loading);
+    await hydrateAiCareer(scope);if(!root.isConnected||currentAiCareerScope()!==scope)return;loading.remove();
+    const races=readAiRaceHistory(scope);
     if(!races.length){
       card.append(el('p',msg('Aún no hay resultados guardados en esta partida. Aquí aparecen las carreras, duelos y rallies completados contra la IA.',
         'There are no saved results in this game yet. Completed races, duels and rallies against AI appear here.')));
@@ -382,6 +385,11 @@ export function mountRaceProgram(scene,lobby,returnFocus,{initial,setup:rawSetup
         driver,el('time',formatRaceResultTime(entry.elapsedMs)),
         el('small',entry.gapMs?formatRaceResultGap(entry.gapMs):'—'));
       list.append(li);
+    }
+    if(race.circuit){
+      const pb=readAiCircuitRecord(currentAiCareerScope(),race.id);
+      if(pb)card.append(el('p',msg('Vuelta rápida IA','AI fastest lap')+' · '+formatRaceResultTime(pb.lap)+
+        ' · '+msg('Mejor carrera hasta esa fecha','Race best at that date')+' '+formatRaceResultTime(pb.bestRace)));
     }
     card.append(list);card.querySelector('button')?.focus({preventScroll:true});
   }

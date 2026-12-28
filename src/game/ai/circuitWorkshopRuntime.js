@@ -1,5 +1,5 @@
 import {appendWorkshopReceipts,cleanWorkshopReceipt} from '../garage/competitionWorkshopReceipts.js';
-import {readAiCareer,saveRatedAiCareerRace} from './aiPilotCareer.js';
+import {readAiCareer,persistAiCareerRace,hydrateAiCareer} from './aiPilotCareer.js';
 import {creditCircuitWorkshopRows,creditCompetitionWorkshopReceipts} from '../garage/garageStore.js';
 
 const LOCK='tdr2:garage-workshop-transaction';
@@ -9,21 +9,23 @@ function exclusively(fn,locks=globalThis.navigator?.locks){
   return locks?.request?locks.request(LOCK,fn):Promise.resolve().then(()=>fn(false));
 }
 
-export function saveCircuitWorkshopRace(scope,record,{activeScope=()=>scope,storage=globalThis.localStorage,locks}={}){
-  return exclusively((lock)=>{
+export async function saveCircuitWorkshopRace(scope,record,{activeScope=()=>scope,storage=globalThis.localStorage,indexedDB=globalThis.indexedDB,locks}={}){
+  const save=async lock=>{
     if(!scope||activeScope()!==scope)return {saved:false,reward:null};
-    const known=readAiCareer(scope,storage).find(row=>row.id===record.id);
-    const saved=Boolean(known||saveRatedAiCareerRace(scope,record,storage));
-    if(!saved||lock===false)return {saved,reward:null};
+    const saved=await persistAiCareerRace(scope,record,{rated:true,storage,indexedDB,activeScope});
+    if(!saved||lock===false||activeScope()!==scope)return {saved,reward:null};
     try{
-      const ledger=readAiCareer(scope,storage);
-      return {saved,reward:creditCircuitWorkshopRows(scope,ledger,{storage})[record.id]??null};
+      return {saved,reward:creditCircuitWorkshopRows(scope,readAiCareer(scope,storage),{storage})[record.id]??null};
     }catch{return {saved,reward:null};}
-  },locks);
+  };
+  // The rating transaction is atomic even when Web Locks are unavailable.
+  // Never extrapolate this fallback to garage credits (cross-tab safety).
+  try{return await exclusively(save,locks);}
+  catch(error){console.warn('[ai-career] workshop lock unavailable',error);return save(false);}
 }
 
-export function recoverCircuitWorkshop(scope,{activeScope=()=>scope,storage=globalThis.localStorage,locks}={}){
-  if(!scope||!readAiCareer(scope,storage).some(row=>row.workshop))return Promise.resolve({});
+export async function recoverCircuitWorkshop(scope,{activeScope=()=>scope,storage=globalThis.localStorage,indexedDB=globalThis.indexedDB,locks}={}){
+  if(!scope||!((await hydrateAiCareer(scope,{storage,indexedDB})).some(row=>row.workshop)))return {};
   return exclusively(lock=>{
     if(lock===false||activeScope()!==scope)return {};
     return creditCircuitWorkshopRows(scope,readAiCareer(scope,storage),{storage});

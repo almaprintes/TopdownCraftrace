@@ -57,7 +57,7 @@ const launch=runInNewContext(src+'\nmountRaceProgram;',{
   LOCAL_AI_PLAYER_START_ELO:1350,
   aiRaceEloBadge:change=>change?Object.assign(new Node('span'),{textContent:'Elo '+change.before+' → '+change.after+' (+'+change.delta+')'}):null,
   currentAiCareerScope:()=> 'active-pilot',localDuelWorkshopReceipts:()=>[],settleCurrentWorkshop:async()=>({}),
-  readAiRaceHistory:scope=>{
+  hydrateAiCareer:async()=>[],readAiRaceHistory:scope=>{
     assert.equal(scope,'active-pilot');
     const player={id:'human',position:2,elapsedMs:62000,gapMs:2000,elo:{before:1350,after:1354,delta:4}};
     return [{id:'rally-test',track:'Rally Guía de Isora',at:1700000000000,player,
@@ -115,7 +115,7 @@ byLabel('Volver').click();byLabel('Volver').click();kind('progression').click();
 open('rally-duel');assert.deepEqual(tree(body).filter(n=>n.tag==='option').map(n=>n.value),['stage','jinamar']);
 byLabel('Volver').click();
 assert.deepEqual(action,['TrackGarageScene','{"mode":"player","rallyCatalogOnly":true}']);
-open('rally-ai-history');
+open('rally-ai-history');await new Promise(setImmediate);
 assert.ok(tree(body).some(n=>n.tag==='h1'&&n.textContent==='Mis carreras IA'));
 const race=tree(body).find(n=>n.className==='tdr-ai-archive-row');assert.ok(race);
 assert.ok(tree(race).some(n=>n.textContent==='P2 / 2'));race.click();

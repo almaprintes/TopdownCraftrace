@@ -1,3 +1,4 @@
+import {hydrateAiCareer} from '../ai/aiPilotCareer.js';
 import {takeJinamarInvite} from '../online/jinamarRoomInvite.js';
 import {canOpenJinamarOnline} from '../online/jinamarOnlineRace.mjs';
 import {recoverCircuitWorkshop} from '../ai/circuitWorkshopRuntime.js';
@@ -303,6 +304,7 @@ export class MenuScene extends CurrentMenuScene {
           vehicleVisualScale:CAR_SPECS[carId]?.visualScale??1,offlineFullGrid:full,
           offlineAtlanticGrid:atlantic,offlineSafeGrid:full&&!atlantic&&config.trackKey!=='santa-cruz',
           offlineClassicGhost:offlineFourUsesClassicGhost(config.trackKey,config.capacity)});
+        if(config.rated)await hydrateAiCareer(currentAiCareerScope());
         const data=await prepareOfflineFourLaunch(config,async()=>{
           if(typeof globalThis.__tdrWarmRaceScene!=='function')return false;
           if(await globalThis.__tdrWarmRaceScene()!==true)return false;

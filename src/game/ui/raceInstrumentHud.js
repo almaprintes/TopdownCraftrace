@@ -254,12 +254,15 @@ export function updateRaceInstrumentHud(scene,delta=0){
   const pos=readRacePosition(scene);
   const hist=Array.isArray(scene.ttHistory)?scene.ttHistory:[];
   const histLast=hist.length?Number(hist[hist.length-1]?.lapMs):NaN;
-  const lastMs=Number.isFinite(Number(scene.timing?.lastLap))?Number(scene.timing.lastLap):histLast;
-  const bestMs=Number(scene.ttBest?.lapMs);
+  // The AI bridge uses its own common physical lap clock; never display
+  // a Contrarreloj PB or the legacy timing.lastLap for an AI race.
+  const ai=scene._offlineFourBridge,aiRace=!!scene._offlineFourRace;
+  const lastMs=aiRace?(ai?.lastLapMs??NaN):Number.isFinite(Number(scene.timing?.lastLap))?Number(scene.timing.lastLap):histLast;
+  const bestMs=aiRace?(ai?.bestLapMs??NaN):Number(scene.ttBest?.lapMs);
 
   let deltaMs=NaN;
-  if(cp>=2&&Number.isFinite(Number(scene.timing?.s2))&&Number.isFinite(Number(scene.ttBest?.s2)))deltaMs=Number(scene.timing.s2)-Number(scene.ttBest.s2);
-  else if(cp>=1&&Number.isFinite(Number(scene.timing?.s1))&&Number.isFinite(Number(scene.ttBest?.s1)))deltaMs=Number(scene.timing.s1)-Number(scene.ttBest.s1);
+  if(!aiRace&&cp>=2&&Number.isFinite(Number(scene.timing?.s2))&&Number.isFinite(Number(scene.ttBest?.s2)))deltaMs=Number(scene.timing.s2)-Number(scene.ttBest.s2);
+  else if(!aiRace&&cp>=1&&Number.isFinite(Number(scene.timing?.s1))&&Number.isFinite(Number(scene.ttBest?.s1)))deltaMs=Number(scene.timing.s1)-Number(scene.ttBest.s1);
   const deltaTxt=Number.isFinite(deltaMs)?`${deltaMs>=0?'+':'−'}${(Math.abs(deltaMs)/1000).toFixed(2)}`:'--';
 
   refs.lap.textContent=String(lap);

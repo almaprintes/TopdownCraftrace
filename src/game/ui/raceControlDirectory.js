@@ -4,7 +4,7 @@ import {exportEloRankingPdf} from './aiEloRankingPdf.js';
 import {TRACK_REGISTRY} from '../tracks/trackRegistry.js';
 import {AI_ELO_PILOTS} from '../ai/craftraceAiEloLeague.js';
 import {seedAiWeekendChampionship} from '../ai/craftraceAiWeekendChampionship.js';
-import {readAiCareer,buildAiPilotCareers,classifyAiRaceFinishers} from '../ai/aiPilotCareer.js';
+import {readAiCareer,hydrateAiCareer,buildAiPilotCareers,classifyAiRaceFinishers} from '../ai/aiPilotCareer.js';
 import {currentAiCareerScope} from '../ai/aiPilotCareerScope.js';
 import {resultPortrait} from './raceResultsPresentation.js';
 import {formatRaceResultTime,formatRaceResultGap} from './raceResultTime.js';
@@ -62,7 +62,7 @@ const careerCopy={
   results:'Resultados',honours:'Palmarés',elo:'Evolución Elo',initial:'Elo inicial',latest:'Elo actual',
   noResults:'Aún no ha terminado ninguna carrera contra ti en este dispositivo.',
   noHonours:'Aún no hay méritos registrados.', noElo:'Todavía no hay resultados que cambien su Elo.',
-  note:'El Elo compara a los pilotos IA entre sí. Un duelo 1 contra 1 se guarda, pero no cambia el Elo.',
+  note:'Los duelos y carreras oficiales contra IA modifican el Elo local. La práctica no puntúa.',
   exportPdf:'Exportar ranking Elo a PDF',pdfError:'No se pudo guardar el ranking en PDF.',
   podium:'Podio',classification:'Clasificación',showAll:'Ver clasificación completa',showLess:'Ver menos',you:'Tú',
   starts:'Carreras',wins:'Victorias',podiums:'Podios',notRated:'Sin cambio de Elo',chart:'Gráfico de evolución del Elo'},
@@ -71,7 +71,7 @@ const careerCopy={
   results:'Results',honours:'Honours',elo:'Elo history',initial:'Starting Elo',latest:'Current Elo',
   noResults:'This driver has not finished a race against you on this device.',
   noHonours:'No honours recorded yet.',noElo:'No Elo-changing results yet.',
-  note:'Elo compares AI drivers. One-on-one races are saved but do not change Elo.',
+  note:'Official AI duels and races update local Elo. Practice is unrated.',
   exportPdf:'Export Elo ranking to PDF',pdfError:'The ranking PDF could not be saved.',
   podium:'Podium',classification:'Classification',showAll:'View full classification',showLess:'Show less',you:'You',
   starts:'Races',wins:'Wins',podiums:'Podiums',notRated:'No Elo change',chart:'Elo history chart'}
@@ -297,7 +297,13 @@ export function mountRaceControlDirectory(root,{type='pilots',language='es',onBa
  back.type='button';let goBack=()=>onBack?.();back.addEventListener('click',()=>goBack());
  append(head,back,headline);
  const main=create('main','rc2-dir-body');main.setAttribute('tabindex','-1');
- if(type==='pilots')goBack=pilotDirectory(main,{copy:careerCopy[language==='en'?'en':'es'],language,l,headline:heading,back,onBack});
+ if(type==='pilots'){
+  const scope=currentAiCareerScope();
+  main.append(create('p','',language==='en'?'Loading results…':'Cargando resultados…'));
+  void hydrateAiCareer(scope).then(()=>{
+   if(wrap.isConnected&&currentAiCareerScope()===scope)goBack=pilotDirectory(main,{copy:careerCopy[language==='en'?'en':'es'],language,l,headline:heading,back,onBack});
+  });
+ }
  else if(type==='circuits')circuitList(main,l,onTrack);
  else if(type==='events')eventList(main,l);
  wrap.append(head,main);root.append(wrap);

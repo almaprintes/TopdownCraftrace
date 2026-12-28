@@ -1,9 +1,12 @@
+import {useAiCareerDisk} from './aiCareerDisk.js';
 import {cleanCircuitWorkshopMarker} from './circuitWorkshopRules.js';
 import {AI_ELO_PILOTS,calculateAiRaceElo} from './craftraceAiEloLeague.js';
 
 export const LOCAL_AI_PLAYER_START_ELO=1350;
 export const LOCAL_AI_ELO_RULE=1;
 const HUMAN='human';
+const warm=new WeakMap();
+const cacheFor=storage=>{let cache=warm.get(storage);if(!cache){cache=new Map();warm.set(storage,cache);}return cache;};
 const known=new Set(AI_ELO_PILOTS.map(p=>p.id));
 const key=value=>typeof value==='string'&&/^[a-zA-Z0-9_-]{1,100}$/.test(value);
 export const aiCareerKey=(accountId,guestId)=>
@@ -30,14 +33,79 @@ function cleanRace(value){
   const routes=value.eloRule===LOCAL_AI_ELO_RULE&&value.unrated!==true&&Array.isArray(value.routes)
     ?[...new Set(value.routes.filter(aiRouteKey))].slice(0,32):[];
   const workshop=cleanCircuitWorkshopMarker(value,routes,finishers);
-  return {id:value.id,at:value.at,track:value.track,finishers,...(workshop?{workshop}:{}),...(routes.length?{routes}:{}),...(value.unrated===true?{unrated:true}:value.eloRule===LOCAL_AI_ELO_RULE?{eloRule:LOCAL_AI_ELO_RULE}:{})};
+  // Only fully validated competition laps, never time trial/ghost data.
+  const c=value.circuit,human=finishers.find(f=>f.id===HUMAN);
+  const circuit=workshop&&c&&key(c.carId)&&['ghost','soft','full'].includes(c.contact)&&
+    Array.isArray(c.lapTimes)&&c.lapTimes.length===workshop.laps&&c.lapTimes.every(ms)&&
+    Math.abs(c.lapTimes.reduce((a,b)=>a+b,0)-human.elapsedMs)<=workshop.laps
+    ?{carId:c.carId,contact:c.contact,lapTimes:[...c.lapTimes]}:null;
+  return {id:value.id,at:value.at,track:value.track,finishers,...(circuit?{circuit}:{}),...(workshop?{workshop}:{}),...(routes.length?{routes}:{}),...(value.unrated===true?{unrated:true}:value.eloRule===LOCAL_AI_ELO_RULE?{eloRule:LOCAL_AI_ELO_RULE}:{})};
 }
-export function readAiCareer(scope,storage=globalThis.localStorage){
+function readLegacyAiCareer(scope,storage=globalThis.localStorage){
   if(!scope)return [];
   try{
     const rows=JSON.parse(storage.getItem(scope)||'[]');
     return Array.isArray(rows)?rows.map(cleanRace).filter(Boolean):[];
   }catch{return [];}
+}
+
+export function readAiCareer(scope,storage=globalThis.localStorage){
+  const cached=storage&&warm.get(storage)?.get(scope);
+  return cached?cached.map(cleanRace).filter(Boolean):readLegacyAiCareer(scope,storage);
+}
+
+// Load the same scoped ledger before showing histories, ratings or a rated
+// grid. No server traffic. A missing database is not a blank career.
+export async function hydrateAiCareer(scope,{storage=globalThis.localStorage,indexedDB=globalThis.indexedDB}={}){
+  if(!scope||!indexedDB||!storage)return readAiCareer(scope,storage);
+  try{
+    const rows=await useAiCareerDisk(scope,readLegacyAiCareer(scope,storage),null,indexedDB);
+    cacheFor(storage).set(scope,rows);
+  }catch(error){console.warn('[ai-career] read unavailable',error);}
+  return readAiCareer(scope,storage);
+}
+
+export async function persistAiCareerRace(scope,value,{rated=false,storage=globalThis.localStorage,
+  indexedDB=globalThis.indexedDB,activeScope=()=>scope}={}){
+  const row=cleanRace(rated?{...value,unrated:false,eloRule:LOCAL_AI_ELO_RULE}:value);
+  if(!scope||!row||activeScope()!==scope||!storage)return false;
+  // With no IDB support, keep the same legacy contract. Never fork back to
+  // a stale local copy after a database transaction fails.
+  if(!indexedDB){
+    if(readLegacyAiCareer(scope,storage).some(r=>r.id===row.id))return true;
+    return saveAiCareerRace(scope,row,storage);
+  }
+  try{
+    const rows=await useAiCareerDisk(scope,readLegacyAiCareer(scope,storage),before=>{
+      if(activeScope()!==scope)throw Error('career-owner-changed');
+      const known=before.find(r=>r.id===row.id);
+      if(known){
+        const valid=cleanRace(known);
+        if(!valid||JSON.stringify(valid.finishers)!==JSON.stringify(row.finishers))throw Error('career-id-conflict');
+        return before;
+      }
+      return [...before,row];
+    },indexedDB);
+    cacheFor(storage).set(scope,rows);
+    return rows.some(r=>r.id===row.id);
+  }catch(error){console.warn('[ai-career] write unavailable',error);return false;}
+}
+
+// Records for stock-car AI races are separate from the Contrarreloj/online
+// ghost leaderboard. Compare identical course, car, grid and contact mode;
+// a flying lap is never compared with the first standing-start lap.
+export function readAiCircuitRecord(scope,id,storage=globalThis.localStorage){
+  const rows=readAiCareer(scope,storage),race=rows.find(r=>r.id===id);
+  if(!race?.circuit||race.eloRule!==LOCAL_AI_ELO_RULE)return null;
+  const c=race.circuit,lap=c.lapTimes.length>1?Math.min(...c.lapTimes.slice(1)):null;
+  const total=race.finishers.find(f=>f.id===HUMAN).elapsedMs;
+  const match=other=>other.circuit&&other.eloRule===LOCAL_AI_ELO_RULE&&other.routes[0]===race.routes[0]&&
+    other.circuit.carId===c.carId&&other.circuit.contact===c.contact&&other.finishers.length===race.finishers.length;
+  const prior=rows.slice(0,rows.indexOf(race)).filter(match);
+  const previousLap=Math.min(Infinity,...prior.filter(r=>r.circuit.lapTimes.length>1).map(r=>Math.min(...r.circuit.lapTimes.slice(1))));
+  const previousRace=Math.min(Infinity,...prior.filter(r=>r.circuit.lapTimes.length===c.lapTimes.length).map(r=>r.finishers.find(f=>f.id===HUMAN).elapsedMs));
+  return {lap,total,newLap:lap!==null&&lap<previousLap,newRace:total<previousRace,
+    bestLap:Math.min(previousLap,lap??Infinity),bestRace:Math.min(previousRace,total)};
 }
 
 // The same immutable local ledger supplies per-rival experience. No new
@@ -66,7 +134,7 @@ export function saveAiCareerRace(scope,value,storage=globalThis.localStorage){
   const row=cleanRace(value);
   if(!scope||!row)return false;
   try{
-    const rows=readAiCareer(scope,storage);
+    const rows=readLegacyAiCareer(scope,storage);
     if(rows.some(r=>r.id===row.id))return false;
     storage.setItem(scope,JSON.stringify([...rows,row]));return true;
   }catch{return false;}
