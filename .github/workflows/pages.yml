@@ -296,6 +296,7 @@ jobs:
           node scripts/lap-challenge-smoke.mjs
           node scripts/driver-welcome-smoke.mjs
           node scripts/dev-offline-smoke.mjs
+          node scripts/real-clock-smoke.mjs
           export VITE_TDR_RALLY_SOURCE_PIN="$GITHUB_SHA"
           VITE_TDR_RALLY_SOURCE_ATLASES="$(node scripts/pages-rally-originals.mjs prepare .pages-rally-originals.json)"
           export VITE_TDR_RALLY_SOURCE_ATLASES

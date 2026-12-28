@@ -27,6 +27,35 @@ export async function checksumResponse(response,row){
 }
 function size(n){return n>=1073741824?(n/1073741824).toFixed(2)+' GB':Math.ceil(n/1048576)+' MB';}
 function key(p){return new URL(BASE+p,location.origin).href;}
+// A new DEV build can reuse unchanged files from a previous verified pack.
+ // Never serve entries from an old release directly: copy only SHA-matched bytes.
+export async function findReusableOfflineEntries(storage,manifest,rows,urlFor=key){
+ const wanted=new Map(rows.map(f=>[f[0],f])), reusable=new Map();
+ for(const name of await storage.keys()){
+  if(!name.startsWith(CACHE_PREFIX)||name===CACHE_PREFIX+manifest.release)continue;
+  try{
+   const old=await storage.open(name),response=await old.match(urlFor('offline-manifest.json'));
+   if(!response)continue;
+   const prior=await response.json();
+   if(name!==CACHE_PREFIX+prior.release)continue;
+   validateOfflineManifest(prior,prior.version);
+   const present=new Set((await old.keys()).map(x=>x.url));
+   for(const f of prior.files){
+    const row=wanted.get(f[0]);
+    if(row&&row[1]===f[1]&&row[2]===f[2]&&present.has(urlFor(f[0])))reusable.set(f[0],old);
+   }
+  }catch{} // An incomplete or evicted previous pack is not an error.
+ }
+ return reusable;
+}
+export async function verifiedOfflineResponse(row,old,fetchFile,urlFor=key){
+ if(old){
+  try{const response=await old.match(urlFor(row[0]));if(response){await checksumResponse(response,row);return response;}}catch{}
+ }
+ const response=await fetchFile(urlFor(row[0]),{cache:'no-store'});
+ await checksumResponse(response,row);
+ return response;
+}
 function controllerRelease(){
  return new Promise((resolve,reject)=>{
   const w=navigator.serviceWorker?.controller;if(!w){reject(Error('Cierra y vuelve a abrir DEV una vez para activar el modo sin conexión.'));return;}
@@ -71,7 +100,9 @@ export function mountDevOfflineDownload(body,language='es'){
   const files=selectOfflineFiles(manifest,sel.value),cache=await caches.open(CACHE_PREFIX+manifest.release);
   const existing=new Set((await cache.keys()).map(x=>x.url));
   const pending=files.filter(f=>!existing.has(key(f[0])));
-  btn.textContent=pending.length?(en?'Download '+size(pending.reduce((n,f)=>n+f[1],0)):'Descargar '+size(pending.reduce((n,f)=>n+f[1],0))):(en?'Verify download':'Verificar descarga');
+  const reusable=await findReusableOfflineEntries(caches,manifest,pending);
+  const bytes=pending.filter(f=>!reusable.has(f[0])).reduce((n,f)=>n+f[1],0);
+  btn.textContent=pending.length?(reusable.size?(en?'Update · '+size(bytes):'Actualizar · '+size(bytes)):(en?'Download '+size(bytes):'Descargar '+size(bytes))):(en?'Verify download':'Verificar descarga');
   show(pending.length?(en?'Keep the game open until ready.':'Mantén el juego abierto hasta que aparezca «Listo sin conexión».'):(en?'Files already downloaded; verify before leaving.':'Archivos descargados. Verifica antes de desconectar.'));
  }
  sel.onchange=()=>describe().catch(e=>show(e.message));
@@ -83,12 +114,13 @@ export function mountDevOfflineDownload(body,language='es'){
    if(await controllerRelease()!==manifest.release)throw Error('Cierra y vuelve a abrir DEV una vez para activar esta versión.');
    const cache=await caches.open(CACHE_PREFIX+manifest.release);
    const files=selectOfflineFiles(manifest,sel.value),existing=new Set((await cache.keys()).map(x=>x.url));
+   const reusable=await findReusableOfflineEntries(caches,manifest,files.filter(f=>!existing.has(key(f[0]))));
    // Existing entries were written only after verifying their SHA in this release.
    let completed=0,bytes=0;const total=files.reduce((n,f)=>n+f[1],0);progress.max=total||1;progress.value=0;
    let cursor=0,error=null;
    const worker=async()=>{while(!error&&cursor<files.length){
     const f=files[cursor++];try{
-     if(!existing.has(key(f[0]))){const res=await fetch(key(f[0]),{cache:'no-store'});await checksumResponse(res,f);await cache.put(key(f[0]),res);}
+     if(!existing.has(key(f[0]))){const res=await verifiedOfflineResponse(f,reusable.get(f[0]),fetch);await cache.put(key(f[0]),res);}
      completed++;bytes+=f[1];progress.value=bytes;
      show((en?'Downloading ':'Descargando ')+completed+' / '+files.length+' · '+Math.floor(bytes/Math.max(1,total)*100)+'%');
     }catch(e){error=e;}

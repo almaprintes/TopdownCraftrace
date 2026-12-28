@@ -40,5 +40,20 @@ try{
  const file=manifest.files.find(f=>f[0]==='assets/core.js');
  if(!globalThis.crypto)globalThis.crypto=webcrypto;
  await module.checksumResponse(new Response('CORE'),file);await assert.rejects(module.checksumResponse(new Response('FAKE'),file));
+ // Carry forward only identical, present and cryptographically verified resources.
+ const prior={...manifest,release:'b'.repeat(40)},previous=new Map([
+  [scope+'offline-manifest.json',new Response(JSON.stringify(prior))],
+  [scope+'assets/core.js',new Response('CORE')],
+  [scope+'index.html',new Response('INDEX')],
+ ]);
+ const previousCache={match:async k=>previous.get(k)?.clone(),keys:async()=>[...previous.keys()].map(url=>({url}))};
+ const mockStorage={keys:async()=>['craftrace-local-v1-'+prior.release,'unrelated'],open:async()=>previousCache};
+ const changed={...manifest,files:manifest.files.map(f=>f[0]==='index.html'?[f[0],5,'c'.repeat(64),f[3]]:f)};
+ const reused=await module.findReusableOfflineEntries(mockStorage,changed,changed.files,p=>scope+p);
+ assert.deepEqual([...reused.keys()],['assets/core.js']);
+ let fetched=0;const get=async()=>{fetched++;return new Response('CORE')};
+ assert.equal(await (await module.verifiedOfflineResponse(file,reused.get(file[0]),get,p=>scope+p)).text(),'CORE');assert.equal(fetched,0);
+ previous.set(scope+'assets/core.js',new Response('FAKE'));
+ assert.equal(await (await module.verifiedOfflineResponse(file,reused.get(file[0]),get,p=>scope+p)).text(),'CORE');assert.equal(fetched,1);
  console.log('[dev-offline-smoke] OK: opt-in revision-bound packs; no stale online/API fallback; offline shell/code/track; hash mismatch rejected.');
 }finally{rmSync(dir,{recursive:true,force:true})}
