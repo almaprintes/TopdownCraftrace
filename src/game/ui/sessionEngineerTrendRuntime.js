@@ -84,8 +84,8 @@ function chartScale(times){
   return{min,max:Math.max(min+1,max)};
 }
 
-function makeSvg(rows){
-  const w=760,h=150,padX=34,padTop=18,padBottom=34;
+function makeSvg(rows,compact=false){
+  const w=compact?360:760,h=compact?106:150,padX=compact?25:34,padTop=compact?17:18,padBottom=compact?25:34;
   const times=rows.map(r=>r.total),bestMs=Math.min(...times);
   const scale=chartScale(times),span=Math.max(1,scale.max-scale.min);
   const x=i=>rows.length===1?w/2:padX+i*((w-padX*2)/(rows.length-1));
@@ -96,7 +96,7 @@ function makeSvg(rows){
   const bestIndex=times.indexOf(bestMs);
   const svg=document.createElementNS(NS,'svg');
   svg.setAttribute('viewBox',`0 0 ${w} ${h}`);
-  svg.setAttribute('preserveAspectRatio','none');
+  svg.setAttribute('preserveAspectRatio',compact?'xMidYMid meet':'none');
   svg.style.cssText='display:block;width:100%;height:118px;overflow:visible';
   const bg=document.createElementNS(NS,'rect');
   bg.setAttribute('x','0');bg.setAttribute('y','0');bg.setAttribute('width',String(w));bg.setAttribute('height',String(h));bg.setAttribute('rx','14');bg.setAttribute('fill','rgba(4,13,24,.35)');bg.setAttribute('stroke','rgba(108,164,199,.22)');
@@ -114,11 +114,12 @@ function makeSvg(rows){
   rows.forEach((r,i)=>{
     const cx=x(i),cy=y(r.total),best=i===bestIndex,extreme=r.total>scale.max;
     const dot=document.createElementNS(NS,'circle');
-    dot.setAttribute('cx',String(cx));dot.setAttribute('cy',String(cy));dot.setAttribute('r',best?'7':'5');dot.setAttribute('fill',best?'#65f2bd':extreme?'#f2c65f':'#dbe7f5');dot.setAttribute('stroke',best?'#b8ffe1':extreme?'#ffd98a':'#5fe3c0');dot.setAttribute('stroke-width',best?'3':'2');svg.appendChild(dot);
+    dot.setAttribute('cx',String(cx));dot.setAttribute('cy',String(cy));dot.setAttribute('r',compact?(best?'4.5':'3'):(best?'7':'5'));dot.setAttribute('fill',best?'#65f2bd':extreme?'#f2c65f':'#dbe7f5');dot.setAttribute('stroke',best?'#b8ffe1':extreme?'#ffd98a':'#5fe3c0');dot.setAttribute('stroke-width',best?'3':'2');svg.appendChild(dot);
     const label=document.createElementNS(NS,'text');
-    label.setAttribute('x',String(cx));label.setAttribute('y',String(h-12));label.setAttribute('text-anchor','middle');label.setAttribute('fill',best?'#65f2bd':'#9baabd');label.setAttribute('font-size','15');label.setAttribute('font-weight',best?'800':'700');label.textContent=`V${r.lap}`;svg.appendChild(label);
+    label.setAttribute('x',String(cx));label.setAttribute('y',String(h-12));label.setAttribute('text-anchor','middle');label.setAttribute('fill',best?'#65f2bd':'#9baabd');label.setAttribute('font-size',compact?'12':'15');label.setAttribute('font-weight',best?'800':'700');label.textContent=`V${r.lap}`;
+    if(!compact||rows.length<=7||i===0||i===rows.length-1||best)svg.appendChild(label);
     if(best){
-      const tag=document.createElementNS(NS,'text');tag.setAttribute('x',String(cx));tag.setAttribute('y',String(Math.max(13,cy-13)));tag.setAttribute('text-anchor','middle');tag.setAttribute('fill','#65f2bd');tag.setAttribute('font-size','12');tag.setAttribute('font-weight','900');tag.textContent=`MEJOR · ${fmtMs(r.total)} s`;svg.appendChild(tag);
+      const tag=document.createElementNS(NS,'text');tag.setAttribute('x',String(compact?Math.max(58,Math.min(w-58,cx)):cx));tag.setAttribute('y',String(Math.max(13,cy-13)));tag.setAttribute('text-anchor','middle');tag.setAttribute('fill','#65f2bd');tag.setAttribute('font-size','12');tag.setAttribute('font-weight','900');tag.textContent=`MEJOR · ${fmtMs(r.total)} s`;svg.appendChild(tag);
     }else if(extreme){
       const tag=document.createElementNS(NS,'text');tag.setAttribute('x',String(cx));tag.setAttribute('y',String(Math.min(h-42,cy+17)));tag.setAttribute('text-anchor','middle');tag.setAttribute('fill','#f2c65f');tag.setAttribute('font-size','10');tag.setAttribute('font-weight','800');tag.textContent=`${fmtMs(r.total)} s`;svg.appendChild(tag);
     }
@@ -137,7 +138,9 @@ function patchCard(root){
   const cap=document.createElement('div');
   cap.textContent='EVOLUCIÓN DE LA TANDA · MENOR TIEMPO = MEJOR';
   cap.style.cssText='font:800 11px/1.2 system-ui,-apple-system,sans-serif;letter-spacing:.12em;color:#8fa4b8;margin:0 0 5px 2px';
-  graph.append(cap,makeSvg(rows));
+  const compact=Boolean(card.closest?.('[data-clock-technical]'));
+  if(compact)cap.textContent='MENOR TIEMPO = MEJOR';
+  graph.append(cap,makeSvg(rows,compact));
   heading.insertAdjacentElement('afterend',graph);
 }
 

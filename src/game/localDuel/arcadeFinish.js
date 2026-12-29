@@ -1,7 +1,9 @@
 import {getLanguage} from '../i18n/index.js';
 import {clock} from './duelState.js';
 import {clockFinishOverviewData,mountClockFinishOverview} from './clockFinishOverview.js';
+import {mountClockFinishTechnical} from './clockFinishTechnical.js';
 import './arcadeFinish.css';
+import './clockFinishTechnical.css';
 
 export function mountArcadeFinish(root,report,stage,{onRetry,backToGarage=false}={}){
   const modal=root?.querySelector('.modal'),details=modal?.querySelector('.scroll'),actions=modal?.querySelector('.actions');
@@ -26,6 +28,8 @@ export function mountArcadeFinish(root,report,stage,{onRetry,backToGarage=false}
   open.setAttribute('aria-controls',details.id);
   const display=expanded=>{
     root.classList.toggle('is-arcade-expanded',expanded);
+    const heading=modal.querySelector('.tdr-clock-finish-head h2');
+    if(heading&&clockFinish)heading.textContent=expanded?(en?'Technical details':'Detalles técnicos'):(en?'Time trial result':'Resultado de Contrarreloj');
     open.setAttribute('aria-expanded',String(expanded));
     open.textContent=clockFinish
       ? (expanded?(en?'Back to result':'Volver al resultado'):(en?'Technical details':'Detalles técnicos'))
@@ -43,7 +47,9 @@ export function mountArcadeFinish(root,report,stage,{onRetry,backToGarage=false}
   root.dataset.clockFinish='1';
   const header=document.createElement('header');header.className='tdr-clock-finish-head';
   const heading=document.createElement('h2');heading.textContent=en?'Time trial result':'Resultado de Contrarreloj';
-  header.append(heading);
+  const techMeta=document.createElement('span');techMeta.className='tdr-clock-tech-head-meta';
+  techMeta.textContent=report.trackName+' · '+clock(report.bestMs);
+  header.append(heading,techMeta);
   if(exit){
     exit.textContent=backToGarage?(en?'Back to garage':'Volver al garaje'):(en?'Back to time trial':'Volver a Contrarreloj');exit.classList.remove('primary');header.append(exit);
   }
@@ -52,6 +58,7 @@ export function mountArcadeFinish(root,report,stage,{onRetry,backToGarage=false}
   const completed=(report.laps||[]).length;
   line.textContent=report.carName+' · '+completed+' '+(completed===1?(en?'lap':'vuelta'):(en?'laps':'vueltas'))+' · '+clockFinishOverviewData(report).duration+(en?' on track':' en pista');
   mountClockFinishOverview(root,modal,report,en);
+  mountClockFinishTechnical(root,en);
   const retry=document.createElement('button');retry.type='button';retry.className='tdr-clock-repeat';
   retry.textContent=en?'Race again':'Repetir';
   retry.addEventListener('click',()=>{if(retry.disabled)return;retry.disabled=true;if(exit)exit.disabled=true;onRetry();});

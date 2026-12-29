@@ -81,6 +81,7 @@ jobs:
           node scripts/environment-safe-exit-smoke.mjs
           node scripts/session-report-navigation-smoke.mjs
           node scripts/clock-finish-overview-smoke.mjs
+          node scripts/clock-finish-technical-smoke.mjs
           node scripts/session-insight-bank-smoke.mjs
           node scripts/session-pb-publish-offer-smoke.mjs
           node scripts/session-record-publish-smoke.mjs

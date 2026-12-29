@@ -1,0 +1,121 @@
+/* [AMBAS · UI] Only the technical view of the approved Contrarreloj result. */
+[data-clock-technical].is-arcade-expanded .tdr-arcade-finish{
+ padding:4px 12px;border-left-width:3px;
+}
+[data-clock-technical].is-arcade-expanded .tdr-arcade-finish h2{font-size:clamp(15px,3.8dvh,22px);margin:0 0 2px}
+[data-clock-technical].is-arcade-expanded .tdr-arcade-finish strong{font-size:clamp(18px,5.3dvh,29px)}
+[data-clock-technical].is-arcade-expanded .tdr-arcade-finish p{font-size:11px}
+[data-clock-technical].is-arcade-expanded .tdr-report-tabs{
+ grid-template-columns:repeat(2,minmax(0,1fr)) minmax(82px,auto);gap:6px;padding:4px 10px;
+}
+[data-clock-technical] .tdr-report-tab[hidden]{display:none!important}
+[data-clock-technical] .tdr-report-tab{min-height:36px;font-size:12px}
+[data-clock-technical] .tdr-report-export{min-height:36px}
+[data-clock-technical].is-arcade-expanded .report{padding:7px 10px!important;max-width:none!important}
+[data-clock-technical] .tdr-clock-tech-board{display:grid;grid-template-columns:1.2fr 1fr;gap:8px;align-items:start}
+[data-clock-technical] .tdr-clock-tech-card{
+ min-width:0;border:1px solid #335164;border-radius:9px;padding:7px 9px;
+ background:linear-gradient(145deg,#172e3e,#0c1a28);color:#eaf1f5
+}
+[data-clock-technical] .tdr-clock-tech-title{
+ margin:0 0 6px!important;color:#9ebccb;font:900 11px/1.1 system-ui;letter-spacing:.08em
+}
+[data-clock-technical] .tdr-clock-tech-pace .grid{
+ display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:0
+}
+[data-clock-technical] .tdr-clock-tech-pace .grid>div,
+[data-clock-technical] .tdr-clock-tech-controls .grid>div{
+ padding:5px 6px;border:1px solid #294255;border-radius:5px;background:#0e1e2c
+}
+[data-clock-technical] .tdr-clock-tech-card .grid small{
+ display:block;color:#a6bbc9;font:750 clamp(10px,1.3vw,12px)/1.15 system-ui;letter-spacing:normal
+}
+[data-clock-technical] .tdr-clock-tech-card .grid :is(b,strong){
+ display:block;font:950 clamp(13px,1.8vw,18px)/1.12 system-ui;white-space:nowrap;
+ margin-top:3px;font-variant-numeric:tabular-nums;color:#f4f8fc
+}
+[data-clock-technical] .tdr-clock-tech-card .grid em{font-size:.72em;color:#a6bbc9;font-style:normal}
+[data-clock-technical] .tdr-clock-tech-controls .bars label{margin:0 0 4px;display:block}
+[data-clock-technical] .tdr-clock-tech-controls .bars span{font-size:clamp(11px,1.5vw,14px);line-height:1.1}
+[data-clock-technical] .tdr-clock-tech-controls .bars i{margin-top:3px;height:5px}
+[data-clock-technical] .tdr-clock-tech-controls .bars label:nth-child(1) u{background:#66e8ad}
+[data-clock-technical] .tdr-clock-tech-controls .bars label:nth-child(2) u{background:#8aa7bd}
+[data-clock-technical] .tdr-clock-tech-controls .bars label:nth-child(3) u{background:#ff986e}
+[data-clock-technical] .tdr-clock-tech-controls .grid.compact{gap:4px;margin-top:3px}
+[data-clock-technical] .tdr-clock-tech-diagnostic{font:650 10px/1.2 system-ui;color:#91acbd;margin:5px 2px 0}
+[data-clock-technical] .tdr-clock-tech-diagnostic summary{cursor:pointer;min-height:24px;padding:5px 2px;touch-action:manipulation}
+[data-clock-technical] .tdr-clock-tech-laps{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
+[data-clock-technical] .tdr-clock-tech-lap-scroll{
+ max-height:clamp(72px,31dvh,200px);overflow:auto;overscroll-behavior:contain;
+ touch-action:pan-y;scrollbar-width:thin;-webkit-overflow-scrolling:touch
+}
+[data-clock-technical] .tdr-clock-tech-times .f1head,
+[data-clock-technical] .tdr-clock-tech-times .f1row{
+ grid-template-columns:minmax(28px,.65fr) repeat(3,minmax(38px,1fr)) minmax(60px,1.35fr) minmax(38px,.85fr);
+ column-gap:3px;padding:0 5px;
+}
+[data-clock-technical] .tdr-clock-tech-times .f1head{height:25px;position:sticky;top:0;z-index:1;font-size:9px;letter-spacing:normal}
+[data-clock-technical] .tdr-clock-tech-times .f1row{min-height:29px;font-size:11px}
+[data-clock-technical] .tdr-clock-tech-times .f1row strong{font-size:12px}
+[data-clock-technical] .tdr-clock-tech-times .f1row i{font-size:9px;overflow-wrap:anywhere;line-height:1.12}
+[data-clock-technical] .tdr-clock-tech-times .f1legend{justify-content:flex-start;gap:8px;font-size:9px;letter-spacing:0;padding:5px 0 0}
+[data-clock-technical] .tdr-clock-tech-trend .insight{margin:0 0 5px!important;padding:0;border:0;background:none}
+[data-clock-technical] .tdr-clock-tech-trend .insight>small{font-size:10px;letter-spacing:.035em}
+[data-clock-technical] .tdr-clock-tech-trend .insight p{font-size:12px;line-height:1.3;margin:4px 0}
+[data-clock-technical] .tdr-clock-tech-trend [data-tdr-session-trend]{margin:4px 0!important;padding:4px!important;border-radius:6px!important}
+[data-clock-technical] .tdr-clock-tech-trend [data-tdr-session-trend]>div{font-size:9px!important;letter-spacing:0!important}
+[data-clock-technical] .tdr-clock-tech-trend [data-tdr-session-trend] svg{height:clamp(62px,19dvh,98px)!important}
+@media(orientation:landscape) and (max-height:380px){
+ [data-clock-technical].is-arcade-expanded .tdr-clock-finish-head{padding-block:3px}
+ [data-clock-technical].is-arcade-expanded .tdr-clock-finish-head button{min-height:38px}
+ [data-clock-technical] .tdr-clock-tech-card{padding:5px 7px}
+ [data-clock-technical] .tdr-clock-tech-title{margin-bottom:4px!important}
+ [data-clock-technical] .tdr-clock-tech-pace .grid>div,[data-clock-technical] .tdr-clock-tech-controls .grid>div{padding:4px 5px}
+ [data-clock-technical] .tdr-clock-tech-diagnostic{margin:2px 2px 0}
+ [data-clock-technical] .tdr-clock-tech-diagnostic summary{min-height:20px;padding:2px}
+ [data-clock-technical] .tdr-clock-tech-lap-scroll{max-height:clamp(72px,31dvh,140px)}
+}
+@media(max-width:600px){
+ [data-clock-technical] .tdr-clock-tech-board{grid-template-columns:1fr}
+}
+[data-clock-technical] :is(.headline,h3)[hidden]{display:none!important}
+/* One compact fixed header in the technical view. The approved hero is
+   untouched in the simple result, but doesn't consume a second line here. */
+[data-clock-finish] .tdr-clock-tech-head-meta{display:none}
+[data-clock-technical].is-arcade-expanded .tdr-arcade-finish{display:none!important}
+[data-clock-technical].is-arcade-expanded .tdr-clock-tech-head-meta{
+ display:block;flex:1;min-width:0;text-align:right;color:#c3d4df;padding:0 6px;
+ font:850 clamp(10px,1.8vw,15px)/1.2 system-ui;font-variant-numeric:tabular-nums;
+ overflow:hidden;text-overflow:ellipsis;white-space:nowrap
+}
+[data-clock-technical] .tdr-clock-tech-controls .grid.compact{grid-template-columns:repeat(3,minmax(0,1fr))}
+[data-clock-technical] .tdr-clock-tech-lap-scroll{max-height:clamp(116px,33dvh,200px)}
+@media(orientation:landscape) and (max-height:380px){
+ [data-clock-technical] .tdr-clock-tech-lap-scroll{max-height:clamp(116px,33dvh,140px)}
+}
+/* One shared usage meter with three readable values instead of three
+   vertically stacked mini charts. */
+[data-clock-technical] .tdr-clock-tech-controls .bars{
+ display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;
+}
+[data-clock-technical] .tdr-clock-tech-controls .bars label{
+ margin:0;padding:4px 5px;background:#0e1e2c;border:1px solid #294255;border-radius:5px;
+}
+[data-clock-technical] .tdr-clock-tech-controls .bars label span{
+ display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;gap:3px;
+ font:750 clamp(10px,1.3vw,12px)/1.15 system-ui;color:#b9cfdd;
+}
+[data-clock-technical] .tdr-clock-tech-controls .bars label b{font:950 clamp(16px,2.1vw,21px)/1 system-ui;font-variant-numeric:tabular-nums}
+[data-clock-technical] .tdr-clock-tech-controls .bars label:nth-child(1) b{color:#66e8ad}
+[data-clock-technical] .tdr-clock-tech-controls .bars label:nth-child(2) b{color:#b6cfdf}
+[data-clock-technical] .tdr-clock-tech-controls .bars label:nth-child(3) b{color:#ff986e}
+[data-clock-technical] .tdr-clock-tech-controls .bars label i{display:none}
+[data-clock-technical] .tdr-clock-control-meter{display:flex;height:7px;overflow:hidden;border-radius:5px;background:#0a1420;margin:6px 0}
+[data-clock-technical] .tdr-clock-control-segment{display:block;flex:0 0 0%;background:#66e8ad}
+[data-clock-technical] .tdr-clock-control-segment[data-control="1"]{background:#8aa7bd}
+[data-clock-technical] .tdr-clock-control-segment[data-control="2"]{background:#ff986e}
+/* The existing reading heading stays in the DOM for the live coaching
+   updater; "EVOLUCIÓN" already labels the visible panel. */
+[data-clock-technical] .tdr-clock-tech-trend .insight>small{display:none}
+[data-clock-technical] .tdr-clock-tech-trend .insight{margin-bottom:0!important}
+[data-clock-technical] .tdr-clock-tech-trend [data-tdr-session-trend] svg{height:clamp(58px,17dvh,90px)!important}
