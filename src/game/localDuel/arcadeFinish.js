@@ -1,11 +1,13 @@
 import {getLanguage} from '../i18n/index.js';
 import {clock} from './duelState.js';
+import {clockFinishOverviewData,mountClockFinishOverview} from './clockFinishOverview.js';
 import './arcadeFinish.css';
 
 export function mountArcadeFinish(root,report,stage,{onRetry,backToGarage=false}={}){
   const modal=root?.querySelector('.modal'),details=modal?.querySelector('.scroll'),actions=modal?.querySelector('.actions');
   if(!details||!actions)return;
   const en=getLanguage()==='en';
+  const clockFinish=typeof onRetry==='function';
   const hero=document.createElement('header');hero.className='tdr-arcade-finish';
   const label=document.createElement('small');label.textContent=en?'CHEQUERED FLAG':'BANDERA A CUADROS';
   const title=document.createElement('h2');title.textContent=report.trackName;
@@ -25,14 +27,16 @@ export function mountArcadeFinish(root,report,stage,{onRetry,backToGarage=false}
   const display=expanded=>{
     root.classList.toggle('is-arcade-expanded',expanded);
     open.setAttribute('aria-expanded',String(expanded));
-    open.textContent=expanded?(en?'Hide details':'Ocultar detalles'):(en?'View details':'Ver detalles');
+    open.textContent=clockFinish
+      ? (expanded?(en?'Back to result':'Volver al resultado'):(en?'Technical details':'Detalles técnicos'))
+      : (expanded?(en?'Hide details':'Ocultar detalles'):(en?'View details':'Ver detalles'));
     if(!expanded)details.scrollTop=0;
   };
   display(false);
   open.addEventListener('click',()=>display(open.getAttribute('aria-expanded')!=='true'));
   actions.prepend(open);
   const exit=actions.querySelector('[data-a="exit"]');
-  if(typeof onRetry!=='function'){
+  if(!clockFinish){
     if(exit)exit.textContent=en?'Back to garage':'Volver al garaje';
     return;
   }
@@ -46,7 +50,8 @@ export function mountArcadeFinish(root,report,stage,{onRetry,backToGarage=false}
   modal.prepend(header);
   label.textContent=en?'CIRCUIT · TIME TRIAL':'CIRCUITO · CONTRARRELOJ';
   const completed=(report.laps||[]).length;
-  line.textContent=report.carName+' · '+completed+' '+(completed===1?(en?'lap':'vuelta'):(en?'laps':'vueltas'));
+  line.textContent=report.carName+' · '+completed+' '+(completed===1?(en?'lap':'vuelta'):(en?'laps':'vueltas'))+' · '+clockFinishOverviewData(report).duration+(en?' on track':' en pista');
+  mountClockFinishOverview(root,modal,report,en);
   const retry=document.createElement('button');retry.type='button';retry.className='tdr-clock-repeat';
   retry.textContent=en?'Race again':'Repetir';
   retry.addEventListener('click',()=>{if(retry.disabled)return;retry.disabled=true;if(exit)exit.disabled=true;onRetry();});

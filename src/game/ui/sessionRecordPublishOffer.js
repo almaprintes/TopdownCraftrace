@@ -31,8 +31,8 @@ export function mountNewPersonalBestOffer(scene,root,report){
   card.setAttribute('aria-label','Nuevo récord personal');
   card.style.cssText='background:linear-gradient(125deg,#153627,#101e2d);border:1px solid #4bd5a6;border-radius:16px;padding:12px 14px;margin:10px 0;box-shadow:0 0 18px rgba(44,197,153,.12)';
   card.innerHTML=`
-    <div style="font-size:10px;color:#94f5ca;letter-spacing:.09em;font-weight:900">🏆 ¡ENHORABUENA! NUEVO RÉCORD PERSONAL</div>
-    <div style="font:1000 clamp(23px,3.7vw,34px) system-ui;color:#fff;font-variant-numeric:tabular-nums;margin:5px 0">${fmtPersonalBest(best.lapMs)}</div>
+    <div data-pb-title style="font-size:10px;color:#94f5ca;letter-spacing:.09em;font-weight:900">🏆 ¡ENHORABUENA! NUEVO RÉCORD PERSONAL</div>
+    <div data-pb-time style="font:1000 clamp(23px,3.7vw,34px) system-ui;color:#fff;font-variant-numeric:tabular-nums;margin:5px 0">${fmtPersonalBest(best.lapMs)}</div>
     <div data-pb-improvement style="color:#b8d3ca;font-size:11px;font-weight:750">${best.improvementMs!=null?`¡Has mejorado ${(best.improvementMs/1000).toFixed(3)} s tu marca anterior!`:'¡Ya tienes tu primera marca personal en este circuito!'}</div>
     <div data-pb-question style="margin-top:10px;font-size:13px;color:#fff;font-weight:850">¿Quieres publicarlo en la clasificación online?</div>
     <p data-pb-disclosure style="margin:6px 0 10px;color:#b5cbd7;font-size:11px;line-height:1.35">${isAdFreePromoActive()?'puedes publicar tu récord sin ver anuncios.':RECORD_PUBLISH_DISCLOSURE}</p>

@@ -37,3 +37,80 @@
 [data-clock-finish] .actions>.tdr-clock-repeat{background:#ffc487;color:#181411;border-color:#ffc487;min-height:44px!important}
 [data-clock-finish] .actions>.tdr-arcade-details{min-height:44px!important}
 [data-clock-finish] button:focus-visible{outline:2px solid #9deafa;outline-offset:1px}
+
+/* [AMBAS · UI] Contrarreloj: one clear finish screen, with the original
+   technical report and export one optional tap away. No forced scroll. */
+[data-clock-finish]:not(.is-arcade-expanded) .modal{
+  width:min(94vw,940px)!important;max-width:94vw!important;
+  height:auto!important;max-height:calc(100dvh - 16px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))!important;
+}
+[data-clock-finish]:not(.is-arcade-expanded) .tdr-arcade-finish{
+  padding:clamp(8px,2.4dvh,18px) clamp(10px,2.5vw,24px);
+}
+[data-clock-finish]:not(.is-arcade-expanded) .tdr-arcade-finish strong{
+  font-size:clamp(28px,9dvh,54px);
+}
+[data-clock-finish] .tdr-clock-overview{
+  flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;
+  touch-action:pan-y;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+  align-items:stretch;gap:8px;padding:9px 12px;
+}
+[data-clock-finish].is-arcade-expanded .tdr-clock-overview{display:none!important}
+[data-clock-finish] .tdr-clock-lap-card,[data-clock-finish] .tdr-clock-session-card{
+  min-width:0;margin:0;padding:9px 12px;border:1px solid #335164;border-radius:9px;
+  background:linear-gradient(145deg,#172e3e,#0c1a28);
+}
+[data-clock-finish] .tdr-clock-overview[data-record="1"]{grid-template-columns:minmax(0,.84fr) minmax(0,1.16fr)}
+[data-clock-finish] .tdr-clock-overview[data-record="1"]>.tdr-clock-session-card{display:none}
+[data-clock-finish] .tdr-clock-card-title{
+  margin:0 0 5px!important;color:#9ebccb;font:850 10px/1.2 system-ui;letter-spacing:.09em;
+}
+[data-clock-finish] .tdr-clock-lap-row{
+  min-height:30px;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(37px,auto);
+  align-items:center;gap:8px;padding:4px 6px;border-bottom:1px solid #294255;
+  border-radius:4px;font:700 clamp(12px,1.8vw,15px)/1.1 system-ui;
+}
+[data-clock-finish] .tdr-clock-lap-row[data-best="1"]{background:#163d34;border-color:#427f6a;color:#a6f6cf}
+[data-clock-finish] .tdr-clock-best-tag{font-size:9px;font-weight:950;color:#a6f6cf;text-align:right}
+[data-clock-finish] .tdr-clock-lap-time,[data-clock-finish] .tdr-clock-session-stat strong{font-variant-numeric:tabular-nums}
+[data-clock-finish] .tdr-clock-session-stat{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:34px;
+  font:750 clamp(12px,1.9vw,16px)/1.2 system-ui;border-bottom:1px solid #294255
+}
+[data-clock-finish] .tdr-clock-more-laps,[data-clock-finish] .tdr-clock-no-laps{display:block;color:#a8bbca;font:500 11px/1.25 system-ui;margin-top:5px}
+[data-clock-finish] .tdr-clock-overview .tdr-session-pb-celebration{
+  margin:0!important;padding:9px 12px!important;border-radius:9px!important;min-width:0;
+}
+[data-clock-finish] .tdr-clock-overview [data-pb-title]{font-size:clamp(11px,1.8vw,14px)!important}
+[data-clock-finish] .tdr-clock-overview [data-pb-time]{display:none}
+[data-clock-finish] .tdr-clock-overview [data-pb-improvement]{margin-top:5px;color:#d0f2e3!important}
+[data-clock-finish] .tdr-clock-overview [data-pb-question]{margin-top:7px!important;font-size:12px!important}
+[data-clock-finish] .tdr-clock-overview [data-pb-disclosure]{margin:4px 0 7px!important}
+[data-clock-finish] .tdr-clock-overview [data-pb-actions]{display:grid!important;grid-template-columns:minmax(0,1.45fr) minmax(0,.85fr);gap:6px!important}
+[data-clock-finish] .tdr-clock-overview [data-pb-actions][hidden]{display:none!important}
+[data-clock-finish] .tdr-clock-overview [data-pb-actions] button{min-width:0;min-height:40px!important;padding:6px!important;font-size:10px!important}
+[data-clock-finish] .tdr-clock-overview [data-pb-status]:empty{display:none}
+[data-clock-finish] .tdr-clock-overview [data-pb-status]{margin-top:4px!important;overflow-wrap:anywhere}
+[data-clock-finish].is-arcade-expanded .tdr-report-page>.hero{display:none!important}
+[data-clock-finish].is-arcade-expanded .tdr-report-page>.headline{margin-top:0!important}
+[data-clock-finish].is-arcade-expanded .tdr-report-page>.grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+[data-clock-finish].is-arcade-expanded .tdr-report-page>.grid.compact{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(orientation:landscape) and (max-height:420px){
+ [data-clock-finish] .tdr-clock-overview{padding:6px 9px;gap:6px}
+ [data-clock-finish] .tdr-clock-lap-card,[data-clock-finish] .tdr-clock-session-card,
+ [data-clock-finish] .tdr-clock-overview .tdr-session-pb-celebration{padding:7px 9px!important}
+}
+@media(max-width:500px){
+ [data-clock-finish] .tdr-clock-overview,[data-clock-finish] .tdr-clock-overview[data-record="1"]{grid-template-columns:1fr}
+ [data-clock-finish].is-arcade-expanded .tdr-report-page>.grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+/* The fixed title already says Contrarreloj. Use the saved vertical space
+   for the actual result and its voluntary publication action. */
+[data-clock-finish] .tdr-arcade-finish small{display:none}
+@media(orientation:landscape) and (max-height:380px){
+ [data-clock-finish]:not(.is-arcade-expanded) .tdr-arcade-finish{padding-block:6px}
+ [data-clock-finish]:not(.is-arcade-expanded) .tdr-arcade-finish strong{font-size:clamp(28px,8.5dvh,38px)}
+ [data-clock-finish] .tdr-clock-overview{padding-block:4px}
+ [data-clock-finish] .tdr-clock-overview [data-pb-question]{margin-top:5px!important}
+ [data-clock-finish] .tdr-clock-overview [data-pb-disclosure]{margin:3px 0 5px!important}
+}
