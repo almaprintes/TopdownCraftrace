@@ -40,14 +40,41 @@ const COPY=Object.freeze({
 const key=id=>`${PREFIX}${id}:v1`;
 export const FIRST_VISIT_SECTION_IDS=Object.freeze(Object.keys(COPY));
 
-export function hasSeenSectionTutorial(id){try{return localStorage.getItem(key(id))==='1';}catch{return false;}}
-export function markSectionTutorialSeen(id){try{localStorage.setItem(key(id),'1');}catch{}}
+// A failed localStorage write (private browsing, quota) must not show
+// the same dialog on every entry during the running game.
+const seenThisRun=new Set();
+const REPLAY_KEY='tdr2:onboarding:replay:v1';
+let replayThisRun=false;
+export function hasSeenSectionTutorial(id){
+  if(seenThisRun.has(id))return true;
+  try{return localStorage.getItem(key(id))==='1';}catch{return false;}
+}
+export function markSectionTutorialSeen(id){
+  if(!COPY[id])return;
+  seenThisRun.add(id);
+  try{localStorage.setItem(key(id),'1');}catch{}
+}
+// An existing verified cloud save is not a first-ever visit to the game.
+// On a fresh browser only, suppress the introductory cards after recovery;
+// they remain available from Settings > Account > More settings. Keep
+// existing local visit history and explicit requests to replay the guides.
+export function skipFirstVisitTutorialsAfterRecovery(){
+  if(replayThisRun)return false;
+  try{if(localStorage.getItem(REPLAY_KEY)==='1')return false;}catch{}
+  if(FIRST_VISIT_SECTION_IDS.some(hasSeenSectionTutorial))return false;
+  for(const id of FIRST_VISIT_SECTION_IDS)markSectionTutorialSeen(id);
+  return true;
+}
 export function resetFirstVisitTutorials(){
+  seenThisRun.clear();
+  replayThisRun=true;
+  let removed=0;
   try{
     const keys=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k?.startsWith(PREFIX))keys.push(k);}
-    for(const k of keys)localStorage.removeItem(k);
-    return keys.length;
-  }catch{return 0;}
+    for(const k of keys){localStorage.removeItem(k);removed++;}
+    localStorage.setItem(REPLAY_KEY,'1');
+  }catch{}
+  return removed;
 }
 
 function installStyle(){

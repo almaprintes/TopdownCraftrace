@@ -4,6 +4,7 @@ import {protectLocalSaveAfterSocialSignIn} from './socialAccountLink.js';
 import {cloudAutoSyncStatus} from './cloudAutoSync.js';
 import {canonicalRuntimeText,localizeDomTree} from '../i18n/canonicalRuntimeText.js';
 import {getLanguage} from '../i18n/index.js';
+import {skipFirstVisitTutorialsAfterRecovery} from '../ui/FirstVisitTutorial.js';
 import {
   currentRaceControlAccount,getMyCraftStudioAccount,listAvailableStudioAvatars,chooseMyStudioAvatar,requestRaceControlEmailLink,
   verifyRaceControlEmailCode,setRaceControlPassword,
@@ -533,6 +534,7 @@ export function openCloudAccountUi({host=null,initialNotice=''}={}){
       'No modifica la copia de la nube ni la cuenta. ¿Continuar?';
     if(!accountConfirm(warning))return 'Restauración cancelada. No se cambió nada.';
     const result=await restoreCloudBackup();
+    skipFirstVisitTutorialsAfterRecovery();
     if(!accountConfirm('✅ Recuperación completada: '+result.restoredKeys+
       ' bloques. Reiniciar el juego para cargar la partida recuperada.'))return
       'Copia restaurada. Reinicia manualmente la aplicación para cargarla.';

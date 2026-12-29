@@ -295,6 +295,7 @@ jobs:
           node scripts/pilot-lap-detail-smoke.mjs
           node scripts/lap-challenge-smoke.mjs
           node scripts/driver-welcome-smoke.mjs
+          node scripts/first-visit-recovery-smoke.mjs
           node scripts/dev-offline-smoke.mjs
           node scripts/real-clock-smoke.mjs
           export VITE_TDR_RALLY_SOURCE_PIN="$GITHUB_SHA"

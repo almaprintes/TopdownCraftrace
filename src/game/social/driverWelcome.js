@@ -4,6 +4,7 @@ import {getPilotProfile,setPilotName,rememberVerifiedPilotName} from './pilotPro
 import {getLanguage} from '../i18n/index.js';
 import {inspectLocalProgress,localProgressSnapshot,readCloudBackup,cloudDataDigest,cloudConfirmedMarker,
   restoreCloudBackup,markCloudConfirmed,enableWelcomeCloud,welcomeCloudOwner,chooseLocalWelcomeBackup,cloudBackupStatus} from './cloudProgress.js';
+import {skipFirstVisitTutorialsAfterRecovery} from '../ui/FirstVisitTutorial.js';
 import {welcomeProgressPlan} from './welcomeProgressPlan.js';
 import {IS_PROD_BUILD} from '../buildTarget.js';
 import './driver-welcome.css';
@@ -76,8 +77,13 @@ export function mountDriverWelcome({callbackResult,onReady}={}){
       if(savedRaceControlIdentity()!==id)throw new Error('Cuenta distinta');
       const plan=welcomeProgressPlan({localMeaningful:local.meaningful,localDigest:digest,remote,
         receipt,previousOwner:welcomeCloudOwner(),currentId:id});
-      if(plan==='restore')await restoreCloudBackup({expectedAccountId:id,expectedRevision:cloud.revision});
-      else if(plan==='same')await markCloudConfirmed(id,cloud.revision,cloud.snapshot.data);
+      if(plan==='restore'){
+        await restoreCloudBackup({expectedAccountId:id,expectedRevision:cloud.revision});
+        skipFirstVisitTutorialsAfterRecovery();
+      }else if(plan==='same'){
+        await markCloudConfirmed(id,cloud.revision,cloud.snapshot.data);
+        skipFirstVisitTutorialsAfterRecovery();
+      }
       else if(plan==='choose'||plan==='different-player'){
         decision={id,nick,revision:cloud?.revision||0};
         q('use-cloud').hidden=!cloud;
@@ -152,7 +158,10 @@ export function mountDriverWelcome({callbackResult,onReady}={}){
     const {id,nick,revision}=decision;block(true);tell(t('Sincronizando tu partida…','Syncing your progress…'));
     try{
       if(savedRaceControlIdentity()!==id)throw new Error('Cuenta distinta');
-      if(source==='cloud')await restoreCloudBackup({expectedAccountId:id,expectedRevision:revision});
+      if(source==='cloud'){
+        await restoreCloudBackup({expectedAccountId:id,expectedRevision:revision});
+        skipFirstVisitTutorialsAfterRecovery();
+      }
       else await chooseLocalWelcomeBackup(id,revision);
       enableWelcomeCloud(id);finish(id,nick);
     }catch{
