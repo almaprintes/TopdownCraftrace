@@ -229,7 +229,12 @@ function updateJinamarDuelInfo(scene,state){
   if(scene._jinamarHudError)next=scene._jinamarOnline?'Control pendiente':'Rival no disponible';
   else if(scene._duelFinished)next='Duelo terminado';
   else if(a?.elapsedMs!=null)next=`Meta · esperando (${remaining} s)`;
-  else if(a?.missedGate||a?.firstPassIssue)next+=' · Control pendiente';
+  else if(a?.missedGate||a?.firstPassIssue){
+    const id=a.firstPassIssue?.gateId||a.missedGate?.id;
+    const match=/^(out|back)-(\d+)$/.exec(id||'');
+    const label=match?'Control '+(Number(match[2])+1):'Control';
+    if(a.firstPassIssue||!a.pendingRecovery)next+=' · '+label+' pendiente';
+  }
   if(state.textContent!==next)state.textContent=next;
 }
 

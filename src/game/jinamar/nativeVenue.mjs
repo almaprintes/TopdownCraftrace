@@ -6,11 +6,10 @@ export const JINAMAR_NATIVE_TRACK='jinamar-historico-v1';
 // vehicle scaling, speed multiplier, or camera convention lives in this adapter.
 const frame=Object.freeze({x:-70,y:-185,w:570,h:404});
 const toPx=metres=>metres/METERS_PER_PX;
-const edgeRecoveryM=.85;
-// A chassis can graze ANY internal checkpoint at the road edge, not only
-// the four locations from the first incident. Keep the existing 0.85 m
-// margin, same-lane corridor and successor confirmation; start, crossover
-// and finish themselves remain strict directed gates.
+// The local race already has a 3.5 m driveable shoulder with an off-road
+// grip penalty. Use that same corridor for checkpoint evidence instead of
+// the earlier 0.85 m edge-only tolerance. Online keeps its strict clock.
+const shoulderM=3.5;
 const internalGate=id=>/^(out|back)-\d+$/.test(id);
 export const JINAMAR_ART_FRAME=Object.freeze({
   x:0,y:0,width:toPx(frame.w),height:toPx(frame.h)
@@ -28,7 +27,7 @@ export function createJinamarVenue(guide){
     const gates=rule.gates.map((raw,i)=>{
       const gate=worldGate(raw),successor=rule.gates[i+1];
       if(internalGate(raw.id)&&successor?.traversal===raw.traversal){
-        const corridor=paths[raw.traversal].filter(p=>p.s>=raw.s-3&&p.s<=(successor.s??paths[raw.traversal].at(-1).s)+3);
+        const corridor=paths[raw.traversal].filter(p=>p.s>=raw.s-8&&p.s<=(successor.s??paths[raw.traversal].at(-1).s)+8);
         if(corridor.length>=2)gate.edgeCorridor=corridor;
       }
       return gate;
@@ -50,7 +49,7 @@ export function makeJinamarTrack(venue){
   return {id:venue.id,key:venue.id,name:'Circuito Islas Canarias · Jinámar',category:'Circuito',
     difficulty:'Alta',lengthLabel:'Larga',closed:true,raceType:'circuit',raceDirection:'forward',
     worldW:Math.ceil(venue.artFrame.width),worldH:Math.ceil(venue.artFrame.height),
-    trackWidth:toPx(6.3),grassMargin:toPx(3.5),sampleStepPx:18,cellSize:420,shoulderPx:5,
+    trackWidth:toPx(6.3),grassMargin:toPx(shoulderM),sampleStepPx:18,cellSize:420,shoulderPx:5,
     carScale:1,start:{...A.spawn},centerline:A.raceCenterline,raceCenterline:A.raceCenterline,
     finishAnchor:{...A.raceCenterline[0],r:A.spawn.r},finishLine:first,startLine:null,grid:null,
     checkpoints:[A.gates[20],A.gates.find(g=>g.id==='split')],meta:{
@@ -63,7 +62,7 @@ export function makeJinamarClock(seat,{recoverEdge=false}={}){
   const splitIndex=seat.gates.findIndex(g=>g.id==='split');
   return {seat,next:0,passes:0,elapsedMs:null,splitMs:null,px:null,py:null,at:null,
     splitIndex,finishIndex:seat.gates.length-1,missedGate:null,invalid:null,
-    recoverEdge,pendingRecovery:null,recoveredGates:[],firstPassIssue:null};
+    recoverEdge,pendingRecovery:null,recoveredGates:[],firstPassIssue:null,gateEvidence:null};
 }
 function signed(p,g){return (p.x-g.a.x)*g.normal.x+(p.y-g.a.y)*g.normal.y;}
 function gateIntersection(a,b,g){
@@ -75,16 +74,37 @@ function gateIntersection(a,b,g){
   const outside=Math.max(0,-span,span-1)*width;
   return {t,span,outside};
 }
-function inEdgeRecoveryCorridor(point,gate){
-  if(signed(point,gate)<-toPx(edgeRecoveryM))return false;
-  const path=gate.edgeCorridor;
-  return path.slice(1).some((b,i)=>{
-    const a=path[i],dx=b.x-a.x,dy=b.y-a.y,len2=dx*dx+dy*dy;
-    if(!len2)return false;
+// Projection onto the ordered lane between this control and the next.
+// A planar test against the previous gate's normal incorrectly rejects
+// a valid line around a curved section. Chainage is the relevant axis.
+function corridorProjection(point,gate,previousS=null,maxTravelM=Infinity){
+  const path=gate.edgeCorridor;if(!path?.length)return null;
+  let match=null,best=Infinity;
+  for(let i=1;i<path.length;i++){
+    const a=path[i-1],b=path[i],dx=b.x-a.x,dy=b.y-a.y,len2=dx*dx+dy*dy;
+    if(!len2)continue;
     const t=Math.max(0,Math.min(1,((point.x-a.x)*dx+(point.y-a.y)*dy)/len2));
-    return Math.hypot(point.x-a.x-t*dx,point.y-a.y-t*dy)<=
-      (a.width+(b.width-a.width)*t)/2+toPx(edgeRecoveryM);
-  });
+    const s=a.s+(b.s-a.s)*t;
+    // Do not jump longitudinally where a tight bend or the bridge overlaps.
+    if(previousS!==null&&Math.abs(s-previousS)>maxTravelM)continue;
+    const distance=Math.hypot(point.x-a.x-t*dx,point.y-a.y-t*dy);
+    const half=(a.width+(b.width-a.width)*t)/2;
+    if(distance<=half+toPx(shoulderM)&&distance<best){best=distance;match={s,distance};}
+  }
+  return match;
+}
+function shoulderCrossing(a,b,gate,hit){
+  if(!gate.edgeCorridor||hit.outside>toPx(shoulderM))return null;
+  const cross={x:a.x+(b.x-a.x)*hit.t,y:a.y+(b.y-a.y)*hit.t};
+  const witness=corridorProjection(cross,gate);
+  // An extended line alone is not a gate. Require a witness on that lane
+  // near its actual station and a continuous physical approach and exit.
+  if(!witness||Math.abs(witness.s-gate.s)>5)return null;
+  const travel=Math.hypot(b.x-a.x,b.y-a.y)*METERS_PER_PX*2+2;
+  const before=corridorProjection(a,gate,witness.s,travel);
+  const after=corridorProjection(b,gate,witness.s,travel);
+  if(!before||!after||after.s<before.s-.15)return null;
+  return after;
 }
 export function stepJinamarClock(state,point,at,dt,maxSpeed,motionDtMs=0,observeGate=null){
   if(state.elapsedMs!==null||state.invalid||!point||![point.x,point.y,at,dt,maxSpeed].every(Number.isFinite))return;
@@ -95,7 +115,13 @@ export function stepJinamarClock(state,point,at,dt,maxSpeed,motionDtMs=0,observe
   // to its fixed-step accumulator. Only the local physics scene supplies
   // motionDtMs: it is neither the race time nor remote telemetry.
   const actualMs=Number.isFinite(motionDtMs)?Math.max(0,Math.min(250,motionDtMs)):0;
-  if(Math.hypot(point.x-a.x,point.y-a.y)>maxSpeed*Math.max(.017,dt/1000,actualMs/1000)*1.5+4){state.pendingRecovery=null;return;}
+  const move=Math.hypot(point.x-a.x,point.y-a.y);
+  if(move>maxSpeed*Math.max(.017,dt/1000,actualMs/1000)*1.5+4){
+    const g=state.seat.gates[state.next];
+    const hit=g&&gateIntersection(a,point,g);
+    if(state.recoverEdge&&hit&&hit.outside<=toPx(12))state.gateEvidence={id:g.id,kind:'motion-gap'};
+    state.pendingRecovery=null;return;
+  }
   // Capture the active pass before gate processing: an accepted split changes
   // the route, but the segment that crossed it still belongs to the old pass.
   const terminalIndex=state.passes===0?state.splitIndex:state.finishIndex;
@@ -105,14 +131,22 @@ export function stepJinamarClock(state,point,at,dt,maxSpeed,motionDtMs=0,observe
   function recoverWithSuccessor(){
     const pending=state.pendingRecovery,g=state.seat.gates[state.next];
     if(!pending)return;
-    if(!g||pending.id!==g.id||!inEdgeRecoveryCorridor(point,g)){
+    const proof=g&&pending.id===g.id?corridorProjection(point,g,pending.station,move*METERS_PER_PX*2+2):null;
+    if(!proof){
+      if(g)state.gateEvidence={id:g.id,kind:'left-corridor',outsideM:pending.outsideM};
       state.pendingRecovery=null;return;
     }
-    const confirmation=gateIntersection(a,point,state.seat.gates[state.next+1]);
-    if(!confirmation||confirmation.outside>0||confirmation.t<=last)return;
+    pending.station=proof.s;
+    const successor=state.seat.gates[state.next+1];
+    const confirmation=successor&&gateIntersection(a,point,successor);
+    if(!confirmation||confirmation.t<=last)return;
+    // Consecutive shoulder crossings are normal on gravel. The following
+    // gate can confirm the pending one if it has its own directed lane
+    // witness. It then becomes pending itself until the next crossing.
+    if(confirmation.outside>0&&!shoulderCrossing(a,point,successor,confirmation))return;
     state.recoveredGates.push({id:g.id,at:pending.at,confirmedAt:prevAt+confirmation.t*(at-prevAt)});
     observeGate?.(g,pending.at,true,null,state.passes);
-    state.pendingRecovery=null;state.missedGate=null;++state.next;
+    state.pendingRecovery=null;state.missedGate=null;state.gateEvidence=null;++state.next;
   }
   recoverWithSuccessor();
   for(;state.next<state.seat.gates.length;){
@@ -120,20 +154,27 @@ export function stepJinamarClock(state,point,at,dt,maxSpeed,motionDtMs=0,observe
     const hit=gateIntersection(a,point,g);
     if(!hit||hit.t<=last)break;
     if(hit.span<0||hit.span>1){
-      // Hint only; do not make a nearby off-track pass count as a checkpoint.
-      if(hit.outside<=toPx(2))state.missedGate={id:g.id,index:state.next};
-      if(state.recoverEdge&&g.edgeCorridor&&hit.outside<=toPx(edgeRecoveryM)&&inEdgeRecoveryCorridor(point,g)){
-        state.pendingRecovery={id:g.id,at:prevAt+hit.t*(at-prevAt)};
-        last=hit.t;
-        const before=state.next;
-        recoverWithSuccessor();
-        if(state.next!==before)continue;
-      }
+      if(state.recoverEdge){
+        const outsideM=hit.outside*METERS_PER_PX;
+        const proof=shoulderCrossing(a,point,g,hit);
+        // A turn far away can cross the infinite plane of a future gate.
+        // That is not a useful near-control warning or diagnostic.
+        if(outsideM>12)break;
+        state.missedGate={id:g.id,index:state.next};
+        if(proof){
+          state.pendingRecovery={id:g.id,at:prevAt+hit.t*(at-prevAt),station:proof.s,outsideM};
+          state.gateEvidence={id:g.id,kind:'awaiting-next',outsideM};
+          last=hit.t;
+          const before=state.next;
+          recoverWithSuccessor();
+          if(state.next!==before)continue;
+        }else state.gateEvidence={id:g.id,kind:outsideM>shoulderM?'outside-shoulder':'unverified-lane',outsideM};
+      }else if(hit.outside<=toPx(2))state.missedGate={id:g.id,index:state.next};
       break;
     }
     const stamp=prevAt+hit.t*(at-prevAt);
     observeGate?.(g,stamp,true,hit.t,state.passes);
-    ++state.next;last=hit.t;state.pendingRecovery=null;
+    ++state.next;last=hit.t;state.pendingRecovery=null;state.gateEvidence=null;
     if(state.missedGate&&state.missedGate.index<state.next)state.missedGate=null;
     if(g.id==='split'){state.passes=1;state.splitMs=stamp;}
     if(g.id==='finish'&&state.passes===1){
@@ -148,12 +189,13 @@ export function stepJinamarClock(state,point,at,dt,maxSpeed,motionDtMs=0,observe
     if(hit&&hit.span>=0&&hit.span<=1){
       observeGate?.(terminal,prevAt+hit.t*(at-prevAt),false,hit.t,state.passes);
       const issue={reason:'missed-checkpoint',at:prevAt+hit.t*(at-prevAt),
-        terminal:terminal.id,gateId:state.seat.gates[state.next].id};
+        terminal:terminal.id,gateId:state.seat.gates[state.next].id,
+        ...(state.gateEvidence?.id===state.seat.gates[state.next].id?{evidence:{...state.gateEvidence}}:{})};
       // The first terminal changes lanes, it is not the final finish. A
       // missed control may stop classification but must not end pass one.
       if(terminal.id==='split'){
         state.firstPassIssue=issue;state.passes=1;state.splitMs=issue.at;
-        state.next=terminalIndex+1;state.pendingRecovery=null;state.missedGate=null;
+        state.next=terminalIndex+1;state.pendingRecovery=null;state.missedGate=null;state.gateEvidence=null;
       }else state.invalid=state.firstPassIssue??issue;
     }
   }

@@ -85,6 +85,18 @@ const jinamarGateLabel=id=>{
   return numbered?`control ${Number(numbered[2])+1} de la ${numbered[1]==='out'?'primera':'segunda'} pasada`:
     id==='start'?'la salida':id==='split'?'el cambio de carril':'un control del trazado';
 };
+// Explain measured evidence, rather than asking the player to guess where
+// an invisible timing gate was missed. No extra telemetry or network writes.
+const jinamarGateIssueDetail=evidence=>{
+  switch(evidence?.kind){
+    case 'outside-shoulder':return Number.isFinite(evidence.outsideM)?`Paso a ${evidence.outsideM.toFixed(1)} m del borde, fuera del margen válido.`:'Paso fuera del margen válido.';
+    case 'left-corridor':return 'Se perdió la continuidad del carril antes del siguiente control.';
+    case 'motion-gap':return 'Se detectó un salto de posición al cruzarlo.';
+    case 'awaiting-next':return 'No se confirmó el siguiente control.';
+    case 'unverified-lane':return 'No se confirmó el paso por el carril correcto.';
+    default:return '';
+  }
+};
 // Match the advance Phaser applies to the car sprite during World.postUpdate.
 // Timing must use the visible chassis anchor, not an offset collision circle.
 function duelTimingPoint(obj,world){
@@ -318,7 +330,7 @@ export class RaceScene extends CurrentRaceScene {
     if(invalid||this._jinamarOutcome?.rivalDnf){
       const reason=document.createElement('p');reason.style.cssText='color:#ffdcab;font:600 13px/1.35 system-ui;margin:2px 0 12px';
       reason.textContent=invalid
-        ? `No quedó registrado ${jinamarGateLabel(this._jinamarOutcome?.reason?.gateId)}. El crono no cuenta.`
+        ? `No quedó registrado ${jinamarGateLabel(this._jinamarOutcome?.reason?.gateId)}. ${jinamarGateIssueDetail(this._jinamarOutcome?.reason?.evidence)} El crono no cuenta.`
         : rivalName+' no completó las dos pasadas dentro del tiempo de espera.';
       card.querySelector('.duel-t').after(reason);
     }
