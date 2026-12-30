@@ -83,6 +83,6 @@ const director=readFileSync('src/game/online/craftraceLiveV2BotDirector.js','utf
 assert.ok(race.includes('this.track = {\n  meta: t01,'),
  'RaceScene wrapper changed; review guide source assumptions');
 assert.ok(director.includes('const authored=resolveDirectorGuideSource(scene.track);'));
-assert.ok(director.includes('if(preview){'),
- 'Guide resolution must remain exclusive to the local Realizador');
+assert.ok(director.includes('if(preview||exhibitionLine){')&&director.includes("this.exhibitionNamed&&scene.trackKey==='santa-cruz'"),
+ 'Guide resolution may include validated local Santa Cruz exhibition heats');
 console.log('PASS registered Santa Cruz -> actual RaceScene nesting -> 9/10 safe guides -> physical G ready');

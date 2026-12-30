@@ -13,6 +13,22 @@ import {seedAiWeekendChampionship,submitAiWeekendRaceResult} from '../src/game/a
 import {loopPathMetrics,gateOnLoop,sampleLoopAt} from '../src/game/tracks/closedCircuitGateOrder.js';
 import {advanceLive4PhysicalLap} from '../src/game/online/craftraceLive4LapGates.js';
 import {offlineFourRoster} from '../src/game/ai/offlineFourRace.js';
+import {buildTrackRibbon} from '../src/game/tracks/TrackBuilder.js';
+import {spawnUpstreamOfFinish} from '../src/game/tracks/imageNativeDriving.js';
+import {widenAllRaceGates} from '../src/game/tracks/raceGateWidth.js';
+// Mirror the registered Santa Cruz geometry path, including runtime ID,
+// smoothed race centerline, real pre-finish spawn, and widened authored gates.
+function officialMeta(slug){
+ const raw=JSON.parse(readFileSync('src/game/tracks/library/'+slug+'/track.json','utf8'));
+ if(slug!=='santa-cruz')return raw;
+ const centerline=raw.centerline.map(p=>({...p,width:Number(p.width)||raw.trackWidth}));
+ const first=centerline[0],last=centerline.at(-1);
+ if(Math.hypot(first.x-last.x,first.y-last.y)>1)centerline.push({...first});
+ const ribbon=buildTrackRibbon({...raw,centerline,closed:true});
+ const raceCenterline=ribbon.center.map(p=>({x:Number(p.x),y:Number(p.y),width:Number(p.width)||raw.trackWidth}));
+ const start=spawnUpstreamOfFinish(raceCenterline,raw.finishLine,Math.max(32,Math.min(100,raw.trackWidth*.60)));
+ return widenAllRaceGates({...raw,id:slug,key:slug,centerline,raceCenterline,start:start?{x:start.x,y:start.y,r:start.r}:raw.start},ribbon);
+}
 const DT=1/60,HOST='local-director-preview';
 const makeSprite=(x,y,key='car')=>({
  x,y,rotation:0,texture:{key},originX:.5,originY:.5,scaleX:1,scaleY:1,
@@ -37,18 +53,17 @@ const makeContainer=(x,y)=>({
  destroy(){this.scene=null;}
 });
 function runCircuit(slug,exhibitionPilots=null,ratings=null,quiet=false,mode=null){
- const meta=JSON.parse(readFileSync(
-  'src/game/tracks/library/'+slug+'/track.json','utf8'));
+ const meta=officialMeta(slug);
  assert.ok(meta.finishLine?.a&&meta.finishLine?.b,'Physical finish gate required');
  const first=meta.centerline[0],next=meta.centerline[1];
  const start=meta.start||{x:first.x,y:first.y,
   r:Math.atan2(next.y-first.y,next.x-first.x)};
  const grid=makeLive4StartingGrid({
   start,trackWidth:meta.trackWidth,carScale:meta.carScale||1,
-  capacity:4,centerline:meta.centerline,finishLine:meta.finishLine
+  capacity:4,centerline:meta.raceCenterline||meta.centerline,finishLine:meta.finishLine
  });
  assert.equal(grid.trackAligned,true,'Grid must follow the real centreline');
- const metrics=loopPathMetrics(meta.centerline),finish=gateOnLoop(metrics,meta.finishLine);
+ const metrics=loopPathMetrics(meta.raceCenterline||meta.centerline),finish=gateOnLoop(metrics,meta.finishLine);
  assert.ok(finish.hit,'Finish line must intersect track');
  const nearestDist=pos=>Math.min(...meta.centerline.map(
   p=>Math.hypot(pos.x-p.x,pos.y-p.y)));
@@ -125,7 +140,8 @@ const santa=JSON.parse(readFileSync(
 // Official photo source installer provides real finish/start gates in CI.
 if(santa.finishLine?.a&&santa.finishLine?.b){runCircuit('santa-cruz');runCircuit('santa-cruz',['falcon','sprint','grip','nova']);
  runExhibitionBalance();
- for(let seat=0;seat<4;seat++)runParticipant('santa-cruz',seat);}
+ for(let seat=0;seat<4;seat++)runParticipant('santa-cruz',seat);
+ runEventModeParity();}
 else console.log('INFO Santa Cruz source not installed; track01 physical check passed');
 
 // Regression for the physical iPhone observation: four named pilots used to
@@ -199,12 +215,13 @@ function runExhibitionBalance(){
 // The actual participant director runs three named bots alongside the human.
 // The human's instrumented test path uses real ordered gates, not made-up
 // finish times; physical iPhone steering remains a device test.
-function runParticipant(slug,humanSeat){
- const meta=JSON.parse(readFileSync('src/game/tracks/library/'+slug+'/track.json','utf8'));
+function runParticipant(slug,humanSeat,{gridPilots=null,ratingSnapshot=null}={}){
+ const meta=officialMeta(slug);
  const grid=makeLive4StartingGrid({start:meta.start,trackWidth:meta.trackWidth,carScale:meta.carScale||1,
-   capacity:4,centerline:meta.centerline,finishLine:meta.finishLine});
- const pilots=['falcon','sprint','nova'];pilots.splice(humanSeat,0,'human');
- const ratings={falcon:1782,sprint:1370,nova:881,human:1350};
+   capacity:4,centerline:meta.raceCenterline||meta.centerline,finishLine:meta.finishLine});
+ const pilots=gridPilots?gridPilots.slice():['falcon','sprint','nova'];
+ if(gridPilots)pilots[humanSeat]='human';else pilots.splice(humanSeat,0,'human');
+ const ratings=ratingSnapshot?{...ratingSnapshot,human:1350}:{falcon:1782,sprint:1370,nova:881,human:1350};
  const bodies=[],player=makeSprite(grid.positions[humanSeat].x,grid.positions[humanSeat].y,'car');
  const car=resolveCarParamsWithTuning(CAR_SPECS.avenir_gripline,{});
  const scene={trackKey:slug,_participantExhibition:{mode:'player',pilots,ratings,humanSeat},
@@ -217,8 +234,9 @@ function runParticipant(slug,humanSeat){
  const director=new CrafRaceLive4BotDirector(scene,{roster,hostId:'local-player',localId:'local-player',
    startingGrid:grid,laps:3,aiPilotIds});
  assert.equal(director.bots.length,3);assert.equal(director.exhibitionNamed,true);
+ if(slug==='santa-cruz'){assert.equal(director.previewMode,'G','Both event entry paths must use the official authored Bézier');assert.ok(director.previewBezierActive);assert.equal(director.profile,director.previewGuidedProfile);}
  assert.ok(director.bots.every(b=>b.seat!==humanSeat&&b.aiPilot.id===pilots[b.seat]&&b.aiPilot.elo===ratings[b.aiPilot.id]&&b._live4GDriverSkill?.elo===ratings[b.aiPilot.id]));
- const metrics=loopPathMetrics(meta.centerline),start=director.lapGates.finishRouteDistance-90;
+ const metrics=loopPathMetrics(meta.raceCenterline||meta.centerline),start=director.lapGates.finishRouteDistance-90;
  const playerLap={plannerBody:player,gatePhase:0,completedLaps:0,lapTimes:[],lastPhysicalPosition:{x:player.x,y:player.y},lastLapAt:1000,localLapOrigin:1000,finished:false};
  for(let frame=1;frame<=60*160;frame++){
   const now=1000+frame*1000/60;scene.simTick=frame;
@@ -237,4 +255,29 @@ function runParticipant(slug,humanSeat){
  assert.ok(rows.every(r=>r.elapsedMs===r.lapTimes.reduce((a,b)=>a+b,0)));
  console.log('PASS participant physical gates',slug,humanSeat,JSON.stringify(rows.map(r=>({id:r.aiPilotId,ms:r.elapsedMs}))));
  director.destroy();
+ return rows;
+}
+
+// The same three AI, seats, Elo and die outcomes must drive equally when the
+// human replaces the fourth spectator AI. No fake time or physics boosts.
+function runEventModeParity(){
+ const nativeRandom=Math.random;
+ const ids=['storm','drift','pulse','falcon'];
+ const ratings={storm:1598,drift:1214,pulse:1121,falcon:1782};
+ const gaps=[];
+ try{
+   Math.random=()=>.55;
+   const watching=runCircuit('santa-cruz',ids,ratings,true);
+   for(let seat=0;seat<4;seat++){
+     const driving=runParticipant('santa-cruz',seat,{gridPilots:ids,ratingSnapshot:ratings});
+     for(const row of driving.filter(r=>r.aiPilotId!=='human')){
+       const reference=watching.find(a=>a.aiPilotId===row.aiPilotId);
+       assert.ok(reference);
+       assert.ok(Math.abs(row.elapsedMs-reference.elapsedMs)<100,
+         'Participant AI must match spectator pace: '+row.aiPilotId+' '+row.elapsedMs+' vs '+reference.elapsedMs);
+       gaps.push({id:row.aiPilotId,seat:row.seat,watching:reference.elapsedMs,driving:row.elapsedMs});
+     }
+   }
+   console.log('PASS participant vs spectator same physical AI pace',JSON.stringify(gaps));
+ }finally{Math.random=nativeRandom;}
 }

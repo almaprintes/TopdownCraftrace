@@ -28,11 +28,11 @@ function participantRoster(pilots,human){
  return [...pilots].sort((a,b)=>b.elo-a.elo||a.id.localeCompare(b.id)).slice(0,15)
    .concat({id:AI_EXHIBITION_HUMAN,name:String(human.name||'Tú').slice(0,40),elo:human.elo});
 }
+const readyRaces=state=>state?.bracket?.races?.filter(r=>r.pilots?.length===4&&r.results===null)||[];
 export function nextAiExhibitionRace(state){
- const ready=state?.bracket?.races?.filter(r=>r.pilots?.length===4&&r.results===null)||[];
- // In the participatory event, your available heat is first. Other heats
- // still run in real time; later rounds unlock only after the actual results.
- return (dataMode(state)==='player'?ready.find(r=>r.pilots.includes(AI_EXHIBITION_HUMAN)):null)||ready[0]||null;
+ // Always follow the published bracket in both modes. The player runs
+ // their own heat only when its scheduled turn arrives.
+ return readyRaces(state)[0]||null;
 }
 export function aiExhibitionPlayerStatus(state){
  if(dataMode(state)!=='player'||!state)return null;
@@ -45,9 +45,14 @@ export function aiExhibitionPlayerStatus(state){
  }
  return 'active';
 }
-function acceptReport(state,raceId,rows){
- const race=nextAiExhibitionRace(state);
- if(!race||race.id!==raceId)throw Error('Esta manga no está pendiente.');
+function acceptReport(state,raceId,rows,{restore=false}={}){
+ const next=nextAiExhibitionRace(state);
+ // DEV 1.4.449 prioritized the human heat. Permit that already recorded
+ // ordering only while restoring, without ever scheduling a new heat early.
+ const legacy=restore&&dataMode(state)==='player'
+   ?readyRaces(state).find(r=>r.pilots.includes(AI_EXHIBITION_HUMAN)):null;
+ const race=next?.id===raceId?next:legacy?.id===raceId?legacy:null;
+ if(!race)throw Error('Esta manga no está pendiente.');
  if(!Array.isArray(rows)||rows.length!==4||rows.some(row=>!Array.isArray(row?.lapTimes)||row.lapTimes.length!==AI_EXHIBITION_RULES.laps||row.lapTimes.some(t=>!Number.isInteger(t)||t<=0)||row.elapsedMs!==row.lapTimes.reduce((sum,t)=>sum+t,0)))throw Error('Cronometraje incompleto.');
  const report=rows.map(({id,elapsedMs,lapTimes})=>({id,elapsedMs,lapTimes:lapTimes.slice()})).sort((a,b)=>a.elapsedMs-b.elapsedMs);
  return{...state,bracket:submitAiWeekendRaceResult(state.bracket,raceId,report),reports:{...state.reports,[raceId]:report}};
@@ -60,7 +65,7 @@ export function decodeAiExhibition(raw){
   if(!Array.isArray(pilots)||pilots.filter(p=>p.id===AI_EXHIBITION_HUMAN).length!==(mode==='player'?1:0)||
      pilots.some(p=>p.id!==AI_EXHIBITION_HUMAN&&!AI_ELO_PILOTS.some(known=>known.id===p.id)))return null;
   let state=fresh(saved.bracket.eventId,pilots,mode);
-  for(const id of Object.keys(saved.reports))state=acceptReport(state,id,saved.reports[id]);
+  for(const id of Object.keys(saved.reports))state=acceptReport(state,id,saved.reports[id],{restore:true});
   return state;
  }catch{return null;}
 }

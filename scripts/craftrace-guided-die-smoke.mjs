@@ -80,8 +80,8 @@ assert.ok(!controller.includes('Number(upcoming?.x')&&!controller.includes('guid
  'Steering must not blend in absolute guide coordinates');
 assert.ok(controller.includes("predictedMiss-guideTolerance"));
 assert.ok(controller.includes("targetSpeed*controlScale*(1-.28*missRisk)"));
-assert.ok(director.includes("(this.preview||this.live4GuidedGTrial)&&this.previewMode==='G'&&"),
- 'G may drive AI only in Realizador or explicit DEV LIVE 4 host mode');
+assert.ok(director.includes("(this.preview||this.live4GuidedGTrial||this.exhibitionLine)&&this.previewMode==='G'&&"),
+ 'G may drive AI only in Realizador, explicit DEV LIVE 4 host mode or verified local Santa Cruz exhibition');
 assert.ok(director.includes("if((guidedActive||bezierActive)&&lapPassed)"),
  'A guided-apex or Bezier lap must still roll a new die at the finish');
 assert.ok(director.includes("measureGuidedPass(bot,this.previewGuideTargets"));

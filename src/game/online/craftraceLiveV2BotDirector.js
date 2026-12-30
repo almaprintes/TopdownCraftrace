@@ -111,6 +111,10 @@ export class CrafRaceLive4BotDirector{
   const exhibition=this.preview?scene._directorExhibition:
     ((!scene._crafRaceLiveV2RoomId&&hostId==='local-player'&&scene._offlineFourRace?.capacity===4)?scene._participantExhibition:null);
   this.exhibitionNamed=exhibition?.pilots?.length===4;
+  // Both entry paths of the same local bracket must use the same validated
+  // driving line. Participant heats are not ordinary offline A/B races.
+  const exhibitionLine=this.exhibitionNamed&&scene.trackKey==='santa-cruz';
+  this.exhibitionLine=exhibitionLine;
   // Competition skills must never leak into online or the director preview.
   this.offlineRated=!this.preview&&hostId==='local-player'&&
     scene._offlineFourRace?.rated===true&&!scene._crafRaceLiveV2RoomId&&offlineCareerRatings!=null;
@@ -142,7 +146,7 @@ export class CrafRaceLive4BotDirector{
   const line=buildTrackRacingLineModel(trackGeometry);
   const expertLine=buildTrackRacingLineModel(trackGeometry,{apexCommitment:.22});
   this.standardExpertLine=expertLine;
-  this.previewExpertLine=preview?buildTrackRacingLineModel(trackGeometry,{
+  this.previewExpertLine=(preview||exhibitionLine)?buildTrackRacingLineModel(trackGeometry,{
     apexCommitment:.22,racecraftPreview:true
   }):null;
   this.previewGuidedLine=null;this.previewGuidedProfile=null;this.previewGuideReport=null;
@@ -150,7 +154,7 @@ export class CrafRaceLive4BotDirector{
   this.previewBezierActive=false;
   this.previewBezierOptions=null;
   this.previewMode='A';
-  if(preview||this.live4GuidedGTrial){
+  if(preview||this.live4GuidedGTrial||exhibitionLine){
     const authored=resolveDirectorGuideSource(scene.track);
     if(authored.bezier){
       const opts={carRadius:Math.max(8,Math.round(14*Number(authored.carScale||1)))};
@@ -182,7 +186,7 @@ export class CrafRaceLive4BotDirector{
   if(this.live4GuidedGTrial&&!this.previewBezierActive)
     throw Error('LIVE 4 G: no se ha validado la Bézier de este circuito');
   if(!expertLine.valid||expertLine.racingLine.length!==line.racingLine.length||
-     (preview&&(!this.previewExpertLine?.valid||
+     ((preview||exhibitionLine)&&(!this.previewExpertLine?.valid||
        this.previewExpertLine.racingLine.length!==line.racingLine.length)))
     throw Error('Expert racing line invalid');
   // Previously the planner assumed 520px/s while the actual car was limited
@@ -212,7 +216,7 @@ export class CrafRaceLive4BotDirector{
   }
   this.standardExpertProfile=this.profiles.get(3);
   this.previewExpertProfile=null;this.previewRacecraft=false;
-  if(preview){
+  if(preview||exhibitionLine){
     this.previewExpertProfile=buildTrackManeuverPlan(buildTrackSpeedProfile(
       this.previewExpertLine,{
         maxSpeed:maxFwd,lateralAccel:LIVE4_AI_LEVELS[3].plannerLateralAccel,
@@ -223,7 +227,7 @@ export class CrafRaceLive4BotDirector{
     this.previewExpertProfile.live4CurveComplexity=
       this.previewExpertLine.metrics.meanAbsCurvature;
   }
-  if((preview||this.live4GuidedGTrial)&&this.previewGuidedLine){
+  if((preview||this.live4GuidedGTrial||exhibitionLine)&&this.previewGuidedLine){
     const guidedProfile=buildTrackManeuverPlan(buildTrackSpeedProfile(
       this.previewGuidedLine,{
         maxSpeed:maxFwd,lateralAccel:LIVE4_AI_LEVELS[3].plannerLateralAccel,
@@ -244,6 +248,12 @@ export class CrafRaceLive4BotDirector{
       throw Error('LIVE 4 G: perfil Bézier no válido; salida bloqueada');
     this.profiles.set(3,this.previewGuidedProfile);
     this.previewMode='G';
+  }
+  if(exhibitionLine){
+    // Match G (authored Bézier) or B fallback across both event entry paths.
+    // Do so before constructing AI bodies so initial sample indices agree.
+    this.previewMode=this.previewGuidedProfile?'G':'B';
+    this.profiles.set(3,this.previewGuidedProfile||this.previewExpertProfile);
   }
   this._bezierSpeedOptions={
     maxSpeed:maxFwd,lateralAccel:LIVE4_AI_LEVELS[3].plannerLateralAccel,
@@ -347,9 +357,9 @@ export class CrafRaceLive4BotDirector{
  }
  // LIVE 4 host G is opt-in per server-authorized room. A/B remain unchanged.
  previewActiveLine(){
-  return (this.preview||this.live4GuidedGTrial)&&this.previewMode==='G'&&this.previewGuidedLine
+  return (this.preview||this.live4GuidedGTrial||this.exhibitionLine)&&this.previewMode==='G'&&this.previewGuidedLine
     ?this.previewGuidedLine
-    :this.preview&&this.previewMode==='B'
+    :(this.preview||this.exhibitionLine)&&this.previewMode==='B'
       ?this.previewExpertLine:this.standardExpertLine;
  }
  _bezierProfileForDie(seat,face){
@@ -433,9 +443,9 @@ export class CrafRaceLive4BotDirector{
    const settings=LIVE4_AI_LEVELS[bot.difficulty];
    const profile=bot.gpInside?.profile||bot._bezierProfile||this.profiles.get(bot.difficulty);
    const learner=bot.gpInside?bot.gpInside.learner:this.cornerLearner;
-   const bezierActive=(this.preview||this.live4GuidedGTrial)&&this.previewMode==='G'&&
+   const bezierActive=(this.preview||this.live4GuidedGTrial||this.exhibitionLine)&&this.previewMode==='G'&&
      bot.difficulty===3&&this.previewBezierActive;
-   const guidedActive=(this.preview||this.live4GuidedGTrial)&&this.previewMode==='G'&&
+   const guidedActive=(this.preview||this.live4GuidedGTrial||this.exhibitionLine)&&this.previewMode==='G'&&
      bot.difficulty===3&&this.previewGuideTargets.length>0;
    // In G, all seats share equal max speed: the die must not be masked by
    // a fixed 1.5–3% seat penalty. A/B keeps the proven legacy behavior.
@@ -444,7 +454,8 @@ export class CrafRaceLive4BotDirector{
    const control=updateRacePhysicalBot(bot,profile,{
      dt,spacing:this.spacing,maxFwd:maxSpeed*settings.pace*paceBias,
      live4PrecisionCornering:bot.difficulty===3,
-     stableStraightSteering:Boolean(this.offlineVehicle),
+     // Exhibition decisions must not depend on whether a human is present.
+     stableStraightSteering:Boolean(this.offlineVehicle)&&!this.exhibitionLine,
      draftingStrength:drafting?.forBot(bot),
      draftingRacecraft:this.offlineVehicle?drafting?.drivingFor?.(bot):undefined,
      live4GDriverSkill:(bezierActive||this.offlineRated||this.exhibitionNamed)?bot._live4GDriverSkill:null,

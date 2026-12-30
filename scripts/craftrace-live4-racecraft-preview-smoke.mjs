@@ -34,7 +34,7 @@ for(const key of files){
 }
 const director=readFileSync('src/game/online/craftraceLiveV2BotDirector.js','utf8');
 const preview=readFileSync('src/game/online/craftraceDirectorPreview.js','utf8');
-assert.ok(director.includes('if(preview){')&&
+assert.ok(director.includes('if(preview||exhibitionLine){')&&director.includes("this.exhibitionNamed&&scene.trackKey==='santa-cruz'")&&
  director.includes('setPreviewRacecraft(enabled)')&&
  director.includes('if(!this.preview||this.raceStarted'),
  'Racecraft cannot activate in hosted online races or after green light');
