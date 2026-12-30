@@ -3,7 +3,8 @@ import {exportEloRankingPdf} from './aiEloRankingPdf.js';
 // Public race results still belong to the existing records scene.
 import {TRACK_REGISTRY} from '../tracks/trackRegistry.js';
 import {AI_ELO_PILOTS} from '../ai/craftraceAiEloLeague.js';
-import {seedAiWeekendChampionship} from '../ai/craftraceAiWeekendChampionship.js';
+// seedAiWeekendChampionship is used by the local exhibition runtime.
+import {mountAiWeekendExhibition} from './aiWeekendExhibition.js';
 import {readAiCareer,hydrateAiCareer,buildAiPilotCareers,classifyAiRaceFinishers} from '../ai/aiPilotCareer.js';
 import {currentAiCareerScope} from '../ai/aiPilotCareerScope.js';
 import {resultPortrait} from './raceResultsPresentation.js';
@@ -247,43 +248,9 @@ function circuitList(host,l,onTrack){
  host.append(grid);
 }
 
-function eventList(host,l){
- append(host,create('p','rc2-dir-lead',l.eventsLead),
-  create('div','rc2-dir-notice',l.noEvents),
-  create('p','rc2-dir-muted',l.season));
- const header=create('h2','rc2-dir-section',l.demo);
- host.append(header);
- const bracket=seedAiWeekendChampionship(pilots,'preview-weekend-format');
- const seedName=id=>pilots.find(p=>p.id===id)?.name||id;
- const grid=create('div','rc2-dir-bracket');
- const quals=create('section','rc2-dir-bracket-stage');
- quals.append(create('h3','',l.qualifying));
- bracket.races.slice(0,4).forEach((race,i)=>{
-  const box=create('article','rc2-dir-bracket-race');
-  append(box,create('strong','',String.fromCharCode(65+i)+' · 4 IA'));
-  race.pilots.forEach(id=>box.append(create('span','',seedName(id))));
-  box.append(create('small','',l.advances));quals.append(box);
- });
- const semis=create('section','rc2-dir-bracket-stage');
- semis.append(create('h3','',l.semis));
- ['SEMIFINAL 1','SEMIFINAL 2'].forEach((title,i)=>{
-  const box=create('article','rc2-dir-bracket-race');
-  append(box,create('strong','',title),
-   create('span','',i===0?'A1 · B2 · C1 · D2':'B1 · A2 · D1 · C2'),
-   create('small','',l.advances));
-  semis.append(box);
- });
- const end=create('section','rc2-dir-bracket-stage');
- end.append(create('h3','',l.final));
- const box=create('article','rc2-dir-bracket-race');
- append(box,create('strong','',l.final),
-  create('span','',l.pending));
- end.append(box);append(grid,quals,semis,end);host.append(grid);
-}
-
 // Mount on the same statistics root; disposer never replaces existing game
 // listeners or launches another scene. Escape and Back return to hub.
-export function mountRaceControlDirectory(root,{type='pilots',language='es',onBack,onTrack}={}){
+export function mountRaceControlDirectory(root,{type='pilots',language='es',onBack,onTrack,onEventRace}={}){
  if(!root)return()=>{};
  const l=strings[language==='en'?'en':'es'],title=l[type]||l.pilots;
  root.replaceChildren();
@@ -305,7 +272,7 @@ export function mountRaceControlDirectory(root,{type='pilots',language='es',onBa
   });
  }
  else if(type==='circuits')circuitList(main,l,onTrack);
- else if(type==='events')eventList(main,l);
+ else if(type==='events')mountAiWeekendExhibition(main,{language,onLaunch:onEventRace});
  wrap.append(head,main);root.append(wrap);
  const onKey=e=>{if(e.key==='Escape'){e.preventDefault();goBack();}};
  root.addEventListener('keydown',onKey);

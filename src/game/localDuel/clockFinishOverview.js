@@ -22,6 +22,20 @@ export function mountClockFinishOverview(root,modal,report,en=false){
   const overview=el('section','tdr-clock-overview');
   overview.setAttribute('aria-label',en?'Race summary':'Resumen de la tanda');
   const laps=el('section','tdr-clock-lap-card');
+  if(report.stage){
+    laps.append(el('h3','tdr-clock-card-title',en?'YOUR STAGE':'TU TRAMO'));
+    const timing=(label,ms)=>{const row=el('div','tdr-clock-session-stat');
+      row.append(el('span','',label),el('strong','',clock(ms)));laps.append(row);};
+    if(report.stage.completed){
+      timing(en?'Timed run':'Tiempo cronometrado',report.stage.timedMs);
+      // A zero penalty is explicitly zero, not an unknown duration.
+      const penalty=el('div','tdr-clock-session-stat');
+      penalty.append(el('span','',en?'Penalty':'Penalización'),el('strong','',
+        report.stage.penaltyMs===null?'—':(report.stage.penaltyMs/1000).toFixed(3)+' s'));
+      laps.append(penalty);
+    }else laps.append(el('p','tdr-clock-no-laps',en?'No completed stage':'No has completado el tramo'));
+    laps.append(el('p','tdr-clock-more-laps',report.verdict));
+  }else{
   laps.append(el('h3','tdr-clock-card-title',data.remaining?(en?'LAST 3 LAPS':'ÚLTIMAS 3 VUELTAS'):(en?'YOUR LAPS':'TUS VUELTAS')));
   if(!data.count)laps.append(el('p','tdr-clock-no-laps',en?'No completed laps':'No has completado ninguna vuelta'));
   for(const lap of data.recent){
@@ -33,6 +47,7 @@ export function mountClockFinishOverview(root,modal,report,en=false){
     laps.append(row);
   }
   if(data.remaining)laps.append(el('small','tdr-clock-more-laps',en?'All laps in technical details':'Todas las vueltas en detalles técnicos'));
+  }
   const session=el('section','tdr-clock-session-card');
   session.append(el('h3','tdr-clock-card-title',en?'YOUR SESSION':'TU SESIÓN'));
   const duration=el('div','tdr-clock-session-stat');

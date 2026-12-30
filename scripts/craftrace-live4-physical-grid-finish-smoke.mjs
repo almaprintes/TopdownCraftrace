@@ -5,6 +5,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {makeLive4StartingGrid} from '../src/game/online/craftraceLiveV2GridGeometry.js';
 import {CrafRaceLive4BotDirector} from '../src/game/online/craftraceLiveV2BotDirector.js';
+import {CAR_SPECS} from '../src/game/cars/carSpecs.js';
+import {resolveCarParamsWithTuning} from '../src/game/cars/resolveCarParams.js';
 import {loopPathMetrics,gateOnLoop} from '../src/game/tracks/closedCircuitGateOrder.js';
 const DT=1/60,HOST='local-director-preview';
 const makeSprite=(x,y,key='car')=>({
@@ -29,7 +31,7 @@ const makeContainer=(x,y)=>({
  setRotation(r){this.rotation=r;return this;},
  destroy(){this.scene=null;}
 });
-function runCircuit(slug){
+function runCircuit(slug,exhibitionPilots=null){
  const meta=JSON.parse(readFileSync(
   'src/game/tracks/library/'+slug+'/track.json','utf8'));
  assert.ok(meta.finishLine?.a&&meta.finishLine?.b,'Physical finish gate required');
@@ -51,7 +53,9 @@ function runCircuit(slug){
    'Grid seat '+i+' is outside asphalt: distance='+dist);
  }
  const bodies=[],player=makeSprite(0,0,'car');
+ const car=exhibitionPilots?resolveCarParamsWithTuning(CAR_SPECS.avenir_gripline,{}):null;
  const scene={
+  ...(exhibitionPilots?{trackKey:slug,_directorExhibition:{pilots:exhibitionPilots}}:{}),
   _crafRaceDirectorPreview:true,track:{meta,closed:true},
   maxFwd:420,accel:520,brakeForce:720,linearDrag:.004,turnRate:2.4,
   carParams:{maxFwd:420,accel:520,brakeForce:720,linearDrag:.004,
@@ -61,12 +65,14 @@ function runCircuit(slug){
   add:{sprite:makeSprite,container:makeContainer},simTick:0,
   _carVisualRotOffset:Math.PI/2
  };
+ if(car)Object.assign(scene,car,{carParams:car});
  const roster=Array.from({length:4},(_,seat)=>({
   kind:'ai',seat,bot_id:'local-ai-'+seat,owner_id:HOST,difficulty:3
  }));
  const director=new CrafRaceLive4BotDirector(scene,{
-  roster,hostId:HOST,localId:HOST,startingGrid:grid,laps:3,preview:true
+  roster,hostId:HOST,localId:HOST,startingGrid:grid,laps:3,preview:true,aiPilotIds:exhibitionPilots
  });
+ if(exhibitionPilots){assert.deepEqual(director.bots.map(bot=>bot.aiPilot?.id),exhibitionPilots);director.setPreviewLineMode(director.previewGuidedProfile?'G':'B');}
  assert.equal(director.bots.length,4);
  for(let i=0;i<4;i++)assert.ok(
   Math.hypot(director.bots[i].plannerBody.x-grid.positions[i].x,
@@ -76,7 +82,7 @@ function runCircuit(slug){
  for(let frame=1;frame<=60*160;frame++){
   const now=1000+frame*1000/60;
   scene.simTick=frame;
-  director.update(1000/60,now,true);
+  director.update(1000/60,now,true,exhibitionPilots?1000/60:null);
   for(const body of bodies){
    body.x+=body.body.velocity.x*DT;
    body.y+=body.body.velocity.y*DT;
@@ -104,5 +110,5 @@ runCircuit('track01');
 const santa=JSON.parse(readFileSync(
  'src/game/tracks/library/santa-cruz/track.json','utf8'));
 // Official photo source installer provides real finish/start gates in CI.
-if(santa.finishLine?.a&&santa.finishLine?.b)runCircuit('santa-cruz');
+if(santa.finishLine?.a&&santa.finishLine?.b){runCircuit('santa-cruz');runCircuit('santa-cruz',['falcon','sprint','grip','nova']);}
 else console.log('INFO Santa Cruz source not installed; track01 physical check passed');

@@ -73,6 +73,7 @@ export class RaceScene extends CurrentRaceScene {
 
   _reportInnerHtml(r){
     const html=super._reportInnerHtml?.(r)||'';
+    if(r.stage)return html; // Stages use their official partials, not an F1 lap table.
     const replacement=`<h3>Vueltas · Sectores</h3>${this._f1LapTable(r)}`;
     const start=html.indexOf('<h3>Vueltas</h3>');
     const end=start>=0?html.indexOf('<div class="insight">',start):-1;

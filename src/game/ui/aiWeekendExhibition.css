@@ -1,0 +1,23 @@
+.rc2-exhibition{display:grid;gap:8px;color:#edf5fa;font-size:clamp(11px,1.3vw,15px)}
+.rc2-exhibition-hero{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border:1px solid #406070;border-left:3px solid #e8b866;border-radius:8px;background:linear-gradient(115deg,#182935,#0b1720);}
+.rc2-exhibition-kicker{font-weight:850;font-size:10px;letter-spacing:.08em;color:#e8bc73}
+.rc2-exhibition-hero h2{margin:2px 0;font:900 clamp(18px,3vw,30px)/1 system-ui;letter-spacing:-.04em}
+.rc2-exhibition-hero p,.rc2-exhibition-alert,.rc2-exhibition-intro{margin:0;color:#c0cfda;line-height:1.35}
+.rc2-exhibition-alert{padding:7px 10px;background:#121d25;border-radius:5px;font-size:clamp(10px,1.2vw,13px)}
+.rc2-exhibition-action{flex:none;padding:9px 16px;min-height:44px;border-radius:8px;background:linear-gradient(#ffde90,#bb8137);color:#14202a;font-weight:900!important;border:1px solid #f1c678;box-shadow:0 3px 8px #0006;}
+.rc2-exhibition-progress{display:flex;justify-content:space-between;gap:8px;color:#c6e8f4;font-weight:800}.rc2-exhibition-progress strong{color:#ffd47d;text-align:right}
+.rc2-exhibition-board{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px;align-items:start}
+.rc2-exhibition-col{display:grid;gap:5px;min-width:0}.rc2-exhibition-col:first-child{grid-template-columns:repeat(2,minmax(0,1fr))}.rc2-exhibition-col h3{grid-column:1/-1;margin:0;color:#90b3c0;font-size:10px;letter-spacing:.08em}
+.rc2-exhibition-race{display:grid;gap:2px;padding:6px 8px;border-radius:5px;border:1px solid #344d5c;background:#15242e;line-height:1.16}
+.rc2-exhibition-race.is-next{border-color:#e7bc70;background:#263334}.rc2-exhibition-race>b{color:#f2c97b;font-size:11px}
+.rc2-exhibition-row{display:flex;justify-content:space-between;gap:4px;font-variant-numeric:tabular-nums}.rc2-exhibition-row time{white-space:nowrap;flex:none}.rc2-exhibition-row.is-advancing{color:#9fe1bb;font-weight:800}
+@media (max-height:440px){.rc2-exhibition-hero{padding:8px 10px}.rc2-exhibition-board{gap:5px}.rc2-exhibition-race{padding:4px 5px;font-size:11px}}
+/* Only the spectator exhibition uses the cleaner director overlay. */
+#cr-director.crdir-exhibition [hidden]{display:none!important}
+#cr-director.crdir-exhibition .crdir-results{border-color:#d6ae6e}
+
+#cr-director.crdir-exhibition .crdir-exhibition-pilots{position:absolute;top:calc(max(7px,env(safe-area-inset-top)) + 44px);left:max(11px,env(safe-area-inset-left));display:grid;gap:3px;pointer-events:none;background:#071b2bd9;padding:5px 7px;border-radius:6px;border:1px solid #405565;min-width:145px;font-size:11px}
+#cr-director.crdir-exhibition .crdir-exhibition-pilots>span{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#cr-director.crdir-exhibition .crdir-exhibition-pilots b{font-variant-numeric:tabular-nums;color:#f9f9f9}
+#cr-director.crdir-exhibition .crdir-top output{display:block;font-size:10px}
+@media (max-height:440px){#cr-director.crdir-exhibition .crdir-exhibition-pilots{top:calc(max(7px,env(safe-area-inset-top)) + 34px)}}

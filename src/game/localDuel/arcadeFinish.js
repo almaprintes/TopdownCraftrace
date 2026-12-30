@@ -10,6 +10,9 @@ export function mountArcadeFinish(root,report,stage,{onRetry,backToGarage=false}
   if(!details||!actions)return;
   const en=getLanguage()==='en';
   const clockFinish=typeof onRetry==='function';
+  const stageFinish=clockFinish&&!!report.stage;
+  const resultTitle=stageFinish?(en?'Stage result':'Resultado del tramo'):(en?'Time trial result':'Resultado de Contrarreloj');
+  if(stageFinish)root.dataset.stageFinish='1';
   const hero=document.createElement('header');hero.className='tdr-arcade-finish';
   const label=document.createElement('small');label.textContent=en?'CHEQUERED FLAG':'BANDERA A CUADROS';
   const title=document.createElement('h2');title.textContent=report.trackName;
@@ -29,7 +32,7 @@ export function mountArcadeFinish(root,report,stage,{onRetry,backToGarage=false}
   const display=expanded=>{
     root.classList.toggle('is-arcade-expanded',expanded);
     const heading=modal.querySelector('.tdr-clock-finish-head h2');
-    if(heading&&clockFinish)heading.textContent=expanded?(en?'Technical details':'Detalles técnicos'):(en?'Time trial result':'Resultado de Contrarreloj');
+    if(heading&&clockFinish)heading.textContent=expanded?(en?'Technical details':'Detalles técnicos'):resultTitle;
     open.setAttribute('aria-expanded',String(expanded));
     open.textContent=clockFinish
       ? (expanded?(en?'Back to result':'Volver al resultado'):(en?'Technical details':'Detalles técnicos'))
@@ -46,7 +49,7 @@ export function mountArcadeFinish(root,report,stage,{onRetry,backToGarage=false}
   }
   root.dataset.clockFinish='1';
   const header=document.createElement('header');header.className='tdr-clock-finish-head';
-  const heading=document.createElement('h2');heading.textContent=en?'Time trial result':'Resultado de Contrarreloj';
+  const heading=document.createElement('h2');heading.textContent=resultTitle;
   const techMeta=document.createElement('span');techMeta.className='tdr-clock-tech-head-meta';
   techMeta.textContent=report.trackName+' · '+clock(report.bestMs);
   header.append(heading,techMeta);
@@ -54,9 +57,9 @@ export function mountArcadeFinish(root,report,stage,{onRetry,backToGarage=false}
     exit.textContent=backToGarage?(en?'Back to garage':'Volver al garaje'):(en?'Back to time trial':'Volver a Contrarreloj');exit.classList.remove('primary');header.append(exit);
   }
   modal.prepend(header);
-  label.textContent=en?'CIRCUIT · TIME TRIAL':'CIRCUITO · CONTRARRELOJ';
+  label.textContent=stageFinish?(en?'RALLY · STAGE':'RALLY · TRAMO'):(en?'CIRCUIT · TIME TRIAL':'CIRCUITO · CONTRARRELOJ');
   const completed=(report.laps||[]).length;
-  line.textContent=report.carName+' · '+completed+' '+(completed===1?(en?'lap':'vuelta'):(en?'laps':'vueltas'))+' · '+clockFinishOverviewData(report).duration+(en?' on track':' en pista');
+  line.textContent=stageFinish?report.carName+' · '+(report.stage.completed?(en?'Stage complete':'Tramo completado'):(en?'Stage unfinished':'Tramo sin completar')):report.carName+' · '+completed+' '+(completed===1?(en?'lap':'vuelta'):(en?'laps':'vueltas'))+' · '+clockFinishOverviewData(report).duration+(en?' on track':' en pista');
   mountClockFinishOverview(root,modal,report,en);
   mountClockFinishTechnical(root,en);
   const retry=document.createElement('button');retry.type='button';retry.className='tdr-clock-repeat';

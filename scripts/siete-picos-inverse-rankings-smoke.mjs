@@ -57,7 +57,7 @@ assert.ok(!publicIds.includes('DEV_SEVEN_PEAKS_ID'));
 const rankings=fs.readFileSync('src/game/stats/playableStatisticsTracks.js','utf8');
 assert.ok(rankings.includes('publishedIds'));
 const ui=fs.readFileSync('src/game/scenes/StatsBroadcastScene.js','utf8');
-assert.ok(ui.includes('const playable=this._playableTracks()'));
+assert.ok(ui.includes('this._raceControlOnlineTracks?.()||this._playableTracks()'));
 assert.ok(ui.includes('getRaceControlSnapshot(selected.trackId)'));
 assert.ok(ui.includes('submitRaceControlRecordWithGhost'));
 const sql=fs.readFileSync('supabase/migrations/20261025_019_siete_picos_rankings.sql','utf8');

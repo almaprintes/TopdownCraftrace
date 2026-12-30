@@ -66,7 +66,7 @@ export class StatsScene extends MasteryStatsScene{
     this._root.appendChild(s);}
   _renderBroadcastRecords(trackId=null){
     const lang=getLanguage()==='en'?'en':'es';this._root.innerHTML=this._shell(t('raceControl.title'),t('common.back'));this._installBroadcastStyles();
-    const recorded=getPersonalCircuitRecords();const playable=this._playableTracks().sort((a,b)=>raceControlCircuitOrder(a)-raceControlCircuitOrder(b));
+    const recorded=getPersonalCircuitRecords();const playable=(this._raceControlOnlineTracks?.()||this._playableTracks()).sort((a,b)=>raceControlCircuitOrder(a)-raceControlCircuitOrder(b));
     const records=playable.map(id=>recorded.find(r=>r.trackId===id)||{trackId:id,topLaps:[],progression:[],validLaps:0,bestLapMs:0});
     if(!records.length){const body=this._root.querySelector('.sh-body');body.innerHTML=`<div class="br-empty-chart">${t('raceControl.completeTimedLap')}</div>`;this._root.querySelector('.sh-back')?.addEventListener('click',()=>this._onlineFromLobby?this.scene.start('menu'):this._renderCars());return;}
     const selected=records.find(r=>r.trackId===trackId)||records.find(r=>r.validLaps>0)||records[0];const policy=cloudSnapshotPolicy(selected.trackId);const snapshotRows=Array.isArray(policy.cached?.payload)?policy.cached.payload:[];const scope=this._raceControlScope||'global';const cloudRows=snapshotRows.filter(r=>r.scope===scope);
@@ -113,11 +113,13 @@ export class StatsScene extends MasteryStatsScene{
     this._root.querySelector('[data-br-online]')?.addEventListener('click',async e=>{
       const b=e.currentTarget;
       b.disabled=true;b.textContent=t('raceControl.connecting');
+      const stillViewing=()=>b.isConnected&&this._raceControlRenderedTrack===selected.trackId;
       try{
         await ensureRaceControlPilotProfile();
         const snap=await getRaceControlSnapshot(selected.trackId);
         saveCloudSnapshot(selected.trackId,snap);
         this._raceControlPublicationChecks?.invalidate(savedRaceControlIdentity(),selected.trackId);
+        if(!stillViewing())return;
         this._raceControlNotice=null;
         this._raceControlPublicMode=false;
         this._renderBroadcastRecords(selected.trackId);
@@ -129,12 +131,14 @@ export class StatsScene extends MasteryStatsScene{
         try{
           const global=await getPublicRaceControlSnapshot(selected.trackId);
           saveCloudSnapshot(selected.trackId,global);
+          if(!stillViewing())return;
           this._raceControlScope='global';
           this._raceControlPublicMode=true;
           this._raceControlNotice={trackId:selected.trackId,
             message:'Clasificación pública GLOBAL (sin VS). Para publicar o acceder a País/Región: '+detail};
           this._renderBroadcastRecords(selected.trackId);
         }catch(publicErr){
+          if(!stillViewing())return;
           const message=detail+' · '+String(publicErr?.message||publicErr);
           this._showRaceControlNotice(message);
           b.textContent=t('raceControl.errorRetry');b.disabled=false;
@@ -259,6 +263,7 @@ export class StatsScene extends MasteryStatsScene{
       await ensureRaceControlPilotProfile();
       const account=savedRaceControlIdentity();
       const ownOnline=await getMyRaceControlRecord(selected.trackId);
+      if(!button.isConnected||this._raceControlRenderedTrack!==selected.trackId)return;
       if(account&&ownOnline)this._raceControlPublicationCache()
         .remember(account,selected.trackId,Number(ownOnline.best_time_ms));
       const publishState=classifyRaceControlPublication(selected.bestLapMs,ownOnline?.best_time_ms);
@@ -338,6 +343,7 @@ export class StatsScene extends MasteryStatsScene{
       try{
         const snapshot=await getRaceControlSnapshot(selected.trackId);
         saveCloudSnapshot(selected.trackId,snapshot);
+        if(!button.isConnected||this._raceControlRenderedTrack!==selected.trackId)return;
         this._raceControlNotice=null;
         this._raceControlPublicMode=false;
         this._renderBroadcastRecords(selected.trackId);

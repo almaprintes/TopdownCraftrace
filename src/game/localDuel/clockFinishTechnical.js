@@ -17,6 +17,11 @@ export function mountClockFinishTechnical(root,en=false){
   }:{
     pace:'RITMO Y CONDUCCIÓN',laps:'VUELTAS Y SECTORES',performance:'RITMO',controls:'CONDUCCIÓN',timings:'TIEMPOS POR VUELTA',trend:'EVOLUCIÓN',diagnostic:'Diagnóstico de repetición (DEV)'
   };
+  if(root.dataset.stageFinish==='1'){
+    labels.laps=en?'STAGE & SECTORS':'TRAMO Y SECTORES';
+    labels.timings=en?'STAGE TIMES':'TIEMPOS DEL TRAMO';
+    labels.trend=en?'RESULT':'RESULTADO';
+  }
   summaryTab.textContent=labels.pace;summary.setAttribute('aria-label',labels.pace);
   lapsTab.textContent=labels.laps;laps.setAttribute('aria-label',labels.laps);
   // Preserve the original pager's indices (0 and 2). Its optional third

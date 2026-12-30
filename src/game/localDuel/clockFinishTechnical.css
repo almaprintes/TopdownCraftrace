@@ -119,3 +119,11 @@
 [data-clock-technical] .tdr-clock-tech-trend .insight>small{display:none}
 [data-clock-technical] .tdr-clock-tech-trend .insight{margin-bottom:0!important}
 [data-clock-technical] .tdr-clock-tech-trend [data-tdr-session-trend] svg{height:clamp(58px,17dvh,90px)!important}
+/* Stage result: same frame as the approved time-trial layout, but a
+   stage never invents lap averages, consistency, or a laps trend. */
+[data-stage-finish] .tdr-clock-tech-times .tdr-clock-tech-lap-scroll{max-height:none}
+[data-stage-finish] .tdr-clock-tech-times .tdr-stage-report-row:last-child{color:#ffc487}
+[data-stage-finish] .tdr-clock-tech-pace .grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(orientation:landscape) and (max-height:420px){
+ [data-stage-finish] .tdr-clock-tech-times .tdr-stage-report-row{min-height:21px;padding-block:2px}
+}

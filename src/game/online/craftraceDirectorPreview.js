@@ -9,6 +9,7 @@ import {sampleShapeEdge,shapeIsValid} from '../studio/trackShapeGeometry.js';
 import {measureLateralUse,summarizeLateralUse} from './craftraceRacingLineTelemetry.js';
 import {buildDirectorLapReport,fmtDirectorTime} from './craftraceDirectorLapReport.js';
 import {buildDirectorDieAudit} from './craftraceDirectorDieAudit.js';
+import {recordAiExhibitionRace,aiExhibitionSessionOnly} from '../ai/aiWeekendExhibition.js';
 import {resolveDirectorGuideSource} from './craftraceDirectorGuideSource.js';
 import '../ui/craftraceDirectorPreview.css';
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
@@ -17,6 +18,8 @@ export function attachCrafRaceDirectorPreview(scene,{laps=3,difficulty=3}={}){
    scene._crafRaceLiveV2RoomId||![1,3,5,10,20].includes(laps)||
    ![1,2,3].includes(difficulty))throw Error('Invalid local director preview');
  const hostId='local-director-preview';
+ const exhibition=scene._directorExhibition;
+ const nameForSeat=seat=>exhibition?.names?.[seat]||'IA '+(seat+1);
  const difficultyName=LIVE4_AI_LEVELS[difficulty].title.toUpperCase();
  const fromStudio=scene.trackKey===LOCAL_KARTING_PREVIEW_KEY;
  const circuitLabel=String(fromStudio?scene.track?.meta?.name||'TRACKSTUDIO DEV':getTrackPublicName(scene.trackKey)||scene.trackKey||'CIRCUITO').toUpperCase();
@@ -37,7 +40,7 @@ export function attachCrafRaceDirectorPreview(scene,{laps=3,difficulty=3}={}){
    compact:live4CompactGridTrack(scene.trackKey),trackShape:scene.track?.meta?.trackShape,
    vehicleVisualScale:scene.baseSpec?.visualScale??1});
  const bots=new CrafRaceLive4BotDirector(scene,{
-   roster,hostId,localId:hostId,startingGrid:grid,laps,preview:true
+   roster,hostId,localId:hostId,startingGrid:grid,laps,preview:true,aiPilotIds:exhibition?.pilots
  });
  // Prototype B is opt-in to this local spectator/diagnostic session only.
  // Online LIVE 4 and all its original physical AI profiles remain unchanged.
@@ -113,7 +116,17 @@ export function attachCrafRaceDirectorPreview(scene,{laps=3,difficulty=3}={}){
  for(const ev of ['pointerdown','pointermove','pointerup','pointercancel','click'])
    root.addEventListener(ev,e=>e.stopPropagation());
  const $=s=>root.querySelector(s);
- if(fromStudio){
+ if(exhibition){
+   root.classList.add('crdir-exhibition');
+   $('.crdir-top strong').textContent='EXHIBICIÓN IA · '+exhibition.raceId+' · 4 PILOTOS';
+   $('[data-exit]').textContent='VOLVER AL CUADRO';
+   $('[data-finish]').textContent='CONTINUAR AL CUADRO';
+   $('[data-results] h2').textContent='RESULTADO DE LA MANGA';
+   $('[data-results] > p:nth-of-type(2)').textContent='Exhibición local. Sin Elo, recompensas ni clasificación oficial.';
+   $('[data-mode]').hidden=true;
+   $('[data-lines]').hidden=true;
+   $('[data-roadreport]').hidden=true;
+ }else if(fromStudio){
    $('[data-exit]').textContent='EDITOR';
    $('[data-finish]').textContent='VOLVER AL EDITOR';
  }else if(scene._returnSceneData?.fromPaddockDirector){
@@ -128,7 +141,7 @@ export function attachCrafRaceDirectorPreview(scene,{laps=3,difficulty=3}={}){
  const guideReady=Boolean(bots.previewBezierActive&&bots.previewGuidedProfile);
  // The G switch was previously only implicit in A/B/G, so owners could not
  // see whether their Track Studio export had actually been loaded.
- $('[data-guide-picker]').hidden=difficulty!==3;
+ $('[data-guide-picker]').hidden=!!exhibition||difficulty!==3;
  const updateModeLabel=()=>{
    const mode=bots.previewMode;
    $('[data-mode]').textContent=mode==='G'?'G · GUIADA':mode==='B'?'B · VÉRTICES':'A · ORIGINAL';
@@ -153,6 +166,16 @@ export function attachCrafRaceDirectorPreview(scene,{laps=3,difficulty=3}={}){
  // World-space telemetry, drawn only for the Realizador and destroyed on exit.
  // Actual pilot tracks are sampled at a bounded rate to protect mobile FPS.
  const traceColors=[0xffc35b,0x73d7ff,0xee81ce,0x9affbb];
+ const exhibitionRoster=[];
+ if(exhibition){
+   const panel=document.createElement('div');panel.className='crdir-exhibition-pilots';
+   for(let seat=0;seat<4;seat++){
+     const row=document.createElement('span'),name=document.createElement('span'),lap=document.createElement('b');
+     name.textContent=nameForSeat(seat);name.style.color='#'+traceColors[seat].toString(16).padStart(6,'0');
+     lap.textContent='0/'+laps;row.append(name,lap);panel.append(row);exhibitionRoster[seat]=lap;
+   }
+   root.append(panel);
+ }
  const trail=bots.bots.map(()=>[]);
  const lateralSamples=bots.bots.map(()=>[]);
  const shape=scene.track?.meta?.trackShape;
@@ -165,8 +188,9 @@ export function attachCrafRaceDirectorPreview(scene,{laps=3,difficulty=3}={}){
    const jump=Math.max(1,Math.ceil(points.length/1400));
    return jump===1?points:points.filter((_,i)=>i%jump===0);
  };
- let showLines=true,lastTrace=0,lastLinePaint=-1;
+ let showLines=!exhibition,lastTrace=0,lastLinePaint=-1;
  const lineGraphics=scene.add.graphics().setDepth(38);
+ if(exhibition)$('[data-legend]').hidden=true;
  const drawLine=(points,color,width,alpha,close)=>{
    if(points.length<2)return;
    lineGraphics.lineStyle(width,color,alpha);
@@ -214,6 +238,7 @@ export function attachCrafRaceDirectorPreview(scene,{laps=3,difficulty=3}={}){
  const firstGridCar=grid.positions[0];
  let camera=makeDirectorCameraState({x:firstGridCar.x,y:firstGridCar.y,
    heading:firstGridCar.r});
+ if(exhibition)camera.auto=true;
  const stick=$('[data-stick]'),knob=$('[data-knob]');
  const move=e=>{
    if(e.pointerId!==stickPointer)return;
@@ -273,7 +298,7 @@ export function attachCrafRaceDirectorPreview(scene,{laps=3,difficulty=3}={}){
  const exit=()=>{
    if(stopped)return;
    if(scene._returnSceneKey&&
-     (scene._returnSceneData?.fromTrackStudioPreview||
+     (exhibition||scene._returnSceneData?.fromTrackStudioPreview||
       scene._returnSceneData?.fromPaddockDirector))
      scene.scene.start(scene._returnSceneKey,scene._returnSceneData);
    else scene.scene.start('menu');
@@ -347,7 +372,7 @@ export function attachCrafRaceDirectorPreview(scene,{laps=3,difficulty=3}={}){
      }
      scene.lapStartTick=scene.simTick;
    }
-   bots.update(deltaMs,now,scene._raceStarted===true);
+   bots.update(deltaMs,now,scene._raceStarted===true,exhibition?deltaMs:null);
    if(scene._raceStarted){$('[data-mode]').disabled=true;loadGuideButton.disabled=true;}
    captureTrails(now);paintLines(now);
    if(now-lastInfo>=500){
@@ -366,6 +391,10 @@ export function attachCrafRaceDirectorPreview(scene,{laps=3,difficulty=3}={}){
      $('[data-state]').textContent=(scene._raceStarted?'EN DIRECTO':'SALIDA EN '+countdown.seconds)+
       ' · FINALIZADAS '+stats.finished+'/4 · DRON '+Math.round(camera.speed)+
       ' · ZOOM '+directorZoom(camera.altitude).toFixed(2)+'×';
+     if(exhibition){
+       $('[data-state]').textContent=(scene._raceStarted?'EN DIRECTO':'SALIDA EN '+countdown.seconds)+' · '+stats.finished+'/4';
+       for(const bot of bots.bots)exhibitionRoster[bot.seat].textContent=bot.finished?'META':bot.completedLaps+'/'+laps;
+     }
      $('[data-auto]').textContent=camera.auto?'AUTO ACTIVADO':'AUTO · ACCIÓN';
    }
    if(!shown&&bots.results().length===4){
@@ -390,7 +419,7 @@ export function attachCrafRaceDirectorPreview(scene,{laps=3,difficulty=3}={}){
        const place=document.createElement('td');
        place.textContent=String(position+1)+'.º';tr.append(place);
        const name=document.createElement('th');name.scope='row';
-       name.textContent='IA '+(pilot.seat+1);tr.append(name);
+       name.textContent=nameForSeat(pilot.seat);tr.append(name);
        pilot.lapTimes.forEach((ms,i)=>{
          const cell=document.createElement('td');
          cell.textContent=fmtDirectorTime(ms);
@@ -411,7 +440,7 @@ export function attachCrafRaceDirectorPreview(scene,{laps=3,difficulty=3}={}){
      const diceBox=$('[data-die-audit]');
      // Rolls are fully invisible and automatic DURING the race. Only after
      // all four cross the finish, offer a voluntary technical explanation.
-     if(bots.previewMode==='G'&&bots.previewBezierActive){
+     if(!exhibition&&bots.previewMode==='G'&&bots.previewBezierActive){
        const audit=buildDirectorDieAudit(bots.results(),laps);
        if(audit.complete){
          const dieHost=$('[data-die-table]');
@@ -453,6 +482,16 @@ export function attachCrafRaceDirectorPreview(scene,{laps=3,difficulty=3}={}){
           .map(e=>e.id+': '+e.status).join(', ')+'. ':'')+
        (hasAuthoredBounds?'Bordes Bézier originales en verde.'
          :'Sin bordes originales para contrastar pianos.');
+     if(exhibition){
+       root.querySelector('.crdir-exhibition-pilots')?.remove();
+       const notice=$('[data-results] > p:nth-of-type(2)');
+       try{
+         recordAiExhibitionRace(exhibition,bots.results());
+         notice.textContent=aiExhibitionSessionOnly()?'Resultado guardado en esta sesión. Al cerrar el juego se perderá.':'Manga registrada. Avanzan los dos primeros (o el campeón en la final). Sin Elo ni premios.';
+       }catch(error){
+         notice.textContent='No se ha podido validar la manga: '+error.message+' Vuelve al cuadro para repetirla.';
+       }
+     }
      $('[data-results]').hidden=false;
    }
  };

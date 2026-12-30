@@ -11,7 +11,7 @@ export function sessionReportSection(node,current=0){
   if(node?.tagName==='H3'){
     const title=String(node.textContent||'').trim().toLocaleLowerCase('es');
     if(title.includes('uso de controles'))return 1;
-    if(title.startsWith('vueltas'))return 2;
+    if(title.startsWith('vueltas')||title.startsWith('sectores del tramo'))return 2;
   }
   return current;
 }

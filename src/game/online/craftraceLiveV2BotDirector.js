@@ -108,6 +108,7 @@ export class CrafRaceLive4BotDirector{
   this.preview=preview===true;this.raceStarted=false;
   this.aiIdentitySeed=typeof aiIdentitySeed==='string'?aiIdentitySeed:null;
   this.aiPilotIds=aiPilotIds;
+  this.exhibitionNamed=this.preview&&scene._directorExhibition?.pilots?.length===4;
   // Competition skills must never leak into online or the director preview.
   this.offlineRated=!this.preview&&hostId==='local-player'&&
     scene._offlineFourRace?.rated===true&&!scene._crafRaceLiveV2RoomId&&offlineCareerRatings!=null;
@@ -304,7 +305,7 @@ export class CrafRaceLive4BotDirector{
     if(dist<bd){best=i;bd=dist;}
    }
    const identity=(this.offlineRated?storyPilots?.[item.seat]:null)||
-     ((this.live4GuidedGTrial||offlineFull)?live4AiPilotById(this.aiPilotIds?.[item.seat]):null)||
+     ((this.live4GuidedGTrial||offlineFull||this.exhibitionNamed)?live4AiPilotById(this.aiPilotIds?.[item.seat]):null)||
      (this.aiIdentitySeed?live4AiPilotForSeat(this.aiIdentitySeed,item.seat):null);
    const careerElo=this.offlineRated?offlineCareerRatings[identity?.id]:null;
    const bot={seat:item.seat,difficulty:item.difficulty,
@@ -337,7 +338,7 @@ export class CrafRaceLive4BotDirector{
  // G and local competition use the profile's Elo-biased die.
  // Neither path grants enhanced vehicle physics.
  _rollBotDie(bot){
-  if((!this.live4GuidedGTrial&&!this.offlineRated)||!bot.aiPilot)return rollGuidedDie();
+  if((!this.live4GuidedGTrial&&!this.offlineRated&&!this.exhibitionNamed)||!bot.aiPilot)return rollGuidedDie();
   const face=rollEloAiDie(bot.aiPilot.elo);
   return{face,tolerancePx:GUIDED_DIE_TOLERANCE_PX[face]};
  }
@@ -398,7 +399,7 @@ export class CrafRaceLive4BotDirector{
     if(mode!=='G'||bot.difficulty!==3)continue;
     // Every new pre-start selection of G creates its own independent dice
     // sequence. No visible pause, button or roll animation.
-    const die=rollGuidedDie();
+    const die=this.exhibitionNamed?this._rollBotDie(bot):rollGuidedDie();
     bot.guidedRoll=die.face;bot.guidedTolerancePx=die.tolerancePx;
     if(this.previewBezierActive)this._setBezierDieForLap(bot,1);
   }

@@ -1,6 +1,7 @@
 import {returnFromRace} from '../navigation/gameNavigation.js';
 import {duelEnabled} from '../localDuel/duelState.js';
 import {mountArcadeFinish} from '../localDuel/arcadeFinish.js';
+import {stageFinishReadout} from '../localDuel/stageFinishReadout.js';
 import {mountLapChallengeResult} from '../ui/lapChallengeUi.js';
 import {bestLapForChallenge,makeLapChallenge} from '../social/lapChallengeLink.js';
 import {IS_PROD_BUILD} from '../buildTarget.js';
@@ -191,15 +192,16 @@ export class RaceScene extends CurrentRaceScene {
     const avgKmh=(s.elapsed||0)>0?(s.speedIntegral||0)/s.elapsed:0;
     const pct=v=>100*(v||0)/active;
     const en=getLanguage()==='en';
-    const stageSave=this._savedRallyStageBest,stageResult=this._completedRallyStageRecord;
+    const stageSave=this._savedRallyStageBest,stageResult=this._completedRallyStageRecord||this._recalviProcedure?.stageRecord;
+    const stage=this.track?.closed===false?stageFinishReadout(this,laps):null;
     const stageVerdict=stageSave?.improved&&stageSave.saved
       ? (en?'New personal stage record saved in Personal bests.':'Nuevo récord personal de tramo guardado en Mis marcas.')
       : stageSave?.saved
         ? (en?'Your previous personal best still stands.':'Tu récord personal anterior se mantiene.')
-        : stageResult
+        : stageResult&&(!stage||stage.completed)
           ? (en?'The stage is complete, but this time could not be saved.':'Tramo completado, pero no se pudo guardar la marca.')
           : (en?'This session does not count towards stage records.':'Esta sesión no puntúa para los récords de tramo.');
-    const verdict=this._sharedRallyScale||isPhotoRallyStage(this.trackKey)
+    const verdict=stage||this._sharedRallyScale||isPhotoRallyStage(this.trackKey)
       ? stageVerdict
       : buildSessionInsight({
       laps,offTrackEvents:s.offTrackEvents||0,offTrackSec:s.offTrackTime||0,
@@ -211,7 +213,8 @@ export class RaceScene extends CurrentRaceScene {
 
     return {
       createdAt:new Date().toISOString(), trackName, carName:car.name||car.label||this.carId||'Coche', carId:this.carId,
-      durationSec:s.elapsed||0, laps, bestMs:best, averageLapMs:avg, worstMs:worst,
+      durationSec:s.elapsed||0, laps, bestMs:stage?stage.elapsedMs:best, averageLapMs:avg, worstMs:worst,
+      ...(stage?{stage}:{}),
       consistencyMs:consistency, maxKmh:s.maxKmh||0, averageKmh:avgKmh, distanceKm:s.distanceKm||0,
       throttlePct:pct(s.throttleTime), brakePct:pct(s.brakeTime), coastPct:pct(s.coastTime),
       offTrackSec:s.offTrackTime||0, offTrackEvents:s.offTrackEvents||0,
@@ -222,18 +225,18 @@ export class RaceScene extends CurrentRaceScene {
   }
 
   _reportInnerHtml(r){
-    const stage=!!this._sharedRallyScale;
+    const stage=!!r.stage||!!this._sharedRallyScale;
     const delta=(r.bestMs!=null&&r.worstMs!=null)?r.worstMs-r.bestMs:null;
-    const lapRows=r.laps.length?r.laps.map(l=>`<div class="lap"><b>${stage?'T':'V'}${l.n}</b><span>${fmtTime(l.lapMs)}</span><i>${r.bestMs===l.lapMs?'MEJOR':''}</i></div>`).join(''):`<div class="empty">${stage?'Aún no has terminado el tramo.':'Aún no hay vueltas completas en esta sesión.'}</div>`;
+    const lapRows=r.stage?this._stageReportRows(r.stage):r.laps.length?r.laps.map(l=>`<div class="lap"><b>${stage?'T':'V'}${l.n}</b><span>${fmtTime(l.lapMs)}</span><i>${r.bestMs===l.lapMs?'MEJOR':''}</i></div>`).join(''):`<div class="empty">${stage?'Aún no has terminado el tramo.':'Aún no hay vueltas completas en esta sesión.'}</div>`;
     return `
       <div class="hero"><div><small>INFORME DE SESIÓN</small><h2>${esc(r.trackName)}</h2><p>${esc(r.carName)} · ${fmtDuration(r.durationSec)}</p></div><div class="badge">${stage?'CONTRARRELOJ':r.laps.length+' VUELTAS'}</div></div>
       <div class="headline"><div><small>${stage?'TIEMPO DEL TRAMO':'MEJOR VUELTA'}</small><strong>${fmtTime(r.bestMs)}</strong></div><div><small>PUNTA</small><strong>${r.maxKmh.toFixed(0)}<em> km/h</em></strong></div></div>
       <div class="grid">
-        <div><small>Vuelta media</small><b>${fmtTime(r.averageLapMs)}</b></div>
-        <div><small>Consistencia σ</small><b>${r.laps.length>1?(r.consistencyMs/1000).toFixed(2)+' s':'—'}</b></div>
+        ${!r.stage?`<div><small>Vuelta media</small><b>${fmtTime(r.averageLapMs)}</b></div>
+        <div><small>Consistencia σ</small><b>${r.laps.length>1?(r.consistencyMs/1000).toFixed(2)+' s':'—'}</b></div>`:''}
         <div><small>Velocidad media</small><b>${r.averageKmh.toFixed(0)} km/h</b></div>
         <div><small>Distancia</small><b>${r.distanceKm.toFixed(2)} km</b></div>
-        <div><small>Delta vueltas</small><b>${delta!=null?(delta/1000).toFixed(2)+' s':'—'}</b></div>
+        ${!r.stage?`<div><small>Delta vueltas</small><b>${delta!=null?(delta/1000).toFixed(2)+' s':'—'}</b></div>`:''}
         <div><small>Salidas pista</small><b>${r.offTrackEvents} · ${r.offTrackSec.toFixed(1)} s</b></div>
       </div>
       <h3>Uso de controles</h3>
@@ -243,12 +246,22 @@ export class RaceScene extends CurrentRaceScene {
         <label><span>Freno <b>${r.brakePct.toFixed(0)}%</b></span><i><u style="width:${clamp(r.brakePct,0,100)}%"></u></i></label>
       </div>
       <div class="grid compact"><div><small>Frenadas</small><b>${r.brakeEvents}</b></div><div><small>Frenada más larga</small><b>${r.longestBrakeSec.toFixed(2)} s</b></div></div>
-      <h3>Vueltas</h3><div class="laps">${lapRows}</div>
+      <h3>${r.stage?'Sectores del tramo':'Vueltas'}</h3><div class="laps">${lapRows}</div>
       <div class="insight"><small>LECTURA DE LA TANDA</small><p>${esc(r.verdict)}</p></div>`;
   }
 
+  _stageReportRows(stage){
+    if(!stage.completed)return '<div class="empty">No hay un tramo completado.</div>';
+    const row=(label,ms)=>`<div class="tdr-stage-report-row"><span>${label}</span><strong>${fmtTime(ms)}</strong></div>`;
+    return '<div class="tdr-stage-report-timings">'+
+      (stage.sectors.length===3?stage.sectors.map((ms,i)=>row('Sector '+(i+1),ms)).join(''):'<p class="empty">Sin parciales registrados</p>')+
+      row('Tiempo cronometrado',stage.timedMs)+
+      row('Penalización',stage.penaltyMs)+
+      row('Tiempo final',stage.elapsedMs)+'</div>';
+  }
+
   _reportCss(){ return `
-    *{box-sizing:border-box}body{margin:0;background:#080d16;color:#f5f7fb;font-family:system-ui,-apple-system,sans-serif}.report{max-width:680px;margin:auto;padding:20px}.hero{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}.hero small,.headline small,.grid small,.insight small{color:#8e9bb0;font-weight:800;letter-spacing:.09em;font-size:10px}.hero h2{margin:4px 0 2px;font-size:23px}.hero p{margin:0;color:#aab5c6;font-size:12px}.badge{font-size:10px;font-weight:900;letter-spacing:.08em;background:#15243a;border:1px solid #294464;border-radius:999px;padding:8px 10px}.headline{display:grid;grid-template-columns:1.45fr 1fr;gap:8px;margin:16px 0 8px}.headline>div,.grid>div,.insight{background:#0f1725;border:1px solid #1e2b3d;border-radius:14px;padding:12px}.headline strong{display:block;font-size:24px;margin-top:4px}.headline em{font-size:11px;font-style:normal;color:#8795a9}.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.grid b{display:block;margin-top:4px;font-size:14px}.compact{margin-top:8px}h3{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:#9eabc0;margin:18px 0 8px}.bars label{display:block;margin:8px 0}.bars span{display:flex;justify-content:space-between;font-size:12px}.bars i{display:block;height:7px;border-radius:9px;background:#172131;overflow:hidden;margin-top:5px}.bars u{display:block;height:100%;background:linear-gradient(90deg,#4e8cff,#66d7bc);border-radius:9px}.lap{display:grid;grid-template-columns:42px 1fr 50px;align-items:center;padding:9px 3px;border-bottom:1px solid #1a2636;font-size:13px}.lap span{text-align:right;font-variant-numeric:tabular-nums}.lap i{text-align:right;color:#6fe0bd;font-size:9px;font-style:normal;font-weight:900}.empty{color:#7f8da2;font-size:12px;padding:12px 0}.insight{margin-top:16px;background:linear-gradient(135deg,#102039,#101923)}.insight p{margin:6px 0 0;line-height:1.45;font-size:13px}@media(max-width:420px){.report{padding:15px}.headline strong{font-size:20px}}
+    .tdr-stage-report-row{display:flex;justify-content:space-between;align-items:center;gap:7px;min-height:26px;padding:4px 5px;border-bottom:1px solid #294255;font:750 12px system-ui}.tdr-stage-report-row strong{font-variant-numeric:tabular-nums}*{box-sizing:border-box}body{margin:0;background:#080d16;color:#f5f7fb;font-family:system-ui,-apple-system,sans-serif}.report{max-width:680px;margin:auto;padding:20px}.hero{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}.hero small,.headline small,.grid small,.insight small{color:#8e9bb0;font-weight:800;letter-spacing:.09em;font-size:10px}.hero h2{margin:4px 0 2px;font-size:23px}.hero p{margin:0;color:#aab5c6;font-size:12px}.badge{font-size:10px;font-weight:900;letter-spacing:.08em;background:#15243a;border:1px solid #294464;border-radius:999px;padding:8px 10px}.headline{display:grid;grid-template-columns:1.45fr 1fr;gap:8px;margin:16px 0 8px}.headline>div,.grid>div,.insight{background:#0f1725;border:1px solid #1e2b3d;border-radius:14px;padding:12px}.headline strong{display:block;font-size:24px;margin-top:4px}.headline em{font-size:11px;font-style:normal;color:#8795a9}.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.grid b{display:block;margin-top:4px;font-size:14px}.compact{margin-top:8px}h3{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:#9eabc0;margin:18px 0 8px}.bars label{display:block;margin:8px 0}.bars span{display:flex;justify-content:space-between;font-size:12px}.bars i{display:block;height:7px;border-radius:9px;background:#172131;overflow:hidden;margin-top:5px}.bars u{display:block;height:100%;background:linear-gradient(90deg,#4e8cff,#66d7bc);border-radius:9px}.lap{display:grid;grid-template-columns:42px 1fr 50px;align-items:center;padding:9px 3px;border-bottom:1px solid #1a2636;font-size:13px}.lap span{text-align:right;font-variant-numeric:tabular-nums}.lap i{text-align:right;color:#6fe0bd;font-size:9px;font-style:normal;font-weight:900}.empty{color:#7f8da2;font-size:12px;padding:12px 0}.insight{margin-top:16px;background:linear-gradient(135deg,#102039,#101923)}.insight p{margin:6px 0 0;line-height:1.45;font-size:13px}@media(max-width:420px){.report{padding:15px}.headline strong{font-size:20px}}
   `; }
 
   _openSessionReport(){
@@ -272,6 +285,7 @@ export class RaceScene extends CurrentRaceScene {
     dressResultPanel(root.querySelector('.modal'));
     const hero=root.querySelector('[data-report-page="resumen"] .hero');
     if(hero)hero.append(resultPortrait({name:'TÚ',human:true}));
+    if(!r.stage){
     if(this._arafoBrakePilot){
       const notice=document.createElement('p');
       notice.className='badge';
@@ -296,6 +310,7 @@ export class RaceScene extends CurrentRaceScene {
 
     }else{
       mountNewPersonalBestOffer(this,root,r);
+    }
     }
     mountLapChallengeResult(this,root);
     // Developer diagnostic is a local dry run. It never writes a record,
@@ -342,7 +357,7 @@ export class RaceScene extends CurrentRaceScene {
     if(diagnosticPage&&!isPhotoRallyStage(this.trackKey)){diagnosticPage.appendChild(testButton);diagnosticPage.appendChild(testResult);}
 
     if(arcade){
-      const clockRace=this._raceEntryData?.gameMode==='timeattack'&&this.track?.closed!==false&&!this._practiceSession;
+      const clockRace=this._raceEntryData?.gameMode==='timeattack'&&!this._practiceSession;
       const onRetry=clockRace?()=>{
         if(this._sessionReportLeaving)return;
         this._sessionReportLeaving=true;
@@ -350,7 +365,7 @@ export class RaceScene extends CurrentRaceScene {
         this._destroySessionReportUi();
         this.scene.restart(entry);
       }:null;
-      mountArcadeFinish(root,r,!!this._sharedRallyScale,{onRetry,backToGarage:true});
+      mountArcadeFinish(root,r,!!r.stage||!!this._sharedRallyScale,{onRetry,backToGarage:true});
     }
 
     root.querySelector('[data-a="continue"]')?.addEventListener('click',()=>this._closeSessionReport(true));

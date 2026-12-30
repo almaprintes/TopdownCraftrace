@@ -143,3 +143,18 @@
 .rc2-driver-race-rank{color:#ffe18a;font-variant-numeric:tabular-nums}
 .rc2-driver-race-name{overflow-wrap:anywhere}
 .rc2-driver-race-more{justify-self:end;min-height:36px}
+
+/* Same graphite header, rounded cards, and amber accent as mode selection. */
+.tdr-stats-hub:has(.rc2-directory){background:#101820!important}
+.rc2-directory{background:radial-gradient(ellipse at 82% 0%,#23313e 0%,transparent 57%),linear-gradient(160deg,#111820,#0d1218 67%);border:0}
+.rc2-dir-header.tdr-app-header{justify-content:flex-start;min-height:46px;flex-basis:52px;margin:max(6px,var(--tdr-safe-top,6px)) max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left));padding:3px 12px;background:linear-gradient(180deg,#1d2732,#111820);border:1px solid #4b5460}
+.rc2-dir-header>div{flex:1;min-width:0}
+.rc2-dir-header h1{font:950 clamp(18px,2.4vw,32px)/1.05 system-ui;letter-spacing:0}
+.rc2-dir-eyebrow{display:none}
+.rc2-dir-body{padding:8px max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left));touch-action:pan-y}
+.rc2-directory :is(.rc2-driver-card,.rc2-dir-bracket-race,.rc2-driver-panel,.rc2-driver-hero,.rc2-dir-track-card,.rc2-driver-result-list li){background:#171e27;border-color:#4b5460;border-radius:8px}
+.rc2-directory :is(.rc2-dir-cta,.rc2-driver-tabs button,.rc2-elo-export){border-radius:8px;border-color:#4b5460;background:linear-gradient(#303842,#1a222b);color:#f8fbff;min-height:40px}
+.rc2-directory .rc2-driver-tabs button[aria-pressed=true]{background:linear-gradient(165deg,#ffdfa5,#f3b56c);color:#24160c;border-color:#ffe0a6}
+.rc2-directory :is(.rc2-dir-section,.rc2-dir-bracket-stage h3,.rc2-driver-rank){color:#f5be79}
+.rc2-directory :is(.rc2-dir-muted,.rc2-dir-lead){color:#c6cdd5}
+@media(max-height:430px){.rc2-dir-header.tdr-app-header{flex-basis:46px}}

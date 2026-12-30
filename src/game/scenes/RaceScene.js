@@ -27,6 +27,7 @@ import { widenAllRaceGates } from '../tracks/raceGateWidth.js';
 import {attachCrafRaceLivePilot} from '../online/craftraceLiveRaceBridge.js';
 import {makeLive4StartingGrid,live4CompactGridTrack} from '../online/craftraceLiveV2GridGeometry.js';
 import {makeOfflineFourRace} from '../ai/offlineFourRace.js';
+import {resolveAiExhibitionLaunch} from '../ai/aiWeekendExhibition.js';
 import {skinGeometryForSprite} from '../skins/skinGeometry.js';
 import {selectedCarSkinFile,getEquippedCarSkin,hasPublishedCarArt} from '../skins/carSkins.js';
 import {IS_PROD_BUILD} from '../buildTarget.js';
@@ -591,7 +592,9 @@ init(data) {
     const friendlyRoom=!IS_PROD_BUILD&&data?.gameMode==='online'&&data?.liveV2RoomId
       ?peekLive4RaceSession(data.liveV2RoomId)?.room:null;
     this._friendlyOnlineCircuit=!!friendlyCourseFromRoom(friendlyRoom)&&friendlyRoom.track_id===data?.trackKey&&friendlyRoom.car_id===data?.carId;
-    const stockCarSetup=this._offlineFourRace?.draftTest===true||this._friendlyOnlineCircuit||!!this._jinamarOnline||this._practiceSession||this._usesRallyCompetitionSpec||ratedWorkshopCircuit||ratedWorkshopJinamar;
+    this._directorExhibition=!IS_PROD_BUILD&&data?.directorExhibition&&window.location.pathname.includes('/dev/')&&!globalThis.Capacitor?.isNativePlatform?.()?resolveAiExhibitionLaunch(data):null;
+    if(data?.directorExhibition&&!this._directorExhibition)throw Error('Esta manga ya no está disponible.');
+    const stockCarSetup=!!this._directorExhibition||this._offlineFourRace?.draftTest===true||this._friendlyOnlineCircuit||!!this._jinamarOnline||this._practiceSession||this._usesRallyCompetitionSpec||ratedWorkshopCircuit||ratedWorkshopJinamar;
     this._offlineFourBridge=null;this._offlineFourError=null;
     // Local DEV camera producer. No player seat, server state or real-time channel.
     this._crafRaceDirectorPreview=!IS_PROD_BUILD&&data?.directorPreview===true&&
@@ -628,6 +631,9 @@ init(data) {
   if (isTrackStudioPreview) {
     this._returnSceneKey = ['Track','Studio','Scene'].join('');
     this._returnSceneData = { fromTrackStudioPreview: true };
+  } else if(this._crafRaceDirectorPreview&&this._directorExhibition){
+    this._returnSceneKey='StatsScene';
+    this._returnSceneData={reopenRaceControl:true,reopenRaceControlDirectory:'events',onlineFromLobby:data?.directorReturnOnlineFromLobby===true};
   } else if(this._crafRaceDirectorPreview&&
       data?.directorFromPaddock===true&&data?.trackKey==='santa-cruz'){
     this._returnSceneKey='admin-hub';
