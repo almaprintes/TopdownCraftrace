@@ -23,3 +23,10 @@
 @media (max-height:440px){#cr-director.crdir-exhibition .crdir-exhibition-pilots{top:calc(max(7px,env(safe-area-inset-top)) + 34px)}}
 .rc2-exhibition-retry{min-height:32px;padding:4px 10px;margin-left:6px;font-size:11px}
 .rc2-exhibition-action:disabled{opacity:.55;cursor:default}
+.rc2-exhibition-modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.rc2-exhibition-modes button{min-height:40px;border:1px solid #536171;border-radius:8px;color:#eaf1f6;background:linear-gradient(#303842,#1a222b);font:850 12px system-ui;cursor:pointer}
+.rc2-exhibition-modes button[aria-pressed=true]{background:linear-gradient(165deg,#ffdfa5,#f3b56c);color:#24160c;border-color:#ffe0a6}
+.rc2-exhibition-race.is-player-heat{border-left:3px solid #f5be79}
+.rc2-exhibition-race .is-human{color:#ffdfa5;font-weight:900}
+.rc2-exhibition-row span{min-width:0;overflow-wrap:anywhere}
+@media(max-height:430px){.rc2-exhibition{gap:5px}.rc2-exhibition-modes button{min-height:36px}.rc2-exhibition-hero{padding-block:6px}.rc2-exhibition-alert{padding-block:5px}}

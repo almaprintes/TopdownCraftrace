@@ -490,10 +490,10 @@ export function attachCrafRaceDirectorPreview(scene,{laps=3,difficulty=3}={}){
          notice.textContent='Guardando resultado…';
          const finish=$('[data-finish]'),exitButton=$('[data-exit]');
          finish.disabled=true;exitButton.disabled=true;
-         void flushAiExhibition().then(saved=>{
+         void flushAiExhibition(exhibition.mode||'spectator').then(saved=>{
            if(!root.isConnected)return;
            finish.disabled=false;exitButton.disabled=false;
-           notice.textContent=aiExhibitionSessionOnly()?'No se ha podido guardar. Puedes reintentar desde el cuadro antes de cerrar el juego.':!saved?'El cuadro ya cambió en otra ventana. Consulta el resultado guardado.':'Manga registrada. Avanzan los dos primeros (o el campeón en la final). Sin Elo ni premios.';
+           notice.textContent=aiExhibitionSessionOnly(exhibition.mode||'spectator')?'No se ha podido guardar. Puedes reintentar desde el cuadro antes de cerrar el juego.':!saved?'El cuadro ya cambió en otra ventana. Consulta el resultado guardado.':'Manga registrada. Avanzan los dos primeros (o el campeón en la final). Sin Elo ni premios.';
          });
        }catch(error){
          notice.textContent='No se ha podido validar la manga: '+error.message+' Vuelve al cuadro para repetirla.';

@@ -592,9 +592,11 @@ init(data) {
     const friendlyRoom=!IS_PROD_BUILD&&data?.gameMode==='online'&&data?.liveV2RoomId
       ?peekLive4RaceSession(data.liveV2RoomId)?.room:null;
     this._friendlyOnlineCircuit=!!friendlyCourseFromRoom(friendlyRoom)&&friendlyRoom.track_id===data?.trackKey&&friendlyRoom.car_id===data?.carId;
-    this._directorExhibition=!IS_PROD_BUILD&&data?.directorExhibition&&window.location.pathname.includes('/dev/')&&!globalThis.Capacitor?.isNativePlatform?.()?resolveAiExhibitionLaunch(data):null;
-    if(data?.directorExhibition&&!this._directorExhibition)throw Error('Esta manga ya no está disponible.');
-    const stockCarSetup=!!this._directorExhibition||this._offlineFourRace?.draftTest===true||this._friendlyOnlineCircuit||!!this._jinamarOnline||this._practiceSession||this._usesRallyCompetitionSpec||ratedWorkshopCircuit||ratedWorkshopJinamar;
+    const eventExhibition=!IS_PROD_BUILD&&data?.directorExhibition&&window.location.pathname.includes('/dev/')&&!globalThis.Capacitor?.isNativePlatform?.()?resolveAiExhibitionLaunch(data):null;
+    this._directorExhibition=data?.gameMode==='director'?eventExhibition:null;
+    this._participantExhibition=data?.gameMode==='offline-ai'?eventExhibition:null;
+    if(data?.directorExhibition&&(!eventExhibition||storyToken||gpToken||data?.liveV2RoomId||data?.liveRoomId||data?.localDuelTurn))throw Error('Esta manga ya no está disponible.');
+    const stockCarSetup=!!this._participantExhibition||!!this._directorExhibition||this._offlineFourRace?.draftTest===true||this._friendlyOnlineCircuit||!!this._jinamarOnline||this._practiceSession||this._usesRallyCompetitionSpec||ratedWorkshopCircuit||ratedWorkshopJinamar;
     this._offlineFourBridge=null;this._offlineFourError=null;
     // Local DEV camera producer. No player seat, server state or real-time channel.
     this._crafRaceDirectorPreview=!IS_PROD_BUILD&&data?.directorPreview===true&&
@@ -631,7 +633,7 @@ init(data) {
   if (isTrackStudioPreview) {
     this._returnSceneKey = ['Track','Studio','Scene'].join('');
     this._returnSceneData = { fromTrackStudioPreview: true };
-  } else if(this._crafRaceDirectorPreview&&this._directorExhibition){
+  } else if(this._participantExhibition||(this._crafRaceDirectorPreview&&this._directorExhibition)){
     this._returnSceneKey='StatsScene';
     this._returnSceneData={reopenRaceControl:true,reopenRaceControlDirectory:'events',onlineFromLobby:data?.directorReturnOnlineFromLobby===true};
   } else if(this._crafRaceDirectorPreview&&
@@ -4044,7 +4046,7 @@ this._topSpeedPxps = Math.max(this._topSpeedPxps || 0, speed);
 
 // guarda cada ~0.5s para no spamear localStorage
 this._topSpeedSaveT = (this._topSpeedSaveT || 0) + (this.game.loop.delta || 0);
-if (!this._practiceSession && !this._offlineFourRace?.draftTest && !this._localDuelIsolation && this._topSpeedSaveT >= 500 && !this._crafRaceDirectorPreview && !this._sharedRallyScale&&!isPhotoRallyStage(this.trackKey)) {
+if (!this._practiceSession && !this._participantExhibition && !this._offlineFourRace?.draftTest && !this._localDuelIsolation && this._topSpeedSaveT >= 500 && !this._crafRaceDirectorPreview && !this._sharedRallyScale&&!isPhotoRallyStage(this.trackKey)) {
   this._topSpeedSaveT = 0;
   try {
     localStorage.setItem(`tdr2:telemetry:topSpeedPxps:${carId}`, String(this._topSpeedPxps));

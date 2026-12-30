@@ -108,7 +108,9 @@ export class CrafRaceLive4BotDirector{
   this.preview=preview===true;this.raceStarted=false;
   this.aiIdentitySeed=typeof aiIdentitySeed==='string'?aiIdentitySeed:null;
   this.aiPilotIds=aiPilotIds;
-  this.exhibitionNamed=this.preview&&scene._directorExhibition?.pilots?.length===4;
+  const exhibition=this.preview?scene._directorExhibition:
+    ((!scene._crafRaceLiveV2RoomId&&hostId==='local-player'&&scene._offlineFourRace?.capacity===4)?scene._participantExhibition:null);
+  this.exhibitionNamed=exhibition?.pilots?.length===4;
   // Competition skills must never leak into online or the director preview.
   this.offlineRated=!this.preview&&hostId==='local-player'&&
     scene._offlineFourRace?.rated===true&&!scene._crafRaceLiveV2RoomId&&offlineCareerRatings!=null;
@@ -308,7 +310,7 @@ export class CrafRaceLive4BotDirector{
      ((this.live4GuidedGTrial||offlineFull||this.exhibitionNamed)?live4AiPilotById(this.aiPilotIds?.[item.seat]):null)||
      (this.aiIdentitySeed?live4AiPilotForSeat(this.aiIdentitySeed,item.seat):null);
    const careerElo=this.offlineRated?offlineCareerRatings[identity?.id]:
-     this.exhibitionNamed?scene._directorExhibition.ratings?.[identity?.id]:null;
+     this.exhibitionNamed?exhibition.ratings?.[identity?.id]:null;
    const bot={seat:item.seat,difficulty:item.difficulty,
      aiPilot:Number.isFinite(careerElo)?{...identity,elo:careerElo}:identity,
      gpInside:this.gpInsideProfiles?.get(speedRingGpInsideLevel(careerElo??identity?.elo)),
@@ -329,7 +331,7 @@ export class CrafRaceLive4BotDirector{
        targetSum:0,followErrorSum:0,followErrorMax:0}};
    this.bots.push(bot);
   }
-  if(this.live4GuidedGTrial||this.offlineRated)for(const bot of this.bots){
+  if(this.live4GuidedGTrial||this.offlineRated||(this.exhibitionNamed&&!this.preview))for(const bot of this.bots){
     if(bot.difficulty!==3)continue;
     const die=this._rollBotDie(bot);
     bot.guidedRoll=die.face;bot.guidedTolerancePx=die.tolerancePx;

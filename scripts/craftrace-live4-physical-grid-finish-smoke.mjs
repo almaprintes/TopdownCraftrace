@@ -10,7 +10,9 @@ import {resolveCarParamsWithTuning} from '../src/game/cars/resolveCarParams.js';
 import {AI_ELO_PILOTS} from '../src/game/ai/craftraceAiEloLeague.js';
 import {exhibitionGridPilots} from '../src/game/ai/aiWeekendExhibitionGrid.js';
 import {seedAiWeekendChampionship,submitAiWeekendRaceResult} from '../src/game/ai/craftraceAiWeekendChampionship.js';
-import {loopPathMetrics,gateOnLoop} from '../src/game/tracks/closedCircuitGateOrder.js';
+import {loopPathMetrics,gateOnLoop,sampleLoopAt} from '../src/game/tracks/closedCircuitGateOrder.js';
+import {advanceLive4PhysicalLap} from '../src/game/online/craftraceLive4LapGates.js';
+import {offlineFourRoster} from '../src/game/ai/offlineFourRace.js';
 const DT=1/60,HOST='local-director-preview';
 const makeSprite=(x,y,key='car')=>({
  x,y,rotation:0,texture:{key},originX:.5,originY:.5,scaleX:1,scaleY:1,
@@ -117,11 +119,13 @@ function runCircuit(slug,exhibitionPilots=null,ratings=null,quiet=false,mode=nul
  return result;
 }
 runCircuit('track01');
+runParticipant('track01',0);
 const santa=JSON.parse(readFileSync(
  'src/game/tracks/library/santa-cruz/track.json','utf8'));
 // Official photo source installer provides real finish/start gates in CI.
 if(santa.finishLine?.a&&santa.finishLine?.b){runCircuit('santa-cruz');runCircuit('santa-cruz',['falcon','sprint','grip','nova']);
- runExhibitionBalance();}
+ runExhibitionBalance();
+ for(let seat=0;seat<4;seat++)runParticipant('santa-cruz',seat);}
 else console.log('INFO Santa Cruz source not installed; track01 physical check passed');
 
 // Regression for the physical iPhone observation: four named pilots used to
@@ -190,4 +194,47 @@ function runExhibitionBalance(){
   assert.equal(fallback[0].aiPilotId,'falcon');
   console.log('PASS AI exhibition seat-bias regression',JSON.stringify({rotations,closeWinners,heats,favoriteWins,largeGapRaces,distinctColorOrders:orders.size,winningSeats:[...seats],events,fallback:fallback.map(r=>({id:r.aiPilotId,ms:r.elapsedMs}))}));
  }finally{Math.random=nativeRandom;}
+}
+
+// The actual participant director runs three named bots alongside the human.
+// The human's instrumented test path uses real ordered gates, not made-up
+// finish times; physical iPhone steering remains a device test.
+function runParticipant(slug,humanSeat){
+ const meta=JSON.parse(readFileSync('src/game/tracks/library/'+slug+'/track.json','utf8'));
+ const grid=makeLive4StartingGrid({start:meta.start,trackWidth:meta.trackWidth,carScale:meta.carScale||1,
+   capacity:4,centerline:meta.centerline,finishLine:meta.finishLine});
+ const pilots=['falcon','sprint','nova'];pilots.splice(humanSeat,0,'human');
+ const ratings={falcon:1782,sprint:1370,nova:881,human:1350};
+ const bodies=[],player=makeSprite(grid.positions[humanSeat].x,grid.positions[humanSeat].y,'car');
+ const car=resolveCarParamsWithTuning(CAR_SPECS.avenir_gripline,{});
+ const scene={trackKey:slug,_participantExhibition:{mode:'player',pilots,ratings,humanSeat},
+   _offlineFourRace:{capacity:4,difficulty:3,rated:false},track:{meta,closed:true},
+   ...car,carParams:car,carRig:{list:[player]},textures:{exists:k=>k==='car'},
+   physics:{add:{sprite:(x,y,key)=>{const s=makeSprite(x,y,key);bodies.push(s);return s;}}},
+   add:{sprite:makeSprite,container:makeContainer},simTick:0,_carVisualRotOffset:Math.PI/2};
+ const roster=offlineFourRoster(3,humanSeat,4);
+ const aiPilotIds=Object.fromEntries(roster.filter(row=>row.kind==='ai').map(row=>[row.seat,pilots[row.seat]]));
+ const director=new CrafRaceLive4BotDirector(scene,{roster,hostId:'local-player',localId:'local-player',
+   startingGrid:grid,laps:3,aiPilotIds});
+ assert.equal(director.bots.length,3);assert.equal(director.exhibitionNamed,true);
+ assert.ok(director.bots.every(b=>b.seat!==humanSeat&&b.aiPilot.id===pilots[b.seat]&&b.aiPilot.elo===ratings[b.aiPilot.id]&&b._live4GDriverSkill?.elo===ratings[b.aiPilot.id]));
+ const metrics=loopPathMetrics(meta.centerline),start=director.lapGates.finishRouteDistance-90;
+ const playerLap={plannerBody:player,gatePhase:0,completedLaps:0,lapTimes:[],lastPhysicalPosition:{x:player.x,y:player.y},lastLapAt:1000,localLapOrigin:1000,finished:false};
+ for(let frame=1;frame<=60*160;frame++){
+  const now=1000+frame*1000/60;scene.simTick=frame;
+  if(!playerLap.finished){
+   const p=sampleLoopAt(metrics,start+metrics.total*frame/(40*60));player.x=p.x;player.y=p.y;
+   advanceLive4PhysicalLap(playerLap,director.lapGates,now,3,1000/60);
+  }
+  director.update(1000/60,now,true,1000/60);
+  for(const body of bodies){body.x+=body.body.velocity.x*DT;body.y+=body.body.velocity.y*DT;}
+  if(playerLap.finished&&director.stats().finished===3)break;
+ }
+ assert.equal(playerLap.completedLaps,3,'Human gate timing must finish');
+ assert.equal(director.results().length,3,'Three physically timed AI finish');
+ const rows=director.results().concat({seat:humanSeat,aiPilotId:'human',elapsedMs:playerLap.localLapTotal,lapTimes:playerLap.lapTimes});
+ assert.equal(new Set(rows.map(r=>r.seat)).size,4);
+ assert.ok(rows.every(r=>r.elapsedMs===r.lapTimes.reduce((a,b)=>a+b,0)));
+ console.log('PASS participant physical gates',slug,humanSeat,JSON.stringify(rows.map(r=>({id:r.aiPilotId,ms:r.elapsedMs}))));
+ director.destroy();
 }

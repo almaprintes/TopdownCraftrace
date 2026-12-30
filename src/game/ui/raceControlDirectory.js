@@ -5,7 +5,7 @@ import {TRACK_REGISTRY} from '../tracks/trackRegistry.js';
 import {AI_ELO_PILOTS} from '../ai/craftraceAiEloLeague.js';
 // seedAiWeekendChampionship is used by the local exhibition runtime.
 import {mountAiWeekendExhibition} from './aiWeekendExhibition.js';
-import {readAiCareer,hydrateAiCareer,buildAiPilotCareers,classifyAiRaceFinishers} from '../ai/aiPilotCareer.js';
+import {readAiCareer,hydrateAiCareer,buildAiPilotCareers,classifyAiRaceFinishers,readCurrentPlayerAiElo} from '../ai/aiPilotCareer.js';
 import {currentAiCareerScope} from '../ai/aiPilotCareerScope.js';
 import {resultPortrait} from './raceResultsPresentation.js';
 import {formatRaceResultTime,formatRaceResultGap} from './raceResultTime.js';
@@ -275,7 +275,8 @@ export function mountRaceControlDirectory(root,{type='pilots',language='es',onBa
  else if(type==='events')mountAiWeekendExhibition(main,{language,onLaunch:onEventRace,loadRoster:async()=>{
   const scope=currentAiCareerScope(),races=await hydrateAiCareer(scope);
   if(scope!==currentAiCareerScope())throw Error('Pilot account changed');
-  return buildAiPilotCareers(races).map(({id,name,elo})=>({id,name,elo}));
+  return {pilots:buildAiPilotCareers(races).map(({id,name,elo})=>({id,name,elo})),
+    human:{name:getPilotProfile().name||'Tú',elo:readCurrentPlayerAiElo(scope)}};
  }});
  wrap.append(head,main);root.append(wrap);
  const onKey=e=>{if(e.key==='Escape'){e.preventDefault();goBack();}};

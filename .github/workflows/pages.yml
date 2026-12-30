@@ -86,6 +86,7 @@ jobs:
           node scripts/race-control-hub-smoke.mjs
           node scripts/craftrace-ai-weekend-championship-smoke.mjs
           node scripts/ai-weekend-exhibition-persistence-smoke.mjs
+          node scripts/ai-weekend-player-smoke.mjs
           node scripts/session-insight-bank-smoke.mjs
           node scripts/session-pb-publish-offer-smoke.mjs
           node scripts/session-record-publish-smoke.mjs

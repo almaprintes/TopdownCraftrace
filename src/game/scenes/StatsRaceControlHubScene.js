@@ -62,7 +62,15 @@ export class StatsScene extends PreviousStatsScene {
     this._disposeRaceControlHub();this._raceControlRenderedTrack=null;
     this._rc2Dispose=mountRaceControlDirectory(this._root,{
       type,language:getLanguage(),onBack:()=>this._showRaceControlHub(),
-      onEventRace:data=>this.scene.start('race',{...data,directorReturnOnlineFromLobby:this._onlineFromLobby===true}),
+      onEventRace:async data=>{
+        if(data.gameMode==='offline-ai'){
+          if(await globalThis.__tdrWarmRaceScene?.()!==true)throw Error('Módulo de carrera no disponible');
+          const module=await import('../ai/offlineFourRaceBridge.js');
+          if(typeof module.attachOfflineFourRace!=='function')throw Error('Módulo IA no disponible');
+        }
+        if(!this._root?.querySelector('.rc2-exhibition'))return;
+        this.scene.start('race',{...data,directorReturnOnlineFromLobby:this._onlineFromLobby===true});
+      },
       onTrack:trackId=>this._renderBroadcastRecords(trackId)
     });
   }

@@ -165,7 +165,7 @@ draft.destroy();assert.ok(fakeImage.destroyed);
 const another=createSpeedRingDraft(scene,[]);another.destroy();
 assert.equal(textureUploads,1,'fade texture uploads once per game');
 const bridge=readFileSync(new URL('../src/game/ai/offlineFourRaceBridge.js',import.meta.url),'utf8');
-assert.match(bridge,/if\(!careerSaved&&!draftTest\)/);
+assert.match(bridge,/if\(!event&&!careerSaved&&!draftTest\)/);
 assert.match(bridge,/!story&&!gp&&!scene\._crafRaceLiveV2RoomId/);
 for(const file of ['RaceMileageStatsScene.js','RaceCleanLapScene.js']){
   const source=readFileSync(new URL('../src/game/scenes/'+file,import.meta.url),'utf8');

@@ -16,7 +16,7 @@ assert.match(scene,/this\._rc2Selected\[this\._rc2Kind\]/);
 assert.match(scene,/event\.stopImmediatePropagation\(\)/);
 assert.match(scene,/mountRaceControlDirectory\(this\._root/);
 assert.match(read('src/game/ui/raceControlDirectory.js'),/mountAiWeekendExhibition/);
-assert.match(scene,/onEventRace:data=>this\.scene\.start\('race',\{\.\.\.data,directorReturnOnlineFromLobby:/);
+assert.match(scene,/this\.scene\.start\('race',\{\.\.\.data,directorReturnOnlineFromLobby:/);
 assert.match(scene,/data\?\.reopenRaceControlDirectory==='events'/);
 assert.match(scene,/if\(this\._rc2Visited\)this\._showRaceControlHub\(\);else this\._renderCars\(\)/);
 assert.match(scene,/\.scene\.start\('menu',\{\}\)/);

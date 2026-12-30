@@ -14,23 +14,23 @@ function openDisk(indexedDB){
    settled=true;clearTimeout(timer);db.onversionchange=()=>db.close();resolve(db);};
  });
 }
-export async function readExhibitionDisk(indexedDB){
+export async function readExhibitionDisk(indexedDB,key=KEY){
  const db=await openDisk(indexedDB);
  try{return await new Promise((resolve,reject)=>{
-  const tx=db.transaction(STORE,'readonly'),request=tx.objectStore(STORE).get(KEY);
+  const tx=db.transaction(STORE,'readonly'),request=tx.objectStore(STORE).get(key);
   const timer=setTimeout(()=>{try{tx.abort();}catch{}},5000);
   tx.oncomplete=()=>{clearTimeout(timer);resolve(request.result??null);};
   tx.onabort=()=>{clearTimeout(timer);reject(tx.error||Error('Exhibition read failed'));};
  });}finally{db.close();}
 }
-export async function writeExhibitionDisk(indexedDB,state,choose){
+export async function writeExhibitionDisk(indexedDB,state,choose,key=KEY){
  const db=await openDisk(indexedDB);
  try{return await new Promise((resolve,reject)=>{
   let tx;try{tx=db.transaction(STORE,'readwrite',{durability:'strict'});}catch{tx=db.transaction(STORE,'readwrite');}
-  const store=tx.objectStore(STORE),request=store.get(KEY);
+  const store=tx.objectStore(STORE),request=store.get(key);
   const timer=setTimeout(()=>{try{tx.abort();}catch{}},5000);
   let selected=null,failure=null;
-  request.onsuccess=()=>{try{selected=choose(request.result,state);store.put(selected,KEY);}catch(error){failure=error;tx.abort();}};
+  request.onsuccess=()=>{try{selected=choose(request.result,state);store.put(selected,key);}catch(error){failure=error;tx.abort();}};
   tx.oncomplete=()=>{clearTimeout(timer);resolve(selected);};
   tx.onabort=()=>{clearTimeout(timer);reject(failure||tx.error||Error('Exhibition save failed'));};
  });}finally{db.close();}
