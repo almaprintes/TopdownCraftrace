@@ -229,6 +229,7 @@ function updateJinamarDuelInfo(scene,state){
   if(scene._jinamarHudError)next=scene._jinamarOnline?'Control pendiente':'Rival no disponible';
   else if(scene._duelFinished)next='Duelo terminado';
   else if(a?.elapsedMs!=null)next=`Meta · esperando (${remaining} s)`;
+  else if(a?.firstPassIssue?.evidence?.kind==='route-gap')next+=' · recorrido incompleto';
   else if(a?.missedGate||a?.firstPassIssue){
     const id=a.firstPassIssue?.gateId||a.missedGate?.id;
     const match=/^(out|back)-(\d+)$/.exec(id||'');

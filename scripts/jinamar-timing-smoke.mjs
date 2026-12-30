@@ -73,59 +73,31 @@ for(const seat of Object.values(venue.seats)){
 }
 console.log('PASS: Jinámar completes both native routes, reports missed control, accepts a double physics step and closes AI wait.');
 
+// Local sparse milestones and continuous coverage. Legacy network gates stay intact.
+let grazes=0,strict=0;
 for(const seat of Object.values(venue.seats)){
   const end=seat.raceCenterline.at(-1),fin=seat.gates.at(-1);
   const pts=[seat.spawn,...seat.raceCenterline,{x:end.x+20*fin.normal.x,y:end.y+20*fin.normal.y}];
-  const clean=run(seat,pts,makeJinamarClock(seat,{recoverEdge:true}));
-  assert.equal(clean.invalid,null);
-  assert.equal(clean.passes,2);
-  assert.ok(clean.elapsedMs>clean.splitMs);
-  for(const id of ['out-10','out-14','out-36','back-14','back-36','back-12']){
-    const gate=seat.gates.find(g=>g.id===id),gCenter=middle(gate);
-    const i=pts.reduce((a,p,i)=>Math.hypot(p.x-gCenter.x,p.y-gCenter.y)<Math.hypot(pts[a].x-gCenter.x,pts[a].y-gCenter.y)?i:a,0);
-    for(const direction of [-1,1]){
-      const bypass=m=>{const off=direction*(Math.hypot(gate.b.x-gate.a.x,gate.b.y-gate.a.y)/2+m/METERS_PER_PX);return [...pts.slice(0,i-1),atGate(gate,-15,off),atGate(gate,15,off),...pts.slice(i+2)];};
-      const recovered=run(seat,bypass(.5),makeJinamarClock(seat,{recoverEdge:true}),c=>{
-        if(c.recoveredGates.length)assert.ok(c.next>seat.gates.indexOf(gate)+1);
-      });
-      assert.equal(recovered.recoveredGates[0]?.id,id);
-      assert.ok(recovered.elapsedMs>recovered.splitMs);
-      for(const [distance,recoverEdge] of [[.5,false],[4.2,true]]){
-        let sawSplit=false;
-        const missed=run(seat,bypass(distance),makeJinamarClock(seat,{recoverEdge}),c=>{
-          if(c.passes===1&&!sawSplit){
-            sawSplit=true;
-            assert.equal(jinamarDuelTiming(c,clean,c.at).status,'racing');
-            if(id.startsWith('out-'))assert.equal(c.firstPassIssue?.gateId,id);
-          }
-        });
-        assert.ok(sawSplit);
-        assert.equal(missed.elapsedMs,null);
-        assert.equal(missed.invalid?.gateId,id);
-        assert.equal(missed.recoveredGates.length,0);
-      }
-    }
-  }
-}
-console.log('PASS: prior edge incidents and control 15 on both passes/seats, strict route evidence, no early result.');
-
-
-// Exhaustive bounded edge audit. The control-15 incident was another normal
-// numbered gate, not a special case. Build the short edge excursion by
-// that gate's chainage, not the nearest XY (the bridge has two decks).
-let grazes=0,unsafe=0,strict=0;
-for(const seat of Object.values(venue.seats)){
-  const end=seat.raceCenterline.at(-1),fin=seat.gates.at(-1);
-  const pts=[seat.spawn,...seat.raceCenterline,{x:end.x+20*fin.normal.x,y:end.y+20*fin.normal.y}];
+  const local=makeJinamarClock(seat,{recoverEdge:true});
+  assert.equal(local.seat.gates.length,15,'six strategic controls per pass plus three terminals');
+  const clean=run(seat,pts,local);
+  assert.equal(clean.invalid,null);assert.equal(clean.passes,2);assert.ok(clean.elapsedMs>clean.splitMs);
+  const strictClean=run(seat,pts);
+  assert.ok(Math.abs(clean.splitMs-strictClean.splitMs)<1e-6,'split remains exact');
+  assert.ok(Math.abs(clean.elapsedMs-strictClean.elapsedMs)<1e-6,'finish remains exact');
+  // Direct teleports do not supply coverage even when they land on a
+  // strategic gate or terminal; crossing the wrong terminal alone is invalid.
+  const jump=makeJinamarClock(seat,{recoverEdge:true});
+  run(seat,pts.slice(0,40),jump);
+  const before=jump.continuity.frontier;
+  stepJinamarClock(jump,pts[300],jump.at+dt,dt,645,dt);
+  assert.equal(jump.continuity.frontier,before);
+  const unfinished=run(seat,[seat.spawn,...pts.slice(1,40)],makeJinamarClock(seat,{recoverEdge:true}));
+  assert.equal(unfinished.elapsedMs,null);assert.equal(unfinished.passes,0);
   const numbered=seat.gates.filter(g=>/^(out|back)-\d+$/.test(g.id));
-  assert.equal(numbered.length,seat.gates.length-3);
-  assert.ok(['start','split','finish'].every(id=>!seat.gates.find(g=>g.id===id).edgeCorridor),
-    'terminal gates are never relaxed');
   for(const g of numbered){
-    assert.ok(g.edgeCorridor?.length>=2,seat.id+':'+g.id);
     const station=g.s+(g.id.startsWith('back-')?venue.paths[seat.firstLaneId].at(-1).s:0);
     const i=pts.reduce((a,p,i)=>Math.abs((p.s??-999)-station)<Math.abs((pts[a].s??-999)-station)?i:a,0);
-    assert.ok(i>1&&i+2<pts.length);
     for(const direction of [-1,1]){
       const bypass=m=>{
         const offset=direction*(Math.hypot(g.b.x-g.a.x,g.b.y-g.a.y)/2+m/METERS_PER_PX);
@@ -133,55 +105,33 @@ for(const seat of Object.values(venue.seats)){
       };
       for(const margin of [.5,1.3,3.0]){
         const recovered=run(seat,bypass(margin),makeJinamarClock(seat,{recoverEdge:true}));
-        assert.equal(recovered.invalid,null,seat.id+':'+g.id+':'+direction+' shoulder '+margin);
-        assert.equal(recovered.passes,2);
-        assert.ok(recovered.elapsedMs>recovered.splitMs);
-        assert.equal(recovered.next,seat.gates.length);
-        assert.ok(recovered.recoveredGates.some(x=>x.id===g.id),'grazed gate is confirmed in order');
-        assert.ok(recovered.recoveredGates.every(x=>x.confirmedAt>x.at));
-        grazes++;
+        assert.equal(recovered.invalid,null,JSON.stringify({seat:seat.id,id:g.id,direction,margin,issue:recovered.invalid}));
+        assert.equal(recovered.passes,2);assert.ok(recovered.elapsedMs>recovered.splitMs);grazes++;
       }
-      const wide=run(seat,bypass(4.2),makeJinamarClock(seat,{recoverEdge:true}));
-      assert.equal(wide.elapsedMs,null,seat.id+':'+g.id+':'+direction+' excessive bypass');
-      assert.ok(wide.invalid?.gateId,'excessive bypass must be unclassified');
-      assert.ok(!wide.recoveredGates.some(x=>x.id===g.id),'wide bypass never recovers its own gate');
-      if(g.id==='out-26'){
-        assert.equal(wide.invalid.gateId,g.id);
-        assert.equal(wide.invalid.evidence?.kind,'outside-shoulder');
-        assert.ok(wide.invalid.evidence.outsideM>3.5);
-      }
-      unsafe++;
-      const onlineStrict=run(seat,bypass(.5),makeJinamarClock(seat));
-      assert.equal(onlineStrict.elapsedMs,null,seat.id+':'+g.id+':'+direction+' strict clock unchanged');
-      assert.equal(onlineStrict.invalid?.gateId,g.id);
-      assert.equal(onlineStrict.recoveredGates.length,0);
-      strict++;
+      const online=run(seat,bypass(.5),makeJinamarClock(seat));
+      assert.equal(online.elapsedMs,null);assert.equal(online.invalid?.gateId,g.id);strict++;
     }
   }
-  // Recoverable crossing without a continuous corridor and strict successor
-  // is NOT a valid checkpoint. Leave the passage, then reach the successor.
-  const gate=seat.gates.find(g=>g.id==='out-14');
-  const gCenter=middle(gate);
-  const i=pts.reduce((a,p,i)=>Math.hypot(p.x-gCenter.x,p.y-gCenter.y)<Math.hypot(pts[a].x-gCenter.x,pts[a].y-gCenter.y)?i:a,0);
-  const offset=Math.hypot(gate.b.x-gate.a.x,gate.b.y-gate.a.y)/2+.5/METERS_PER_PX;
-  const wideOffset=offset+5/METERS_PER_PX;
-  const offRoute=run(seat,[...pts.slice(0,i-1),atGate(gate,-15,offset),atGate(gate,15,offset),
-    atGate(gate,25,wideOffset),atGate(gate,40,wideOffset),...pts.slice(i+2)],makeJinamarClock(seat,{recoverEdge:true}));
-  assert.equal(offRoute.elapsedMs,null);
-  assert.equal(offRoute.invalid?.gateId,gate.id);
-  assert.equal(offRoute.recoveredGates.length,0);
-  assert.equal(offRoute.invalid.evidence?.kind,'left-corridor');
-}
-assert.equal(grazes,924);assert.equal(unsafe,308);assert.equal(strict,308);
-console.log('PASS all Jinámar internal controls: '+grazes+' bounded edge crossings recovered, '+unsafe+' excessive bypasses rejected, '+strict+' strict/online passages unchanged.');
-
-// Consecutive shoulder crossings: the original implementation required the
-// next gate to be strictly inside the ribbon, so even two legitimate edge
-// grazes could invalidate the entire first pass. Exercise real controls 27,
-// 28, 29 and 30 together and both passages, never using a shortcut.
-for(const seat of Object.values(venue.seats)){
-  const end=seat.raceCenterline.at(-1),fin=seat.gates.at(-1);
-  const pts=[seat.spawn,...seat.raceCenterline,{x:end.x+20*fin.normal.x,y:end.y+20*fin.normal.y}];
+  // Actual hairpin cuts: choose chords whose centreline detour exceeds
+  // 15m relative to the direct distance, then drive across that chord.
+  const cuts=[];
+  for(let i=10;i<pts.length-75;i+=10){
+    const j=i+65,dist=Math.hypot(pts[i].x-pts[j].x,pts[i].y-pts[j].y)*METERS_PER_PX;
+    if(pts[j].s-pts[i].s-dist>35)cuts.push([i,j]);
+  }
+  assert.ok(cuts.length>0);
+  for(const [i,j] of cuts.filter((_,k)=>k%Math.max(1,Math.floor(cuts.length/6))===0)){
+    const missed=run(seat,[...pts.slice(0,i+1),...pts.slice(j)],makeJinamarClock(seat,{recoverEdge:true}));
+    assert.equal(missed.elapsedMs,null,seat.id+': actual hairpin shortcut '+i);
+    assert.equal(missed.invalid?.evidence?.kind,'route-gap');
+  }
+  // Completely bypass a substantial segment outside the legal corridor.
+  const i=pts.findIndex(p=>p.s>=600),j=pts.findIndex(p=>p.s>=700);
+  const cut=run(seat,[...pts.slice(0,i),{x:pts[i].x+500,y:pts[i].y+500},{x:pts[j].x+500,y:pts[j].y+500},...pts.slice(j)],makeJinamarClock(seat,{recoverEdge:true}));
+  assert.equal(cut.elapsedMs,null);assert.equal(cut.invalid?.evidence?.kind,'route-gap');
+  // A transient departure and return to the same station does not invalidate.
+  const p=pts[i];const spin=run(seat,[...pts.slice(0,i+1),{x:p.x+60,y:p.y+60},p,...pts.slice(i+1)],makeJinamarClock(seat,{recoverEdge:true}));
+  assert.equal(spin.invalid,null);assert.ok(spin.elapsedMs>spin.splitMs);
   for(const prefix of ['out','back'])for(const direction of [-1,1]){
     const ids=[26,27,28,29].map(n=>prefix+'-'+n);
     const detours=ids.map(id=>{
@@ -191,17 +141,8 @@ for(const seat of Object.values(venue.seats)){
       const offset=direction*(Math.hypot(g.b.x-g.a.x,g.b.y-g.a.y)/2+1.6/METERS_PER_PX);
       return {i,a:atGate(g,-15,offset),b:atGate(g,15,offset)};
     }).sort((a,b)=>b.i-a.i);
-    const route=[...pts];
-    for(const d of detours)route.splice(d.i-1,3,d.a,d.b);
-    const clock=run(seat,route,makeJinamarClock(seat,{recoverEdge:true}));
-    assert.equal(clock.invalid,null,seat.id+':'+prefix+':'+direction);
-    assert.deepEqual(clock.recoveredGates.map(x=>x.id),ids);
-    assert.equal(clock.passes,2);
-    assert.ok(clock.elapsedMs>clock.splitMs);
-    assert.equal(clock.next,seat.gates.length);
-    // Same physical trace at lower render frequencies, bounded by the
-    // normal local maximum speed and actual step duration.
-    for(const frameMs of [1000/30,1000/15]){
+    const route=[...pts];for(const d of detours)route.splice(d.i-1,3,d.a,d.b);
+    for(const frameMs of [1000/60,1000/30,1000/15]){
       const timed=makeJinamarClock(seat,{recoverEdge:true});let at=0;
       for(let i=1;i<route.length;i++){
         const a=route[i-1],b=route[i],n=Math.max(1,Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)/(frameMs*.54)));
@@ -210,10 +151,10 @@ for(const seat of Object.values(venue.seats)){
           stepJinamarClock(timed,{x:a.x+(b.x-a.x)*j/n,y:a.y+(b.y-a.y)*j/n},at,frameMs,645,frameMs);
         }
       }
-      assert.equal(timed.invalid,null,seat.id+':'+prefix+':'+direction+':'+frameMs);
-      assert.equal(timed.passes,2);
-      assert.deepEqual(timed.recoveredGates.map(x=>x.id),ids);
+      assert.equal(timed.invalid,null,JSON.stringify({seat:seat.id,prefix,direction,frameMs,invalid:timed.invalid}));
+      assert.equal(timed.passes,2);assert.ok(timed.elapsedMs>timed.splitMs);
     }
   }
 }
-console.log('PASS multi-control shoulder crossings on either lane and pass at 60/30/15 Hz; actual control 27 included.');
+assert.equal(grazes,924);assert.equal(strict,308);
+console.log('PASS local Jinámar: 12 strategic milestones per pilot, '+grazes+' bounded shoulder crossings, '+strict+' network controls unchanged, cut/rejoin and consecutive drift at 60/30/15 Hz.');

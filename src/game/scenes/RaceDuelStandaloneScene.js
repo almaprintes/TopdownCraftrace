@@ -89,6 +89,7 @@ const jinamarGateLabel=id=>{
 // an invisible timing gate was missed. No extra telemetry or network writes.
 const jinamarGateIssueDetail=evidence=>{
   switch(evidence?.kind){
+    case 'route-gap':return Number.isFinite(evidence.stationM)?`No se pudo verificar la continuidad del recorrido a partir del metro ${Math.round(evidence.stationM)} de esa pasada.`:'No se pudo verificar la continuidad del recorrido.';
     case 'outside-shoulder':return Number.isFinite(evidence.outsideM)?`Paso a ${evidence.outsideM.toFixed(1)} m del borde, fuera del margen válido.`:'Paso fuera del margen válido.';
     case 'left-corridor':return 'Se perdió la continuidad del carril antes del siguiente control.';
     case 'motion-gap':return 'Se detectó un salto de posición al cruzarlo.';
@@ -330,7 +331,7 @@ export class RaceScene extends CurrentRaceScene {
     if(invalid||this._jinamarOutcome?.rivalDnf){
       const reason=document.createElement('p');reason.style.cssText='color:#ffdcab;font:600 13px/1.35 system-ui;margin:2px 0 12px';
       reason.textContent=invalid
-        ? `No quedó registrado ${jinamarGateLabel(this._jinamarOutcome?.reason?.gateId)}. ${jinamarGateIssueDetail(this._jinamarOutcome?.reason?.evidence)} El crono no cuenta.`
+        ? `${this._jinamarOutcome?.reason?.evidence?.kind==='route-gap'?'Recorrido incompleto.':`No quedó registrado ${jinamarGateLabel(this._jinamarOutcome?.reason?.gateId)}.`} ${jinamarGateIssueDetail(this._jinamarOutcome?.reason?.evidence)} El crono no cuenta.`
         : rivalName+' no completó las dos pasadas dentro del tiempo de espera.';
       card.querySelector('.duel-t').after(reason);
     }

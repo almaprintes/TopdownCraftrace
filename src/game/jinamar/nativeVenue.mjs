@@ -35,7 +35,7 @@ export function createJinamarVenue(guide){
     const heading=rule.gates[0].normal;
     const spawn={...project(rule.spawn),r:Math.atan2(heading.y,heading.x)};
     const raceCenterline=stitch(lead,tail);
-    return [rule.from,{id:rule.from,spawn,gates,raceCenterline,firstLaneId:rule.firstLaneId,
+    return [rule.from,{id:rule.from,spawn,gates,raceCenterline,localLanes:[lead,tail],localBridgeStations:[guide.legs[rule.firstLaneId].bridgeStationM,guide.legs[rule.returnLaneId].bridgeStationM],firstLaneId:rule.firstLaneId,
       returnLaneId:rule.returnLaneId,lengthM:raceCenterline.at(-1).s}];
   }));
   return {id:JINAMAR_NATIVE_TRACK,paths,seats,
@@ -59,10 +59,29 @@ export function makeJinamarTrack(venue){
 // Timing advances only at the expected gate; the visual grade is separate.
 export const JINAMAR_AI_FINISH_GRACE_MS=25000;
 export function makeJinamarClock(seat,{recoverEdge=false}={}){
+  if(recoverEdge&&seat.localLanes){
+    // Strategic local milestones, not the dozens of narrow geometric gates
+    // used by the legacy network protocol. Progress between them is checked
+    // against the same ordered lane; terminals remain exact.
+    const gates=[];
+    for(const [pass,prefix] of ['out','back'].entries()){
+      const lane=seat.localLanes[pass],length=lane.at(-1).s;
+      const candidates=seat.gates.filter(g=>g.id.startsWith(prefix+'-'));
+      const stations=[length*.20,length*.45,length*.7,length*.9];
+      // Preserve coverage of both sides of the actual grade-separated bridge.
+      const bridge=[-14,14].map(offset=>candidates.reduce((a,b)=>Math.abs(a.s-seat.localBridgeStations[pass]-offset)<Math.abs(b.s-seat.localBridgeStations[pass]-offset)?a:b));
+      const selected=new Set([...stations.map(st=>candidates.reduce((a,b)=>Math.abs(a.s-st)<Math.abs(b.s-st)?a:b)),...bridge]);
+      gates.push(seat.gates.find(g=>g.id===(pass===0?'start':'split')),
+        ...[...selected].sort((a,b)=>a.s-b.s).map((g,i)=>({...g,id:prefix+'-'+i,sourceGateId:g.id})));
+    }
+    gates.push(seat.gates.at(-1));
+    seat={...seat,gates};
+  }
   const splitIndex=seat.gates.findIndex(g=>g.id==='split');
   return {seat,next:0,passes:0,elapsedMs:null,splitMs:null,px:null,py:null,at:null,
     splitIndex,finishIndex:seat.gates.length-1,missedGate:null,invalid:null,
-    recoverEdge,pendingRecovery:null,recoveredGates:[],firstPassIssue:null,gateEvidence:null};
+    recoverEdge,pendingRecovery:null,recoveredGates:[],firstPassIssue:null,gateEvidence:null,
+    continuity:recoverEdge&&seat.localLanes?{s:0,frontier:0,gap:false}:null};
 }
 function signed(p,g){return (p.x-g.a.x)*g.normal.x+(p.y-g.a.y)*g.normal.y;}
 function gateIntersection(a,b,g){
@@ -106,6 +125,85 @@ function shoulderCrossing(a,b,gate,hit){
   if(!before||!after||after.s<before.s-.15)return null;
   return after;
 }
+// Local route coverage is monotonically earned through bounded physical
+// movement on the current lane. A brief spin or off-road excursion is not
+// itself a missed checkpoint; a shortcut cannot advance the uncovered route.
+const localRejoinM=6;
+function localProjection(path,point,priorS,maxTravelM){
+  let lo=1,hi=path.length-1;
+  while(lo<hi){const mid=(lo+hi)>>1;if(path[mid].s<priorS-maxTravelM)lo=mid+1;else hi=mid;}
+  let best=null,score=Infinity;
+  for(let i=lo;i<path.length&&path[i-1].s<=priorS+maxTravelM;i++){
+    const a=path[i-1],b=path[i],dx=b.x-a.x,dy=b.y-a.y,len2=dx*dx+dy*dy;
+    if(!len2)continue;
+    const t=Math.max(0,Math.min(1,((point.x-a.x)*dx+(point.y-a.y)*dy)/len2));
+    const s=a.s+(b.s-a.s)*t;
+    if(Math.abs(s-priorS)>maxTravelM)continue;
+    const distance=Math.hypot(point.x-a.x-dx*t,point.y-a.y-dy*t);
+    const half=(a.width+(b.width-a.width)*t)/2;
+    if(distance>half+toPx(shoulderM))continue;
+    // At ambiguous hairpins/bridge crossings prefer the nearby chainage.
+    const cost=distance+toPx(Math.abs(s-priorS)*.01);
+    if(cost<score){score=cost;best={s,distance};}
+  }
+  return best;
+}
+function stepLocalContinuity(state,a,point,prevAt,at,observeGate){
+  const c=state.continuity,gates=state.seat.gates;
+  let from=a,fromAt=prevAt;
+  if(state.next===0){
+    const start=gates[0],hit=gateIntersection(a,point,start);
+    if(!hit||hit.outside>0)return;
+    from={x:a.x+(point.x-a.x)*hit.t,y:a.y+(point.y-a.y)*hit.t};
+    fromAt=prevAt+(at-prevAt)*hit.t;
+    observeGate?.(start,fromAt,true,hit.t,0);state.next=1;
+  }
+  const pass=state.passes,path=state.seat.localLanes[pass];
+  if(!path)return;
+  const terminalIndex=pass===0?state.splitIndex:state.finishIndex;
+  const terminal=gates[terminalIndex],hit=gateIntersection(from,point,terminal);
+  const crosses=hit&&hit.outside===0;
+  const end=crosses?{x:from.x+(point.x-from.x)*hit.t,y:from.y+(point.y-from.y)*hit.t}:point;
+  const endAt=crosses?fromAt+(at-fromAt)*hit.t:at;
+  const travel=Math.hypot(end.x-from.x,end.y-from.y)*METERS_PER_PX;
+  if(travel<.001&&!crosses)return;
+  const previous=c.s;
+  const match=localProjection(path,end,previous,c.gap?localRejoinM:Math.max(2.5,travel*2+.45));
+  if(match){
+    c.s=match.s;c.frontier=Math.max(c.frontier,match.s);c.gap=false;
+    state.missedGate=null;state.gateEvidence=null;
+    while(state.next<terminalIndex&&gates[state.next].s<=c.frontier){
+      const g=gates[state.next++];
+      const f=match.s>previous?Math.max(0,Math.min(1,(g.s-previous)/(match.s-previous))):1;
+      observeGate?.(g,fromAt+(endAt-fromAt)*f,true,null,pass);
+    }
+  }else if(travel>.01||crosses){
+    c.gap=true;
+    const g=gates[state.next];
+    state.gateEvidence={id:g.id,kind:'route-gap',stationM:c.frontier};
+    // Do not constantly flash a warning for tiny transient slips. A gap
+    // lasting until a terminal still produces a meaningful diagnosis.
+  }
+  if(!crosses)return;
+  // The actual directed terminal crossing is still obligatory. Coverage
+  // must extend to its end, not just to the previous sparse milestone.
+  const valid=state.next===terminalIndex&&c.frontier>=path.at(-1).s-2.5&&!c.gap;
+  observeGate?.(terminal,endAt,valid,hit.t,pass);
+  const issue=valid?null:{reason:'missed-checkpoint',at:endAt,terminal:terminal.id,
+    gateId:gates[state.next]?.id??terminal.id,evidence:{kind:'route-gap',stationM:c.frontier}};
+  state.next=terminalIndex+1;
+  if(pass===0){
+    state.firstPassIssue=issue;state.splitMs=endAt;state.passes=1;
+    state.continuity={s:0,frontier:0,gap:false};state.gateEvidence=null;state.missedGate=null;
+    // One physical update can extend a few metres into the next lane.
+    const next=localProjection(state.seat.localLanes[1],point,0,Math.hypot(point.x-end.x,point.y-end.y)*METERS_PER_PX*2+.45);
+    if(next){state.continuity.s=next.s;state.continuity.frontier=next.s;}
+  }else{
+    state.passes=2;
+    if(state.firstPassIssue||issue)state.invalid={...(state.firstPassIssue??issue),finishAt:endAt};
+    else state.elapsedMs=endAt;
+  }
+}
 export function stepJinamarClock(state,point,at,dt,maxSpeed,motionDtMs=0,observeGate=null){
   if(state.elapsedMs!==null||state.invalid||!point||![point.x,point.y,at,dt,maxSpeed].every(Number.isFinite))return;
   const a=state.px===null?state.seat.spawn:{x:state.px,y:state.py};
@@ -120,8 +218,11 @@ export function stepJinamarClock(state,point,at,dt,maxSpeed,motionDtMs=0,observe
     const g=state.seat.gates[state.next];
     const hit=g&&gateIntersection(a,point,g);
     if(state.recoverEdge&&hit&&hit.outside<=toPx(12))state.gateEvidence={id:g.id,kind:'motion-gap'};
-    state.pendingRecovery=null;return;
+    state.pendingRecovery=null;
+    if(state.continuity)state.continuity.gap=true;
+    return;
   }
+  if(state.continuity){stepLocalContinuity(state,a,point,prevAt,at,observeGate);return;}
   // Capture the active pass before gate processing: an accepted split changes
   // the route, but the segment that crossed it still belongs to the old pass.
   const terminalIndex=state.passes===0?state.splitIndex:state.finishIndex;
