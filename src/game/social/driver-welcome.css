@@ -1,4 +1,4 @@
-html[data-tdr-welcome-required] #tdrStartup,html[data-tdr-welcome-required] #rotateOverlay{display:none!important}
+html[data-tdr-welcome-required] #tdrStartup{display:none!important}
 #tdr-driver-welcome{position:fixed;inset:0;box-sizing:border-box;z-index:36001;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;color:#f5f7fb;background:#0a1322;font:500 14px/1.45 system-ui,-apple-system,sans-serif}
 #tdr-driver-welcome *,#tdr-driver-welcome *:before,#tdr-driver-welcome *:after{box-sizing:border-box}
 #tdr-driver-welcome [hidden]{display:none!important}

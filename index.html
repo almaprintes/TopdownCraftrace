@@ -80,6 +80,18 @@ u.hash='';history.replaceState(null,'',u.pathname+u.search);
   // buttons, scrolling, text input and internal map gestures need them.
 })();
 </script>
+<style id="tdr-landscape-policy">
+/* Critical first-paint guard. The modal is in the browser's top layer, not
+   merely a higher z-index than the game's HTML or Phaser canvas. */
+#rotateOverlay{position:fixed;inset:0;box-sizing:border-box;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;display:none;align-items:center;justify-content:center;overflow:hidden;background:#0b1020;color:#fff;z-index:2147483647;pointer-events:auto;touch-action:none}
+#rotateOverlay::backdrop{background:#0b1020}
+html[data-tdr-portrait] #rotateOverlay{display:flex!important}
+@media(orientation:portrait){html:not([data-tdr-landscape-ready]) #rotateOverlay{display:flex!important}}
+#rotateOverlay .rot-copy{font-family:system-ui,-apple-system,sans-serif;text-align:center}
+#rotateOverlay .rot-lang{display:none}
+html[lang^="es"] #rotateOverlay .rot-es,html:not([lang^="es"]) #rotateOverlay .rot-en{display:block}
+html[data-tdr-portrait-fallback] body > :not(#rotateOverlay){visibility:hidden!important;pointer-events:none!important}
+</style>
 <style id="tdr-real-clock-style">
 #tdrRealClock{
  position:fixed;top:max(3px,env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);
@@ -103,7 +115,65 @@ u.hash='';history.replaceState(null,'',u.pathname+u.search);
 }
 </style>
 </head>
-<body><!-- Current DEV version is read from the single meta tag above. Pages verifier compatibility: DEV 1.0.145 --><div id="tdrStartup" aria-live="polite" data-indeterminate="1"><div class="tdr-startup-shell"><img class="tdr-startup-logo" src="./assets/logo.webp" alt="Top Down RACE" /><div class="tdr-startup-title">TOP DOWN RACE</div><div class="tdr-startup-sub" id="tdrStartupSub">CARGANDO MOTOR</div><div class="tdr-startup-time" id="tdrStartupTime">0.0 s</div><div class="tdr-startup-track"><div class="tdr-startup-bar" id="tdrStartupBar"></div></div></div></div><div id="rotateOverlay" aria-hidden="true"><div class="rot-shell"><img class="rot-image" src="./assets/ui/orientation_active.webp" alt="" aria-hidden="true" /><div class="rot-copy" role="status" aria-live="polite"><div class="rot-lang rot-es"><div class="rot-title">GIRA TU DISPOSITIVO</div><div class="rot-sub">Top Down RACE se juega en horizontal.</div><div class="rot-beta"><div class="rot-beta-title">⚠ <span data-tdr-dev-version>DEV</span></div><div class="rot-beta-text">VERSIÓN DE DESARROLLO · LOS CAMBIOS SE PRUEBAN AQUÍ ANTES DE PASAR A BETA.</div></div></div><div class="rot-lang rot-en"><div class="rot-title">ROTATE YOUR DEVICE</div><div class="rot-sub">Top Down RACE is played in landscape.</div><div class="rot-beta"><div class="rot-beta-title">⚠ <span data-tdr-dev-version>DEV</span></div><div class="rot-beta-text">DEVELOPMENT VERSION · CHANGES ARE TESTED HERE BEFORE PROMOTION TO BETA.</div></div></div></div></div></div><div id="app"></div><script>(()=>{const version=document.querySelector('meta[name="tdr-dev-version"]')?.content||'DEV';document.querySelectorAll('[data-tdr-dev-version]').forEach(node=>{node.textContent=version;});try{window.__tdrDevVersion=version;}catch{}})();</script><script>(()=>{const startup=document.getElementById('tdrStartup'),sub=document.getElementById('tdrStartupSub'),time=document.getElementById('tdrStartupTime'),bar=document.getElementById('tdrStartupBar');if(!startup||!sub||!time||!bar)return;const started=Number(window.__tdrBootStartedAt)||performance.now();let done=false,phase='CARGANDO MOTOR',progress=null;const showFailure=code=>{phase='ERROR DE ARRANQUE · '+code;progress=null;startup.dataset.indeterminate='0';};window.addEventListener('tdr:bootfailure',e=>showFailure(e.detail.code));if(window.__tdrStartupState?.failure)showFailure(window.__tdrStartupState.failure);const tick=()=>{if(done)return;const elapsed=Math.max(0,performance.now()-started);time.textContent=`${(elapsed/1000).toFixed(1)} s`;sub.textContent=progress==null?phase:`${phase} · ${progress}%`;requestAnimationFrame(tick)};window.addEventListener('tdr:bootphase',e=>{const d=e?.detail||{};if(d.phase==='boot-preload'){phase='CARGANDO RECURSOS';progress=Number.isFinite(Number(d.progress))?Math.round(Number(d.progress)):0;startup.dataset.indeterminate='0';bar.style.width=`${Math.max(4,Math.min(100,progress))}%`}else if(d.phase==='boot-assets-ready'){phase='RECURSOS LISTOS';progress=100;bar.style.width='100%'}else if(d.phase==='boot-create'){phase='INICIANDO JUEGO';progress=100;bar.style.width='100%'}else if(d.phase==='intro-request'){phase='ENTRANDO';progress=100;bar.style.width='100%'}else if(d.phase==='intro-playing'){phase='PRESENTACIÓN';progress=100;bar.style.width='100%'}});window.addEventListener('tdr:bootready',()=>{if(done)return;done=true;phase='LISTO';progress=100;bar.style.width='100%';const elapsed=Math.max(0,performance.now()-started);sub.textContent='LISTO';time.textContent=`${(elapsed/1000).toFixed(1)} s`;requestAnimationFrame(()=>requestAnimationFrame(()=>{startup.classList.add('tdr-startup-hide');setTimeout(()=>startup.remove(),260)}))});tick()})();</script><script type="module" src="./src/ui/liveDeltaToggle.js"></script><script type="module" src="./src/ui/settingsLegalEnhancer.js"></script><script type="module" src="./src/ui/steeringSensitivitySettingsEnhancer.js"></script><script type="module" src="./src/main.js"></script><!-- DEV 1.1.74 restore deploy trigger -->
+<body><!-- Current DEV version is read from the single meta tag above. Pages verifier compatibility: DEV 1.0.145 --><div id="tdrStartup" aria-live="polite" data-indeterminate="1"><div class="tdr-startup-shell"><img class="tdr-startup-logo" src="./assets/logo.webp" alt="Top Down RACE" /><div class="tdr-startup-title">TOP DOWN RACE</div><div class="tdr-startup-sub" id="tdrStartupSub">CARGANDO MOTOR</div><div class="tdr-startup-time" id="tdrStartupTime">0.0 s</div><div class="tdr-startup-track"><div class="tdr-startup-bar" id="tdrStartupBar"></div></div></div></div><dialog id="rotateOverlay" aria-label="Top Down RACE" aria-hidden="true"><div class="rot-shell"><img class="rot-image" src="./assets/ui/orientation_active.webp" alt="" aria-hidden="true" /><div class="rot-copy" role="status" aria-live="polite"><div class="rot-lang rot-es"><div class="rot-title">GIRA TU DISPOSITIVO</div><div class="rot-sub">Top Down RACE se juega en horizontal.</div><div class="rot-beta"><div class="rot-beta-title">⚠ <span data-tdr-dev-version>DEV</span></div><div class="rot-beta-text">VERSIÓN DE DESARROLLO · LOS CAMBIOS SE PRUEBAN AQUÍ ANTES DE PASAR A BETA.</div></div></div><div class="rot-lang rot-en"><div class="rot-title">ROTATE YOUR DEVICE</div><div class="rot-sub">Top Down RACE is played in landscape.</div><div class="rot-beta"><div class="rot-beta-title">⚠ <span data-tdr-dev-version>DEV</span></div><div class="rot-beta-text">DEVELOPMENT VERSION · CHANGES ARE TESTED HERE BEFORE PROMOTION TO BETA.</div></div></div></div></div></dialog><div id="app"></div><script>(()=>{const version=document.querySelector('meta[name="tdr-dev-version"]')?.content||'DEV';document.querySelectorAll('[data-tdr-dev-version]').forEach(node=>{node.textContent=version;});try{window.__tdrDevVersion=version;}catch{}})();</script><script>(()=>{const startup=document.getElementById('tdrStartup'),sub=document.getElementById('tdrStartupSub'),time=document.getElementById('tdrStartupTime'),bar=document.getElementById('tdrStartupBar');if(!startup||!sub||!time||!bar)return;const started=Number(window.__tdrBootStartedAt)||performance.now();let done=false,phase='CARGANDO MOTOR',progress=null;const showFailure=code=>{phase='ERROR DE ARRANQUE · '+code;progress=null;startup.dataset.indeterminate='0';};window.addEventListener('tdr:bootfailure',e=>showFailure(e.detail.code));if(window.__tdrStartupState?.failure)showFailure(window.__tdrStartupState.failure);const tick=()=>{if(done)return;const elapsed=Math.max(0,performance.now()-started);time.textContent=`${(elapsed/1000).toFixed(1)} s`;sub.textContent=progress==null?phase:`${phase} · ${progress}%`;requestAnimationFrame(tick)};window.addEventListener('tdr:bootphase',e=>{const d=e?.detail||{};if(d.phase==='boot-preload'){phase='CARGANDO RECURSOS';progress=Number.isFinite(Number(d.progress))?Math.round(Number(d.progress)):0;startup.dataset.indeterminate='0';bar.style.width=`${Math.max(4,Math.min(100,progress))}%`}else if(d.phase==='boot-assets-ready'){phase='RECURSOS LISTOS';progress=100;bar.style.width='100%'}else if(d.phase==='boot-create'){phase='INICIANDO JUEGO';progress=100;bar.style.width='100%'}else if(d.phase==='intro-request'){phase='ENTRANDO';progress=100;bar.style.width='100%'}else if(d.phase==='intro-playing'){phase='PRESENTACIÓN';progress=100;bar.style.width='100%'}});window.addEventListener('tdr:bootready',()=>{if(done)return;done=true;phase='LISTO';progress=100;bar.style.width='100%';const elapsed=Math.max(0,performance.now()-started);sub.textContent='LISTO';time.textContent=`${(elapsed/1000).toFixed(1)} s`;requestAnimationFrame(()=>requestAnimationFrame(()=>{startup.classList.add('tdr-startup-hide');setTimeout(()=>startup.remove(),260)}))});tick()})();</script><script id="tdr-landscape-guard">
+(()=>{
+  const root=document.documentElement,overlay=document.getElementById('rotateOverlay');
+  if(!overlay)return;
+  const media=window.matchMedia('(orientation: landscape)');
+  let portrait=null,watching=false,settleTimer=0,portraitTimer=0;
+  // WebKit can deliver the MediaQueryList change after its viewport has
+  // already resized. Read a fresh match rather than the cached event object.
+  const isLandscape=()=>window.matchMedia('(orientation: landscape)').matches;
+  // Native modals live above every normal z-index. If an asynchronous race
+  // result opens while vertical, move ONLY the orientation dialog back to
+  // the top layer; leave the result's open state, data and listeners intact.
+  const promote=()=>{
+    try{
+      if(overlay.open)overlay.close();
+      overlay.showModal();
+      root.removeAttribute('data-tdr-portrait-fallback');
+    }catch{
+      root.setAttribute('data-tdr-portrait-fallback','1');
+    }
+  };
+  const observer=new MutationObserver(records=>{
+    if(portrait&&records.some(r=>r.target!==overlay&&r.target.tagName==='DIALOG'&&r.target.open))promote();
+  });
+  const refresh=()=>{
+    const next=!isLandscape(),changed=next!==portrait;
+    portrait=next;
+    root.setAttribute('data-tdr-landscape-ready','1');
+    root.toggleAttribute('data-tdr-portrait',portrait);
+    overlay.setAttribute('aria-hidden',portrait?'false':'true');
+    if(portrait){
+      if(!watching){observer.observe(document.body,{subtree:true,attributes:true,attributeFilter:['open']});watching=true;}
+      if(!overlay.open)promote();
+      // Only while the game is blocked: recover promptly even if a browser
+      // delays its resize/orientation event while a native dialog is open.
+      if(!portraitTimer)portraitTimer=setInterval(refresh,180);
+    }else{
+      if(portraitTimer){clearInterval(portraitTimer);portraitTimer=0;}
+      if(watching){observer.disconnect();watching=false;}
+      root.removeAttribute('data-tdr-portrait-fallback');
+      if(overlay.open)overlay.close();
+    }
+    if(changed)window.dispatchEvent(new Event('tdr:orientationchange'));
+    return !portrait;
+  };
+  // Never dismiss the guard with Escape or a mobile back/cancel gesture.
+  overlay.addEventListener('cancel',e=>e.preventDefault());
+  overlay.addEventListener('close',()=>{if(portrait&&!overlay.open)refresh();});
+  const settle=()=>{refresh();clearTimeout(settleTimer);settleTimer=setTimeout(refresh,240);};
+  window.__tdrLandscapeGuard={isLandscape,refresh};
+  if(media.addEventListener)media.addEventListener('change',settle);
+  else media.addListener(settle);
+  for(const name of ['resize','orientationchange','pageshow'])window.addEventListener(name,settle,{passive:true});
+  window.visualViewport?.addEventListener('resize',settle,{passive:true});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)settle();});
+  if(typeof ResizeObserver==='function')new ResizeObserver(settle).observe(root);
+  refresh();
+})();
+</script><script type="module" src="./src/ui/liveDeltaToggle.js"></script><script type="module" src="./src/ui/settingsLegalEnhancer.js"></script><script type="module" src="./src/ui/steeringSensitivitySettingsEnhancer.js"></script><script type="module" src="./src/main.js"></script><!-- DEV 1.1.74 restore deploy trigger -->
 <time id="tdrRealClock" title="Hora local del dispositivo" aria-label="Hora local del dispositivo">--:--</time>
 <script id="tdr-real-clock-script">
 (()=> {

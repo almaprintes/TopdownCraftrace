@@ -109,14 +109,7 @@ window.addEventListener('tdr:rewardedfullscreen',event=>{
 });
 
 function __isLandscape() {
-  return window.innerWidth >= window.innerHeight;
-}
-
-function __setOverlayVisible(visible) {
-  const ov = document.getElementById('rotateOverlay');
-  if (!ov) return;
-  ov.style.display = visible ? 'flex' : 'none';
-  ov.setAttribute('aria-hidden', visible ? 'false' : 'true');
+  return window.__tdrLandscapeGuard?.isLandscape() ?? (window.innerWidth > window.innerHeight);
 }
 
 function __sleepGame() {
@@ -460,7 +453,6 @@ function __installRaceControlVisuals() {
 
 function __tickOrientation() {
   const landscape = __isLandscape();
-  __setOverlayVisible(!landscape&&!(driverWelcomeRequired&&!googleAuthReady));
 
   if (landscape && !__game) {
     // Never let a race scene read retired PB/replay keys before the one-time
@@ -501,6 +493,7 @@ void archiveRetiredTrackRecords()
 __tickOrientation();
 window.addEventListener('resize', __tickOrientation, {passive:true});
 window.addEventListener('orientationchange', __tickOrientation, {passive:true});
+window.addEventListener('tdr:orientationchange', __tickOrientation, {passive:true});
 import('./game/monetization/installNativeRewardedBridge.js')
   .then(({installNativeRewardedBridge})=>installNativeRewardedBridge())
   .catch(()=>window.__tdrStartupMark?.('bridge-unavailable'));

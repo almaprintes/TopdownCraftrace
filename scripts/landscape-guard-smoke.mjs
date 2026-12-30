@@ -1,0 +1,41 @@
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {readFileSync} from 'node:fs';
+const html=readFileSync('index.html','utf8');
+const guard=html.match(/<script id="tdr-landscape-guard">([\s\S]*?)<\/script>/)[1];
+const policy=html.match(/<style id="tdr-landscape-policy">([\s\S]*?)<\/style>/)[1];
+assert.match(html,/<dialog id="rotateOverlay"[^>]*>.*?<\/dialog><div id="app">/s);
+assert.ok(html.indexOf('id="tdr-landscape-guard"')<html.indexOf('src="./src/main.js"'));
+assert.match(policy,/html\[data-tdr-portrait\] #rotateOverlay\{display:flex!important\}/);
+assert.match(policy,/@media\(orientation:portrait\)/);
+const welcome=readFileSync('src/game/social/driver-welcome.css','utf8');
+assert.doesNotMatch(welcome,/#rotateOverlay/,'mandatory profile must not bypass orientation');
+const main=readFileSync('src/main.js','utf8');
+assert.match(main,/__tdrLandscapeGuard\?\.isLandscape\(\)/);
+assert.match(main,/addEventListener\('tdr:orientationchange', __tickOrientation/);
+assert.doesNotMatch(main,/__setOverlayVisible/);
+assert.match(main,/if \(landscape\) __wakeGame\(\);\s*else __sleepGame\(\);/);
+
+function fixture(landscape,{modalSupported=true}={}){
+ const attrs=new Map(),layers=[],listeners=new Map(),ownListeners=new Map(),events=[];
+ let watcher,watching=false;
+ const api={setAttribute:(k,v)=>attrs.set(k,v),removeAttribute:k=>attrs.delete(k),toggleAttribute:(k,v)=>v?attrs.set(k,''):attrs.delete(k)};
+ const dialog={tagName:'DIALOG',open:false,addEventListener:(k,fn)=>ownListeners.set(k,fn),setAttribute(){},showModal(){if(!modalSupported)throw Error('not supported');this.open=true;layers.push(this);},close(){this.open=false;layers.splice(layers.indexOf(this),1);}};
+ const media={matches:landscape,addEventListener:(k,fn)=>listeners.set('media',fn)};
+ const win={matchMedia:()=>media,addEventListener:(k,fn)=>listeners.set(k,fn),dispatchEvent:e=>events.push(e.type)};
+ const doc={documentElement:api,body:{},getElementById:()=>dialog,addEventListener:(k,fn)=>listeners.set(k,fn)};
+ vm.runInNewContext(guard,{window:win,document:doc,MutationObserver:class{constructor(fn){watcher=fn;}observe(){watching=true;}disconnect(){watching=false;}},Event:class{constructor(type){this.type=type;}},setTimeout:()=>1,clearTimeout(){},setInterval:()=>2,clearInterval(){}});
+ return {dialog,attrs,layers,events,win,media,watching:()=>watching,rotate(value){media.matches=value;listeners.get('media')();},newResult(){const result={tagName:'DIALOG',open:true};layers.push(result);if(watching)watcher([{target:result}]);return result;},cancel(){let prevented=false;ownListeners.get('cancel')({preventDefault:()=>{prevented=true;}});return prevented;}};
+}
+const f=fixture(true);
+const result=f.newResult();
+assert.equal(f.layers.at(-1),result);
+f.rotate(false);
+assert.equal(f.layers.at(-1),f.dialog);assert.equal(result.open,true);assert.ok(f.attrs.has('data-tdr-portrait'));assert.ok(f.watching());assert.ok(f.cancel());
+const late=f.newResult();assert.equal(f.layers.at(-1),f.dialog,'async result cannot overtake the rotate dialog');
+assert.equal(result.open,true);assert.equal(late.open,true);
+f.rotate(true);assert.equal(f.layers.at(-1),late);assert.equal(f.dialog.open,false);assert.equal(f.watching(),false);assert.equal(f.attrs.has('data-tdr-portrait'),false);
+assert.equal(f.events.length,3,'no redundant orientation notifications');
+const startup=fixture(false);assert.equal(startup.layers.at(-1),startup.dialog);assert.equal(startup.win.__tdrLandscapeGuard.isLandscape(),false);
+const fallback=fixture(false,{modalSupported:false});assert.ok(fallback.attrs.has('data-tdr-portrait-fallback'));fallback.rotate(true);assert.equal(fallback.attrs.has('data-tdr-portrait-fallback'),false);
+console.log('PASS landscape-only guard: initial portrait, orientation, native result modals, asynchronous results, return intact, cancel blocked, legacy fallback.');

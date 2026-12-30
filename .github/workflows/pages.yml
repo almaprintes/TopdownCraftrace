@@ -301,6 +301,7 @@ jobs:
           node scripts/dev-offline-smoke.mjs
           node scripts/real-clock-smoke.mjs
           node scripts/viewport-gesture-smoke.mjs
+          node scripts/landscape-guard-smoke.mjs
           export VITE_TDR_RALLY_SOURCE_PIN="$GITHUB_SHA"
           VITE_TDR_RALLY_SOURCE_ATLASES="$(node scripts/pages-rally-originals.mjs prepare .pages-rally-originals.json)"
           export VITE_TDR_RALLY_SOURCE_ATLASES
