@@ -9,7 +9,7 @@ import {sampleShapeEdge,shapeIsValid} from '../studio/trackShapeGeometry.js';
 import {measureLateralUse,summarizeLateralUse} from './craftraceRacingLineTelemetry.js';
 import {buildDirectorLapReport,fmtDirectorTime} from './craftraceDirectorLapReport.js';
 import {buildDirectorDieAudit} from './craftraceDirectorDieAudit.js';
-import {recordAiExhibitionRace,aiExhibitionSessionOnly} from '../ai/aiWeekendExhibition.js';
+import {recordAiExhibitionRace,aiExhibitionSessionOnly,flushAiExhibition} from '../ai/aiWeekendExhibition.js';
 import {resolveDirectorGuideSource} from './craftraceDirectorGuideSource.js';
 import '../ui/craftraceDirectorPreview.css';
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
@@ -487,7 +487,14 @@ export function attachCrafRaceDirectorPreview(scene,{laps=3,difficulty=3}={}){
        const notice=$('[data-results] > p:nth-of-type(2)');
        try{
          recordAiExhibitionRace(exhibition,bots.results());
-         notice.textContent=aiExhibitionSessionOnly()?'Resultado guardado en esta sesión. Al cerrar el juego se perderá.':'Manga registrada. Avanzan los dos primeros (o el campeón en la final). Sin Elo ni premios.';
+         notice.textContent='Guardando resultado…';
+         const finish=$('[data-finish]'),exitButton=$('[data-exit]');
+         finish.disabled=true;exitButton.disabled=true;
+         void flushAiExhibition().then(saved=>{
+           if(!root.isConnected)return;
+           finish.disabled=false;exitButton.disabled=false;
+           notice.textContent=aiExhibitionSessionOnly()?'No se ha podido guardar. Puedes reintentar desde el cuadro antes de cerrar el juego.':!saved?'El cuadro ya cambió en otra ventana. Consulta el resultado guardado.':'Manga registrada. Avanzan los dos primeros (o el campeón en la final). Sin Elo ni premios.';
+         });
        }catch(error){
          notice.textContent='No se ha podido validar la manga: '+error.message+' Vuelve al cuadro para repetirla.';
        }

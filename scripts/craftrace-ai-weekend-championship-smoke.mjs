@@ -64,7 +64,7 @@ console.log('PASS weekend 16 AI -> 4 x 4 -> 2 x 4 -> 1 x 4, seed isolation and s
 // reports, restores the exact next heat and never homologates an event.
 const {AI_EXHIBITION_KEY,AI_EXHIBITION_RULES,startAiExhibition,readAiExhibition,
  nextAiExhibitionRace,aiExhibitionLaunch,resolveAiExhibitionLaunch,recordAiExhibitionRace,
- decodeAiExhibition,aiExhibitionSessionOnly}=await import('../src/game/ai/aiWeekendExhibition.js');
+ decodeAiExhibition,aiExhibitionSessionOnly,retryAiExhibitionSave,flushAiExhibition}=await import('../src/game/ai/aiWeekendExhibition.js');
 const memory=new Map();
 Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:k=>memory.get(k)||null,setItem:(k,v)=>memory.set(k,v)}});
 let local=startAiExhibition();
@@ -84,7 +84,9 @@ const makeResults=(ctx,tie=false)=>ctx.pilots.map((aiPilotId,seat)=>({seat,aiPil
 assert.throws(()=>recordAiExhibitionRace(context,makeResults(context).slice(0,3)),/Parrilla/);
 assert.throws(()=>recordAiExhibitionRace(context,makeResults(context,true)),/Empate/);
 assert.throws(()=>recordAiExhibitionRace(context,makeResults(context).map(r=>({...r,elapsedMs:r.elapsedMs+2}))),/Cronometraje/);
-assert.deepEqual(nextAiExhibitionRace(readAiExhibition()).pilots,context.pilots);
+assert.deepEqual([...nextAiExhibitionRace(readAiExhibition()).pilots].sort(),[...context.pilots].sort());
+assert.deepEqual(resolveAiExhibitionLaunch(launch).pilots,context.pilots);
+assert.equal(context.ratings.falcon,AI_ELO_PILOTS.find(p=>p.id==='falcon').elo);
 for(let i=0;i<7;i++){
  context=resolveAiExhibitionLaunch(aiExhibitionLaunch(readAiExhibition()));
  local=recordAiExhibitionRace(context,makeResults(context));
@@ -103,8 +105,14 @@ assert.equal(nextAiExhibitionRace(freshLocal).id,'Q-A');
 assert.equal(decodeAiExhibition({version:1,bracket:{eventId:'bad'},reports:{'F':[]}}),null);
 Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:()=>null,setItem:()=>{throw Error('quota');}}});
 const noDisk=startAiExhibition();
+assert.equal(await retryAiExhibitionSave(),false);
 assert.equal(aiExhibitionSessionOnly(),true);
 assert.equal(readAiExhibition().bracket.eventId,noDisk.bracket.eventId);
 recordAiExhibitionRace(resolveAiExhibitionLaunch(aiExhibitionLaunch(noDisk)),makeResults(resolveAiExhibitionLaunch(aiExhibitionLaunch(noDisk))));
 assert.equal(nextAiExhibitionRace(readAiExhibition()).id,'Q-B');
+Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:k=>memory.get(k)||null,setItem:(k,v)=>memory.set(k,v)}});
+assert.equal(await retryAiExhibitionSave(),true);
+assert.equal(await flushAiExhibition(),true);
+assert.equal(aiExhibitionSessionOnly(),false);
+assert.equal(nextAiExhibitionRace(decodeAiExhibition(memory.get(AI_EXHIBITION_KEY))).id,'Q-B');
 console.log('PASS local exhibition: seven named heats, valid timing only, resume, duplicate/tie rejection, session-only fallback, no homologation');

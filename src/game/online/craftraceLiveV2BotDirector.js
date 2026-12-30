@@ -307,7 +307,8 @@ export class CrafRaceLive4BotDirector{
    const identity=(this.offlineRated?storyPilots?.[item.seat]:null)||
      ((this.live4GuidedGTrial||offlineFull||this.exhibitionNamed)?live4AiPilotById(this.aiPilotIds?.[item.seat]):null)||
      (this.aiIdentitySeed?live4AiPilotForSeat(this.aiIdentitySeed,item.seat):null);
-   const careerElo=this.offlineRated?offlineCareerRatings[identity?.id]:null;
+   const careerElo=this.offlineRated?offlineCareerRatings[identity?.id]:
+     this.exhibitionNamed?scene._directorExhibition.ratings?.[identity?.id]:null;
    const bot={seat:item.seat,difficulty:item.difficulty,
      aiPilot:Number.isFinite(careerElo)?{...identity,elo:careerElo}:identity,
      gpInside:this.gpInsideProfiles?.get(speedRingGpInsideLevel(careerElo??identity?.elo)),
@@ -371,13 +372,15 @@ export class CrafRaceLive4BotDirector{
  _setBezierDieForLap(bot,lap){
   const driverSkill=this.offlineRated
     ?offlineRatedDriverSkill(bot.aiPilot?.elo,bot.guidedRoll,bot.routeFamiliarity)
-    :this.live4GuidedGTrial?live4GDriverSkill(bot.aiPilot?.elo,bot.guidedRoll):null;
+    :(this.live4GuidedGTrial||this.exhibitionNamed)?live4GDriverSkill(bot.aiPilot?.elo,bot.guidedRoll):null;
   bot._live4GDriverSkill=driverSkill&&Number.isFinite(bot.aiPilot?.storyMargin)?
     {...driverSkill,hesitation:Math.min(1,driverSkill.hesitation+bot.aiPilot.storyMargin)}:driverSkill;
   // Ranked pilots share the validated line and speed plan. The die affects
   // steering precision, not their pace decisions or path geometry.
-  const profile=this.offlineRated&&this.previewBezierActive
-    ?this.previewGuidedProfile:this._bezierProfileForDie(bot.seat,bot.guidedRoll);
+  const profile=this.exhibitionNamed
+    ?this.profiles.get(bot.difficulty)
+    :this.offlineRated&&this.previewBezierActive
+     ?this.previewGuidedProfile:this._bezierProfileForDie(bot.seat,bot.guidedRoll);
   bot._bezierProfile=profile;
   if(!Number.isInteger(lap)||lap<1||lap>this.laps)return;
   bot.bezierDieHistory.push({
@@ -396,12 +399,12 @@ export class CrafRaceLive4BotDirector{
   for(const bot of this.bots){
     bot._bezierProfile=null;
     bot.bezierDieHistory=[];
-    if(mode!=='G'||bot.difficulty!==3)continue;
+    if((mode!=='G'&&!this.exhibitionNamed)||bot.difficulty!==3)continue;
     // Every new pre-start selection of G creates its own independent dice
     // sequence. No visible pause, button or roll animation.
     const die=this.exhibitionNamed?this._rollBotDie(bot):rollGuidedDie();
     bot.guidedRoll=die.face;bot.guidedTolerancePx=die.tolerancePx;
-    if(this.previewBezierActive)this._setBezierDieForLap(bot,1);
+    if(this.previewBezierActive||this.exhibitionNamed)this._setBezierDieForLap(bot,1);
   }
   return true;
  }
@@ -435,16 +438,16 @@ export class CrafRaceLive4BotDirector{
    // In G, all seats share equal max speed: the die must not be masked by
    // a fixed 1.5–3% seat penalty. A/B keeps the proven legacy behavior.
    const paceBias=live4AiSeatPaceBias({
-     guidedG:(this.live4GuidedGTrial||this.offlineRated),difficulty:bot.difficulty,style:bot.style});
+     guidedG:(this.live4GuidedGTrial||this.offlineRated||this.exhibitionNamed),difficulty:bot.difficulty,style:bot.style});
    const control=updateRacePhysicalBot(bot,profile,{
      dt,spacing:this.spacing,maxFwd:maxSpeed*settings.pace*paceBias,
      live4PrecisionCornering:bot.difficulty===3,
      stableStraightSteering:Boolean(this.offlineVehicle),
      draftingStrength:drafting?.forBot(bot),
      draftingRacecraft:this.offlineVehicle?drafting?.drivingFor?.(bot):undefined,
-     live4GDriverSkill:(bezierActive||this.offlineRated)?bot._live4GDriverSkill:null,
+     live4GDriverSkill:(bezierActive||this.offlineRated||this.exhibitionNamed)?bot._live4GDriverSkill:null,
      live4GuidedApex:guidedActive?{
-       guides:this.previewGuideTargets,tolerancePx:this.offlineRated?12:bot.guidedTolerancePx}:
+       guides:this.previewGuideTargets,tolerancePx:(this.offlineRated||this.exhibitionNamed)?12:bot.guidedTolerancePx}:
        bezierActive?{continuousOnly:true,guides:[]}:null,
      cornerLearning:learner?.drive,cornerLearningNow:now,
      cornerLearningDtMs:Number(deltaMs),
@@ -515,11 +518,11 @@ export class CrafRaceLive4BotDirector{
      if(!bot.finished){
        const die=this._rollBotDie(bot);
        bot.guidedRoll=die.face;bot.guidedTolerancePx=die.tolerancePx;
-       if(bezierActive||this.offlineRated)
+       if(bezierActive||this.offlineRated||this.exhibitionNamed)
          this._setBezierDieForLap(bot,bot.completedLaps+1);
      }
    }
-   else if(this.offlineRated&&lapPassed&&!bot.finished){
+   else if((this.offlineRated||this.exhibitionNamed)&&lapPassed&&!bot.finished){
      // Same lap gate, without opting ordinary circuits into the G-line mode.
      const die=this._rollBotDie(bot);
      bot.guidedRoll=die.face;bot.guidedTolerancePx=die.tolerancePx;

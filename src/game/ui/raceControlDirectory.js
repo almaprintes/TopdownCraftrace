@@ -272,7 +272,11 @@ export function mountRaceControlDirectory(root,{type='pilots',language='es',onBa
   });
  }
  else if(type==='circuits')circuitList(main,l,onTrack);
- else if(type==='events')mountAiWeekendExhibition(main,{language,onLaunch:onEventRace});
+ else if(type==='events')mountAiWeekendExhibition(main,{language,onLaunch:onEventRace,loadRoster:async()=>{
+  const scope=currentAiCareerScope(),races=await hydrateAiCareer(scope);
+  if(scope!==currentAiCareerScope())throw Error('Pilot account changed');
+  return buildAiPilotCareers(races).map(({id,name,elo})=>({id,name,elo}));
+ }});
  wrap.append(head,main);root.append(wrap);
  const onKey=e=>{if(e.key==='Escape'){e.preventDefault();goBack();}};
  root.addEventListener('keydown',onKey);
