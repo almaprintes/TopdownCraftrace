@@ -40,6 +40,7 @@ assert.ok(director.includes('samplePlannedVsReal(candidate,occupied)'));
 assert.ok(director.includes('targetMeanPct:'));
 assert.ok(director.includes('followMeanErrorPct:'));
 assert.ok(bridge.includes('OBJETIVO LATERAL')&&bridge.includes('ERROR SEGUIMIENTO'));
-assert.ok(director.includes('preview?buildTrackRacingLineModel'));
+assert.ok(director.includes('(preview||exhibitionLine)?buildTrackRacingLineModel')&&
+ director.includes("this.exhibitionNamed&&scene.trackKey==='santa-cruz'"));
 assert.ok(director.includes('if(!this.preview||this.raceStarted'));
-console.log('PASS LIVE 4 measured path vs planned path is read-only and B stays preview-only');
+console.log('PASS LIVE 4 measured path vs planned path is read-only and B stays isolated to preview/verified Santa Cruz exhibitions');
