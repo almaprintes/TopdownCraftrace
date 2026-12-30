@@ -34,3 +34,34 @@ let gameStarts=0;
 vm.runInNewContext(startup,{__tickOrientation:()=>gameStarts++,window:{addEventListener:()=>{}},pendingAdvertisingModule:()=>new Promise(()=>{})});
 assert.equal(gameStarts,1,'Phaser must start even when advertising module loading never resolves');
 console.log('Bootstrap independence: unresolved advertising module does not gate game startup');
+
+// A fresh navigation is bounded to one automatic retry. Keep invites and
+// other query parameters, never delete local/IDB/caches or OAuth state.
+const recovery=html.match(/<script id="tdr-startup-recovery">([\s\S]*?)<\/script>/)[1];
+assert.ok(html.indexOf('id="tdr-startup-recovery"')<html.indexOf('src="./src/main.js"'));
+assert.match(html,/id="tdrStartupRetry"[^>]*hidden/);
+function recover({url='https://example.test/TopdownCraftrace/dev/?room=ABCD',online=true,callback=false,main=false}={}){
+ const events=new Map(),timers=[],nav=[],historyWrites=[];
+ const w={__tdrStartupState:{ready:false,mainStarted:main,failure:'script-load'},
+   ...(callback?{__tdrGoogleCallback:{code:'private'}}:{}),
+   addEventListener:(type,fn)=>{if(!events.has(type))events.set(type,[]);events.get(type).push(fn);},
+   dispatchEvent:event=>(events.get(event.type)||[]).forEach(fn=>fn(event))};
+ const l={href:url,pathname:new URL(url).pathname,replace:v=>nav.push(v)};
+ const c={window:w,location:l,navigator:{onLine:online},URL,Date,history:{state:{intact:true},replaceState:(s,unused,u)=>historyWrites.push([s,u])},
+    CustomEvent:class{constructor(type,init){this.type=type;this.detail=init?.detail;}},setTimeout:fn=>timers.push(fn)};
+ vm.runInNewContext(recovery,c);
+ return {w,c,timers,nav,historyWrites,emit:(type,detail)=>w.dispatchEvent({type,detail})};
+}
+let rr=recover();rr.emit('tdr:bootfailure',{code:'script-load',mainStarted:false});
+assert.equal(rr.w.__tdrBootRecoveryState.mode,'retrying');assert.equal(rr.timers.length,1);
+rr.emit('tdr:bootfailure',{code:'script-load',mainStarted:false});assert.equal(rr.timers.length,1);
+rr.timers[0]();assert.equal(rr.nav.length,1);const retryUrl=new URL(rr.nav[0]);assert.equal(retryUrl.searchParams.get('room'),'ABCD');assert.ok(retryUrl.searchParams.has('tdrBootRetry'));
+rr=recover({url:retryUrl.href});rr.emit('tdr:bootfailure',{code:'script-load',mainStarted:false});assert.equal(rr.timers.length,0);assert.equal(rr.w.__tdrBootRecoveryState.mode,'manual');rr.w.__tdrRetryStartup();assert.equal(rr.nav.length,1);
+rr=recover({url:retryUrl.href});rr.w.__tdrStartupState.ready=true;rr.emit('tdr:bootready');assert.equal(new URL(rr.historyWrites[0][1]).searchParams.get('room'),'ABCD');assert.equal(new URL(rr.historyWrites[0][1]).searchParams.has('tdrBootRetry'),false);
+for(const options of [{online:false},{callback:true},{main:true},{url:'http://localhost:5173/'}]){
+ rr=recover(options);rr.emit('tdr:bootfailure',{code:'script-load',mainStarted:!!options.main});assert.equal(rr.timers.length,0);assert.equal(rr.nav.length,0);
+}
+rr=recover({online:false});rr.w.__tdrRetryStartup();assert.equal(rr.w.__tdrBootRecoveryState.mode,'offline');assert.equal(rr.nav.length,0);
+rr=recover();rr.emit('tdr:bootfailure',{code:'main-js-missing',mainStarted:false});rr.w.__tdrStartupState.mainStarted=true;rr.timers[0]();assert.equal(rr.nav.length,0,'late engine must not be reloaded');
+rr=recover();rr.emit('tdr:bootfailure',{code:'javascript-error',mainStarted:false});assert.equal(rr.timers.length,0,'do not reload unrelated code errors');
+console.log('PASS startup recovery: one fresh DEV navigation, manual retry, offline and OAuth safety, late engine preserved, original query retained.');
