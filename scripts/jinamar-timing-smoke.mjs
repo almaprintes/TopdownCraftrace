@@ -80,7 +80,7 @@ for(const seat of Object.values(venue.seats)){
   assert.equal(clean.invalid,null);
   assert.equal(clean.passes,2);
   assert.ok(clean.elapsedMs>clean.splitMs);
-  for(const id of ['out-10','out-36','back-36','back-12']){
+  for(const id of ['out-10','out-14','out-36','back-14','back-36','back-12']){
     const gate=seat.gates.find(g=>g.id===id),gCenter=middle(gate);
     const i=pts.reduce((a,p,i)=>Math.hypot(p.x-gCenter.x,p.y-gCenter.y)<Math.hypot(pts[a].x-gCenter.x,pts[a].y-gCenter.y)?i:a,0);
     for(const direction of [-1,1]){
@@ -107,4 +107,62 @@ for(const seat of Object.values(venue.seats)){
     }
   }
 }
-console.log('PASS: first-pass control 11, second-pass control 13 and out/back-36 on both seats, both edges; strict route evidence, no early result.');
+console.log('PASS: prior edge incidents and control 15 on both passes/seats, strict route evidence, no early result.');
+
+
+// Exhaustive bounded edge audit. The control-15 incident was another normal
+// numbered gate, not a special case. Build the short edge excursion by
+// that gate's chainage, not the nearest XY (the bridge has two decks).
+let grazes=0,unsafe=0,strict=0;
+for(const seat of Object.values(venue.seats)){
+  const end=seat.raceCenterline.at(-1),fin=seat.gates.at(-1);
+  const pts=[seat.spawn,...seat.raceCenterline,{x:end.x+20*fin.normal.x,y:end.y+20*fin.normal.y}];
+  const numbered=seat.gates.filter(g=>/^(out|back)-\d+$/.test(g.id));
+  assert.equal(numbered.length,seat.gates.length-3);
+  assert.ok(['start','split','finish'].every(id=>!seat.gates.find(g=>g.id===id).edgeCorridor),
+    'terminal gates are never relaxed');
+  for(const g of numbered){
+    assert.ok(g.edgeCorridor?.length>=2,seat.id+':'+g.id);
+    const station=g.s+(g.id.startsWith('back-')?venue.paths[seat.firstLaneId].at(-1).s:0);
+    const i=pts.reduce((a,p,i)=>Math.abs((p.s??-999)-station)<Math.abs((pts[a].s??-999)-station)?i:a,0);
+    assert.ok(i>1&&i+2<pts.length);
+    for(const direction of [-1,1]){
+      const bypass=m=>{
+        const offset=direction*(Math.hypot(g.b.x-g.a.x,g.b.y-g.a.y)/2+m/METERS_PER_PX);
+        return [...pts.slice(0,i-1),atGate(g,-15,offset),atGate(g,15,offset),...pts.slice(i+2)];
+      };
+      const recovered=run(seat,bypass(.5),makeJinamarClock(seat,{recoverEdge:true}));
+      assert.equal(recovered.invalid,null,seat.id+':'+g.id+':'+direction);
+      assert.equal(recovered.passes,2);
+      assert.ok(recovered.elapsedMs>recovered.splitMs);
+      assert.equal(recovered.next,seat.gates.length);
+      assert.deepEqual(recovered.recoveredGates.map(x=>x.id),[g.id], 'only the grazed gate, confirmed by its successor');
+      assert.ok(recovered.recoveredGates[0].confirmedAt>recovered.recoveredGates[0].at);
+      grazes++;
+      const wide=run(seat,bypass(1.3),makeJinamarClock(seat,{recoverEdge:true}));
+      assert.equal(wide.elapsedMs,null,seat.id+':'+g.id+':'+direction+' excessive bypass');
+      assert.equal(wide.invalid?.gateId,g.id);
+      assert.equal(wide.recoveredGates.length,0);
+      unsafe++;
+      const onlineStrict=run(seat,bypass(.5),makeJinamarClock(seat));
+      assert.equal(onlineStrict.elapsedMs,null,seat.id+':'+g.id+':'+direction+' strict clock unchanged');
+      assert.equal(onlineStrict.invalid?.gateId,g.id);
+      assert.equal(onlineStrict.recoveredGates.length,0);
+      strict++;
+    }
+  }
+  // Recoverable crossing without a continuous corridor and strict successor
+  // is NOT a valid checkpoint. Leave the passage, then reach the successor.
+  const gate=seat.gates.find(g=>g.id==='out-14');
+  const gCenter=middle(gate);
+  const i=pts.reduce((a,p,i)=>Math.hypot(p.x-gCenter.x,p.y-gCenter.y)<Math.hypot(pts[a].x-gCenter.x,pts[a].y-gCenter.y)?i:a,0);
+  const offset=Math.hypot(gate.b.x-gate.a.x,gate.b.y-gate.a.y)/2+.5/METERS_PER_PX;
+  const wideOffset=offset+3/METERS_PER_PX;
+  const offRoute=run(seat,[...pts.slice(0,i-1),atGate(gate,-15,offset),atGate(gate,15,offset),
+    atGate(gate,25,wideOffset),atGate(gate,40,wideOffset),...pts.slice(i+2)],makeJinamarClock(seat,{recoverEdge:true}));
+  assert.equal(offRoute.elapsedMs,null);
+  assert.equal(offRoute.invalid?.gateId,gate.id);
+  assert.equal(offRoute.recoveredGates.length,0);
+}
+assert.equal(grazes,308);assert.equal(unsafe,308);assert.equal(strict,308);
+console.log('PASS all Jinámar internal controls: '+grazes+' bounded edge crossings recovered, '+unsafe+' excessive bypasses rejected, '+strict+' strict/online passages unchanged.');

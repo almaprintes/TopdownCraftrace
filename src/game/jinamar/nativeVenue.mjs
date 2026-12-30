@@ -7,9 +7,11 @@ export const JINAMAR_NATIVE_TRACK='jinamar-historico-v1';
 const frame=Object.freeze({x:-70,y:-185,w:570,h:404});
 const toPx=metres=>metres/METERS_PER_PX;
 const edgeRecoveryM=.85;
-// These timing endpoints can be grazed at the road edge. Recovery
-// stays in the same lane and still requires the next directed crossing.
-const edgeRecoveryGates=new Set(['out-10','out-36','back-12','back-36']);
+// A chassis can graze ANY internal checkpoint at the road edge, not only
+// the four locations from the first incident. Keep the existing 0.85 m
+// margin, same-lane corridor and successor confirmation; start, crossover
+// and finish themselves remain strict directed gates.
+const internalGate=id=>/^(out|back)-\d+$/.test(id);
 export const JINAMAR_ART_FRAME=Object.freeze({
   x:0,y:0,width:toPx(frame.w),height:toPx(frame.h)
 });
@@ -25,8 +27,9 @@ export function createJinamarVenue(guide){
     const lead=paths[rule.firstLaneId],tail=paths[rule.returnLaneId];
     const gates=rule.gates.map((raw,i)=>{
       const gate=worldGate(raw),successor=rule.gates[i+1];
-      if(edgeRecoveryGates.has(raw.id)&&successor?.traversal===raw.traversal){
-        gate.edgeCorridor=paths[raw.traversal].filter(p=>p.s>=raw.s-3&&p.s<=(successor.s??paths[raw.traversal].at(-1).s)+3);
+      if(internalGate(raw.id)&&successor?.traversal===raw.traversal){
+        const corridor=paths[raw.traversal].filter(p=>p.s>=raw.s-3&&p.s<=(successor.s??paths[raw.traversal].at(-1).s)+3);
+        if(corridor.length>=2)gate.edgeCorridor=corridor;
       }
       return gate;
     });
